@@ -128,7 +128,7 @@ const view = page => page.evaluate(() => {
   ok(kept, 'a second of clock and active sensing leaves the chip and Scene buttons in place');
   const taps = [];
   for (const sel of ['[data-chip="arpMaster"]', '[data-chip="arpMaster"]', '.st-scene[data-chip="scene2"]', '.st-scene[data-chip="scene1"]', '[data-chip="msMaster"]', '[data-chip="msMaster"]']) {
-    const loc = page.locator(sel), before = await loc.getAttribute('aria-pressed'), bx = await loc.boundingBox();
+    const loc = page.locator(sel); await loc.scrollIntoViewIfNeeded(); const before = await loc.getAttribute('aria-pressed'), bx = await loc.boundingBox();
     await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down(); await page.waitForTimeout(140); await page.mouse.up(); await page.waitForTimeout(150);
     taps.push(before !== (await loc.getAttribute('aria-pressed')) ? 'ok' : 'lost');
   }

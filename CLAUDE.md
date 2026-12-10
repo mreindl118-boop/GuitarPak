@@ -629,6 +629,15 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   lets the map redefine the Hub card's own knobs (null =
                   built-ins). Docs docs/SYNTH-DECK.md; suites synthdeck +
                   synthdeck-scope.
+js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.md,
+                  hook window.SLDeckModx): real Performance name/tags from the
+                  edit-buffer dump, Scenes card with Part dots, Sound (coach line,
+                  touch pads over waveform = Attack/Release and spectrum =
+                  Cutoff/Resonance, meters, readouts; App.audioIn 'deck'),
+                  Playing tiles, Keyboard map, Parts strips with read-back
+                  checks + Undo. Library js/modx-lib.js (MODX Controller's,
+                  vendored). Sends ONLY via App.synthDeck.perform.sysex
+                  (allow-list). Suite tests/synthdeck-modx.test.js.
 data/             app data files: modx-performances.json (2,143 MODX factory
                   Performance names by LSB/PC, parsed from a public Cakewalk
                   .ins list; MSB 63 and 64 share the layout). In sw ASSETS,
