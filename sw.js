@@ -128,6 +128,8 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   // never intercept cross-origin requests (e.g. the version.json update check)
   if (e.request.url.indexOf(self.location.origin) !== 0) return;
+  // MODX Controller iPad page (modx-ipad/) is its own app: always from the network
+  if (e.request.url.indexOf('/modx-ipad/') !== -1) return;
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
       return hit || fetch(e.request).then(function (res) {
