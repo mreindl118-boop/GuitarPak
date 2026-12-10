@@ -5,7 +5,7 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v9';
+var CACHE = PREFIX + 'v11';
 var ASSETS = [
   '.',
   'index.html',
@@ -59,6 +59,8 @@ var ASSETS = [
   'js/synthdeck-maps.js',
   'js/synthdeck-scope.js',
   'js/synthdeck.js',
+  'js/modx-lib.js',
+  'js/synthdeck-modx.js',
   'js/synthtab.js',
   'js/synthlive.js',
   'data/modx-performances.json',
