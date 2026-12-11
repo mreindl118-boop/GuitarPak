@@ -18,6 +18,14 @@
  * changes key, and remembers it per song (np.changes) so the next play moves on
  * time. A key changed by hand stops it for that song, like the song key.
  *
+ * KEYS LESSONS AND LUMI PRACTICE (2.3.2): a Keys scale lesson plays in its own key
+ * ('kl:run' {on} from js/keylessons.js, which lists lessons in the song's key first);
+ * its key is not a hand change, and when it ends the app goes back to the song's
+ * key (same scale family). App.nowPlaying.songKey() = the song's key for other
+ * modules, following() = the app key is the one set for the song (LUMI practice
+ * moves its targets instead of stopping), 'np:key' {song, key, name} on a new
+ * song key ({key: null} when there is none).
+ *
  * Nothing contacts localhost until the switch is on. Only song names leave the
  * PC (to the catalogs, through the helper); nothing is recorded.
  * Test hook: window.SLNowPlaying. Test settings: window.SL_NP_CONFIG
@@ -53,6 +61,7 @@
     busy: false,          // a poll is out
     ctl: '',              // a play / skip press is out
     held: false,          // a scale lesson runs: the key waits for it
+    lesson: null,         // a Keys scale lesson owns the key: {follow, scale} from when it started
     seq: 0
   };
 
@@ -128,23 +137,50 @@
   function startKey() { var s = st.song; return s && s.decision && s.decision.key ? s.decision.key : null; }
   function songKey() { var s = st.song; return s && s.live && st.keys ? s.live.key : startKey(); }
   // the user changed the key by hand after it was set for this song
+  // (a scale lesson's own key does not count: it was following when the lesson took the key, or not)
   function handChanged() {
     var s = st.song; if (!s || !s.pushed) return false;
+    if (st.lesson) return !st.lesson.follow;
     var cur = appNow();
     return cur.root !== s.pushed.root || cur.scale !== s.pushed.scale;
   }
+  function lessonOn() { return !!st.lesson || document.documentElement.classList.contains('kl-running'); }
   // set the app key for the song, the way the dropdown does (one shared path: every page + the LUMI follow)
-  function follow(force) {
+  // family: the scale family to keep (after a lesson: the one from before it)
+  function follow(force, family) { push(force, family); announce(); }
+  function push(force, family) {
     var s = st.song, k = songKey();
     if (!st.on || !s || !k) return;
-    if (!force && document.documentElement.classList.contains('kl-running')) { st.held = true; return; }   // a scale lesson owns the key now
+    if (!force && lessonOn()) { st.held = true; return; }   // a scale lesson owns the key now
     st.held = false;
     if (!force && handChanged()) return;
-    var cur = appNow(), t = SK.appScale(k, cur.scale);
+    var cur = appNow(), t = SK.appScale(k, family || cur.scale);
     s.pushed = t;
     if (t.root === cur.root && t.scale === cur.scale) return;
     store.set('fb.root', t.root); store.set('fb.scale', t.scale); store.set('fb.mode', 1);
     App.emit('fb:set', { source: 'spotify', root: t.root, scale: t.scale, mode: 1 });
+  }
+  // 'np:key': the song's key is new (a new song, a key change inside it, a pick), or gone
+  var said = '';
+  function announce() {
+    var s = st.song, k = st.on && s ? songKey() : null, sig = k ? s.id + '|' + SK.keyId(k) : '';
+    if (sig === said) return;
+    said = sig;
+    App.emit('np:key', k ? { song: s.id, title: s.np.title, key: { pc: k.pc, mode: k.mode }, name: SK.keyName(k) } : { song: null, key: null });
+  }
+  // a Keys scale lesson took the key (on) or gave it back (off): back to the song's key,
+  // in the scale family from before the lesson, if the app was following the song then
+  function lessonRun(on) {
+    if (on) {
+      if (!st.lesson) st.lesson = { follow: !!(st.on && st.song) && !handChanged(), scale: appNow().scale };
+      return;
+    }
+    var was = st.lesson; st.lesson = null;
+    if (!was) return;
+    if (was.follow) follow(true, was.scale);
+    else if (st.held) follow(false);                       // a song that started during the lesson
+    if (FW && st.song && was.follow) FW.hold(false);
+    paint();
   }
   function songBpm(s) { var b = (s && s.db && s.db.ok && s.db.bpm) || (s && s.match && s.match.bpm) || 0; return b > 0 ? Math.max(30, Math.min(280, Math.round(b))) : 0; }
   function followTempo(force) {
@@ -661,9 +697,12 @@
     // (a key change held for a lesson lands on the next look, see onNow)
     App.on('fb:set', function (d) {
       if (!d || d.source === 'spotify') return;
+      if (st.lesson) { if (d.source !== 'kl') st.lesson.follow = false; paint(); return; }   // during a lesson only a hand change counts
       if (FW && st.song && handChanged()) FW.hold(true);     // changed by hand: stop listening for this song
       paint();
     });
+    App.on('kl:run', function (d) { lessonRun(!!(d && d.on)); });
+    App.on('np:state', function () { announce(); });
     App.on('fb:scale', function () { paint(); });
     window.addEventListener('pagehide', function () { if (CF) CF.stop(); if (st.on && st.link === 'up') bye(true); });
     if (st.on) start();
@@ -681,10 +720,17 @@
     tick: tick,
     supported: supported,
     client: CLIENT,
+    // the song's key (the part playing now when key changes are on), for other modules; null = none
+    songKey: function () {
+      var s = st.song, k = st.on && s ? songKey() : null;
+      return k ? { pc: k.pc, mode: k.mode, name: SK.keyName(k), song: s.id, title: s.np.title, artist: s.np.artist } : null;
+    },
+    // the app key is the one Follow Spotify set for the song (not changed by hand, no lesson holding it)
+    following: function () { var s = st.song; return !!(st.on && s && s.pushed && songKey() && !st.lesson && !handChanged()); },
     state: function () {
       var s = st.song;
       return {
-        on: st.on, tempo: st.tempo, link: st.link, fails: st.fails, advert: st.advert, held: st.held,
+        on: st.on, tempo: st.tempo, link: st.link, fails: st.fails, advert: st.advert, held: st.held, lesson: st.lesson ? { follow: st.lesson.follow, scale: st.lesson.scale } : null,
         song: s ? { id: s.id, title: s.np.title, artist: s.np.artist, status: s.status, loading: s.loading, fromCache: s.fromCache, netError: s.netError,
           key: songKey() ? SK.keyName(songKey()) : '', confidence: s.decision ? s.decision.confidence : '', bpm: songBpm(s),
           alts: s.decision ? s.decision.alternatives.slice(0, 3).map(SK.keyName) : [], pushed: s.pushed } : null,
