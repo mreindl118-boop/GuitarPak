@@ -123,3 +123,31 @@ Key changes too: the PC's sound goes from the helper to this page on the same
 PC (localhost) and is only analysed; the helper keeps the last 30 seconds in
 memory and nothing is saved or sent anywhere. Only the remembered change times
 are stored (`np.changes`).
+
+## Active chords (2.4)
+
+The **Active chords** switch (Follow Spotify section of the key menu, `np.chords`, off by
+default) lights the chord playing now: bright on the Keys dots, the Neck rings and the LUMI,
+with the rest of the key dim. A chord chip sits beside the key chip on every page (and in
+full screen); a tap opens the key menu.
+
+- `js/chordtrack.js` (KLChordTrack, pure maths): 0.37 s slices every 46 ms, treble + bass note
+  buckets, every major / minor / diminished chord scored; the song key's chords win ties
+  (`keyChords`), a change must lead for 3 slices. Decides about 0.16 s after a chord starts and
+  dates the change back to its start. Synthetic bench (8 songs, real instrument samples):
+  96-97 % right once a chord has settled.
+- `js/chordfollow.js` (KLChordFollow): asks Spotify Link's `/api/audio` every 200 ms (a
+  Worker timer), feeds the tracker, and remembers each song's chord changes in
+  `np.chordmap` ({id: {u, l: [[tenths, 'root:q'], ...]}}, 120 songs, saved every 4 s and on
+  pause / song change / page close). A replay shows the remembered chords on time (50 ms
+  early) with the next chord ahead; what is heard on the replay corrects the memory (a
+  remembered change the music does not show is dropped after 1.2 s).
+- `js/activechords.js` (App.activeChords / SLActiveChords): `html.chord-live` + `html.cp-<pc>`
+  classes (CSS only, so re-drawn pages keep it), the chip, and `App.midi.chord(pcs)`.
+- `js/midi.js`: the keybed chord layer. The chord in its colors at full brightness, the rest of
+  the key at 30 % (LUMI painter; note-on LUMIs show only the chord, velocity is color there),
+  guides (lessons, runners) still win.
+- Suites: `activechords` (fake Spotify Link playing a sine-chord song) and a section in
+  `lumi-painter`. Not yet seen on the PC with real music or the real LUMI's dim level.
+- Next: a backup chord list for songs the ear cannot read (Chordonomicon, CC BY-NC 4.0,
+  tagged with Spotify IDs; needs a download on the PC).
