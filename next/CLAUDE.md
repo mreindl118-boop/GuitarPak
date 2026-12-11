@@ -22,6 +22,8 @@ Keys > Charts, the controller remote), served at /GuitarPak/.
 #108 MIDI guitar (js/midiguitar.js, inside the MIDI keyboard card) and #109
 voice trainer part A (Train > Voice, js/vocal*.js) merged into v2, then v2 ->
 main; sw CACHE v6.
+2.3.0 (beta, 2026-12-10, Matt's "publish asap"): Follow Spotify in the key dropdown
++ exact LUMI colors on every page (see js/nowplaying.js, js/lumi-blocks.js).
 2.2.0 (2026-11-21, Matt's "push it to 2.2"): PR #112 the FLOW PASS (see Cross-
 module conventions) into v2, then v2 -> main; sw CACHE v7. Work continues on
 branch `v2`, published to the BETA address
@@ -83,8 +85,8 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   lights fold() into it. LUMI auto-detected by port name
                   (midi.lumi null|true|false); lights.on default on for a
                   LUMI, off for other outputs (a synth would play note-ons).
-                  LUMI SysEx per benob/LUMI-lights (dev-id 0x37 + 0x00, values
-                  <5-bit type><value>). Loaded right after app.js.
+                  Exact LUMI colors: js/lumi-blocks.js below (the old benob
+                  SysEx is removed). Loaded right after app.js.
                   v0.78.0 RAW TAP for the MIDI Hub: 'midi:raw' {bytes} for
                   EVERY incoming message (channel, SysEx, realtime; both
                   backends) before dispatch, 'midi:out' {bytes} after every
@@ -143,6 +145,34 @@ js/midiguitar.js  MIDI GUITAR (2.0 beta / v2, docs/MIDI-GUITAR.md): a guitar
                   port are mono (re-strum without Note Off retriggers) and
                   auto-release after mg.ring. Suite tests/midiguitar.test.js.
                   Loaded right after midi.js.
+js/lumi-blocks.js EXACT LUMI COLORS (2.3, docs/LUMI-PAINTER.md): Key Lights' BLOCKS
+                  session (ROLI ISC). midi.js drives ONE painter when the lights
+                  output is a LUMI on Web MIDI + SysEx: temp program, per-key
+                  RGB = App.colors, host brightness + 2.2 curve, changed keys
+                  only, octave buttons -> 'midi:range', held keys white. Note-ons
+                  until it answers; failed/unconfirmed -> endAPIMode + note-ons
+                  (App.midi.retryPainter). Lights Off / Display off / output
+                  change / pagehide -> endAPIMode; LED off = dark. Never sends
+                  save/reset/firmware/settings; benob SysEx removed. App.midi.
+                  painter + 'lights:painter'; lights.painter false = off. Hooks:
+                  Jam chord (guide), Pads tints, Synth zones (SLDeckModx.zones).
+                  Velocity does NOT pick colors on Matt's LUMI (fw 1.3.9, verified
+                  2026-12-10); never go back to velocity colors for a LUMI.
+                  Suite lumi-painter.
+js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
+                  SLNowPlaying, prefix np-, store np.*): NOT a page - section
+                  #cx-np at the foot of THE key dropdown (travels with
+                  App.fullDock). np.on (default off; no localhost call until on)
+                  -> Spotify Link = Key Lights' helper http://localhost:4590
+                  (1.3.0+: CORS for the github.io origin; X-KL: 1, client sl-*):
+                  /api/now every 1.5 s (Worker ticker), /api/fetch for catalogs,
+                  /api/control, /api/bye. Key ONLY via fb.root/scale/mode +
+                  fb:set {source 'spotify'}; SLSongKey.appScale keeps the scale
+                  family; hand change = stop for that song (Follow again chip);
+                  html.kl-running holds it. np.over per-song picks, np.songs
+                  cache, np.tempo -> met.bpm. html.np-follow = live dot on
+                  #ctx-btn/#fs-key. Windows desktop Chrome only. js/songkey.js
+                  (SLSongKey) + js/keyfinder.js (KLKeyFinder). Suite nowplaying.
 js/tonein.js      1/4"/audio-in TONE-IN: pitch-detects the selected audio
                   input (audio.inId; toggle audio.tonein in Settings) and
                   emits midi:note {silent:true} — instrument pages show the
@@ -629,6 +659,15 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   lets the map redefine the Hub card's own knobs (null =
                   built-ins). Docs docs/SYNTH-DECK.md; suites synthdeck +
                   synthdeck-scope.
+js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.md,
+                  hook window.SLDeckModx): real Performance name/tags from the
+                  edit-buffer dump, Scenes card with Part dots, Sound (coach line,
+                  touch pads over waveform = Attack/Release and spectrum =
+                  Cutoff/Resonance, meters, readouts; App.audioIn 'deck'),
+                  Playing tiles, Keyboard map, Parts strips with read-back
+                  checks + Undo. Library js/modx-lib.js (MODX Controller's,
+                  vendored). Sends ONLY via App.synthDeck.perform.sysex
+                  (allow-list). Suite tests/synthdeck-modx.test.js.
 data/             app data files: modx-performances.json (2,143 MODX factory
                   Performance names by LSB/PC, parsed from a public Cakewalk
                   .ins list; MSB 63 and 64 share the layout). In sw ASSETS,

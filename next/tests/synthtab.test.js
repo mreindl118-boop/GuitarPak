@@ -74,7 +74,7 @@ async function newPage(browser, seed, viewport) {
     const o = { afterTap: __bytes().slice(), val: s.getAttribute('aria-valuenow'), shown: __q('#st-superval').textContent };
     for (let i = 0; i < 20; i++) __pt(s, 'pointermove', s.getBoundingClientRect().width * (0.5 + i * 0.02));
     await __wait(60); __pt(s, 'pointerup', s.getBoundingClientRect().width * 0.9); await __wait(40);
-    o.afterDrag = __bytes().slice(); o.valEnd = s.getAttribute('aria-valuenow'); o.lumi = __by.lumi.length;
+    o.afterDrag = __bytes().filter(b => !/^240 /.test(b)); /* the MODX view sends one read-only dump request on open */ o.valEnd = s.getAttribute('aria-valuenow'); o.lumi = __by.lumi.length;
     // fine mode: far below the strip, 10 % of the width moves the value a quarter as much
     const c = __q('#panel-deck .st-strip[data-cc="74"]'); __clear();
     __pt(c, 'pointerdown', 0); await __wait(40);

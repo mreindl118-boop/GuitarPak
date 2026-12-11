@@ -735,7 +735,31 @@
     if (hit) {
       paintNow(hit);
       App.emit('jam:chord', chordEvent(hit.chord));
+      lightChord(hit.chord);
     }
+  }
+
+  // ---------------- the keyboard's lights ----------------
+  // While the Jam page is in front and the band plays, the keyboard lights the
+  // sounding chord's tones (every octave it has, in their note colors) through
+  // the one keybed engine (App.midi.guide: the Help level and LUMI Display rules
+  // apply, like the Chords page) - play along on the lit keys. Stop, Finish's
+  // end or leaving the page hands the keybed back.
+  var lightNow = null, lightKey = '';
+  function lightChord(ch) {
+    var m = App.midi;
+    lightNow = ch || null;
+    if (!m || typeof m.guide !== 'function') return;
+    if (!ch || !playing || App.active !== 'jam') {
+      if (lightKey) { lightKey = ''; m.guide(null, null); }
+      return;
+    }
+    var tones = chordTones(ch), r = m.range ? m.range() : { lo: 48, hi: 71 }, midis = [];
+    for (var x = r.lo; x <= r.hi; x++) if (tones.indexOf(Theory.mod12(x)) !== -1) midis.push(x);
+    var key = midis.join(',');
+    if (key === lightKey) return;
+    lightKey = key;
+    m.guide(midis, null);
   }
 
   var stopTimer = null;
@@ -778,6 +802,7 @@
     setNow('', '');
     paintForm(null);
     updateTransport();
+    lightChord(null);
     App.emit('jam:stopped');
   }
 
@@ -1432,9 +1457,15 @@
   App.register('jam', {
     init: init,
     onShow: function () {
+      if (playing && lightNow) lightChord(lightNow);   // back while the band plays: its chord on the keys again
       // warm the sample bank so the FIRST Play already sounds like the band
       try { if (!ctx) ctx = App.getAudio(); } catch (e) { return; }
       loadSamples();
+    },
+    onHide: function () {                               // the band plays on; the keybed goes to the next page
+      var m = App.midi;
+      if (lightKey && m && typeof m.guide === 'function') { lightKey = ''; m.guide(null, null); }
     }
   });
+  App.on('midi:range', function () { if (lightKey && lightNow) { lightKey = ''; lightChord(lightNow); } });
 })();

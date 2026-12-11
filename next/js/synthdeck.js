@@ -1753,7 +1753,17 @@
     // why a send would reach nothing ({kind, refuse}); the Synth tab's connect panel shows the fix
     conn: function () { return api ? connState() : { kind: 'off' }; },
     // can a channel message go out now? false = refused (toast + the bar says why)
-    check: function () { return !!api && txCheck([0xB0]); }
+    check: function () { return !!api && txCheck([0xB0]); },
+    // MODX SysEx from the Deck's MODX view (js/synthdeck-modx.js): ONLY the
+    // MODX Controller library's safe set - dump / parameter requests and the
+    // cited edit-buffer Parameter Changes (never System, never Store) - and
+    // only through this funnel (LUMI guard, SysEx permission, the Hub's send)
+    sysex: function (bytes) {
+      var L = window.MODXLib; if (!api || !L || !isArr(bytes) && !(bytes instanceof Uint8Array)) return false;
+      var b = Array.prototype.slice.call(bytes);
+      if (!L.isAllowedSafeRequest(b) && !L.isAllowedEdit(b)) return false;
+      return tx(b, 'raw');
+    }
   };
 
   var DECK = {

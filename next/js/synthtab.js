@@ -167,6 +167,7 @@
     h = ''; for (var k = 1; k <= 16; k++) h += '<option value="' + k + '"' + (k === 2 ? ' selected' : '') + '>' + k + '</option>'; els.splitpart.innerHTML = h;
     els.form.addEventListener('submit', function (e) { e.preventDefault(); submitSheet(); });
     if (borrowed) { els.edit.appendChild(borrowed); borrowed.hidden = mode() !== 'edit'; }
+    if (window.SLDeckModx) SLDeckModx.mount(face); // the MODX view: real name, Sound, Playing, Keyboard map, Parts (js/synthdeck-modx.js)
     paint();
   }
 
@@ -174,7 +175,7 @@
     if (face && els.conn) paintConn(els.conn);
     var p = P(); if (!face || !p) return;
     var now = p.now();
-    els.nowname.textContent = now.name;
+    els.nowname.textContent = (window.SLDeckModx && SLDeckModx.name()) || now.name;
     els.nowsub.textContent = now.sub + (now.out && now.sub.indexOf(now.out) === -1 ? ' → ' + now.out : '');
     els.nowsub.classList.toggle('bad', !!now.bad);
     // the active Live set's page as one-tap slots; without a set, the pinned sounds
@@ -589,9 +590,11 @@
       autoConnect();
       if (App.synthDeck && App.synthDeck.onShow) { try { App.synthDeck.onShow(); } catch (e) { /* the deck repaints itself */ } }
       tick = setInterval(function () { if (!drag) paintStrips(); }, 400);
+      if (window.SLDeckModx) SLDeckModx.show();
     },
     onHide: function () {
       clearInterval(tick); tick = 0; drag = null;
+      if (window.SLDeckModx) SLDeckModx.hide();
       if (App.synthDeck && App.synthDeck.stop) App.synthDeck.stop();
       applyMute(false);
       giveBack();
