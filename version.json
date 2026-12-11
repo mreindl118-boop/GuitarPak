@@ -1,6 +1,6 @@
 {
   "version": "0.75.0",
   "apk": "https://github.com/mreindl118-boop/GuitarPak/raw/main/releases/soundLAB-alpha.apk",
-  "web": "2.2.0",
-  "notes": "soundLAB 2.2: the app now flows from page to page. Your key and tempo show in the top bar on every page. Tap them to change both once, or to jump to another tool in the same key. Chords and the Jam band now follow every scale, including pentatonic and blues. One tempo everywhere. The Studio button moved to Settings. Your progress and settings carry over."
+  "web": "2.3.0",
+  "notes": "soundLAB 2.3: Follow Spotify from the key menu (top right): the song's key and tempo set the whole app, with other likely keys one tap away and play, pause and skip. It works on the studio PC with Spotify Link. The LUMI now shows the exact screen colors on every page, including the Jam band's chord, Pads and Synth split zones. Also new: practice sessions on Learn > Plan, the key and metronome inside full screen, and the Synth Deck's MODX view."
 }
