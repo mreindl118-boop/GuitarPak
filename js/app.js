@@ -237,7 +237,11 @@ window.App = (function () {
     mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
     drum: '<path d="m2 2 8 8"/><path d="m22 2-8 8"/><ellipse cx="12" cy="9" rx="10" ry="5"/><path d="M7 13.4v7.9"/><path d="M12 14v8"/><path d="M17 13.4v7.9"/><path d="M2 9v8a10 5 0 0 0 20 0V9"/>',
     pickdown: '<path d="M6 19.5v-9a6 6 0 0 1 12 0v9"/>',
-    pickup: '<path d="M5 5.5 12 19l7-13.5"/>'
+    pickup: '<path d="M5 5.5 12 19l7-13.5"/>',
+    // Follow Spotify (js/nowplaying.js): audio-lines, skip-back, skip-forward (lucide-static 1.89; skip triangles filled like play)
+    audiolines: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
+    skipback: '<path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z" fill="currentColor"/><path d="M3 20V4"/>',
+    skipforward: '<path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" fill="currentColor"/>'
   };
 
   function icon(name, size) {

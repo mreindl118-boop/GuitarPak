@@ -1092,3 +1092,78 @@ button .ic, .chip .ic { display: inline-block; }
 .fs-host > .ctxbar { position: absolute; top: calc(64px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); right: auto; z-index: 214; max-width: min(720px, calc(100% - 24px)); max-height: calc(100% - 80px); }
 .fs-host > .ctxbar .cx-go { display: none; } /* "Use it on" would leave full screen */
 @media (max-width: 640px) { .fs-host > .ctxbar { right: calc(12px + env(safe-area-inset-right, 0px)); } .fs-btn { padding: 0 11px; } }
+
+/* FOLLOW SPOTIFY (js/nowplaying.js, docs/SPOTIFY.md): a section at the foot of
+   THE key dropdown - a switch row; when on, the song, its key, other keys and
+   Spotify's play / skip buttons. 2.0 component: --sl-* tokens only. */
+.cx-np { flex-basis: 100%; contain: inline-size; display: grid; gap: var(--sl-space-3); padding-top: var(--sl-space-3); border-top: 1px solid var(--sl-line); font-family: var(--sl-font-body); color: var(--sl-ink); }
+.np-head { display: flex; align-items: center; gap: var(--sl-space-3); min-height: var(--sl-control-h); }
+.np-ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); color: var(--sl-ink-muted); transition: color var(--sl-dur) var(--sl-ease), background var(--sl-dur) var(--sl-ease); }
+.cx-np.on .np-ico { color: var(--sl-ok); background: color-mix(in srgb, var(--sl-ok) 14%, transparent); }
+.np-headtext { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.np-name { font-size: var(--sl-text-sm); font-weight: 600; line-height: 1.2; }
+.np-sub { font-size: var(--sl-text-xs); color: var(--sl-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* switches: the button is the 44 px target, the track is the picture */
+#ctxbar .np-switch { flex: none; display: inline-grid; place-items: center; min-width: 56px; min-height: var(--sl-tap-min); padding: 0; background: none; border: 0; border-radius: var(--sl-radius-pill); cursor: pointer; }
+.np-track { position: relative; display: block; width: 46px; height: 26px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); border: 1px solid var(--sl-line-strong); transition: background var(--sl-dur) var(--sl-ease), border-color var(--sl-dur) var(--sl-ease); }
+.np-knob { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--sl-ink-muted); box-shadow: var(--sl-shadow-1); transition: transform var(--sl-dur) var(--sl-ease), background var(--sl-dur) var(--sl-ease); }
+.np-switch.on .np-track { background: var(--sl-accent); border-color: var(--sl-accent); }
+.np-switch.on .np-knob { transform: translateX(20px); background: var(--sl-accent-ink); }
+.np-switch:focus-visible { outline: none; box-shadow: var(--sl-focus); }
+.np-body { display: grid; gap: var(--sl-space-3); }
+.np-body[hidden], .np-msg[hidden], .np-song[hidden], .np-key[hidden], .np-alts[hidden] { display: none; }
+/* plain-words states, with numbered steps when there is something to do */
+.np-msg { display: grid; gap: 6px; padding: var(--sl-space-3) var(--sl-space-3) var(--sl-space-3) 14px; border-radius: var(--sl-radius-md); background: var(--sl-surface-2); border-left: 3px solid var(--sl-line-strong); font-size: var(--sl-text-sm); line-height: var(--sl-leading); }
+.np-msg[data-tone="warn"] { border-left-color: var(--sl-warn); }
+.np-msg[data-tone="bad"] { border-left-color: var(--sl-bad); }
+.np-msgtitle { font-weight: 600; }
+.np-msgtext { color: var(--sl-ink-muted); }
+.np-steps { margin: 0; padding: 0; list-style: none; counter-reset: np-step; display: grid; gap: 4px; }
+.np-steps li { counter-increment: np-step; display: flex; gap: var(--sl-space-2); align-items: baseline; }
+.np-steps li::before { content: counter(np-step); flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--sl-accent-soft); color: var(--sl-accent); font-size: var(--sl-text-xs); font-weight: 700; }
+.np-msgbtn { justify-self: start; }
+/* the song */
+.np-song { display: flex; align-items: center; gap: var(--sl-space-3); min-width: 0; }
+.np-art { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2) center / cover no-repeat; color: var(--sl-ink-faint); box-shadow: var(--sl-shadow-1); }
+.np-art.has-art .ic { display: none; }
+.np-meta { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.np-state { font-size: 11px; font-weight: 600; letter-spacing: var(--sl-eyebrow-ls); text-transform: uppercase; color: var(--sl-ink-muted); }
+.np-title { font-size: var(--sl-text-md); font-weight: 600; line-height: 1.25; }
+.np-title, .np-artist, .np-album { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-artist { font-size: var(--sl-text-sm); color: var(--sl-ink); }
+.np-album { font-size: var(--sl-text-xs); color: var(--sl-ink-muted); }
+.np-ctl { flex: none; display: flex; align-items: center; gap: 6px; }
+#ctxbar .np-cbtn { display: inline-grid; place-items: center; width: var(--sl-tap-min); height: var(--sl-tap-min); padding: 0; border-radius: 50%; background: var(--sl-surface-2); border: 1px solid var(--sl-line-strong); color: var(--sl-ink); cursor: pointer; transition: background var(--sl-dur-fast) var(--sl-ease), color var(--sl-dur-fast) var(--sl-ease); }
+#ctxbar .np-cbtn.np-play { width: 48px; height: 48px; background: var(--sl-accent); border-color: var(--sl-accent); color: var(--sl-accent-ink); box-shadow: var(--sl-accent-glow); }
+#ctxbar .np-cbtn:disabled { opacity: 0.4; cursor: default; box-shadow: none; }
+#ctxbar .np-cbtn:focus-visible { outline: none; box-shadow: var(--sl-focus); }
+@media (hover: hover) { #ctxbar .np-cbtn:not(:disabled):not(.np-play):hover { color: var(--sl-accent); border-color: var(--sl-accent-line); } }
+/* the key, how sure, other keys */
+.np-key { display: grid; gap: 6px; padding: var(--sl-space-3); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); }
+.np-keyline { display: flex; align-items: center; gap: var(--sl-space-3); flex-wrap: wrap; }
+.np-keyname { font-family: var(--sl-font-cond); font-size: var(--sl-text-xl); font-weight: 700; line-height: 1.05; } /* mixed case: Bebas is caps-only (Bb would read BB) */
+.np-keyname.none { color: var(--sl-ink-faint); }
+.np-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 10px; border-radius: var(--sl-radius-pill); font-size: var(--sl-text-xs); font-weight: 600; color: var(--sl-ink-muted); background: color-mix(in srgb, var(--sl-ink-muted) 14%, transparent); }
+.np-badge[data-level="sure"], .np-badge[data-level="likely"] { color: var(--sl-ok); background: color-mix(in srgb, var(--sl-ok) 15%, transparent); }
+.np-badge[data-level="guess"] { color: var(--sl-warn); background: color-mix(in srgb, var(--sl-warn) 15%, transparent); }
+.np-badge[data-level="unsure"] { color: var(--sl-bad); background: color-mix(in srgb, var(--sl-bad) 14%, transparent); }
+.np-badge[data-level="you"] { color: var(--sl-accent); background: var(--sl-accent-soft); }
+.np-why { margin: 0; font-size: var(--sl-text-xs); line-height: var(--sl-leading); color: var(--sl-ink-muted); }
+.np-alts { display: flex; align-items: center; gap: var(--sl-space-2); flex-wrap: wrap; padding-top: 4px; }
+.np-altlabel { font-size: var(--sl-text-xs); color: var(--sl-ink-muted); }
+.np-alts .chip small { font-size: 11px; color: var(--sl-ink-muted); }
+.np-alts .np-again { border-color: var(--sl-accent-line); color: var(--sl-accent); background: var(--sl-accent-soft); }
+/* tempo too */
+.np-opt { display: flex; align-items: center; gap: var(--sl-space-3); }
+.np-optlabel { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; font-size: var(--sl-text-sm); }
+.np-optlabel b { font-weight: 600; }
+.np-optlabel small { font-size: var(--sl-text-xs); color: var(--sl-ink-muted); }
+/* the key chip follows a song: a small live mark (here and on the full-screen key chip) */
+html.np-follow #ctx-btn::before, html.np-follow .fs-key::before { content: ''; position: absolute; top: 3px; left: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--sl-ok); box-shadow: 0 0 0 2px var(--sl-bg); pointer-events: none; }
+html.np-follow .fs-key { position: relative; }
+html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #131114; } /* the full-screen chip is dark in both themes */
+@media (max-width: 480px) {
+  .np-song { flex-wrap: wrap; }
+  .np-ctl { flex-basis: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .np-track, .np-knob, .np-ico { transition: none; } }
