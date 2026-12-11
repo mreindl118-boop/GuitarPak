@@ -37,8 +37,12 @@
 
   // native backends speak one protocol: the iOS wrapper's CoreMIDI bridge
   // and the Android APK's MidiBridge (USB + Bluetooth LE MIDI)
-  var iosMidi = !!(window.webkit && window.webkit.messageHandlers &&
-                   window.webkit.messageHandlers.midi);
+  // Only soundLAB's OWN iOS wrapper counts: it injects window.GuitarLabHost at
+  // document start. A Web MIDI browser app on iPad (MIDIWeb Browser...) is also a
+  // WKWebView and may register its own messageHandlers.midi; there the page must
+  // use the app's navigator.requestMIDIAccess, never this bridge (2026-12-10).
+  var iosMidi = !!(window.GuitarLabHost && window.webkit && window.webkit.messageHandlers &&
+                   window.webkit.messageHandlers.midi && window.webkit.messageHandlers.wake);
   var androidMidi = !!(window.SoundLabMidi && window.SoundLabMidi.post);
   var native = iosMidi || androidMidi;
 
