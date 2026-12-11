@@ -8,7 +8,9 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   await ctx.addInitScript(() => {
     localStorage.setItem('guitarlab.help.seen', 'true'); localStorage.setItem('guitarlab.help.done', 'true'); localStorage.setItem('guitarlab.qz.landed', 'true');
     window.__midiLog = [];
-    window.webkit = { messageHandlers: { midi: { postMessage: m => window.__midiLog.push(m) } } };
+    // soundLAB's own iOS wrapper: GuitarLabHost + the wake and midi handlers (ios/Sources/GuitarLabApp.swift)
+    window.webkit = { messageHandlers: { midi: { postMessage: m => window.__midiLog.push(m) }, wake: { postMessage: () => { } } } };
+    window.GuitarLabHost = { setKeepScreenOn: function () { } };
   });
   const p = await ctx.newPage();
   const errs = [];
