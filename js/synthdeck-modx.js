@@ -79,7 +79,7 @@
     '.dx-sound:not(.live) .dx-scope canvas{opacity:.55}' +
     '.dx-coach{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;padding:10px 14px;border-radius:var(--sl-radius-md);background:var(--sl-accent-soft);border:1px solid var(--sl-accent-line);transition:background .2s}' +
     '.dx-coach b{font:600 18px/1.1 var(--sl-font-cond);color:var(--sl-accent)}.dx-coach .dx-who{font-size:12px;color:var(--sl-ink-muted);justify-self:end}' +
-    '.dx-coach p{grid-column:1/-1;margin:0;font-size:15px;line-height:1.4;color:var(--sl-ink)}.dx-coach em{font-style:normal;font-weight:600;color:var(--sl-accent)}' +
+    '.dx-coach b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.dx-coach p{grid-column:1/-1;grid-row:2;margin:0;font-size:15px;line-height:1.4;color:var(--sl-ink)}.dx-coach p.dx-ghost{visibility:hidden;pointer-events:none;user-select:none}.dx-coach em{font-style:normal;font-weight:600;color:var(--sl-accent)}' +
     '.dx-hint{grid-column:1/-1;font-size:11px;line-height:1.3;color:var(--sl-ink-muted)}.dx-wide{grid-column:1/-1;margin:0}' +
     '.dx-pad{position:relative;touch-action:none;cursor:crosshair;border-radius:var(--sl-radius-md)}.dx-pad:focus-visible{outline:2px solid var(--sl-accent);outline-offset:2px}' +
     '.dx-pad .dx-dot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px solid var(--sl-ink);box-shadow:0 0 0 6px rgba(0,0,0,.25),0 0 18px var(--sl-accent);pointer-events:none;transition:transform .12s}' +
@@ -102,13 +102,13 @@
     '.dx-stats>.dx-note{grid-column:1/-1}' +
     '.dx-tile{display:grid;gap:3px;padding:8px 10px;border-radius:var(--sl-radius-sm);background:var(--sl-surface-2);border-left:3px solid var(--sl-line-strong);min-width:0}' +
     '.dx-tile.big,.dx-tile.wide{grid-column:1/-1}.dx-tile.big{border-left-color:var(--sl-accent)}' +
-    '.dx-tv{font:600 20px/1.1 var(--sl-font-cond);color:var(--sl-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.dx-tile.big .dx-tv{font-size:34px}' +
-    '.dx-tv small{font-size:12px;color:var(--sl-ink-muted);font-weight:500}.dx-ts{font-size:11px;color:var(--sl-ink-muted);overflow-wrap:anywhere}' +
+    '.dx-tv{font:600 20px/1.1 var(--sl-font-cond);color:var(--sl-ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.1em}.dx-tile.big .dx-tv{font-size:34px}' +
+    '.dx-tv small{font-size:12px;color:var(--sl-ink-muted);font-weight:500}.dx-ts{font-size:11px;line-height:1.4;min-height:1.4em;color:var(--sl-ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dx-tile.wide .dx-tv{display:flex;gap:4px;align-items:center}' +
     '.dx-vbar,.dx-bbar,.dx-bands{position:relative;display:flex;height:6px;border-radius:var(--sl-radius-pill);background:var(--sl-bg-raised);overflow:hidden;margin-top:2px}' +
     '.dx-vbar b{display:block;height:100%;background:var(--sl-accent)}.dx-bbar b{position:absolute;top:0;bottom:0;background:var(--sl-info)}' +
     '.dx-bbar:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--sl-ink-faint)}' +
     '.dx-bands b:nth-child(1){background:var(--sl-deg-1)}.dx-bands b:nth-child(2){background:var(--sl-accent)}.dx-bands b:nth-child(3){background:var(--sl-deg-5)}' +
-    '.dx-pchip{display:inline-block;margin:2px 4px 0 0;padding:2px 8px;border-radius:var(--sl-radius-pill);font:600 13px/1.4 var(--sl-font-body);background:var(--sl-bg-raised);border-left:4px solid var(--pc)}' +
+    '.dx-pchip{display:inline-block;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 0;padding:2px 8px;border-radius:var(--sl-radius-pill);font:600 13px/1.4 var(--sl-font-body);background:var(--sl-bg-raised);border-left:4px solid var(--pc)}' +
     '.dx-sndin{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dx-sndin select{min-height:44px;max-width:280px}' +
     '.dx-map{display:grid;gap:4px}.dx-lanes{display:grid;gap:3px}' +
     '.dx-lane{position:relative;height:20px}.dx-lane i{position:absolute;top:0;bottom:0;border-radius:6px;opacity:.9;overflow:hidden}' +
@@ -502,13 +502,13 @@
     g.innerHTML =
       tile('Chord', chord || (notes.length ? '—' : 'Play a chord'), notes.map(mName).join(' '), 'big') +
       tile('Velocity', S.vel ? String(S.vel) : '–', '<i class="dx-vbar"><b style="width:' + (S.vel / 127 * 100).toFixed(0) + '%"></b></i>') +
-      tile('Plays on', ps.length ? ps.map(function (p) { return '<span class="dx-pchip" style="--pc:' + partColor(p.part) + '">' + p.part + ' ' + esc(p.name) + '</span>'; }).join('') : (last != null ? (S.perf ? 'No Part covers ' + mName(last) : mName(last)) : '–'), '', 'wide') +
+      tile('Plays on', ps.length ? ps.map(function (p) { return '<span class="dx-pchip" style="--pc:' + partColor(p.part) + '" title="' + p.part + ' ' + esc(p.name) + '">' + p.part + ' ' + esc(p.name) + '</span>'; }).join('') : (last != null ? (S.perf ? 'No Part covers ' + mName(last) : mName(last)) : '–'), '', 'wide') +
       tile('Mod wheel', String(S.mod), '<i class="dx-vbar"><b style="width:' + (S.mod / 127 * 100).toFixed(0) + '%"></b></i>') +
       tile('Pitch bend', S.bend ? (S.bend > 0 ? '+' : '') + Math.round(S.bend / 81.92) + ' %' : '0', '<i class="dx-bbar"><b style="left:' + (bendPct < 0 ? 50 + bendPct : 50) + '%;width:' + Math.abs(bendPct) + '%"></b></i>') +
       tile('Last control', cc ? cc.v + '' : '–', cc ? esc(ccName) + ' · ch ' + cc.ch : 'Move a knob on the MODX') +
       tile('MIDI clock', S.clockBpm && performance.now() - (S.clock[S.clock.length - 1] || 0) < 1500 ? S.clockBpm.toFixed(1) : '–', S.clockBpm ? 'BPM from the MODX' : 'Turn on MIDI clock out to see it');
   }
-  function tile(label, val, sub, cls) { return '<div class="dx-tile ' + (cls || '') + '"><span class="dx-lab">' + label + '</span><b class="dx-tv">' + val + '</b>' + (sub ? '<span class="dx-ts">' + sub + '</span>' : '') + '</div>'; }
+  function tile(label, val, sub, cls) { return '<div class="dx-tile ' + (cls || '') + '"><span class="dx-lab">' + label + '</span><b class="dx-tv">' + val + '</b>' + '<span class="dx-ts">' + (sub || '') + '</span>' + '</div>'; }
 
   // ------------------------------------------------------------------ the sound picture
   function sndStart() {
@@ -636,7 +636,7 @@
     if (now - (snd.statT || 0) > 150) {
       snd.statT = now;
       var stats = root.querySelector('#dx-sndstats');
-      if (stats) stats.innerHTML = quiet ? '<span class="dx-note">No sound coming in. Play the MODX, or check the input below.</span>' :
+      if (stats) stats.innerHTML = quiet ? tile('Loudness', '–', 'No sound coming in') + tile('Loudest note', '–', 'Play the MODX') + tile('Bass · mid · treble', '–', '<i class="dx-bands"></i>') + tile('Stereo width', '–', 'or check the input below') :
         tile('Loudness', db(loud).toFixed(1) + ' <small>dB</small>', 'average level') +
         tile('Loudest note', note || '–', 'strongest pitch in the sound') +
         tile('Bass · mid · treble', snd.last.bands.map(function (x) { return Math.round(x * 100); }).join(' · ') + ' <small>%</small>',
@@ -670,12 +670,27 @@
     coachMsg = { what: NAMES[field] + (field === 'mute' ? '' : ' ' + (up ? 'up' : 'down')), who: who, text: L2[up ? 0 : 1] };
     paintCoach();
   }
+  // The box never changes size: an invisible copy of the LONGEST message sits in
+  // the same grid cell, so the box is always as tall as that one and the pads
+  // below never move while a finger is on them (Matt 2026-12-11).
+  var COACH_START = ['1. Press <em>Show the sound</em>. 2. Hold a chord on the MODX. 3. Drag the dot on the right picture: left and right = Cutoff, up and down = Resonance.',
+    'Press <em>Show the sound</em> and play the MODX: the left picture is the wave, the right picture shows low to high sounds.'];
+  var coachGhost = null;
+  function longestCoach() {
+    if (coachGhost) return coachGhost;
+    var all = COACH_START.map(function (t) { return t.replace(/<[^>]+>/g, ''); });
+    Object.keys(LESSON).forEach(function (k) { all = all.concat(LESSON[k]); });
+    Object.keys(PADS).forEach(function (pk) { var a = LESSON[PADS[pk][0]], b = LESSON[PADS[pk][1]];
+      a.forEach(function (x) { b.forEach(function (y) { all.push(x + ' ' + y); }); }); });
+    coachGhost = all.reduce(function (m, t) { return t.length > m.length ? t : m; }, '');
+    return coachGhost;
+  }
   function paintCoach() {
     var el = root && root.querySelector('#dx-coach'); if (!el) return;
-    if (coachMsg) { el.innerHTML = '<b>' + esc(coachMsg.what) + '</b><span class="dx-who">' + esc(coachMsg.who) + '</span><p>' + esc(coachMsg.text) + '</p>'; el.classList.add('said'); return; }
+    var ghost = '<p class="dx-ghost" aria-hidden="true">' + esc(longestCoach()) + '</p>';
+    if (coachMsg) { el.innerHTML = '<b>' + esc(coachMsg.what) + '</b><span class="dx-who">' + esc(coachMsg.who) + '</span><p>' + esc(coachMsg.text) + '</p>' + ghost; el.classList.add('said'); return; }
     el.classList.remove('said');
-    el.innerHTML = S.perf ? '<b>Try this</b><p>1. Press <em>Show the sound</em>. 2. Hold a chord on the MODX. 3. Drag the dot on the right picture: left and right = Cutoff, up and down = Resonance.</p>' :
-      '<b>Start here</b><p>Press <em>Show the sound</em> and play the MODX: the left picture is the wave, the right picture shows low to high sounds.</p>';
+    el.innerHTML = (S.perf ? '<b>Try this</b><p>' + COACH_START[0] + '</p>' : '<b>Start here</b><p>' + COACH_START[1] + '</p>') + ghost;
   }
 
   // ------------------------------------------------------------------ touch pads
