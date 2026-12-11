@@ -92,6 +92,22 @@ async function newPage(browser, opts) {
   ok(p.lit === 3 && p.after === 0, 'played keys light and go dark');
   ok(p.clock > 100 && p.clock < 160, 'MIDI clock tempo ' + p.clock);
 
+  console.log('# Playing panel keeps its size as notes come and go');
+  for (const vp of [{ width: 1280, height: 1000 }, { width: 820, height: 1180 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(vp); await page.waitForTimeout(150);
+    const hs = await page.evaluate(async () => {
+      const g = __q('#dx-playgrid'), out = [], m = () => out.push(g.offsetHeight);
+      m();
+      __fromModx([0x90, 31, 40]); await __wait(30); m();
+      [35, 38, 40, 43, 47, 50, 52, 55, 59].forEach(n => __fromModx([0x90, n, 127])); await __wait(30); m();
+      __fromModx([0xB0, 74, 99]); await __wait(30); m();
+      [31, 35, 38, 40, 43, 47, 50, 52, 55, 59].forEach(n => __fromModx([0x80, n, 0])); await __wait(30); m();
+      return out;
+    });
+    ok(new Set(hs).size === 1, 'width ' + vp.width + ': Playing panel ' + [...new Set(hs)].join('/') + ' px tall with no notes, one note, ten notes');
+  }
+  await page.setViewportSize({ width: 1280, height: 1000 });
+
   console.log('# Shape edits: cited Parameter Changes, read back, Undo');
   const e = await page.evaluate(async () => {
     __by.modx1.length = 0;
@@ -147,6 +163,26 @@ async function newPage(browser, opts) {
   ok(t.checks >= 6, 'each Part read back as Checked (' + t.checks + ')');
   ok(t.only3 && t.att3 > 40 && /Attack up/.test(t.coach2), 'target Part 3 only: Attack up, coach says so ' + JSON.stringify([t.only3, t.att3, t.coach2]));
   ok(t.back, 'Undo puts every pad change back');
+
+  console.log('# the coach box keeps one height while you drag, so the pads never jump');
+  for (const vp of [{ width: 1280, height: 1000 }, { width: 820, height: 1180 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(vp); await page.waitForTimeout(150);
+    const h = await page.evaluate(async () => {
+      const box = __q('#dx-coach'), out = [];
+      const drag = async (pk, pts) => { const el = __q('.dx-pad[data-pad="' + pk + '"]');
+        for (const [fx, fy] of pts) { const r = el.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, pointerId: 9, isPrimary: true, clientX: r.left + r.width * fx, clientY: r.top + r.height * fy };
+          el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointermove', o)); el.dispatchEvent(new PointerEvent('pointerup', o));
+          await __wait(40); out.push([box.offsetHeight, Math.round(el.getBoundingClientRect().top), box.textContent.slice(0, 30)]); } };
+      await drag('spec', [[0.9, 0.1], [0.2, 0.9], [0.8, 0.8], [0.1, 0.1], [0.5, 0.5]]);
+      await __wait(1600);
+      await drag('wave', [[0.9, 0.1], [0.2, 0.9], [0.8, 0.8], [0.1, 0.2]]);
+      __q('#dx-undo') && __q('#dx-undo').click(); await __wait(100);
+      return out;
+    });
+    const hs = new Set(h.map(x => x[0])), tops = new Set(h.slice(0, 5).map(x => x[1]));
+    ok(hs.size === 1 && tops.size === 1, 'width ' + vp.width + ': coach box ' + [...hs].join('/') + ' px tall for every message, spectrum pad top ' + [...tops].join('/'));
+  }
+  await page.setViewportSize({ width: 1280, height: 1000 });
 
   console.log('# safety: the deck funnel refuses SysEx outside the allow-list');
   const s = await page.evaluate(() => {
