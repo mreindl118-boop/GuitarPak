@@ -1800,8 +1800,8 @@
 
   App.register('midihub', {
     init: init,
-    onShow: function () { applyMute(); paintPorts(); paintClock(); if (midi() && midi().supported && !midi().ready && App.store.get('midi.wanted', false)) midi().enable().then(paintPorts).catch(function () { }); },
-    onHide: function () { plPause(); if (App.synthDeck && App.synthDeck.stop) App.synthDeck.stop(); releaseAll(); if (sustain) setSustain(false); flushHub('MIDI Hub left'); kvFlush(); if (midi() && midi().mute) midi().mute('midihub', false); },
+    onShow: function () { applyMute(); paintPorts(); paintClock(); if (midi() && midi().supported && !midi().ready && App.store.get('midi.wanted', false)) midi().enable().then(paintPorts).catch(function () { }); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(); },
+    onHide: function () { plPause(); if (App.synthDeck && App.synthDeck.stop) App.synthDeck.stop(); releaseAll(); if (sustain) setSustain(false); flushHub('MIDI Hub left'); kvFlush(); if (midi() && midi().mute) midi().mute('midihub', false); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(false); },
     onBack: function () { return !!(App.synthDeck && App.synthDeck.onBack && App.synthDeck.onBack()); },
     onKey: function (e) {
       if (e.repeat) return;

@@ -22,6 +22,7 @@ var ASSETS = [
   'js/app.js',
   'js/learn-instruments.js',
   'js/note-palette.js',
+  'js/lumi-blocks.js',
   'js/midi.js',
   'js/midiguitar.js',
   'js/remote.js',
