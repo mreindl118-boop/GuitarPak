@@ -78,6 +78,31 @@ Chrome 142+ asks the user once before a public site may reach this PC (Local
 Network Access). If the first answer takes over 1.5 s the section says where
 Chrome is asking; if Chrome blocked it, numbered steps explain how to allow it.
 
+## Key changes too (2.3.1, Spotify Link 1.4.0+)
+
+A second switch under Tempo too, **Key changes too** (`np.keys`, default on).
+When the song changes key and stays there, the app key moves (the same
+`fb:set` path, source `spotify`, so every page and the LUMI follow) with a
+toast "Key change: D major", and the row says "Key change at 2:31 (heard just
+now)". The change is remembered per song in `np.changes` as `{t, shift}`
+(seconds, how far the seven notes moved), so the next play moves the key right
+on time, before it can be heard; going back in the song goes back to that
+part's key; a remembered change the music does not confirm on a later play is
+forgotten. A key changed by hand stops it for the song, like the song key
+("Follow the song again" brings both back).
+
+Pieces, shared with Key Lights (copies of its files): `js/keytrack.js`
+(KLKeyTrack: the tracker, careful about borrowed chords and short bridges) and
+`js/keyfollow.js` (KLKeyFollow: polling, song position, memory). The helper
+listens to the PC's sound with Windows loopback capture (`helper/listen.cs` in
+Key Lights) and serves it as `GET /api/audio?from=<n>` (X-KL): one channel,
+16-bit, about 11-12 kHz (the key finder's own filter), base64, the last 30 s in
+memory only; it stops listening 20 s after the last ask. `/api/now` adds
+`posMs` + `posAt` (Windows' timeline: position and the time of it) so the page
+knows where the song is between updates. `/api/ping` says `listen: true`;
+an older Spotify Link is named in the row ("Needs the newer Spotify Link on
+the PC") and never asked for sound. Suite `tests/keychange.test.js`.
+
 ## States (plain words, numbered steps when there is something to do)
 
 Connecting · Chrome is asking · Blocked by Chrome · Spotify Link is not
@@ -94,3 +119,7 @@ and the claude.ai artifact show "Works on the studio PC" and make no request.
 Only the song's title and artist leave the PC, sent by the helper to the
 public song catalogs. Album art loads from Deezer's image server. Nothing is
 recorded; the cache and per-song picks stay in this browser's storage.
+Key changes too: the PC's sound goes from the helper to this page on the same
+PC (localhost) and is only analysed; the helper keeps the last 30 seconds in
+memory and nothing is saved or sent anywhere. Only the remembered change times
+are stored (`np.changes`).

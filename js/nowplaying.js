@@ -12,6 +12,12 @@
  * stays blues). "Tempo too" (np.tempo, default on) sets met.bpm ('tempo', source
  * 'spotify'). Per-song picks in np.over, lookups cached in np.songs.
  *
+ * KEY CHANGES TOO (np.keys, default on; needs Spotify Link 1.4+, ping listen:true):
+ * js/keyfollow.js listens to the PC's sound through the helper (/api/audio, kept
+ * in memory on the PC only) with js/keytrack.js, moves the app key when the song
+ * changes key, and remembers it per song (np.changes) so the next play moves on
+ * time. A key changed by hand stops it for that song, like the song key.
+ *
  * Nothing contacts localhost until the switch is on. Only song names leave the
  * PC (to the catalogs, through the helper); nothing is recorded.
  * Test hook: window.SLNowPlaying. Test settings: window.SL_NP_CONFIG
@@ -36,6 +42,8 @@
   var st = {
     on: store.get('np.on', false) === true,
     tempo: store.get('np.tempo', true) !== false,
+    keys: store.get('np.keys', true) !== false,   // key changes inside the song (keyfollow.js)
+    listen: null,         // Spotify Link can listen (1.4+): null = not asked yet
     link: 'off',          // off | connecting | asking | up | down | denied | unsupported
     fails: 0,
     now: null,            // the helper's last /api/now answer
@@ -116,7 +124,8 @@
     var r = store.get('fb.root', 9), sc = store.get('fb.scale', 'minorPent');
     return { root: typeof r === 'number' ? Theory.mod12(r) : 9, scale: Theory.SCALES[sc] ? sc : 'minorPent' };
   }
-  function songKey() { var s = st.song; return s && s.decision && s.decision.key ? s.decision.key : null; }
+  function startKey() { var s = st.song; return s && s.decision && s.decision.key ? s.decision.key : null; }
+  function songKey() { var s = st.song; return s && s.live && st.keys ? s.live.key : startKey(); }
   // the user changed the key by hand after it was set for this song
   function handChanged() {
     var s = st.song; if (!s || !s.pushed) return false;
@@ -148,7 +157,68 @@
   function redecide(force) {
     var s = st.song; if (!s) return;
     s.decision = SK.decide(s.db, s.audio, overrideGet(s.id));
+    syncChanges();
     follow(force); followTempo(false);
+  }
+
+  // ---------------------------------------------------------------- key changes inside the song
+  var FW = null;
+  function changesAll() { var m = store.get('np.changes', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  function makeFollower() {
+    if (FW || !window.KLKeyFollow || !window.KLKeyTrack) return FW;
+    FW = window.KLKeyFollow.create({
+      ask: function (path) { return req(path, { ms: 8000 }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); },
+      load: function (id) { return changesAll()[id] || null; },
+      save: function (id, list) { var m = changesAll(); if (list && list.length) m[id] = list; else delete m[id]; store.set('np.changes', m); },
+      onKey: function (key, info) {
+        var s = st.song; if (!s) return;
+        if (handChanged()) { FW.hold(true); paint(); return; }     // changed by hand: the song's keys wait for "Follow the song again"
+        s.live = { key: { pc: key.pc, mode: key.mode }, why: info.why, t: info.t };
+        follow(false); paint();
+        if ((info.why === 'heard' || info.why === 'remembered') && App.toast && !st.held) App.toast('Key change: ' + SK.keyName(s.live.key));
+      },
+      onState: function () { paint(); }
+    });
+    return FW;
+  }
+  function canFollowChanges() { return st.on && st.keys && st.listen === true && !!makeFollower(); }
+  // tell the follower the song and its key at the start (found, or picked)
+  function syncChanges() {
+    var s = st.song, k = startKey();
+    if (!FW) { if (!canFollowChanges()) return; }
+    if (!s || !k || !canFollowChanges()) { if (s) s.live = null; FW.song(null); return; }
+    var fs = FW.state();
+    if (fs.song !== s.id || !fs.start || fs.start.pc !== k.pc || fs.start.mode !== k.mode) s.live = null;
+    FW.song(s.id, { pc: k.pc, mode: k.mode });
+  }
+  // Spotify Link 1.4+ can listen (asked once per connection)
+  function askListen() {
+    if (st.listen !== null) return;
+    st.listen = false;
+    req('/api/ping', { ms: 4000 }).then(function (r) { return r.json(); }).then(function (j) {
+      st.listen = !!(j && j.listen === true);
+      if (st.listen) syncChanges();
+      paint();
+    }, function () { st.listen = null; });
+  }
+  function setKeys(on) {
+    st.keys = !!on; store.set('np.keys', st.keys);
+    if (FW) FW.enable(st.keys);
+    var s = st.song; if (s) s.live = null;
+    syncChanges(); follow(false); paint();
+  }
+  function clock(sec) { sec = Math.max(0, Math.round(sec || 0)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+  function changesText() {
+    if (!st.keys) return 'Moves the key when the song changes key';
+    if (st.listen === false) return 'Needs the newer Spotify Link on the PC';
+    if (!FW || st.listen !== true) return 'Moves the key when the song changes key';
+    var s = st.song, fs = FW.state(), lv = s && s.live;
+    if (fs.held || (s && handChanged())) return 'Waits: you changed the key by hand';
+    if (lv && lv.t > 0 && (lv.why === 'heard' || lv.why === 'remembered')) return 'Key change at ' + clock(lv.t) + (lv.why === 'heard' ? ' (heard just now)' : ' (remembered)');
+    if (fs.error && fs.listening) return 'Cannot hear the PC sound right now';
+    if (fs.listening) return fs.hearing ? 'Listening to the song' : 'Listening (no sound yet)';
+    var n = s ? (changesAll()[s.id] || []).length : 0;
+    return n ? 'This song changes key ' + (n === 1 ? 'once' : n + ' times') : 'Moves the key when the song changes key';
   }
 
   function startSong(n, id) {
@@ -201,6 +271,7 @@
     var id = SK.songId(n.artist, n.title);
     if (!st.song || st.song.id !== id) startSong(n, id);
     else { st.song.status = n.status; if (st.held) follow(false); paint(); }
+    if (FW && st.song && st.song.id === id) FW.now(n, id);
   }
   function tick() {
     if (!st.on || st.busy || !supported()) return;
@@ -214,6 +285,7 @@
       clearTimeout(askT); st.busy = false;
       if (!st.on) return;
       st.fails = 0; st.link = 'up';
+      askListen();
       onNow(n);
     }, function () {
       clearTimeout(askT); st.busy = false;
@@ -263,7 +335,7 @@
     if (on === st.on) return;
     st.on = on; store.set('np.on', on);
     if (on) start();
-    else { stopTicker(); if (st.link === 'up') bye(false); st.link = 'off'; st.now = null; st.song = null; st.fails = 0; st.held = false; st.advert = false; }
+    else { stopTicker(); if (st.link === 'up') bye(false); st.link = 'off'; st.now = null; st.song = null; st.fails = 0; st.held = false; st.advert = false; st.listen = null; if (FW) FW.song(null); }
     paint();
     App.emit('np:state', api.state());
   }
@@ -337,20 +409,28 @@
           '<div class="np-alts" id="np-alts" hidden></div>' +
         '</div>' +
         '<div class="np-opt" id="np-opt"><span class="np-optlabel"><b>Tempo too</b><small id="np-bpm"></small></span></div>' +
+        '<div class="np-opt" id="np-kopt"><span class="np-optlabel"><b>Key changes too</b><small id="np-kc"></small></span></div>' +
       '</div>';
     var head = sec.querySelector('.np-head'), main = sw('np-switch', 'Follow Spotify');
     head.appendChild(main);
     var tsw = sw('np-tempo', 'Set the tempo from the song too');
     sec.querySelector('#np-opt').appendChild(tsw);
+    var ksw = sw('np-keys', 'Follow key changes inside the song too');
+    sec.querySelector('#np-kopt').appendChild(ksw);
     bar.appendChild(sec);
     main.addEventListener('click', function () { setOn(!st.on); revealBy = st.on ? Date.now() + 8000 : 0; if (st.on) reveal(); });
     ['wheel', 'touchstart', 'pointerdown'].forEach(function (ev) { bar.addEventListener(ev, function () { revealBy = 0; }, { passive: true }); });
     tsw.addEventListener('click', function () { setTempo(!st.tempo); });
+    ksw.addEventListener('click', function () { setKeys(!st.keys); });
     sec.addEventListener('click', function (e) {
       var c = e.target.closest('[data-npctl]'); if (c) { control(c.getAttribute('data-npctl')); return; }
       var a = e.target.closest('[data-npkey]'); if (a) { chooseKey(SK.fromId(a.getAttribute('data-npkey'))); return; }
       if (e.target.closest('[data-npauto]')) { clearPick(); return; }
-      if (e.target.closest('[data-npagain]')) { follow(true); paint(); return; }
+      if (e.target.closest('[data-npagain]')) {
+        // the song's key again, then its key changes (a later part's key arrives through onKey)
+        if (st.song) st.song.live = null;
+        follow(true); if (FW) FW.hold(false); paint(); return;
+      }
       if (e.target.closest('[data-npretry]')) { st.link = 'connecting'; st.fails = 0; tick(); paint(); }
     });
     ui = {
@@ -359,6 +439,7 @@
       artist: sec.querySelector('#np-artist'), album: sec.querySelector('#np-album'), play: sec.querySelector('#np-play'),
       prev: sec.querySelector('#np-prev'), next: sec.querySelector('#np-next'), key: sec.querySelector('#np-key'), badge: sec.querySelector('#np-badge'),
       keyname: sec.querySelector('#np-keyname'), why: sec.querySelector('#np-why'), alts: sec.querySelector('#np-alts'), tsw: tsw, bpm: sec.querySelector('#np-bpm'),
+      ksw: ksw, kc: sec.querySelector('#np-kc'),
       msgSig: '', altSig: '', playSig: ''
     };
   }
@@ -460,10 +541,14 @@
       text(ui.badge, BADGES[level] + (s.loading && !finding && d.confidence !== 'you' ? ' …' : ''));
       text(ui.keyname, k ? SK.keyName(k) : '–');
       ui.keyname.classList.toggle('none', !k);
-      text(ui.why, finding ? 'Looking the song up and listening to a short clip.' : s.netError ? 'Could not reach the song catalogs. Check the internet, then play the song again.' : d.why);
+      var sk = startKey(), later = s.live && st.keys && sk && (s.live.key.pc !== sk.pc || s.live.key.mode !== sk.mode);
+      text(ui.why, finding ? 'Looking the song up and listening to a short clip.' : s.netError ? 'Could not reach the song catalogs. Check the internet, then play the song again.' :
+        (later ? 'The song starts in ' + SK.keyName(sk) + '. ' : '') + d.why);
       paintAlts(s, d, k);
     }
     setSwitch(ui.tsw, st.tempo);
+    setSwitch(ui.ksw, st.keys);
+    text(ui.kc, changesText());
     var b = songBpm(s);
     text(ui.bpm, live && b ? b + ' BPM from the song' : 'Sets the metronome when the song’s tempo is known');
     if (revealBy) { if (Date.now() > revealBy || !on) revealBy = 0; else { reveal(); if (live && s && !s.loading) revealBy = 0; } }
@@ -503,7 +588,11 @@
     build();
     // the key changed elsewhere (by hand, a lesson): repaint the live mark and the Follow-again chip
     // (a key change held for a lesson lands on the next look, see onNow)
-    App.on('fb:set', function (d) { if (d && d.source !== 'spotify') paint(); });
+    App.on('fb:set', function (d) {
+      if (!d || d.source === 'spotify') return;
+      if (FW && st.song && handChanged()) FW.hold(true);     // changed by hand: stop listening for this song
+      paint();
+    });
     App.on('fb:scale', function () { paint(); });
     window.addEventListener('pagehide', function () { if (st.on && st.link === 'up') bye(true); });
     if (st.on) start();
@@ -513,6 +602,7 @@
     get on() { return st.on; },
     setOn: setOn,
     setTempo: setTempo,
+    setKeys: setKeys,
     chooseKey: chooseKey,
     clearPick: clearPick,
     control: control,
@@ -526,7 +616,9 @@
         song: s ? { id: s.id, title: s.np.title, artist: s.np.artist, status: s.status, loading: s.loading, fromCache: s.fromCache, netError: s.netError,
           key: songKey() ? SK.keyName(songKey()) : '', confidence: s.decision ? s.decision.confidence : '', bpm: songBpm(s),
           alts: s.decision ? s.decision.alternatives.slice(0, 3).map(SK.keyName) : [], pushed: s.pushed } : null,
-        handChanged: handChanged()
+        handChanged: handChanged(),
+        keys: st.keys, listen: st.listen,
+        changes: FW ? (function (f) { return { song: f.song, held: f.held, listening: f.listening, hearing: f.hearing, error: f.error, list: f.changes, live: s && s.live ? { key: SK.keyName(s.live.key), why: s.live.why, t: s.live.t } : null }; })(FW.state()) : null
       };
     }
   };
