@@ -1,6 +1,8 @@
 // Keyboard lights + the app-wide Help level, against a simulated ROLI LUMI
 // (a fake Web MIDI access that records every byte sent): one engine for all
-// pages, the LUMI scale layout over SysEx, tonic / guide / reveal lights by
+// pages, the note-message path (the LUMI painter's fallback and what other LED
+// keyboards get; the painter itself: tests/lumi-painter.test.js - switched
+// off here with lights.painter false), never a setting sent to a LUMI, tonic / guide / reveal lights by
 // Help level, the keyboard's octave range followed from played notes, pads
 // owning the keybed, lights off, a non-LUMI keyboard, the control center.
 const { chromium } = require('playwright');
@@ -15,6 +17,7 @@ async function newPage(browser, name, seed) {
     // these checks pin the CLASSIC look (scale lit + white note to play);
     // LUMI Display (the v0.79 default) has its own suite: lumidisplay
     localStorage.setItem('guitarlab.lights.display', 'false');
+    localStorage.setItem('guitarlab.lights.painter', 'false'); // the note-message engine (the painter has its own suite)
     for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
     window.__sent = [];
     const inp = { id: 'in1', name, onmidimessage: null };
@@ -24,9 +27,11 @@ async function newPage(browser, name, seed) {
     const access = { inputs: new Map([['in1', inp]]), outputs: new Map([['out1', out]]), sysexEnabled: true, onstatechange: null };
     window.__access = access;
     navigator.requestMIDIAccess = () => Promise.resolve(access);
-    // what the keybed shows: replay note on/off; last LUMI mode from SysEx
+    // what the keybed shows: replay note on/off; the old LUMI setting frames
+    // (benob/LUMI-lights config: F0 00 21 10 77 <id> 10 ...) must never be sent:
+    // one of them ("night mode") really switched the LUMI's stored mode
     window.__lit = () => { const l = {}; window.__sent.forEach(b => { if (b[0] === 0x90) l[b[1]] = b[2]; else if (b[0] === 0x80) delete l[b[1]]; }); return l; };
-    window.__mode = () => { let m = null; window.__sent.forEach(b => { if (b[0] === 0xf0 && b[6] === 0x10 && b[7] === 0x40 && (b[8] & 0x1f) === 0x02) m = (b[8] >> 5) | (b[9] << 2); }); return m; };
+    window.__cfg = () => window.__sent.filter(b => b[0] === 0xf0 && b[1] === 0 && b[2] === 0x21 && b[3] === 0x10 && b[4] === 0x77 && b[6] === 0x10).length;
     window.__play = (n) => { inp.onmidimessage({ data: new Uint8Array([0x90, n, 100]) }); inp.onmidimessage({ data: new Uint8Array([0x80, n, 0]) }); };
   }, [name, seed || {}]);
   const page = await ctx.newPage(), errs = [];
@@ -45,7 +50,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
   const lv = await page.evaluate(() => {
     App.emit('fb:set', { source: 't', root: 0, scale: 'major', mode: 1 });
     const out = { lumi: App.midi.lumi, on: App.midi.lightsOn, range: App.midi.range() };
-    for (const h of [4, 3, 2, 1, 0]) { App.help.set(h); const l = __lit(); out[h] = { mode: __mode(), lit: Object.keys(l).map(Number).sort((a, b) => a - b), vel: l }; }
+    for (const h of [4, 3, 2, 1, 0]) { App.help.set(h); const l = __lit(); out[h] = { cfg: __cfg(), lit: Object.keys(l).map(Number).sort((a, b) => a - b), vel: l }; }
     out.chip = App.midi.lumiColor('#6ea8fe');
     return out;
   });
@@ -53,11 +58,11 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
   // C major in C3-B4, default palette -> the LUMI's own color table (velocity = color)
   const deg = { 0: 23, 2: 34, 4: 60, 5: 74, 7: 97, 9: 116, 11: 6 };
   const colorsOk = l => l.lit.length === 14 && l.lit.every(m => deg[m % 12] === l.vel[m]);
-  ok(lv[4].mode === 3 && colorsOk(lv[4]), 'Full: every scale key in its own degree color (velocity = LUMI color), dark background: ' + JSON.stringify(lv[4].vel));
-  ok(lv[3].mode === 3 && colorsOk(lv[3]), 'Colors: the same per-key coloration');
+  ok(lv[4].cfg === 0 && colorsOk(lv[4]), 'Full: every scale key in its own degree color (velocity = palette index), no setting sent to the LUMI: ' + JSON.stringify(lv[4].vel));
+  ok(lv[3].cfg === 0 && colorsOk(lv[3]), 'Colors: the same per-key coloration');
   ok(lv.chip === '#439af5', 'the sheet shows the LUMI color each screen color becomes: ' + lv.chip);
-  ok(lv[2].mode === 3 && lv[2].lit.join() === '48,60' && lv[1].lit.join() === '48,60' && lv[1].vel[48] === 23, 'Target / Tonic: only the home keys, in the home color: ' + lv[1].lit);
-  ok(lv[0].mode === 3 && lv[0].lit.length === 0, 'None: nothing lit');
+  ok(lv[2].cfg === 0 && lv[2].lit.join() === '48,60' && lv[1].lit.join() === '48,60' && lv[1].vel[48] === 23, 'Target / Tonic: only the home keys, in the home color: ' + lv[1].lit);
+  ok(lv[0].cfg === 0 && lv[0].lit.length === 0, 'None: nothing lit');
 
   console.log('# sole LUMI Display master + scale lock (the clef dropdown)');
   const led = await page.evaluate(() => {
@@ -66,12 +71,12 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     App.switchTo('fretboard'); App.ctx(true);
     o.before = { enabled: App.midi.displayEnabled, pressed: b().getAttribute('aria-pressed'), n: Object.keys(__lit()).length };
     b().click();
-    o.off = { enabled: App.midi.displayEnabled, n: Object.keys(__lit()).length, lumi: __mode(), pressed: b().getAttribute('aria-pressed') };
+    o.off = { enabled: App.midi.displayEnabled, n: Object.keys(__lit()).length, lumi: __cfg(), pressed: b().getAttribute('aria-pressed') };
     // The historical advanced preference cannot override the sole master.
     App.midi.setLightsOn(true);
     o.advancedCannotEnable = !App.midi.displayEnabled && Object.keys(__lit()).length === 0;
     b().click(); App.help.set(0);
-    o.on = { enabled: App.midi.displayEnabled, n: Object.keys(__lit()).length, lumi: __mode(), pressed: b().getAttribute('aria-pressed'), connected: App.midi.displayState.connected };
+    o.on = { enabled: App.midi.displayEnabled, n: Object.keys(__lit()).length, lumi: __cfg(), pressed: b().getAttribute('aria-pressed'), connected: App.midi.displayState.connected };
     b().click();
     o.offAgain = { enabled: App.midi.displayEnabled, n: Object.keys(__lit()).length, pressed: b().getAttribute('aria-pressed') };
     // Isolate the older Help/guide-color compatibility checks below. Master
@@ -82,9 +87,9 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     return o;
   });
   ok(led.before.enabled && led.before.pressed === 'true' && led.before.n === 2, 'legacy Tonic layout remains enabled and the master truthfully reads On: ' + JSON.stringify(led.before));
-  ok(!led.off.enabled && led.off.n === 0 && led.off.lumi === 3 && led.off.pressed === 'false', 'LUMI Display Off darkens the keyboard and keeps its background dark: ' + JSON.stringify(led.off));
+  ok(!led.off.enabled && led.off.n === 0 && led.off.lumi === 0 && led.off.pressed === 'false', 'LUMI Display Off darkens the keyboard, without sending the LUMI a setting: ' + JSON.stringify(led.off));
   ok(led.advancedCannotEnable, 'advanced legacy lighting preference cannot override the master Off state');
-  ok(led.on.enabled && led.on.n === 14 && led.on.lumi === 3 && led.on.pressed === 'true' && led.on.connected, 'explicit master On shows the selected scale even at Help None: ' + JSON.stringify(led.on));
+  ok(led.on.enabled && led.on.n === 14 && led.on.lumi === 0 && led.on.pressed === 'true' && led.on.connected, 'explicit master On shows the selected scale even at Help None: ' + JSON.stringify(led.on));
   ok(!led.offAgain.enabled && led.offAgain.n === 0 && led.offAgain.pressed === 'false', 'the same authoritative master turns all owned scale lights off again');
   const lock = await page.evaluate(() => {
     const seen = [], o = {};
@@ -140,11 +145,10 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
   ok(studio.toast && studio.toastShown, 'Ideas page messages show in a toast while the clef dropdown is tucked away: ' + studio.toast);
   const col = await page.evaluate(() => {
     App.help.set(4); const from = __sent.length; App.store.set('lights.bright', 40); App.midi.repaint();
-    const sx = __sent.slice(from).filter(b => b[0] === 0xf0 && b[6] === 0x10);
-    return { bright: sx.some(b => b[7] === 0x40 && (b[8] & 0x1f) === 0x04 && ((b[8] >> 5) | (b[9] << 2)) === 40),
-      night: sx.some(b => b[7] === 0x40 && (b[8] & 0x1f) === 0x02 && ((b[8] >> 5) | (b[9] << 2)) === 3) };
+    const sent = __sent.slice(from);
+    return { sysex: sent.filter(b => b[0] === 0xf0).length, notes: sent.filter(b => b[0] === 0x90).length };
   });
-  ok(col.bright && col.night, 'a repaint re-sends the dark background and the brightness: ' + JSON.stringify(col));
+  ok(col.sysex === 0 && col.notes === 14, 'a repaint re-sends the key colors and never a setting (brightness is not set on the LUMI): ' + JSON.stringify(col));
 
   console.log('# guide lights obey the Help level');
   const gd = await page.evaluate(() => {
@@ -191,7 +195,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     App.help.set(2);
     App.switchTo('quiz');
     SLQuiz.start('notes/nat/treble/3');                        // play the note you see
-    const o = { q: SLQuiz.q.kind, during: Object.keys(__lit()).map(Number), mode: __mode(), targets: SLQuiz.lumiTargets().map(n => App.midi.fold(n)) };
+    const o = { q: SLQuiz.q.kind, during: Object.keys(__lit()).map(Number), mode: __cfg(), targets: SLQuiz.lumiTargets().map(n => App.midi.fold(n)) };
     const want = SLQuiz.q.pc, wrong = (want + 1) % 12;
     __play(60 + wrong);
     o.reveal = Object.keys(__lit()).map(Number).filter(m => m % 12 === want).length;
@@ -203,7 +207,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     o.after = Object.keys(__lit()).map(Number).sort((a, b) => a - b).join();
     return o;
   });
-  ok(ex.q === 'single' && ex.mode === 3 && ex.during.length === 1 && ex.during.join() === ex.targets.join(), 'an Exercises question shows only its structured target; unrelated scale keys remain dark');
+  ok(ex.q === 'single' && ex.mode === 0 && ex.during.length === 1 && ex.during.join() === ex.targets.join(), 'an Exercises question shows only its structured target; unrelated scale keys remain dark');
   ok(ex.reveal === 2 && ex.revealOnly, 'after you play, the right note lights in both octaves (Help: Target)');
   ok(ex.noRevealAtTonic === 0, 'at Tonic and below the answer is not shown');
   ok(ex.after === '48,60', 'back on the path, the layout returns: ' + ex.after);
@@ -211,26 +215,29 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     App.help.set(4);
     __sent.length = 0;
     App.switchTo('pads');
-    const o = { mode: __mode(), lit: Object.keys(__lit()).length };
+    const o = { mode: __cfg(), lit: Object.keys(__lit()).length };
+    const before = Object.keys(__lit()).join();
     App.emit('fb:set', { source: 't', root: 2, scale: 'major' });       // the engine keeps out while pads own the keys
-    o.noScale = !__sent.some(b => b[0] === 0xf0 && b[6] === 0x10 && b[7] === 0x40 && (b[8] & 0x1f) === 0x02 && ((b[8] >> 5) | (b[9] << 2)) === 1);
+    o.noScale = Object.keys(__lit()).join() === before;
     App.switchTo('piano');
-    o.back = __mode();
+    o.back = __cfg();
+    o.backLit = Object.keys(__lit()).length;
     App.midi.setLightsOn(false);
-    o.offMode = __mode();
+    o.offMode = __cfg();
     __sent.length = 0;
     App.emit('fb:set', { source: 't', root: 7, scale: 'major' });
     App.midi.guide(60, 62);
     o.offSent = __sent.length;
     o.offNoteOns = __sent.filter(b => (b[0] & 0xf0) === 0x90 && b[2] > 0).length;
     App.midi.setLightsOn(true);
-    o.onMode = __mode();
+    o.onMode = __cfg();
+    o.onLit = Object.keys(__lit()).length;
     App.midi.guide(null, null); // do not leak this test's blinking guide into later recovery checks
     return o;
   });
-  ok(pd.mode === 3 && pd.lit === 8 && pd.noScale, 'Pads own the keybed: LUMI dark, its 8 pad keys lit, no scale pushes meanwhile');
-  ok(pd.back === 3, 'leaving Pads hands the keybed back to the app');
-  ok(pd.offNoteOns === 0 && pd.onMode === 3 && pd.offMode === 3, 'lighting off keeps a dark LUMI and sends no new note-ons; dark-background configuration is harmless, and On repaints');
+  ok(pd.mode === 0 && pd.lit === 8 && pd.noScale, 'Pads own the keybed: only its 8 pad keys lit, no scale pushes meanwhile, no LUMI setting');
+  ok(pd.back === 0 && pd.backLit > 8, 'leaving Pads hands the keybed back to the app: ' + pd.backLit);
+  ok(pd.offNoteOns === 0 && pd.onMode === 0 && pd.offMode === 0 && pd.onLit > 0, 'lighting off sends no new note-ons and no LUMI setting, and On repaints');
 
   console.log('# control center');
   const cc = await page.evaluate(() => {
@@ -389,7 +396,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     return result;
   });
   ok(failedSends.initialNotes === 13 && failedSends.retriedNotes.join() === String(failedSends.failedNote), 'a failed note-on is retried by the next ordinary layout update instead of being cached as lit');
-  ok(failedSends.retriedSysex === 4, 'failed LUMI configuration is retried before the next layout update');
+  ok(failedSends.retriedSysex === 0, 'no LUMI setting is ever sent, so there is nothing to retry');
   ok(failedSends.retriedOffs.join() === String(failedSends.failedOff), 'a failed note-off remains pending and is retried on the next layout update');
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();
@@ -446,7 +453,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     });
     ok(an.platform === 'android' && an.native && an.lumi, 'the APK bridge is picked up as a native MIDI backend: ' + JSON.stringify(an).slice(0, 120));
     ok(an.cmds[0] === 'init' && an.setOut === 7, 'it starts the bridge and picks the LUMI as the output');
-    ok(an.sysex && an.notes, 'lights go out through the bridge (SysEx background + per-key note colors): ' + an.sends + ' sends');
+    ok(!an.sysex && an.notes, 'lights go out through the bridge as per-key note messages, no LUMI setting: ' + an.sends + ' sends');
     ok(an.got === 62, 'notes from the keyboard arrive as midi:note (packed packets split)');
     ok(an.bt && /Connected: LUMI/.test(an.status), 'Find a Bluetooth keyboard asks the bridge and shows its progress: ' + an.status.slice(0, 120));
     const bridgeRecovery = await p2.evaluate(() => {

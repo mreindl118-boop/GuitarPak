@@ -62,7 +62,11 @@ to this palette or to two colors. The app's existing native User-mode protocol
 has separate root/global color slots; that is a protocol configuration detail,
 not a hardware RGB limitation. The existing SysEx messages are documented in
 the [protocol research source](https://github.com/benob/LUMI-lights/blob/ffb63fa3557153e07bc1e0a6b1742a2616d2a8ba/SYSEX.txt).
-No custom program is uploaded by this change.
+Since the LUMI painter ([LUMI-PAINTER.md](LUMI-PAINTER.md)) soundLAB no longer
+sends those settings messages. It uploads a temporary light program and
+writes these same table colors per key as exact RGB. The note-velocity path
+above is the fallback (no SysEx permission, native bridges, a LUMI that does
+not answer, other LED keyboards).
 
 The official Dashboard help URL was also checked; the direct page redirected
 to vendor sign-in during re-verification, so firmware compatibility is not
