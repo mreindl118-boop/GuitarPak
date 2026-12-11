@@ -296,13 +296,15 @@ const litMatches = (lit, vel) => {
   ok(nat.iNotes === 0, 'a mode switch with master OFF cannot relight pitch notes: ' + [nat.iRoot, nat.iScale]);
   ok(nat.back === 106, 'lights on again: back to the app’s per-key note colors');
 
-  // a page that owns the keybed (Pads: night mode + its 8 keys) keeps it, lights off or not
+  // a page that owns the keybed (Pads: its 8 keys) over lights off: no LUMI
+  // setting (night mode, scale mode) is ever sent - the master stays off; with
+  // lights on, Pads' keys on a dark LUMI are tests/lights + tests/lumi-painter
   const pd = await page.evaluate(() => {
     const modes = () => __sent.filter(b => b[0] === 0xf0 && b[6] === 0x10 && b[7] === 0x40 && (b[8] & 0x1f) === 0x02).map(b => ((b[8] >> 5) & 3) | (b[9] << 2));
     App.midi.setLightsOn(false);
     __sent.length = 0;
     App.switchTo('pads');
-    const o = { active: App.active, claim: modes() };
+    const o = { active: App.active, claim: modes(), padKeys: Object.keys(__lit()).length };
     __sent.length = 0;
     App.colors.setMode('interval'); App.colors.setMode('note');
     o.after = modes();
@@ -312,7 +314,7 @@ const litMatches = (lit, vel) => {
     o.back = __lit()[64];
     return o;
   });
-  ok(pd.active === 'pads' && pd.claim[pd.claim.length - 1] === 3, 'Pads claims the LUMI (night mode): ' + JSON.stringify(pd.claim));
+  ok(pd.active === 'pads' && pd.claim.length === 0 && pd.padKeys === 0, 'Pads over lights off: no LUMI mode SysEx (night mode is gone) and no key lit (the master is off): ' + JSON.stringify([pd.claim, pd.padKeys]));
   ok(pd.after.length === 0 && pd.colFrames === 0, 'a mode switch over Pads (app lights off) leaves the LUMI alone: no scale-mode or color SysEx: ' + JSON.stringify([pd.after, pd.colFrames]));
   ok(pd.back === 106, 'back on the fretboard with lights on: the per-key note colors return');
 

@@ -362,8 +362,9 @@
       if (App.midi && App.midi.mute) App.midi.mute('synthlive', App.store.get('midihub.hear', false) !== true);
       render();
       if (window.SLSynthTab && SLSynthTab.conn) SLSynthTab.conn.autoConnect(); // the Synth tab's connect panel (1.3.1)
+      if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones();             // a split keyboard: the LUMI lights each Part's keys
     },
-    onHide: function () { if (live) setLive(false); closePicker(); setLearnFs(false); if (App.midi && App.midi.mute) App.midi.mute('synthlive', false); },
+    onHide: function () { if (live) setLive(false); closePicker(); setLearnFs(false); if (App.midi && App.midi.mute) App.midi.mute('synthlive', false); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(false); },
     onBack: function () { if (picking != null) { closePicker(); return true; } if (live) { setLive(false); return true; } if (editing) { editing = false; render(); return true; } return false; },
     onRemote: function (action, info) { return remote(action, info); },
     remoteKey: false // the lowest key plays the synth here
