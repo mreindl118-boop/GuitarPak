@@ -33,7 +33,7 @@ async function newPage(browser, seed) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required'] });
-  let { ctx, page, errs } = await newPage(browser);
+  let { ctx, page, errs } = await newPage(browser, { 'kl.dbltap': true }); // an old stored 'on': 2.3.2 resets it once
 
   console.log('# LUMI Display: only the notes to play, in their colors');
   const d1 = await page.evaluate(() => {
@@ -80,12 +80,21 @@ async function newPage(browser, seed) {
     await wait(150);
     const o = { disp: !!document.getElementById('kl-disp'), dbl: !!document.getElementById('kl-dbltap') };
     o.ck = App.keysLessons.controlKey;
+    // 2.3.2: off by default (even after an old stored "on"), no hint, a double-tap does nothing
+    o.defOff = App.store.get('kl.dbltap') === false && !document.querySelector('.kl-ctl .muted');
+    await wait(1600); __tap(o.ck); await wait(60); __tap(o.ck); await wait(80);
+    o.defIdle = App.keysLessons.view === 'list';
+    document.getElementById('kl-dbltap').click();
     o.hint = (document.querySelector('.kl-ctl') || {}).textContent || '';
     document.getElementById('kl-disp').click();
     o.dispOff = App.midi.display === false && !document.getElementById('kl-disp').classList.contains('active');
     document.getElementById('kl-disp').click();
     o.dispOn = App.midi.display === true;
-    // double-tap the control key: starts
+    // playing another key just before: a double-tap does NOT start
+    __tap(o.ck + 4); await wait(300); __tap(o.ck); await wait(60); __tap(o.ck); await wait(80);
+    o.busy = App.keysLessons.view === 'list';
+    // after a quiet 1.5 s: double-tap the control key starts
+    await wait(1600);
     __tap(o.ck); await wait(60); __tap(o.ck); await wait(80);
     o.started = App.keysLessons.view === 'run' && !!App.keysLessons.run;
     o.runHint = (document.querySelector('.kl-taphint') || {}).textContent || '';
@@ -96,7 +105,7 @@ async function newPage(browser, seed) {
     __tap(o.ck); await wait(450); __tap(o.ck); await wait(80);
     o.slow = App.keysLessons.view === 'list';
     // a different key in between: nothing (after a pause, so the last slow tap can't pair up)
-    await wait(500);
+    await wait(1600);
     __tap(o.ck); await wait(40); __tap(o.ck + 2); await wait(40); __tap(o.ck); await wait(80);
     o.broken = App.keysLessons.view === 'list';
     // the card: two quick taps on empty space start, two more stop
@@ -116,6 +125,8 @@ async function newPage(browser, seed) {
     document.getElementById('kl-dbltap').click();
     return o;
   });
+  ok(c1.defOff && c1.defIdle, 'Double-tap is OFF by default: no hint, a double-tap of the lowest key starts nothing');
+  ok(c1.busy, 'right after playing another key, a double-tap of the lowest key does not start the lesson');
   ok(c1.disp && c1.dbl && /Double-tap C3/.test(c1.hint), 'the card has LUMI Display + Double-tap chips and names the control key: ' + c1.hint);
   ok(c1.dispOff && c1.dispOn, 'the LUMI Display chip mirrors Lights & help');
   ok(c1.started && /Double-tap C3 to stop/.test(c1.runHint), 'double-tapping the control key starts the lesson: ' + c1.runHint);

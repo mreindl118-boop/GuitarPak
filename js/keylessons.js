@@ -24,7 +24,9 @@
  *         kl.speedup (infinite: +4 bpm per clean loop, default on)
  * Bus: emits transport:claim {owner:'keys'}; stops on any other claim.
  *
- * DOUBLE-TAP CONTROL (v0.79.0, kl.dbltap, default on): hands stay on the
+ * DOUBLE-TAP CONTROL (v0.79.0, kl.dbltap; 2.3.2: default OFF, old stored
+ * values reset once via kl.dbltap2, and a START needs 1.5 s with no other
+ * key played first - it kept starting drills by accident): hands stay on the
  * keys. Two strikes of the CONTROL KEY (the lowest key of the lit keyboard
  * range - a LUMI's leftmost key) within 350 ms start the selected lesson
  * (or Again / Next level / Go again); during a run they stop it, unless the
@@ -107,16 +109,26 @@
   function sel() { var id = App.store.get('kl.sel', 'c-r'); return BY_ID[id] || LESSONS[0]; }
   function reps() { var r = +App.store.get('kl.reps', 2); return r === 1 || r === 4 || r === 0 ? r : 2; }
   function speedup() { return App.store.get('kl.speedup', true) !== false; }
-  function dblOn() { return App.store.get('kl.dbltap', true) !== false; }
+  // 2.3.2: OFF unless switched on (it started drills by accident while
+  // playing); one-time reset of the old default-on (kl.dbltap2 marker)
+  function dblOn() {
+    if (!App.store.get('kl.dbltap2', false)) { App.store.set('kl.dbltap2', true); App.store.set('kl.dbltap', false); }
+    return App.store.get('kl.dbltap', false) === true;
+  }
   function ctrlKey() { var r = App.midi && App.midi.range ? App.midi.range() : null; return r && typeof r.lo === 'number' ? r.lo : 48; }
   function ctrlName() { return Theory.midiName(ctrlKey(), false); }
-  var lastTap = { midi: -1, at: 0 };
+  var lastTap = { midi: -1, at: 0 }, lastOther = -1e9, quiet = true;
+  // QUIET_MS: a double-tap STARTS a lesson only when no other key was played
+  // in the 1.5 s before it, so playing music near the lowest key never does
+  var QUIET_MS = 1500;
   // the second strike of the control key inside 350 ms = a double-tap
   function isDoubleTap(midi) {
-    if (!dblOn() || midi !== ctrlKey()) { lastTap.midi = -1; return false; }
     var now = performance.now();
+    if (midi !== ctrlKey()) { lastOther = now; lastTap.midi = -1; return false; }
+    if (!dblOn()) { lastTap.midi = -1; return false; }
     if (lastTap.midi === midi && now - lastTap.at <= 350) { lastTap.midi = -1; return true; }
     lastTap = { midi: midi, at: now };
+    quiet = now - lastOther >= QUIET_MS;
     return false;
   }
   // the Keys page only: the Synth page borrows the keyboard but hides this card
@@ -556,8 +568,8 @@
           '<button type="button" class="btn" id="kl-listen">Listen first</button></div>' +
         '<div class="kl-ctl">' +
           '<button type="button" class="chip fb-chip' + (lumiDisplay() ? ' active' : '') + '" id="kl-disp" aria-pressed="' + lumiDisplay() + '" title="Legacy guide focus; pitch colors are shared, LUMI Display master is in the clef menu">Guide focus</button>' +
-          '<button type="button" class="chip fb-chip' + (dblOn() ? ' active' : '') + '" id="kl-dbltap" aria-pressed="' + dblOn() + '" title="Start and stop with a double-tap">Double-tap</button>' +
-          (dblOn() ? '<span class="muted small">Double-tap <b>' + ctrlName() + '</b> (your keyboard’s lowest key) or this card to start' +
+          '<button type="button" class="chip fb-chip' + (dblOn() ? ' active' : '') + '" id="kl-dbltap" aria-pressed="' + dblOn() + '" title="Off by default. On: double-tap your lowest key to start (after a short pause) and stop">Double-tap</button>' +
+          (dblOn() ? '<span class="muted small">Double-tap <b>' + ctrlName() + '</b> (your keyboard’s lowest key) or this card to start, after a short pause' +
             (pedal('next') ? ', or press your Next pedal; double-tap again to stop.' : '; again to stop.') + '</span>' : '') +
         '</div>' +
         (recent.length ? '<details class="kl-hist"><summary>Your runs (' + p.runs.length + ')</summary><div class="kl-tblwrap"><table class="kl-table"><thead><tr><th>Day</th><th>Level</th><th>Help</th><th>Notes</th><th>Timing</th><th>Score</th></tr></thead><tbody>' +
@@ -829,7 +841,8 @@
           if (dbl && R && (R.wrong > wrong0 || R.lastHit === hit0)) tapControl();
           return;
         }
-        if (dbl && onKeysPage() && root) tapControl();
+        // starting needs a quiet moment first (no other key for 1.5 s)
+        if (dbl && quiet && onKeysPage() && root) tapControl();
       });
       // touch: double-tap empty space on the lesson card
       var lastPt = { at: 0, x: 0, y: 0 };
