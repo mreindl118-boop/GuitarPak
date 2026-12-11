@@ -41,8 +41,44 @@ anything else takes the song's mode (major, aeolian, dorian, mixolydian).
 
 It never fights the user: after a hand change of key or scale, automatic
 updates stop for that song and a chip offers **Follow the song again**. A
-running Keys scale lesson (`html.kl-running`) holds the change; it lands
-when the lesson ends.
+running Keys scale lesson holds the change; it lands when the lesson ends (see
+the next section).
+
+## Keys lessons and LUMI practice (2.3.2)
+
+Matt's ask (2026-12-11): "make it so practice and learn mode keys respond to
+spotify link".
+
+- **Song key tab.** While Follow Spotify has a song, the Scale lessons card on
+  the Keys page (also opened from Learn > Keys scale lessons) shows a first tab
+  **Song key** with five lessons in the song's key: its own scale with the right
+  hand and the left hand, its pentatonic (minor for minor and Dorian songs,
+  major for major and Mixolydian), 2 octaves, and in 3rds. A note above the
+  rows says "From Spotify: <song> · <artist> · <key>". A new song key (a new
+  song, a key change inside it, a "Could also be" pick) moves the selection
+  there whenever the list shows; a lesson picked by hand stays until the next
+  song key. `kl.sel` holds the pattern (`song-r`), so Start plays the song
+  that is on now; progress is per key (`song-r@4m` in `kl.prog`, the id from
+  `SLSongKey.keyId`) and shows in Exercises > Progress. A run keeps its key to
+  the end; Again replays that key. Follow off: the tab goes and the course
+  lesson from before (`kl.selCourse`) comes back.
+- **Back to the song's key.** A lesson (song or course) emits `kl:run {on:
+  true}` before it sets its key and `{on: false}` when no run follows. While it
+  runs its key is not a hand change; when it ends the app goes back to the
+  song's key in the scale family from before the lesson (pentatonic stays
+  pentatonic), if the app was following the song when it started. A key changed
+  by hand before or during the lesson is kept. (Before 2.3.2 every lesson left
+  Follow Spotify stuck on "changed by hand".)
+- **LUMI practice** (Keys > LUMI): a key change made by Follow Spotify gives
+  new targets in the new key and the session goes on, with the status "The
+  Spotify song moved to A minor. New targets in its key; the session goes
+  on." A key changed by hand still stops the session.
+- The Keys page's own practice runner already rebuilds on every `fb:set`.
+- API for other pages: `App.nowPlaying.songKey()` = `{pc, mode, name, song,
+  title, artist}` or null (the part playing now when key changes are on),
+  `following()` = the app key is the one set for the song (no hand change, no
+  lesson holding it), bus `np:key` `{song, title, key, name}` on every new
+  song key (`{key: null}` when there is none). Suite `tests/songlessons.test.js`.
 
 ## The key decision
 
@@ -109,7 +145,8 @@ Connecting · Chrome is asking · Blocked by Chrome · Spotify Link is not
 running (3 steps + Try again, then it reconnects by itself) · Spotify is
 closed · Play a song in the Spotify app on this PC (other players are
 ignored) · Paused · An advert is playing (the key stays) · Looking the song up ·
-No key found · Could not reach the song catalogs · A scale lesson is running.
+No key found · Could not reach the song catalogs · A scale lesson is running
+(the key follows the song when it ends).
 
 Only on Windows desktop Chrome (the studio PC). iPad, phones, other desktops
 and the claude.ai artifact show "Works on the studio PC" and make no request.

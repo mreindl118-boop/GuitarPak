@@ -183,6 +183,12 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   asked); songKey() = the part's key (s.live) else the start;
                   np.changes per song {t, shift}; a hand change holds it. Suite
                   keychange. Both files are Key Lights copies: change them there.
+                  KEYS LESSONS + LUMI PRACTICE (2.3.2, docs/SPOTIFY.md): a Keys
+                  lesson sends 'kl:run' {on} (on BEFORE its fb:set) - its key is
+                  not a hand change (st.lesson {follow, scale}) and the end goes
+                  back to the song key in the old scale family. API songKey(),
+                  following(); bus 'np:key' {song, key, name} (key null = none).
+                  Suite songlessons.
 js/tonein.js      1/4"/audio-in TONE-IN: pitch-detects the selected audio
                   input (audio.inId; toggle audio.tonein in Settings) and
                   emits midi:note {silent:true} — instrument pages show the
@@ -311,6 +317,13 @@ js/keylessons.js  │ SCALE LESSONS on the Keys page (mounted into #pn-lessons
                   │  stop on any double-tap; pointerup x2 on empty card
                   │  space does the same. Chips kl-disp / kl-dbltap.
                   │  Suite tests/lumidisplay.test.js.
+                  │  SONG KEY (2.3.2): while Follow Spotify has a song, a
+                  │  first tab 'song' = SONG patterns (song-r/-l, songp-r
+                  │  pentatonic, song2-r, song3-r) in App.nowPlaying.songKey();
+                  │  kl.sel = the pattern, progress per key 'song-r@4m',
+                  │  'np:key' moves the selection when the list shows (a hand
+                  │  pick stays until the next song key), kl.selCourse = the
+                  │  course lesson when there is no song; emits 'kl:run' {on}.
                   │  Stores kl.prog/kl.sel/kl.tier/kl.reps; wake tag kl-run
                   │  (ledger area Keys); stops on transport:claim, page
                   │  hide, app hide; summary() feeds Exercises Progress.
@@ -339,7 +352,9 @@ js/songs.js       │ (songs: user-imported ASCII tab / MIDI parsed on-device,
                   │  Open as tab (App.songs.fromMidi/load, text -> the paste
                   │  box). Suite tests/oneopen.test.js.
 js/lumi-practice.js LUMI note/triad practice under Keys (selectively recovered
-                  from b8ccb55; see docs/LUMI-PRACTICE.md). Session-only
+                  from b8ccb55; see docs/LUMI-PRACTICE.md). A key change made
+                  by Follow Spotify (App.nowPlaying.following()) re-targets
+                  and goes on (2.3.2); a hand change stops it. Session-only
                   simulated answers by default; optional exact LUMI/MODX
                   input and LUMI output through additive Web MIDI subscriptions.
                   App.midi.leaseKeybedOutput pauses the shared LED painter
@@ -804,7 +819,8 @@ version.json      auto-update feed (source of truth for latest version)
   met.bpm 120 so every page starts on one tempo. The STUDIO BUTTON #space-btn
   is hidden unless app.studio (Settings > Studio, App.setStudioShown) or you
   are inside the Studio. Not changed: a Keys scale lesson still moves the app
-  key to the lesson's key and leaves it there.
+  key to the lesson's key and leaves it there - except while Follow Spotify
+  follows a song (2.3.2): then the app goes back to the song's key after it.
 
 - FULL SCREEN + ONE METRONOME (2.3, tests/fullscreen.test.js): the Neck's
   (#fb-max) and the Keys' (#pn-max, new) full-screen views call
