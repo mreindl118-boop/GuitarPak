@@ -107,10 +107,10 @@
       if (rec && DAW.engine.playing) recordHit(t, lane);
     }
     flashPad(lane);
-    if (ledsOn() && App.midi && App.midi.hasOutput) {
-      var m = midiForLane(lane);
-      App.midi.light(m, 127);
-      setTimeout(function () { App.midi.light(m, App.active === 'pads' ? 20 : 0); }, 120);
+    if (ledsOn() && App.midi && App.midi.hasOutput && App.active === 'pads') {   // the keybed is Pads' only while it is in front
+      var m = midiForLane(lane), rest = laneVel(lane);
+      App.midi.light(m, rest === 127 && window.SLNotePalette ? SLNotePalette.nearest('#ffab47') : 127);   // a hit flashes white (the white crash key: amber)
+      setTimeout(function () { if (App.active === 'pads') App.midi.light(m, rest); }, 120);
     }
   }
 
@@ -141,9 +141,17 @@
 
   // ---------------- ROLI key lights ----------------
 
+  // a LUMI shows each pad key in its pad's tint (padColors, through the
+  // shared palette: exact with the LUMI painter); other LED keyboards keep the
+  // dim glow (velocity = brightness there)
+  function laneVel(lane) {
+    if (App.midi && App.midi.lumi && window.SLNotePalette) { var v = SLNotePalette.nearest(padColors()[lane]); if (v) return v; }
+    return 20;
+  }
+
   function lightBase() {
     if (!ledsOn() || !App.midi || !App.midi.hasOutput) return;
-    for (var l = 0; l < 8; l++) App.midi.light(midiForLane(l), 20);
+    for (var l = 0; l < 8; l++) App.midi.light(midiForLane(l), laneVel(l));
   }
 
   function darkBase() {
@@ -455,7 +463,7 @@
     });
     App.on('st:state', paintControls);
     App.on('midi:state', function () { if (App.active === 'pads') lightBase(); });
-    App.on('colors', function (d) { if (d && d.what === 'degrees') render(); }); // lane tints = degree colors
+    App.on('colors', function (d) { if (d && d.what === 'degrees') { render(); if (App.active === 'pads') lightBase(); } }); // lane tints = degree colors (screen + LUMI)
   }
 
   App.register('pads', {

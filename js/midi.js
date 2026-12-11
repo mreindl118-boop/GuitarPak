@@ -24,9 +24,10 @@
  * Output: THE KEYBED engine (below) decides what the keyboard's own lights
  * show — the scale by the app-wide Help level, plus guide / reveal layers —
  * with note messages (most LED keyboards light incoming notes, velocity as
- * brightness) and, for a ROLI LUMI, its SysEx scale mode (community-
- * documented protocol — a harmless no-op on other devices). Controls live in
- * Lights & help (js/lights.js).
+ * brightness). A ROLI LUMI gets EXACT per-key colors from the BLOCKS painter
+ * (js/lumi-blocks.js, docs/LUMI-PAINTER.md): a small temporary light program
+ * draws the screen's colors; nothing is ever saved or set on the LUMI. Note
+ * messages stay the fallback. Controls live in Lights & help (js/lights.js).
  *
  * Connecting is opt-in (Settings / Lights & help). Where neither backend
  * exists (iOS Safari PWA, the Android APK's WebView), the UI says so.
@@ -303,6 +304,7 @@
   }
   function ingressMessage(state, message) {
     withIngressSource(state, function () {
+      if (message[0] === 0xf0 && painterTakes(state.name, message)) return;   // the LUMI answering the light painter
       if (claimedByRemote(state, message)) { App.emit('midi:remote', { bytes: message.slice(), portId: state.id, port: state.name }); return; }
       // Complete logical frames retain the pre-rule pitches/channels. One tap
       // per frame lets Hub learn/Thru and performance grading share raw input.
@@ -510,7 +512,7 @@
       allDark();
       if (!flushMusicalOutputs('LUMI Display switched off.', true)) displayCleanupOk = false;
       if (Object.keys(lit).length) displayCleanupOk = false;
-      if (configuredLumiRoute()) lumiLayout(true);
+      paint(true);   // a running painter hands the LUMI back to its own program (endAPIMode); nothing is set on it
     } else repaintAll(true);
     App.emit('lights:master', displayState());
     App.emit('lights:display-enabled', displayState());
@@ -549,6 +551,7 @@
       return webPort('outputs', portId) === token.port && token.port.name === token.name;
     }
     function clearFrame() {
+      if (painter.frame && painterFor(portId)) { painter.frame = {}; painterRender(); }
       var keys = Object.keys(frameLit), ok = true;
       keys.forEach(function (k) {
         var n = frameLit[k];
@@ -564,10 +567,10 @@
       // Cleanup cannot replay a saved route onto a same-id replacement or
       // a renamed device. Later app inventory events follow normal policy.
       var lightRoute = lightOutputRoute();
+      if (painter.frame && painterFor(portId)) { painter.frame = null; }
       if (cleared && !(options && options.restore === false) && lightRoute && lightRoute.port === token.port && originalPort()) {
         repaintAll(true);
-        if (!claimedBy && !lightsOn() && ledMode() !== 'off' && isLumi()) lumiNative();
-      }
+      } else if (painterFor(portId)) painterRender();   // released without a repaint: the painter shows no frame
       return cleared;
     }
     release.clear = clearFrame;
@@ -595,6 +598,14 @@
             vel: App.colors.lumiVelocity ? App.colors.lumiVelocity(n) : guideColorVel(n) };
         });
       });
+      // the painter runs on this LUMI: the frame shows in exact colors through it
+      // (its light program ignores note messages), no note bookkeeping
+      if (painterFor(portId)) {
+        var pf = {};
+        Object.keys(want).forEach(function (k) { pf[want[k].note] = want[k].vel; });
+        painter.frame = pf; painterRender();
+        return true;
+      }
       Object.keys(frameLit).forEach(function (k) {
         if (!ok || want[k]) return;
         var n = frameLit[k];
@@ -919,114 +930,257 @@
 
   function resetOutputLights() {
     lit = {};
-    lumiShown = null;
   }
 
   function light(midi, vel) {
     if (!hasLightOutput() || keybedLeased()) return;
     midi = Math.max(0, Math.min(127, Math.round(midi)));
     var v = Math.max(1, Math.min(127, Math.round(vel == null ? 100 : vel)));
+    if (painterOwns()) { lit[midi] = v; painterRender(); return; }
     if (sendBytes([0x90, midi, v], 'led')) lit[midi] = v;
   }
 
   function dark(midi) {
     if (!hasLightOutput() || keybedLeased()) return;
     midi = Math.max(0, Math.min(127, Math.round(midi)));
+    if (painterOwns()) { delete lit[midi]; painterRender(); return; }
     if (sendBytes([0x80, midi, 0], 'led')) delete lit[midi];
   }
 
   function allDark() {
+    if (painterOwns()) { lit = {}; painterRender(); return; }
     Object.keys(lit).forEach(function (m) { dark(Number(m)); });
   }
 
-  // ---- ROLI LUMI sync (community-documented SysEx: benob/LUMI-lights) ----
-  // Pushes root key, scale, light mode and the app's degree COLORS to a LUMI
-  // (USB or Bluetooth — same bytes either way). Native User-mode config has
-  // two color slots (not a hardware RGB limitation); we map degree 1 and
-  // degree 5 of the app's palette (App.colors). Values pack as a 5-bit type +
-  // value spread over 7-bit bytes; frame device id 0x37 = LUMI. Wrong bytes
-  // are simply ignored by non-LUMI devices.
-
-  var LUMI_SCALES = { // app scale id -> LUMI scale index (documented set)
-    major: 0, aeolian: 1, harmonicMinor: 2, majorPent: 4, minorPent: 5,
-    blues: 6, dorian: 7, phrygian: 8, lydian: 9, mixolydian: 10, locrian: 11
-  };
-  var LUMI_MODES = { rainbow: 0, scale: 1, piano: 2, night: 3 };
-
-  function lumiChecksum(bytes) {
-    var c = bytes.length;
-    for (var i = 0; i < bytes.length; i++) c = (c * 3 + bytes[i]) & 0xff;
-    return c & 0x7f;
-  }
-
-  function lumiCmd(cmd) {
-    if (!hasLightOutput() || keybedLeased() || !sysexOk()) return false;
-    while (cmd.length < 8) cmd.push(0);
-    // device id is topology-dependent (0x37 on the documented unit, 0x00 =
-    // broadcast per the same doc's own uncertainty) — send BOTH; the config
-    // frames are idempotent, so whichever id this LUMI answers to wins
-    var tail = cmd.concat([lumiChecksum(cmd), 0xf7]);
-    var sentSpecific = sendBytes([0xf0, 0x00, 0x21, 0x10, 0x77, 0x37].concat(tail), 'led');
-    var sentBroadcast = sendBytes([0xf0, 0x00, 0x21, 0x10, 0x77, 0x00].concat(tail), 'led');
-    return sentSpecific && sentBroadcast;
-  }
-
-  function lumiVal(type, v) { // <5-bit type><value> from byte 3 of the command
-    return [(type | ((v & 3) << 5)) & 0x7f, (v >> 2) & 0x7f];
-  }
-
+  function sysexOk() { return native ? true : !!(access && access.sysexEnabled); }
   function brightness() { var b = parseInt(App.store.get('lights.bright', 80), 10); return b >= 5 && b <= 100 ? b : 80; }
 
-  function hexRgb(hex) {
-    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
-    var n = m ? parseInt(m[1], 16) : 0xffab47;
-    return { r: (n >> 16) & 0xff, g: (n >> 8) & 0xff, b: n & 0xff };
+  // ---- EXACT LUMI COLORS: the BLOCKS painter (js/lumi-blocks.js) ----
+  // A LUMI's own program does NOT take a key's color from a note message
+  // (verified on a LUMI Keys fw 1.3.9: a note-on lights the key "as though
+  // pressed", in the LUMI's own colors). So soundLAB talks to it the way
+  // ROLI's apps do: ask which keyboard is there (its topology index), put it in
+  // API mode, load a small TEMPORARY light program and write one color per MIDI
+  // note into the program's memory, pinging every 400 ms. The LUMI goes back
+  // to its own saved program by itself when the pings stop (5 s) or at once on
+  // stopPainter() (endAPIMode). NOTHING is saved or set on the LUMI: no "save
+  // program as default", factory reset, firmware, name or setting writes. The
+  // program keeps the LUMI's own touch-to-MIDI (setUseDefaultKeyHandler), so
+  // the keys play as always; its octave buttons report the 24-key window.
+  //   - Colors = the screen's: App.colors values are already the LUMI table
+  //     colors (js/note-palette.js), so the keybed's palette index maps back to
+  //     the exact screen RGB; the host applies brightness + a 2.2 curve unless
+  //     the LUMI corrects gamma itself (the look approved on real hardware).
+  //   - Note messages keep lighting until the LUMI ANSWERS (it speaks BLOCKS);
+  //     from then on the colors wait in the session until the program runs.
+  //     A LUMI that never answers, refuses, or whose program stays silent
+  //     (failed:* / ready:unconfirmed) is handed back and lit the old way.
+  //   - Lights & help Off / LUMI Display off hand the LUMI back to its own
+  //     program; LED scale 'off' keeps the program and paints it dark.
+  // Store lights.painter false = never use it (troubleshooting).
+  var LB = window.SLLumiBlocks || null;
+  var painter = { sess: null, state: 'none', why: '', answered: false, route: null, failedFor: '', unlisten: null,
+    painted: [], pressed: {}, frame: null, octSynced: false, line: '' };
+  function routeKey(route) { return route ? (route.native ? 'n:' : 'w:') + route.id + '|' + (route.name || '') : ''; }
+  function painterFits(route) {
+    if (!LB || native || !route || route.native || !sysexOk() || App.store.get('lights.painter', true) === false) return false;
+    if (secondPort(route.name)) return false;
+    return (knownLumi(route.name) || App.store.get('midi.lumi', null) === true) && isLumi();
   }
-
-  function lumiColor(reg, hex) { // reg 0x20 = in-scale color, 0x30 = root color
-    var c = hexRgb(hex);
-    lumiCmd([0x10, reg,
-      ((c.b & 0x03) << 5) | 0x04,
-      ((c.b >> 2) & 0x3f) | ((c.g & 1) << 6),
-      (c.g >> 1) & 0x7f,
-      c.r & 0x7f,
-      ((c.r >> 7) & 1) | 0x7e,
-      0x03]);
+  // what the painter shows now - the same thing the note path would:
+  //   'paint'   the keybed (layout + guides + reveals), a lease's frame or a
+  //             claiming page's own keys (Pads) on a dark background
+  //   'dark'    LED scale 'off' (night mode): a dark LUMI; keys pressed on it still flash
+  //   'release' Lights & help Off / LUMI Display off: the LUMI goes back to its own
+  //             program (endAPIMode) - "leave the keyboard's lights alone"
+  function painterMode() {
+    if (keybedLeased()) return 'paint';
+    if (claimedBy ? displayEnabled() : lightsOn()) return 'paint';
+    return ledMode() === 'off' && App.store.get('lights.displayEnabled', null) !== false ? 'dark' : 'release';
   }
-
-  function sysexOk() { return native ? true : !!(access && access.sysexEnabled); }
-
-  // the LUMI's OWN scale display (key, scale, two colors) — what it shows
-  // when the app's lights are off
-  function lumiNative() {
-    if (!isLumi() || !hasLightOutput()) return;
-    if (!displayEnabled()) { lumiLayout(true); return; }
-    var root = App.store.get('fb.root', 9);
-    var scaleId = App.store.get('fb.scale', 'minorPent');
-    var key = Theory.mod12(typeof root === 'number' ? root : 9);
-    lumiCmd([0x10, 0x30].concat(lumiVal(0x03, key)));
-    var sc = LUMI_SCALES[scaleId];
-    if (sc !== undefined) lumiCmd([0x10, 0x60].concat(lumiVal(0x02, sc)));
-    lumiCmd([0x10, 0x40].concat(lumiVal(0x02, LUMI_MODES.scale)));
-    lumiCmd([0x10, 0x40].concat(lumiVal(0x04, brightness())));
-    // overridable in Settings — LED color rendering differs from screens, so
-    // the two hardware slots can be dialed by eye; defaults follow the app's
-    // colors (App.colors): degree 1 + degree 5 by interval, or by note the
-    // key's root note + the note on degree 5 of this scale
-    var info = Theory.scaleInfo(key, Theory.SCALES[scaleId] ? scaleId : 'minorPent');
-    var fifth = info.pcs.length > 4 ? info.pcs[4] : key + 7;
-    var rootC = App.store.get('midi.lumiRoot', '') || App.colors.forNote(key, 0);
-    var scaleC = App.store.get('midi.lumiScale', '') || App.colors.forNote(fifth, 4);
-    lumiColor(0x30, rootC);  // root key slot
-    lumiColor(0x20, scaleC); // in-scale key slot
+  function painterOwns() { return !!(painter.sess && painter.answered); }
+  function painterFor(portId) {
+    return painterOwns() && painter.route && !painter.route.native && painter.route.id === portId && webPort('outputs', portId) === painter.route.port;
   }
+  function painterNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+  function painterSend(route, bytes) {
+    if (!route || route.native || !originalOutput(route)) return false;
+    try { route.port.send(bytes); return true; } catch (e) { return false; }   // no 'midi:out': the painter's pings are not music
+  }
+  // the LUMI's own input port (its BLOCKS answers arrive there)
+  function lumiInputFor(route) {
+    var best = null;
+    if (native || !access || !route) return null;
+    access.inputs.forEach(function (p) {
+      if (p.state === 'disconnected') return;
+      var n = p.name || '';
+      if (n === route.name) best = p;
+      else if (!best && knownLumi(n) && !secondPort(n)) best = p;
+    });
+    return best;
+  }
+  // A heard input feeds the painter through the ingress (ingressMessage); a
+  // LUMI that is not one of the chosen inputs gets a listener of its own.
+  function listenPainterInput(route) {
+    unlistenPainterInput();
+    var p = lumiInputFor(route), sess = painter.sess;
+    if (!p || !p.addEventListener || !sess) return;
+    function onPacket(e) {
+      if (painter.sess !== sess || !e || !e.data || inputs.indexOf(p) !== -1) return;   // a heard input: the ingress has it
+      var b = Array.prototype.slice.call(e.data);
+      if (b[0] === 0xf0) sess.handle(b); else painterPressed(b);
+    }
+    try { p.addEventListener('midimessage', onPacket); } catch (e) { return; }
+    try { var o = p.open && p.open(); if (o && o.catch) o.catch(function () {}); } catch (e) { /* opened by the listener */ }
+    painter.unlisten = function () { try { p.removeEventListener('midimessage', onPacket); } catch (e) {} };
+  }
+  function unlistenPainterInput() { if (painter.unlisten) { painter.unlisten(); painter.unlisten = null; } }
+  function blocksReply(b) {
+    return b && b.length > 8 && b[0] === 0xf0 && b[1] === 0x00 && b[2] === 0x21 && b[3] === 0x10 && b[4] === 0x77 && (b[5] & 0x40) === 0x40;
+  }
+  // ingress: a BLOCKS answer from the LUMI goes to the painter, never to the
+  // raw tap (the Hub monitor, graders) - it is not something played
+  function painterTakes(name, message) {
+    if (!painter.sess || !blocksReply(message) || !(knownLumi(name) || (painter.route && name === painter.route.name))) return false;
+    painter.sess.handle(message);
+    return true;
+  }
+  function painterLine(s) {
+    var i = s.info(), c = s.counts();
+    return s.state() + (s.reason() ? ':' + s.reason() : '') + ' model=' + i.model + ' idx=' + i.index + ' ver=' + i.version +
+      ' fw=' + (i.firmware === undefined ? '?' : i.firmware.toString(16)) + ' prog=' + i.program + ' oct=' + i.octave + ' base=' + i.base +
+      ' gamma=' + i.gamma + ' bright=' + i.brightness + ' mode=' + i.mode + ' mpe=' + i.mpe +
+      ' loads=' + c.loads + ' restarts=' + c.restarts + ' packets=' + c.packets;
+  }
+  function painterStatus() {
+    return { state: painter.state, why: painter.why, line: painter.sess ? painterLine(painter.sess) : painter.line,
+      exact: painter.state === 'on', output: painter.route ? painter.route.name : '' };
+  }
+  function painterEmit() { App.emit('lights:painter', painterStatus()); }
+  function startPainter(route) {
+    stopPainter(true);
+    var sess = null;
+    painter.state = 'starting'; painter.why = ''; painter.answered = false; painter.route = route;
+    painter.painted = []; painter.pressed = {}; painter.frame = null; painter.octSynced = false; painter.line = '';
+    sess = LB.create({
+      now: painterNow,
+      send: function (bytes) { if (painter.sess === sess) painterSend(route, bytes); },
+      onState: function (st, why) {
+        if (painter.sess !== sess || st === 'off') return;
+        painter.line = painterLine(sess);
+        if (st === 'connecting' || st === 'loading' || st === 'checking') {
+          if (!painter.answered) {                       // it speaks BLOCKS: no more note messages, the colors wait in the session
+            Object.keys(lit).forEach(function (m) { sendBytes([0x80, Number(m), 0], 'led'); });
+            painter.answered = true; painter.painted = [];
+            if (!claimedBy) lit = {};                    // a claiming page's own keys (Pads, Synth zones) carry over
+            paint(true);
+          }
+          painter.state = 'starting';
+        } else if (st === 'ready' && why === 'unconfirmed') painterFail('no-reply', true);   // the program never answered: it may not run
+        else if (st === 'ready') { painter.state = 'on'; painter.why = ''; painterRender(true); }
+        else if (st === 'failed') painterFail(why || 'failed', false);
+        else painter.state = 'starting';
+        painterEmit();
+      },
+      onEvent: function (kind, value) {
+        if (painter.sess !== sess || kind !== 'octave') return;
+        var first = !painter.octSynced; painter.octSynced = true;
+        setWindow(value, !first);                        // the first report syncs the window; later ones are octave-button presses
+      }
+    });
+    painter.sess = sess;
+    listenPainterInput(route);
+    sess.start(); sess.run(20);
+    painterEmit();
+  }
+  // hand the LUMI back (tell = endAPIMode now; false = the port is gone, just forget it).
+  // What was lit through the painter is not lit on the LUMI any more: forget it,
+  // except a claiming page's own keys (Pads, Synth zones), which go back to note
+  // messages ('keep' = the caller repaints them, 'close' = the page is closing)
+  function stopPainter(tell, after) {
+    var s = painter.sess, had = !!s, answered = painter.answered;
+    if (s) { try { if (tell !== false) s.stop(); else s.drop(); } catch (e) { /* port gone */ } }   // stop() sends endAPIMode through the live session
+    painter.sess = null; unlistenPainterInput();
+    painter.state = 'none'; painter.why = ''; painter.answered = false; painter.painted = []; painter.pressed = {}; painter.frame = null;
+    if (answered) {
+      if (!claimedBy || after === 'close') lit = {};
+      else if (after !== 'keep') Object.keys(lit).forEach(function (m) { if (!sendBytes([0x90, Number(m), lit[m]], 'led')) delete lit[m]; });
+    }
+    if (had) painterEmit();
+  }
+  function painterFail(why, tell) {
+    var answered = painter.answered, route = painter.route;
+    stopPainter(tell, 'keep');
+    painter.state = 'failed'; painter.why = why; painter.failedFor = routeKey(route);
+    painterEmit();
+    if (answered) paint(true);                           // the old way: note messages again (a claiming page's keys re-sent)
+  }
+  // the colors on the LUMI right now: what the keybed shows (lit) or a lease's
+  // frame, with keys held on the LUMI itself shown white (its own program does
+  // that; the light program leaves it to the host)
+  function painterRender(force) {
+    var s = painter.sess;
+    if (!s || !painter.answered) return;
+    var leased = keybedLeased(), dim = !leased && painterMode() !== 'paint';
+    var src = leased ? (painter.frame || {}) : dim ? {} : lit;
+    var bright = brightness() / 100, g = !!s.info().gamma, m, c, out;
+    for (m = 0; m < 128; m++) {
+      c = painter.pressed[m] ? 0xffffff : src[m] ? LUMI_TABLE[src[m]] || 0 : 0;
+      out = c ? LB.led(c, bright, g) : 0;
+      if (force === true || painter.painted[m] !== out) { s.setNote(m, out); painter.painted[m] = out; }
+    }
+    out = dim ? 0 : LB.led(0x808080, bright, g);        // octave buttons: soft grey while they can move
+    if (force === true || painter.painted[128] !== out) { s.setButtons(out); painter.painted[128] = out; }
+  }
+  // true = the painter handles the lights (it owns them, or the lights are off and
+  // it was told to go dark); false = note messages (no painter, still looking, or failed)
+  function painterPaint(force) {
+    var route = lightOutputRoute(), fits = painterFits(route), mode;
+    if (painter.sess && (!fits || routeKey(route) !== routeKey(painter.route) || route.port !== painter.route.port)) stopPainter(!!(painter.route && originalOutput(painter.route)));
+    if (!route || (painter.failedFor && painter.failedFor !== routeKey(route))) painter.failedFor = '';   // unplugged / another port: try again next time
+    if (!fits) return false;
+    mode = painterMode();
+    if (mode === 'release') { if (painter.sess) stopPainter(true); return false; }   // the LUMI's own program again
+    if (!painter.sess && painter.failedFor !== routeKey(route)) startPainter(route);
+    if (!painterOwns()) return false;                    // still looking: note messages until the LUMI answers
+    if (mode === 'dark') lit = {};
+    else if (!claimedBy) lit = wanted(true);
+    painterRender(force);
+    return true;
+  }
+  // the keyboard's 24-key window moved (a LUMI octave button, reported by the
+  // light program): fold the lights into it like a played note would
+  function setWindow(lo, pressed) {
+    lo = Math.round(lo);
+    if (!(lo >= 0 && lo <= 127)) return;
+    lo = Math.max(0, Math.min(108, lo));
+    if (lo === rangeLo) return;
+    var prev = rangeLo;
+    rangeLo = lo;
+    App.store.set('midi.rangeLo', rangeLo);
+    var ev = range();
+    if (pressed) ev.prev = prev;                         // an octave-button press (pages switch hands, Live set steps)
+    App.emit('midi:range', ev);
+    paint();
+  }
+  // keys held on the LUMI light white while the painter runs (raw input = the physical key)
+  function painterPressed(b) {
+    if (!painterOwns() || !b || b.length < 3) return;
+    var t = b[0] & 0xf0, n = b[1];
+    if (t === 0x90 && b[2] > 0) painter.pressed[n] = true;
+    else if (t === 0x80 || t === 0x90) delete painter.pressed[n];
+    else return;
+    painterRender();
+  }
+  App.on('midi:raw', function (d) { if (d && d.bytes && knownLumi(d.port)) painterPressed(d.bytes); });
+  window.addEventListener && window.addEventListener('pagehide', function () { stopPainter(true, 'close'); });
 
   // ---- THE KEYBED: one lighting engine for every page ----
   // What the keyboard's own lights show follows the app-wide HELP LEVEL
   // (App.help — the same knob that sets what the on-screen keys show):
   //   Full / Colors  the scale in color — on a LUMI every key in its own
-  //                  degree color, exactly like the screen (per-key note-on
-  //                  colors over a dark night-mode background); other LED
+  //                  color, exactly like the screen (the painter's per-key
+  //                  RGB; note-on palette colors as the fallback); other LED
   //                  keyboards get the in-scale keys lit, the root brightest
   //   Target / Tonic only the home keys glow
   //   None           dark: play from memory
@@ -1038,11 +1192,11 @@
   // to one page (Pads paints its own 8 keys). Everything folds into the
   // RANGE the keyboard is playing — learned from the notes you play, so a
   // LUMI's octave buttons are followed (range(), 'midi:range').
-  // Settings: lights.on (false = leave the keyboard's lights alone),
-  // lights.bright, midi.lumi (null = detect a LUMI by its port name),
-  // midi.lumiRoot / midi.lumiScale = the LUMI's own two colors when the app's
-  // lights are off (lumiNative). Note-on lighting is for
-  // controllers (they light silently); a sound module on the output would
+  // Settings: lights.on (false = leave the keyboard's lights alone: a LUMI
+  // goes back to its own program), lights.bright, midi.lumi (null = detect a
+  // LUMI by its port name). A LUMI shows it all in exact colors through the
+  // painter (above); note-on lighting is the fallback and what other LED
+  // controllers get (they light silently); a sound module on the output would
   // play the notes, so lights stay off until a keyboard output is chosen.
 
   var LIGHT_LO = 24, LIGHT_HI = 108;
@@ -1085,9 +1239,8 @@
   }
   var guideNow = [], guideNext = [], blinkOn = false, blinkT = null;
   var revealSet = [], revealT = null, hidden = {}, claimedBy = null;
-  var lumiShown = null; // last LUMI mode pushed: 'scale' | 'night'
 
-  // on by default for a LUMI (SysEx scale colors are safe); other outputs stay
+  // on by default for a LUMI (its lights never sound); other outputs stay
   // opt-in — a sound module there would PLAY note-on lights (old midi.lights)
   function lightsOn() {
     if (isLumi() && !displayEnabled()) return false;
@@ -1172,9 +1325,12 @@
   // the note-on lights wanted now: layout + reveals + guide. A LUMI gets
   // COLORS (velocity = palette index): every scale key in its degree color,
   // the note to play white, answers green. Other keyboards get brightness.
-  function wanted() {
+  // full = every key the LUMI's light program can show (it reads the colors of
+  // whatever 24 keys its octave buttons pick, so an octave press is instant);
+  // guides still fold into the playing window
+  function wanted(full) {
     var want = {}, kind = layoutKind(), r = range(), lumi = isLumi();
-    var lo = Math.max(LIGHT_LO, r.lo), hi = Math.min(LIGHT_HI, r.hi), m, v;
+    var lo = full ? 0 : Math.max(LIGHT_LO, r.lo), hi = full ? 127 : Math.min(LIGHT_HI, r.hi), m, v;
     var explicit = lumi && App.store.get('lights.displayEnabled', null) === true;
     var h0 = explicit ? 4 : helpLvl(), guiding = (explicit || (ledMode() !== 'scale' && displayOn())) && h0 >= 2 && (list(guideNow).length > 0 || (h0 >= 3 && list(guideNext).length > 0));
     if (guiding) kind = 'none'; // Display: only the notes to play
@@ -1198,28 +1354,17 @@
 
   // compose + diff: only changed keys are sent
   function paint(force) {
+    if (painter.sess && !hasLightOutput()) stopPainter(!!(painter.route && originalOutput(painter.route)));   // the LUMI's output went away
     if (!hasLightOutput() || keybedLeased()) return;
+    if (painterPaint(force)) return;                       // a LUMI in exact colors (the BLOCKS painter)
     if (claimedBy) {
-      if (force === true) {
-        if (isLumi()) lumiLayout();
-        Object.keys(lit).forEach(function (note) { light(Number(note), lit[note]); });
-      }
+      if (force === true) Object.keys(lit).forEach(function (note) { light(Number(note), lit[note]); });
       return;
     }
-    if (!lightsOn()) { allDark(); if ((ledMode() === 'off' || !displayEnabled()) && isLumi()) lumiLayout(); return; } // off: a dark LUMI
-    if (isLumi()) lumiLayout();
+    if (!lightsOn()) { allDark(); return; }               // off: nothing lit (no setting is ever sent to a LUMI)
     var want = wanted(), m;
     for (m in lit) if (!want[m]) dark(Number(m));
     for (m in want) if (force === true || lit[m] !== want[m]) light(Number(m), want[m]);
-  }
-
-  // the app paints a LUMI key by key, so its own background goes dark (night
-  // mode) — then only the app's colors show; brightness rides along
-  function lumiLayout(force) {
-    if (lumiShown === 'night' && !force) return;
-    var sentMode = lumiCmd([0x10, 0x40].concat(lumiVal(0x02, LUMI_MODES.night)));
-    var sentBrightness = lumiCmd([0x10, 0x40].concat(lumiVal(0x04, brightness())));
-    lumiShown = sentMode && sentBrightness ? 'night' : null;
   }
 
   function setGuide(now, next) {
@@ -1247,18 +1392,13 @@
   });
 
   // follow the app's key/scale/colors/help live
-  function repaintAll(force) { lumiShown = null; paint(force === true); }
+  function repaintAll(force) { paint(force === true); }
   App.on('fb:set', repaintAll);
   App.on('fb:scale', repaintAll);
   App.on('midi:state', repaintAll);
   App.on('help:level', function () { paint(); });
-  // Interval | Note + palette edits (App.colors): repaint the keybed; with
-  // the app's lights off the LUMI's own two colors follow — not while a page
-  // owns the keybed (Pads: night mode + its own key lights)
-  App.on('colors', function () {
-    repaintAll();
-    if (!claimedBy && !lightsOn() && ledMode() !== 'off' && isLumi() && hasLightOutput()) lumiNative();
-  });
+  // Interval | Note + palette edits (App.colors): repaint the keybed
+  App.on('colors', function () { repaintAll(); });
 
   var musicalBoundary = [App.store.get('fb.root', 9), App.store.get('fb.scale', 'minorPent'), lockEnabled()];
   function boundaryCleanup() {
@@ -1346,7 +1486,7 @@
       if (revealSet.length) revealT = setTimeout(function () { revealSet = []; paint(); }, ms || 1500);
     },
     hideLayout: function (owner, on) { hidden[owner] = !!on; paint(); },
-    claim: function (owner) { if (claimedBy !== owner) { allDark(); claimedBy = owner; if (isLumi()) { lumiShown = null; lumiCmd([0x10, 0x40].concat(lumiVal(0x02, LUMI_MODES.night))); } } },
+    claim: function (owner) { if (claimedBy !== owner) { allDark(); claimedBy = owner; } },   // the page paints its own keys (light/dark): a dark LUMI until it does
     lumiColor: function (hex) { return '#' + ('00000' + LUMI_TABLE[lumiVel(hex)].toString(16)).slice(-6); }, // mapped default-program RGB; physical color remains unverified
     get platform() { return iosMidi ? 'ios' : androidMidi ? 'android' : 'web'; },
     release: function (owner) { if (claimedBy === owner) { allDark(); claimedBy = null; repaintAll(); } },
@@ -1364,7 +1504,7 @@
     setLightsOn: function (on) {
       App.store.set('lights.led', 'auto'); // the sheet's On/Off: back to the Help level
       App.store.set('lights.on', !!on);
-      if (!on) { allDark(); if (isLumi() && hasLightOutput()) { lumiShown = null; lumiNative(); } }
+      if (!on) allDark();   // a LUMI then goes back to its own program (repaint hands it back)
       repaintAll();
     },
     // LED scale (the clef dropdown): 'scale' | 'off' | 'auto'
@@ -1373,7 +1513,6 @@
     get ledScale() { var m = ledMode(); return m === 'scale' || (m === 'auto' && lightsOn() && helpLvl() >= 3); },
     setLedMode: function (m) {
       App.store.set('lights.led', m === 'scale' || m === 'off' ? m : 'auto');
-      lumiShown = null;
       if (m === 'off') allDark();
       repaintAll();
       App.emit('lights:led', { mode: ledMode() });
@@ -1389,6 +1528,9 @@
     },
     // colors/scale need SysEx: the browser permission can be silently
     // declined, which made LUMI sync fail with no visible error
-    get sysexOk() { return sysexOk(); }
+    get sysexOk() { return sysexOk(); },
+    // the BLOCKS painter (exact LUMI colors): {state none|starting|on|failed, why, line, exact, output}
+    get painter() { return painterStatus(); },
+    retryPainter: function () { painter.failedFor = ''; if (painter.state === 'failed') painter.state = 'none'; repaintAll(true); return painterStatus(); }
   };
 })();

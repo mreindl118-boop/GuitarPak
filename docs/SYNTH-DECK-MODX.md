@@ -20,6 +20,10 @@ Live screen (Music-Studio/MODX-Controller), blended into Synth > Deck (Perform).
 4. **Playing**: chord + held notes (MODX names, middle C = C3), velocity, the
    Parts a key plays, mod wheel, pitch bend, last control, MIDI clock tempo.
 5. **Keyboard map**: Part lanes over 88 keys, played keys lit in Part colour.
+   The LUMI shows the same zones on the Synth pages (Deck, Live set, Hub) when
+   the keyboard is split (the Hub's key split, or Parts covering different
+   keys): each key in its Part's colour, through the keybed engine
+   (`App.midi.claim` + `light`, docs/LUMI-PAINTER.md). No split: the scale.
 6. **Parts**: Volume, Pan, Mute, Shape (Cutoff, Resonance, Attack, Release,
    Reverb, Variation, Octave), Performance volume + Tempo; every edit is read
    back ("Checked on the MODX"); Undo puts all back. Never stored.

@@ -4,9 +4,10 @@
  *   - the HELP LEVEL (App.help: Full / Colors / Target / Tonic / None) — the
  *     practice difficulty shared by the Keys page, scale lessons, Exercises
  *     answer lights and the keyboard's own lights
- *   - LIGHT APPEARANCE (App.midi keybed engine): the two
- *     LUMI colors (home key + scale), brightness, keyboard type, the range it
- *     is playing (follows its octave buttons), a light test
+ *   - LIGHT APPEARANCE (App.midi keybed engine): the LUMI's exact per-key
+ *     colors (the light program, App.midi.painter - one status line + Try
+ *     again), brightness, keyboard type, the range it is playing (follows its
+ *     octave buttons), a light test
  *   - NOTE COLORS by Interval (scale degree) | Note (pitch class) — the
  *     App.colors mode the Fretboard editor sets too; the LUMI color row
  *     shows the palette in use
@@ -65,6 +66,20 @@
       Theory.midiName(r.lo, false) + '–' + Theory.midiName(r.hi, false) };
   }
 
+  // one line on how the LUMI shows soundLAB's colors (js/midi.js painter)
+  var WHY = { 'no-answer': 'it didn’t answer', 'no-api': 'it didn’t let soundLAB in', 'old-firmware': 'its firmware is older than 1.3.0 (update it in ROLI Dashboard)',
+    'no-reply': 'the light program didn’t answer', 'out-of-step': 'the connection dropped', silent: 'the connection dropped', 'load-timeout': 'the connection dropped' };
+  function painterLine(m) {
+    var p = m && m.painter;
+    if (!m) return '';                                   // native (iOS/Android): sysexOk, the painter never runs there
+    if (!m.sysexOk) return '<p class="lc-warn">Exact colors need the MIDI permission the browser blocked (SysEx). Reload and allow the MIDI prompt; until then the LUMI shows the nearest colors of its own.</p>';
+    if (!p || p.state === 'none') return '';
+    if (p.state === 'on') return '<p class="muted small lc-painter on" role="status">Exact colors: soundLAB’s light program is running on the LUMI. Nothing is saved on it; it goes back to its own program when you close soundLAB.</p>';
+    if (p.state === 'failed') return '<p class="muted small lc-painter failed" role="status">The LUMI shows the nearest colors of its own: ' + esc(WHY[p.why] || 'it didn’t take soundLAB’s light program') + '.</p>' +
+      '<div class="lc-acts"><button type="button" class="btn sm" id="lc-painter">Try exact colors again</button></div>';
+    return '<p class="muted small lc-painter" role="status">Getting the LUMI ready for exact colors…</p>';
+  }
+
   function paint() {
     if (!root) return;
     var h = App.help.level(), m = M(), st = status(), on = m && m.lightsOn, lumi = m && m.lumi;
@@ -116,7 +131,7 @@
               ? 'Legacy guides focus the target; the next target blinks.'
               : 'Legacy guides keep the scale alongside the target.') +
               ' Pitch colors always follow Intervals or Note Names in the clef menu. Its LUMI Display master controls illumination and prioritizes active targets; brightness does not affect sound.</p>' +
-            (m.sysexOk ? '' : '<p class="lc-warn">Brightness and the dark background need the MIDI permission the browser blocked (SysEx); colors still work. Reload and allow the MIDI prompt.</p>')
+            painterLine(m)
             : '<p class="muted small">Your keyboard lights the scale keys (home key brightest) and the keys to play.</p>') +
           '<div class="lc-row"><span class="lc-lab">Keyboard</span><div class="seg" role="group" aria-label="Keyboard type">' +
             [['', 'Auto'], ['1', 'LUMI'], ['0', 'Other']].map(function (o) {
@@ -160,6 +175,7 @@
       case 'lc-test': if (m) m.test(); break;
       case 'lc-bt': if (m) { if (!m.ready) m.enable(); m.bluetooth(); btMsg = 'Looking for Bluetooth MIDI keyboards…'; paint(); } break;
       case 'lc-resend': if (m) m.repaint(); break;
+      case 'lc-painter': if (m && m.retryPainter) m.retryPainter(); paint(); break;
     }
   }
 
@@ -195,7 +211,7 @@
       el.addEventListener('click', onClick);
       el.addEventListener('input', onInput);
       el.addEventListener('change', onInput);
-      ['help:level', 'midi:state', 'midi:range', 'colors', 'lights:display', 'lights:led', 'lights:master', 'remote:map'].forEach(function (ev) { App.on(ev, function () { if (App.sheet === 'lights') paint(); }); });
+      ['help:level', 'midi:state', 'midi:range', 'colors', 'lights:display', 'lights:led', 'lights:master', 'lights:painter', 'remote:map'].forEach(function (ev) { App.on(ev, function () { if (App.sheet === 'lights') paint(); }); });
       App.on('midi:status', function (d) { btMsg = d && d.text || ''; if (App.sheet === 'lights') paint(); });
       paint();
     },

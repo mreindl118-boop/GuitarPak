@@ -5,7 +5,7 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v12';
+var CACHE = PREFIX + 'v13';
 var ASSETS = [
   '.',
   'index.html',
@@ -22,6 +22,7 @@ var ASSETS = [
   'js/app.js',
   'js/learn-instruments.js',
   'js/note-palette.js',
+  'js/lumi-blocks.js',
   'js/midi.js',
   'js/midiguitar.js',
   'js/remote.js',
@@ -35,6 +36,9 @@ var ASSETS = [
   'js/keylessons.js',
   'js/chordchart.js',
   'js/lights.js',
+  'js/keyfinder.js',
+  'js/songkey.js',
+  'js/nowplaying.js',
   'js/songs.js',
   'js/jam.js',
   'js/tuner.js',

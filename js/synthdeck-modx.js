@@ -15,6 +15,10 @@
  *     plus Performance volume + tempo; each edit is read back from the MODX
  *     ("Checked"); Undo puts every value back. Nothing is ever stored.
  *   - Scenes: which Parts sound in each Scene, and the current one
+ *   - THE LUMI SHOWS THE ZONES: on the Synth pages (Deck, Live set, Hub), when
+ *     the keyboard is split - the Hub's key split or a Performance whose Parts
+ *     cover different keys - each LUMI key lights in its Part's colour (the
+ *     keyboard map's), through the keybed engine (App.midi.claim + light)
  * Code reuse: window.MODXLib (js/modx-lib.js = the MODX Controller library).
  * Sends ONLY through App.synthDeck.perform.sysex (its allow-list + the deck
  * funnel). The one thing it sends without a tap is the read-only edit-buffer
@@ -139,6 +143,7 @@
   function isModx() { return /modx|montage/i.test(outName()) || (!outName() && App.store.get('midihub.profile', '') === 'yamaha' && !!S.perf); }
   function mName(n) { return NN[n % 12] + (Math.floor(n / 12) - 2); } // the MODX's own names: middle C = C3
   function partColor(p) { return 'var(--dx-p' + (((p - 1) % 8) + 1) + ')'; }
+  var PART_HEX = ['#4d7dff', '#ff9a3c', '#34d0e0', '#ff4d4d', '#4cd964', '#b36bff', '#ffd23f', '#ff6fb5'];   // = the --dx-p1..8 colours
   function hex(a) { return Array.prototype.map.call(a, function (b) { return (b < 16 ? '0' : '') + b.toString(16).toUpperCase(); }).join(' '); }
   function db(v) { return v > 1e-5 ? 20 * Math.log10(v) : -100; }
   function onPage() { return App.active === 'deck' && !document.hidden; }
@@ -435,6 +440,7 @@
       r.classList.toggle('off', !covered);
     });
     Object.keys(S.held).forEach(function (k) { keyLight(+k, true); });
+    paintZones();                                        // Part ranges / mutes changed: the LUMI follows
   }
   function keyLight(n, on) {
     var r = root && root.querySelector('.dx-kbd rect[data-n="' + n + '"]'); if (!r) return;
@@ -761,17 +767,61 @@
     if (r.type === 'range' && r.dataset.field) { dragging = false; queueEdit(+r.dataset.part, r.dataset.field, +r.value, true); }
   }
 
+  // ------------------------------------------------------------------ the LUMI shows the zones
+  // On the Synth pages, when the keyboard is SPLIT - the Hub's key split (what
+  // soundLAB routes, SLMidiHub.split) or a read Performance whose Parts cover
+  // different keys - each key of the LUMI lights in the colour of the Part it
+  // plays (the keyboard map's colours; keys no Part plays stay dark). Through
+  // the one keybed engine (App.midi.claim + light, the API Pads uses: exact
+  // colours by the LUMI painter, note colours otherwise), for a LUMI only (any
+  // other keyboard output could be a synth that would play them). One Part
+  // everywhere = no split: the app's normal lights.
+  var ZONE_PAGES = { deck: 1, liveset: 1, midihub: 1 }, zones = { owned: false, lit: {} };
+  function zoneMap() {
+    var r = App.midi.range(), hs = window.SLMidiHub && SLMidiHub.split ? SLMidiHub.split.get() : null, out = {}, seen = {}, n, part, ps;
+    if (hs && (hs.on === false || (hs.port && !/lumi/i.test(hs.port)))) hs = null;   // off, or a split for another keyboard
+    for (n = r.lo; n <= r.hi; n++) {
+      if (hs && n < hs.at) part = hs.parts[0];
+      else if (hs && hs.at2 && n < hs.at2) part = hs.parts[1];
+      else { ps = partsFor(n); part = ps.length ? ps[0].part : S.perf ? 0 : hs ? 1 : 0; }   // above a Hub split: the LUMI's own channel (Part 1)
+      if (part) { out[n] = part; seen[part] = 1; }
+    }
+    return Object.keys(seen).length > 1 ? out : null;
+  }
+  function paintZones(show) {
+    var m = App.midi, want = null, n, v;
+    if (!m || !m.claim || !m.light || !window.SLNotePalette) return;
+    var ds = m.displayState;                             // the light output itself is a LUMI (never a synth)
+    if (show !== false && ZONE_PAGES[App.active] && m.lumi && m.hasOutput && ds && ds.connected) want = zoneMap();
+    if (!want) {
+      if (zones.owned) { zones.owned = false; zones.lit = {}; m.release('zones'); }
+      return;
+    }
+    if (!zones.owned) { m.claim('zones'); zones.owned = true; zones.lit = {}; }
+    for (n in zones.lit) if (!want[n]) { m.dark(+n); delete zones.lit[n]; }
+    for (n in want) {
+      v = SLNotePalette.nearest(PART_HEX[(want[n] - 1) % 8]);
+      if (zones.lit[n] !== v) { m.light(+n, v); zones.lit[n] = v; }
+    }
+  }
+  function relightZones() { zones.lit = {}; paintZones(); }
+
   // ------------------------------------------------------------------ wiring
+  App.on('midihub:split', function () { paintZones(); });
+  App.on('midi:range', function () { paintZones(); });
+  ['lights:master', 'lights:painter'].forEach(function (ev) { App.on(ev, function () { if (zones.owned) relightZones(); }); });
   App.on('midi:raw', onRaw);
   App.on('midi:out', onOut);
   App.on('audioin:state', function () { if (snd.on && !snd.nodes && App.audioIn.tap('deck')) wire(App.audioIn.tap('deck')); paintSnd(); });
-  App.on('midi:state', function () { if (App.active === 'deck') { paintNow(); if (!S.perf && isModx()) autoRead(600); } });
+  App.on('midi:state', function () { paintZones(); if (App.active === 'deck') { paintNow(); if (!S.perf && isModx()) autoRead(600); } });
   document.addEventListener('visibilitychange', function () { if (document.hidden && snd.on) sndStop(); });
 
   window.SLDeckModx = {
     mount: mount,
-    show: function () { paintAll(); if (!S.perf && isModx()) autoRead(500); if (snd.on) startLoop(); },
-    hide: function () { if (snd.on) sndStop(); S.held = {}; clearTimeout(autoT); },
+    show: function () { paintAll(); paintZones(); if (!S.perf && isModx()) autoRead(500); if (snd.on) startLoop(); },
+    hide: function () { if (snd.on) sndStop(); S.held = {}; clearTimeout(autoT); paintZones(false); },
+    // the LUMI's zone lights (Live set + Hub call these from their onShow / onHide)
+    zones: function (show) { paintZones(show); return zones.owned ? JSON.parse(JSON.stringify(zones.lit)) : null; },
     read: read,
     name: function () { return S.perf && !S.stale && isModx() ? (S.perf.name || null) : null; },
     undo: undoAll,
