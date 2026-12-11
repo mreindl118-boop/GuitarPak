@@ -24,8 +24,10 @@ voice trainer part A (Train > Voice, js/vocal*.js) merged into v2, then v2 ->
 main; sw CACHE v6.
 2.3.0 WENT LIVE (2026-12-11, Matt's "yes merge publish"; PR #120 into v2, #121 v2
 -> main; sw CACHE v13): Follow Spotify in the key dropdown + exact LUMI colors on
-every page (see js/nowplaying.js, js/lumi-blocks.js). 2.3.1 (beta): key changes
-inside a song (js/keytrack.js + js/keyfollow.js, docs/SPOTIFY.md).
+every page (see js/nowplaying.js, js/lumi-blocks.js). 2.3.2 (beta): key changes
+inside a song (js/keytrack.js + js/keyfollow.js, docs/SPOTIFY.md). 2.3.1 WENT LIVE
+(2026-12-11, PR #123 into v2, #124 v2 -> main; sw CACHE v14): Synth Deck boxes
+keep one size.
 2.2.0 (2026-11-21, Matt's "push it to 2.2"): PR #112 the FLOW PASS (see Cross-
 module conventions) into v2, then v2 -> main; sw CACHE v7. Work continues on
 branch `v2`, published to the BETA address
@@ -175,7 +177,7 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   cache, np.tempo -> met.bpm. html.np-follow = live dot on
                   #ctx-btn/#fs-key. Windows desktop Chrome only. js/songkey.js
                   (SLSongKey) + js/keyfinder.js (KLKeyFinder). Suite nowplaying.
-                  KEY CHANGES TOO (2.3.1): np.keys switch; js/keyfollow.js
+                  KEY CHANGES TOO (2.3.2): np.keys switch; js/keyfollow.js
                   (KLKeyFollow) feeds js/keytrack.js (KLKeyTrack) from Spotify
                   Link 1.4's /api/audio (ping listen:true; older = named, never
                   asked); songKey() = the part's key (s.live) else the start;

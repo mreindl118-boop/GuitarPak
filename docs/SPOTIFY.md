@@ -78,7 +78,7 @@ Chrome 142+ asks the user once before a public site may reach this PC (Local
 Network Access). If the first answer takes over 1.5 s the section says where
 Chrome is asking; if Chrome blocked it, numbered steps explain how to allow it.
 
-## Key changes too (2.3.1, Spotify Link 1.4.0+)
+## Key changes too (2.3.2, Spotify Link 1.4.0+)
 
 A second switch under Tempo too, **Key changes too** (`np.keys`, default on).
 When the song changes key and stays there, the app key moves (the same

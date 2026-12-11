@@ -1,6 +1,6 @@
 {
   "version": "0.75.0",
   "apk": "https://github.com/mreindl118-boop/GuitarPak/raw/main/releases/soundLAB-alpha.apk",
-  "web": "2.3.1",
-  "notes": "soundLAB 2.3.1: Follow Spotify now follows key changes inside a song too. When the song moves to a new key, the app key and the LUMI follow a few seconds later, and the next time the song plays they move right on time. It needs the newer Spotify Link on the studio PC (it listens to the PC sound in memory only; nothing is recorded). 2.3: the song's key and tempo from the key menu, exact LUMI colors on every page."
+  "web": "2.3.2",
+  "notes": "soundLAB 2.3.2: Follow Spotify follows key changes inside a song too. When the song moves to a new key, the app key and the LUMI follow a few seconds later, and the next time the song plays they move right on time. Keys scale lessons and LUMI practice play in the Spotify song's key, and the app goes back to the song's key when a lesson ends. It needs the newer Spotify Link on the studio PC (it listens to the PC sound in memory only; nothing is recorded). 2.3.1: on Synth > Deck, the orange tip box above the touch pads keeps one size, so the pads stay put while you drag. 2.3: Follow Spotify from the key menu, exact LUMI colors on every page."
 }
