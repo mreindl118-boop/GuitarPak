@@ -46,6 +46,17 @@
  * End run button (a finite run is never scored, an infinite count-in isn't
  * either), on results = Lessons. The lowest-key double-tap above stays this
  * card's own (no remoteKey here), on the Keys page only.
+ *
+ * SONG KEY (2.3.2): while Follow Spotify has a song (App.nowPlaying.songKey(),
+ * js/nowplaying.js), a first tab "Song key" lists lessons in the song's key
+ * (SONG: its own scale with each hand, its pentatonic, 2 octaves, in 3rds). A
+ * new song key ('np:key') moves the selection there when the list shows; a
+ * lesson picked by hand stays until the next song key. kl.sel holds the
+ * pattern id ('song-r'), so Start always plays the song playing now; progress
+ * is per key ('song-r@4m' in kl.prog, SLSongKey.keyId). A run keeps its key to
+ * the end. 'kl:run' {on} tells Follow Spotify a lesson owns the key (emitted
+ * before the lesson's fb:set), so the app goes back to the song's key after.
+ * kl.selCourse = the course lesson to come back to when there is no song.
  */
 (function () {
   'use strict';
@@ -80,6 +91,51 @@
   var BY_ID = {};
   LESSONS.forEach(function (l) { BY_ID[l.id] = l; });
 
+  // SONG KEY lessons: the same course shapes in the key of the Spotify song.
+  // [pattern id, hand, octaves, pattern, pentatonic]
+  var SONG = [['song-r', 'right', 1, 'scale', false], ['song-l', 'left', 1, 'scale', false],
+    ['songp-r', 'right', 1, 'scale', true], ['song2-r', 'right', 2, 'scale', false], ['song3-r', 'right', 1, 'i3', false]];
+  var SONG_BY = {}, SONG_MADE = {};
+  SONG.forEach(function (d) { SONG_BY[d[0]] = d; });
+  function SK() { return window.SLSongKey || null; }
+  function songNow() { var np = App.nowPlaying; return np && typeof np.songKey === 'function' ? np.songKey() : null; }
+  // one lesson object per pattern and key (the same object every time: runs compare them)
+  function songLesson(pid, k) {
+    var d = SONG_BY[pid], sk = SK();
+    if (!d || !sk || !sk.isKey(k)) return null;
+    var id = pid + '@' + sk.keyId(k);
+    if (SONG_MADE[id]) return SONG_MADE[id];
+    var minor = sk.isMinorish(k), t = sk.appScale(k, d[4] ? (minor ? 'minorPent' : 'majorPent') : '');
+    var name = d[4] ? sk.keyName({ pc: k.pc, mode: minor ? 'minor' : 'major' }) + ' pentatonic' : sk.keyName(k);
+    if (d[3] === 'i3') name += ' in 3rds';
+    if (d[2] === 2) name += ', 2 octaves';
+    var l = L(id, 'song', name, t.root, t.scale, d[1], d[2], d[3]);
+    l.song = pid;
+    return (SONG_MADE[id] = l);
+  }
+  // a course lesson, a song pattern in the song playing now ('song-r'), or one in a set key ('song-r@4m')
+  function lessonById(id) {
+    if (BY_ID[id]) return BY_ID[id];
+    var m = /^(song[0-9a-z]*-[lr])(?:@(\d{1,2}[mMxd]))?$/.exec(String(id || ''));
+    if (!m || !SONG_BY[m[1]] || !SK()) return null;
+    var k = m[2] ? SK().fromId(m[2]) : songNow();
+    return k ? songLesson(m[1], k) : null;
+  }
+  function select(id) { App.store.set('kl.sel', id); if (BY_ID[id]) App.store.set('kl.selCourse', id); }
+  // a new song key moves the selection to its lessons (once per song key; a hand pick stays until the next one)
+  var songSeen = '';
+  function applySong() {
+    var k = songNow();
+    if (!k) return;
+    var sig = k.song + '|' + k.pc + k.mode;
+    if (sig === songSeen) return;
+    songSeen = sig;
+    var cur = String(App.store.get('kl.sel', 'c-r')), m = /^(song[0-9a-z]*-[lr])/.exec(cur);
+    if (BY_ID[cur]) App.store.set('kl.selCourse', cur);
+    App.store.set('kl.sel', m && SONG_BY[m[1]] ? m[1] : 'song-r');
+    App.store.set('kl.tier', 'song');
+  }
+
   var root = null, view = 'list', R = null, last = null, demo = null, entryInstrument = null, doneAt = 0;
   App.on('learn:lesson',function(e){if(e&&e.kind==='keys'){stopAll(true);releaseRunner();entryInstrument=e.instrument==='synth'?'synth':'piano';if(root)paint();}});
   App.on('learn:instrument',function(){entryInstrument=null;if(R)stopAll(false);else if(root)paint();});
@@ -106,7 +162,7 @@
       inf: p.inf && typeof p.inf === 'object' ? p.inf : {}, runs: Array.isArray(p.runs) ? p.runs : [] };
   }
   function saveProg(id, p) { var all = progAll(); all[id] = p; App.store.set('kl.prog', all); }
-  function sel() { var id = App.store.get('kl.sel', 'c-r'); return BY_ID[id] || LESSONS[0]; }
+  function sel() { return lessonById(App.store.get('kl.sel', 'c-r')) || BY_ID[App.store.get('kl.selCourse', 'c-r')] || LESSONS[0]; }
   function reps() { var r = +App.store.get('kl.reps', 2); return r === 1 || r === 4 || r === 0 ? r : 2; }
   function speedup() { return App.store.get('kl.speedup', true) !== false; }
   // 2.3.2: OFF unless switched on (it started drills by accident while
@@ -201,7 +257,8 @@
 
   // a true retry of a run's lesson and level (the saved level untouched)
   function retry(r) {
-    if (sel() !== r.l) App.store.set('kl.sel', r.l.id);
+    if (r.l.song) { start(false, r.step, r.l); return; }   // a song lesson: the key it was played in; the list keeps following the song
+    if (sel() !== r.l) select(r.l.id);
     start(false, r.step);
   }
 
@@ -210,7 +267,7 @@
   function nextLesson() {
     var n = last && last.r ? nextOf(last.r.l) : null;
     if (!n) return null;
-    App.store.set('kl.sel', n.id);
+    select(n.id);
     App.store.set('kl.tier', n.tier);
     view = 'list';
     paint();
@@ -273,11 +330,13 @@
   // stepOverride (optional): play that level instead of the saved one — the
   // remote's BACK retries the level just played after a level-up; the saved
   // progress is not touched until that run is scored
-  function start(isDemo, stepOverride) {
+  // lessonOverride (optional): that lesson instead of the selected one (a retry of a song lesson in its key)
+  function start(isDemo, stepOverride, lessonOverride) {
     stopAll(true);
-    var l = sel(), p = prog(l.id);
+    var l = lessonOverride || sel(), p = prog(l.id);
     var step = typeof stepOverride === 'number' && stepOverride >= 0 && stepOverride < STEPS.length ? stepOverride : p.step;
-    try { R = build(l, step, isDemo ? 1 : reps(), isDemo); } catch (e) { R = null; return; }
+    App.emit('kl:run', { on: true, lesson: l.id });   // before the lesson's key: Follow Spotify knows it was not a hand change
+    try { R = build(l, step, isDemo ? 1 : reps(), isDemo); } catch (e) { R = null; runEnded(); return; }
     R.instrument=entryInstrument||(App.active==='synth'?'synth':'piano');R.sessionId='keys-'+Date.now()+'-'+Math.random().toString(36).slice(2);R.xpLast=Date.now();R.xpSeconds=0;R.xpActivity=null;R.xpRecorded=false;if(!R.demo&&App.xp)App.xp.beginSession({id:R.sessionId,instrument:R.instrument,source:'keys'});
     App.emit('transport:claim', { owner: 'keys' });
     App.wake.acquire('kl-run');
@@ -505,8 +564,12 @@
     var k = K();
     if (k) k.clearRing();
     R = null;
+    runEnded();
     if (!quiet) { view = 'list'; paint(); }
   }
+  // the lesson gave the key back (Follow Spotify returns to the song's key) - unless
+  // another run starts right away (start() stops the old run first)
+  function runEnded() { setTimeout(function () { if (!R) App.emit('kl:run', { on: false }); }, 0); }
 
   // demo notes still waiting on the audio clock never sound; one already
   // sounding rings out (a hard cut would click)
@@ -536,11 +599,15 @@
   function lessonLine(l) { return (l.oct === 2 ? '2 octaves' : '1 octave') + ' · up and down' + (l.pat === 'i3' ? ' in 3rds' : ''); }
 
   function listHTML() {
+    applySong();
+    var song = songNow(), tiers = song ? [['song', 'Song key']].concat(TIERS) : TIERS;
     var l = sel(), p = prog(l.id), tier = App.store.get('kl.tier', l.tier), help = K().assist();
+    if (!tiers.some(function (t) { return t[0] === tier; })) tier = l.tier === 'song' ? 'start' : l.tier;
     var best = p.best[p.step];
-    var rows = LESSONS.filter(function (x) { return x.tier === tier; }).map(function (x) {
+    var list = tier === 'song' ? SONG.map(function (d) { return songLesson(d[0], song); }).filter(Boolean) : LESSONS.filter(function (x) { return x.tier === tier; });
+    var rows = list.map(function (x) {
       var q = prog(x.id), b = q.best[q.step];
-      return '<button type="button" class="kl-row' + (x.id === l.id ? ' on' : '') + '" data-kl="' + x.id + '" aria-pressed="' + (x.id === l.id) + '">' +
+      return '<button type="button" class="kl-row' + (x.id === l.id ? ' on' : '') + '" data-kl="' + (x.song || x.id) + '" aria-pressed="' + (x.id === l.id) + '">' +
         '<span class="kl-rname">' + esc(x.name) + '<small>' + handName(x.hand) + '</small></span>' +
         (q.mastered ? '<span class="kl-badge">Mastered</span>' : '') +
         '<span class="kl-rlv">Level ' + (q.step + 1) + '</span>' +
@@ -548,7 +615,7 @@
     }).join('');
     var recent = p.runs.slice(-6).reverse();
     return '<div class="kl-sel">' +
-        '<div class="kl-title"><b>' + esc(l.name) + ' · ' + handName(l.hand) + '</b><span class="muted small">' + lessonLine(l) + '</span></div>' +
+        '<div class="kl-title"><b>' + esc(l.name) + ' · ' + handName(l.hand) + '</b><span class="muted small">' + lessonLine(l) + (l.song ? ' · the Spotify song’s key' : '') + '</span></div>' +
         '<div class="kl-level">' +
           '<button type="button" class="btn sm" data-klstep="-1" aria-label="Easier"' + (p.step === 0 ? ' disabled' : '') + '>' + App.icon('minus', 13) + '</button>' +
           '<span><b>Level ' + (p.step + 1) + '</b> of ' + STEPS.length + ' · ' + stepName(p.step) + (best != null ? ' · best ' + best : '') + '</span>' +
@@ -577,9 +644,11 @@
             return '<tr><td>' + esc((u.d || '').slice(5)) + '</td><td>' + (u.st + 1) + '</td><td>' + K().ASSIST_NAMES[u.h] + '</td><td>' + u.acc + '%</td><td>±' + u.t + ' ms</td><td>' + (u.inf != null ? '∞ streak ' + u.inf : u.sc) + '</td></tr>';
           }).join('') + '</tbody></table></div></details>' : '') +
       '</div>' +
-      '<div class="seg kl-tiers" role="tablist">' + TIERS.map(function (t) {
-        return '<button type="button" role="tab" data-kltier="' + t[0] + '" class="' + (t[0] === tier ? 'active' : '') + '" aria-selected="' + (t[0] === tier) + '">' + t[1] + '</button>';
+      '<div class="seg kl-tiers" role="tablist">' + tiers.map(function (t) {
+        return '<button type="button" role="tab" data-kltier="' + t[0] + '" class="' + (t[0] === tier ? 'active' : '') + (t[0] === 'song' ? ' kl-songtab' : '') + '" aria-selected="' + (t[0] === tier) + '">' + t[1] + '</button>';
       }).join('') + '</div>' +
+      (tier === 'song' && song ? '<p class="kl-songnote"><span class="kl-songdot" aria-hidden="true"></span><span>From Spotify: <b>' + esc(song.title || 'the song') + '</b>' +
+        (song.artist ? ' · ' + esc(song.artist) : '') + ' · ' + esc(song.name) + '. A new song brings its own key.</span></p>' : '') +
       '<div class="kl-list">' + rows + '</div>';
   }
 
@@ -742,7 +811,7 @@
     var b = e.target.closest ? e.target.closest('button') : null;
     if (!b || b.disabled) return;
     var a;
-    if ((a = b.getAttribute('data-kl'))) { App.store.set('kl.sel', a); paint(); return; }
+    if ((a = b.getAttribute('data-kl'))) { select(a); paint(); return; }
     if ((a = b.getAttribute('data-kltier'))) { App.store.set('kl.tier', a); paint(); return; }
     if ((a = b.getAttribute('data-klreps'))) { App.store.set('kl.reps', +a); paint(); return; }
     if ((a = b.getAttribute('data-klstep'))) {
@@ -788,6 +857,10 @@
     '.kl-acts{display:flex;gap:8px;flex-wrap:wrap}' +
     '.kl-tiers{display:flex;width:100%;max-width:560px;margin:14px 0 8px}.kl-tiers button{flex:1}' +
     '.kl-list{display:grid;gap:6px}' +
+    '.kl-songnote{display:flex;align-items:flex-start;gap:8px;margin:0 0 8px;font-size:13.5px;color:var(--muted)}.kl-songnote b{color:var(--text);font-weight:600}' +
+    // the song's tab and note carry the same live dot as the key chip (html.np-follow)
+    '.kl-songdot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--sl-ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--sl-ok) 22%,transparent)}' +
+    '.kl-tiers .kl-songtab::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--sl-ok);vertical-align:1px}' +
     '@media (min-width:900px){.kl-list{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}}' +
     '.kl-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}' +
     '.kl-row.on{border-color:var(--accent);background:var(--accent-soft)}' +
@@ -859,6 +932,8 @@
       App.on('transport:claim', function (d) { if (R && d && d.owner !== 'keys') stopAll(false); });
       App.on('help:level', function () { if (view === 'list') paint(); });
       App.on('remote:map', function () { if (view === 'list') paint(); }); // the pedal hint
+      App.on('np:key', function () { if (view === 'list' && !R) paint(); });   // the song's key lessons (applySong)
+      App.on('np:state', function () { if (view === 'list' && !R) paint(); });
       document.addEventListener('visibilitychange', function () { if (document.hidden) stopAll(false); });
       paint();
     },
@@ -867,7 +942,8 @@
     remote: remote,
     // for the Exercises Progress tab: every lesson that has runs
     summary: function (instrument) {
-      return LESSONS.map(function (l) {
+      var songs = Object.keys(progAll()).filter(function (id) { return /^song/.test(id) && id.indexOf('@') > 0; }).map(lessonById).filter(Boolean);
+      return LESSONS.concat(songs).map(function (l) {
         var p = prog(l.id), runs = instrument ? p.runs.filter(function (r) { return r.instrument === instrument; }) : p.runs;
         if (!runs.length) return null;
         var lastRun = runs[runs.length - 1];
@@ -876,12 +952,12 @@
           streak: Math.max.apply(null, [0].concat(runs.map(function (r) { return r.inf || 0; }))) };
       }).filter(Boolean).sort(function (a, b) { return a.last < b.last ? 1 : -1; });
     },
-    open: function (id, instrument) { releaseRunner(); if (instrument==='piano'||instrument==='synth') {stopAll(true);entryInstrument=instrument;} if (BY_ID[id]) { App.store.set('kl.sel', id); App.store.set('kl.tier', BY_ID[id].tier); view = 'list'; paint(); } },
+    open: function (id, instrument) { releaseRunner(); if (instrument==='piano'||instrument==='synth') {stopAll(true);entryInstrument=instrument;} if (BY_ID[id]) { select(id); App.store.set('kl.tier', BY_ID[id].tier); view = 'list'; paint(); } },
     // tests
     get run() { return R; },
     get view() { return view; },
     get last() { return last; },
-    LESSONS: LESSONS, STEPS: STEPS, WIN: WIN,
+    LESSONS: LESSONS, STEPS: STEPS, WIN: WIN, SONG: SONG, lesson: lessonById, get selected() { return sel(); },
     start: start, finish: function () { if (R) finish(); }, tick: tick,
     get controlKey() { return ctrlKey(); }, tapControl: tapControl
   };

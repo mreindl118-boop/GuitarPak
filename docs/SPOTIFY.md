@@ -41,8 +41,44 @@ anything else takes the song's mode (major, aeolian, dorian, mixolydian).
 
 It never fights the user: after a hand change of key or scale, automatic
 updates stop for that song and a chip offers **Follow the song again**. A
-running Keys scale lesson (`html.kl-running`) holds the change; it lands
-when the lesson ends.
+running Keys scale lesson holds the change; it lands when the lesson ends (see
+the next section).
+
+## Keys lessons and LUMI practice (2.3.2)
+
+Matt's ask (2026-12-11): "make it so practice and learn mode keys respond to
+spotify link".
+
+- **Song key tab.** While Follow Spotify has a song, the Scale lessons card on
+  the Keys page (also opened from Learn > Keys scale lessons) shows a first tab
+  **Song key** with five lessons in the song's key: its own scale with the right
+  hand and the left hand, its pentatonic (minor for minor and Dorian songs,
+  major for major and Mixolydian), 2 octaves, and in 3rds. A note above the
+  rows says "From Spotify: <song> · <artist> · <key>". A new song key (a new
+  song, a key change inside it, a "Could also be" pick) moves the selection
+  there whenever the list shows; a lesson picked by hand stays until the next
+  song key. `kl.sel` holds the pattern (`song-r`), so Start plays the song
+  that is on now; progress is per key (`song-r@4m` in `kl.prog`, the id from
+  `SLSongKey.keyId`) and shows in Exercises > Progress. A run keeps its key to
+  the end; Again replays that key. Follow off: the tab goes and the course
+  lesson from before (`kl.selCourse`) comes back.
+- **Back to the song's key.** A lesson (song or course) emits `kl:run {on:
+  true}` before it sets its key and `{on: false}` when no run follows. While it
+  runs its key is not a hand change; when it ends the app goes back to the
+  song's key in the scale family from before the lesson (pentatonic stays
+  pentatonic), if the app was following the song when it started. A key changed
+  by hand before or during the lesson is kept. (Before 2.3.2 every lesson left
+  Follow Spotify stuck on "changed by hand".)
+- **LUMI practice** (Keys > LUMI): a key change made by Follow Spotify gives
+  new targets in the new key and the session goes on, with the status "The
+  Spotify song moved to A minor. New targets in its key; the session goes
+  on." A key changed by hand still stops the session.
+- The Keys page's own practice runner already rebuilds on every `fb:set`.
+- API for other pages: `App.nowPlaying.songKey()` = `{pc, mode, name, song,
+  title, artist}` or null (the part playing now when key changes are on),
+  `following()` = the app key is the one set for the song (no hand change, no
+  lesson holding it), bus `np:key` `{song, title, key, name}` on every new
+  song key (`{key: null}` when there is none). Suite `tests/songlessons.test.js`.
 
 ## The key decision
 
@@ -78,13 +114,39 @@ Chrome 142+ asks the user once before a public site may reach this PC (Local
 Network Access). If the first answer takes over 1.5 s the section says where
 Chrome is asking; if Chrome blocked it, numbered steps explain how to allow it.
 
+## Key changes too (2.3.2, Spotify Link 1.4.0+)
+
+A second switch under Tempo too, **Key changes too** (`np.keys`, default on).
+When the song changes key and stays there, the app key moves (the same
+`fb:set` path, source `spotify`, so every page and the LUMI follow) with a
+toast "Key change: D major", and the row says "Key change at 2:31 (heard just
+now)". The change is remembered per song in `np.changes` as `{t, shift}`
+(seconds, how far the seven notes moved), so the next play moves the key right
+on time, before it can be heard; going back in the song goes back to that
+part's key; a remembered change the music does not confirm on a later play is
+forgotten. A key changed by hand stops it for the song, like the song key
+("Follow the song again" brings both back).
+
+Pieces, shared with Key Lights (copies of its files): `js/keytrack.js`
+(KLKeyTrack: the tracker, careful about borrowed chords and short bridges) and
+`js/keyfollow.js` (KLKeyFollow: polling, song position, memory). The helper
+listens to the PC's sound with Windows loopback capture (`helper/listen.cs` in
+Key Lights) and serves it as `GET /api/audio?from=<n>` (X-KL): one channel,
+16-bit, about 11-12 kHz (the key finder's own filter), base64, the last 30 s in
+memory only; it stops listening 20 s after the last ask. `/api/now` adds
+`posMs` + `posAt` (Windows' timeline: position and the time of it) so the page
+knows where the song is between updates. `/api/ping` says `listen: true`;
+an older Spotify Link is named in the row ("Needs the newer Spotify Link on
+the PC") and never asked for sound. Suite `tests/keychange.test.js`.
+
 ## States (plain words, numbered steps when there is something to do)
 
 Connecting · Chrome is asking · Blocked by Chrome · Spotify Link is not
 running (3 steps + Try again, then it reconnects by itself) · Spotify is
 closed · Play a song in the Spotify app on this PC (other players are
 ignored) · Paused · An advert is playing (the key stays) · Looking the song up ·
-No key found · Could not reach the song catalogs · A scale lesson is running.
+No key found · Could not reach the song catalogs · A scale lesson is running
+(the key follows the song when it ends).
 
 Only on Windows desktop Chrome (the studio PC). iPad, phones, other desktops
 and the claude.ai artifact show "Works on the studio PC" and make no request.
@@ -94,3 +156,35 @@ and the claude.ai artifact show "Works on the studio PC" and make no request.
 Only the song's title and artist leave the PC, sent by the helper to the
 public song catalogs. Album art loads from Deezer's image server. Nothing is
 recorded; the cache and per-song picks stay in this browser's storage.
+Key changes too: the PC's sound goes from the helper to this page on the same
+PC (localhost) and is only analysed; the helper keeps the last 30 seconds in
+memory and nothing is saved or sent anywhere. Only the remembered change times
+are stored (`np.changes`).
+
+## Active chords (2.4)
+
+The **Active chords** switch (Follow Spotify section of the key menu, `np.chords`, off by
+default) lights the chord playing now: bright on the Keys dots, the Neck rings and the LUMI,
+with the rest of the key dim. A chord chip sits beside the key chip on every page (and in
+full screen); a tap opens the key menu.
+
+- `js/chordtrack.js` (KLChordTrack, pure maths): 0.37 s slices every 46 ms, treble + bass note
+  buckets, every major / minor / diminished chord scored; the song key's chords win ties
+  (`keyChords`), a change must lead for 3 slices. Decides about 0.16 s after a chord starts and
+  dates the change back to its start. Synthetic bench (8 songs, real instrument samples):
+  96-97 % right once a chord has settled.
+- `js/chordfollow.js` (KLChordFollow): asks Spotify Link's `/api/audio` every 200 ms (a
+  Worker timer), feeds the tracker, and remembers each song's chord changes in
+  `np.chordmap` ({id: {u, l: [[tenths, 'root:q'], ...]}}, 120 songs, saved every 4 s and on
+  pause / song change / page close). A replay shows the remembered chords on time (50 ms
+  early) with the next chord ahead; what is heard on the replay corrects the memory (a
+  remembered change the music does not show is dropped after 1.2 s).
+- `js/activechords.js` (App.activeChords / SLActiveChords): `html.chord-live` + `html.cp-<pc>`
+  classes (CSS only, so re-drawn pages keep it), the chip, and `App.midi.chord(pcs)`.
+- `js/midi.js`: the keybed chord layer. The chord in its colors at full brightness, the rest of
+  the key at 30 % (LUMI painter; note-on LUMIs show only the chord, velocity is color there),
+  guides (lessons, runners) still win.
+- Suites: `activechords` (fake Spotify Link playing a sine-chord song) and a section in
+  `lumi-painter`. Not yet seen on the PC with real music or the real LUMI's dim level.
+- Next: a backup chord list for songs the ear cannot read (Chordonomicon, CC BY-NC 4.0,
+  tagged with Spotify IDs; needs a download on the PC).

@@ -103,6 +103,27 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(r.dOn && r.dOff, 'the next note (D4) blinks in its color');
   ok(r.back, 'guide cleared: the scale comes back');
 
+  console.log('# Active chords: the chord bright, the rest of the key dim (js/activechords.js)');
+  r = await page.evaluate(async () => {
+    App.midi.chord([7, 11, 2]);                 // G major in C major
+    await new Promise(res => setTimeout(res, 150));
+    const k = __keys(), out = { chordOk: true, dimOk: true, offOk: true };
+    for (let i = 0; i < 24; i++) {
+      const n = 48 + i, pc = n % 12, col = App.colors.forPitch(n);
+      if ([7, 11, 2].includes(pc)) { if (k[i] !== __led(col)) out.chordOk = false; }
+      else if (__cmaj(n)) { const d = SLLumiBlocks.led(parseInt(col.slice(1), 16), 0.8 * 0.3, false); if (k[i] !== d || !(d > 0)) out.dimOk = false; }
+      else if (k[i] !== 0) out.offOk = false;
+    }
+    App.midi.chord([]);
+    await new Promise(res => setTimeout(res, 150));
+    out.back = same(__keys(), __want(48, __cmaj));
+    return out;
+  });
+  ok(r.chordOk, 'the chord (G B D) lights at full brightness in its colors');
+  ok(r.dimOk, 'the rest of the key lights dim in its colors');
+  ok(r.offOk, 'keys outside the key stay dark');
+  ok(r.back, 'no chord: the scale comes back as before');
+
   console.log('# keys pressed on the LUMI flash white');
   r = await page.evaluate(async () => {
     __key(64, true); await new Promise(res => setTimeout(res, 80));
