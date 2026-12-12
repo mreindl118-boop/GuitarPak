@@ -38,6 +38,7 @@ const MAP = { next: { midi: { t: 'cc', n: 86, ch: null, port: '' }, key: null },
     localStorage.setItem('guitarlab.kl.prog', JSON.stringify({ 'c-r': { step: 9 } })); // 16ths at 72: a short run
     localStorage.setItem('guitarlab.kl.sel', JSON.stringify('c-r'));
     localStorage.setItem('guitarlab.kl.reps', JSON.stringify(1));
+    localStorage.setItem('guitarlab.kl.dbltap', 'true'); localStorage.setItem('guitarlab.kl.dbltap2', 'true'); // 2.3.2: opt-in
     window.__wait = ms => new Promise(r => setTimeout(r, ms));
     window.__q = s => document.querySelector(s);
     window.__raw = []; window.__ev = []; window.__claims = [];
