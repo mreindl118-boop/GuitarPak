@@ -3,6 +3,9 @@
  * No global MIDI selection, Thru, SysEx, or note event bus. A temporary
  * exact-output keybed lease renders target/correct/wrong instructional frames.
  * Registers 'lumipractice'; all state is intentionally session-only.
+ * FOLLOW SPOTIFY (2.3.2): a key change made by Follow Spotify for the song
+ * playing (App.nowPlaying.following()) gives new targets in the new key and
+ * the session goes on; a key changed by hand still stops it.
  */
 (function () {
   'use strict';
@@ -219,8 +222,19 @@
     }
     if (mode === 'hardware' && armed) renderOutput(false);
   }
+  // the key the targets were made for (Follow Spotify moves them, see the fb:set listener)
+  var targetKey = '';
+  function keySig() { return App.store ? App.store.get('fb.root', 9) + ':' + App.store.get('fb.scale', 'minorPent') : ''; }
+  function songMoved() { var np = App.nowPlaying; return !!(np && typeof np.following === 'function' && np.following()); }
+  function followSong() {
+    var np = App.nowPlaying, k = np && typeof np.songKey === 'function' ? np.songKey() : null;
+    serial = 0;
+    nextTarget();
+    if (running) status = 'The Spotify song moved to ' + (k ? k.name : 'a new key') + '. New targets in its key; the session goes on.';
+  }
   function nextTarget() {
     if (!running) return;
+    targetKey = keySig();
     var intervals = kind === 'major' ? [0, 4, 7] : kind === 'minor' ? [0, 3, 7] : [0];
     var candidates = [], useScale = !!(App.scaleLock && typeof App.scaleLock.contains === 'function');
     for (var n = low; n + intervals[intervals.length - 1] < low + 24; n++) {
@@ -468,7 +482,8 @@
     });
     App.on('practice:route', function () { if (root) paintSoundRoute(); });
     ['fb:set', 'fb:scale'].forEach(function (event) { App.on(event, function () {
-      if (running) stop('Selected scale changed. Start again for targets in the new scale.');
+      if (running && songMoved()) { if (keySig() !== targetKey) followSong(); }   // the Spotify song's key: go on in it
+      else if (running) stop('Selected scale changed. Start again for targets in the new scale.');
       if (root) paint(); // interval pitch colors must follow root even while stopped
     }); });
     App.on('midi:state', function () {
