@@ -1,6 +1,6 @@
 {
   "version": "0.75.0",
   "apk": "https://github.com/mreindl118-boop/GuitarPak/raw/main/releases/soundLAB-alpha.apk",
-  "web": "2.3.1",
-  "notes": "soundLAB 2.3.1: on Synth > Deck, the orange tip box above the touch pads keeps one size now, so the pads stay put while you drag. soundLAB 2.3: Follow Spotify from the key menu (top right): the song's key and tempo set the whole app, with other likely keys one tap away and play, pause and skip. It works on the studio PC with Spotify Link. The LUMI now shows the exact screen colors on every page, including the Jam band's chord, Pads and Synth split zones. Also new: practice sessions on Learn > Plan, the key and metronome inside full screen, and the Synth Deck's MODX view."
+  "web": "2.4.0",
+  "notes": "soundLAB 2.4 (beta): Active chords. Turn it on in the key menu under Follow Spotify: the chord playing now lights up bright on the Keys, the Neck and the LUMI, and the rest of the key dims. A chord chip beside the key shows it on every page. The first time a song plays, a chord shows a moment after you hear it; after that soundLAB remembers the song, so chords land on time and the next chord shows ahead. Also: Follow Spotify follows key changes inside a song, and Keys scale lessons and LUMI practice play in the Spotify song's key. Both need the newer Spotify Link on the studio PC (it listens to the PC sound in memory only; nothing is recorded)."
 }
