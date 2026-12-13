@@ -189,6 +189,13 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   back to the song key in the old scale family. API songKey(),
                   following(); bus 'np:key' {song, key, name} (key null = none).
                   Suite songlessons.
+                  ACTIVE CHORDS (2.4): np.chords switch (off by default);
+                  js/chordtrack.js (KLChordTrack) + js/chordfollow.js
+                  (KLChordFollow, /api/audio every 200 ms, np.chordmap per song,
+                  on time on replays) -> js/activechords.js (App.activeChords:
+                  html.chord-live/cp-<pc> CSS, #ac-chip by the key chip,
+                  App.midi.chord(pcs) = keybed layer: chord bright, key 30 %).
+                  Suite activechords; docs/SPOTIFY.md "Active chords".
 js/tonein.js      1/4"/audio-in TONE-IN: pitch-detects the selected audio
                   input (audio.inId; toggle audio.tonein in Settings) and
                   emits midi:note {silent:true} — instrument pages show the

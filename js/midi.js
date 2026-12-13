@@ -1126,7 +1126,7 @@
     var bright = brightness() / 100, g = !!s.info().gamma, m, c, out;
     for (m = 0; m < 128; m++) {
       c = painter.pressed[m] ? 0xffffff : src[m] ? LUMI_TABLE[src[m]] || 0 : 0;
-      out = c ? LB.led(c, bright, g) : 0;
+      out = c ? LB.led(c, bright * (!leased && !painter.pressed[m] && dimKeys[m] ? DIM : 1), g) : 0;
       if (force === true || painter.painted[m] !== out) { s.setNote(m, out); painter.painted[m] = out; }
     }
     out = dim ? 0 : LB.led(0x808080, bright, g);        // octave buttons: soft grey while they can move
@@ -1239,6 +1239,10 @@
   }
   var guideNow = [], guideNext = [], blinkOn = false, blinkT = null;
   var revealSet = [], revealT = null, hidden = {}, claimedBy = null;
+  // ACTIVE CHORDS (2.4, js/activechords.js): the chord of the moment in the Spotify song.
+  // While set, the keybed shows the KEY dim and the chord's notes bright in their colors
+  // (a chord note from outside the key too). dimKeys = the keys wanted() lit dim this time.
+  var chordSet = [], dimKeys = {}, DIM = 0.3;     // dim = 30 % of the brightness (before the LUMI gamma curve; not yet seen on the real LUMI)
 
   // on by default for a LUMI (its lights never sound); other outputs stay
   // opt-in — a sound module there would PLAY note-on lights (old midi.lights)
@@ -1339,6 +1343,16 @@
       for (m = lo; m <= hi; m++) { v = lumi ? lumiKeyVel(m) : degVel(m); if (v) want[m] = v; }
     } else if (kind === 'tonic') {
       for (m = lo; m <= hi; m++) if (Theory.mod12(m) === rootPc) want[m] = lumi ? noteVel(rootPc, 0) : 70;
+    }
+    dimKeys = {};
+    if (chordSet.length && !guiding && !claimedBy) {
+      // the key dim (every page, whatever the Help level: Active chords was switched on by hand)
+      for (m = lo; m <= hi; m++) {
+        if (chordSet.indexOf(Theory.mod12(m)) !== -1) { want[m] = lumi ? guideColorVel(m) : 127; continue; }
+        v = lumi ? lumiKeyVel(m) : (degVel(m) ? 18 : 0);
+        // note-on colors cannot dim a LUMI (velocity = color): there only the chord shows
+        if (v && (!lumi || full)) { want[m] = v; dimKeys[m] = true; } else delete want[m];
+      }
     }
     revealSet.forEach(function (pc) { for (var x = lo; x <= hi; x++) if (Theory.mod12(x) === pc) want[x] = lumi ? guideColorVel(x) : 127; });
     var h = explicit ? 4 : helpLvl();
@@ -1479,6 +1493,13 @@
     allDark: allDark,
     // the keybed engine (see THE KEYBED above)
     guide: setGuide,
+    // ACTIVE CHORDS: the chord's pitch classes ([] = none); see chordSet above
+    chord: function (pcs) {
+      var next = list(pcs).map(function (n) { return Theory.mod12(n); }).sort(function (a, b) { return a - b; });
+      if (next.join() === chordSet.join()) return;
+      chordSet = next; paint();
+    },
+    get chordPcs() { return chordSet.slice(); },
     reveal: function (pcs, ms) {
       clearTimeout(revealT);
       revealSet = (helpLvl() >= 2 || (isLumi() && App.store.get('lights.displayEnabled', null) === true)) ? list(pcs).map(function (n) { return Theory.mod12(n); }) : [];
