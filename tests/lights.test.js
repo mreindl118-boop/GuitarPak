@@ -56,12 +56,12 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
   });
   ok(lv.lumi && lv.on && lv.range.lo === 48 && lv.range.keys === 24, 'LUMI detected by name, lights on, 24 keys from C3: ' + JSON.stringify(lv.range));
   // C major in C3-B4, default palette -> the LUMI's own color table (velocity = color)
-  const deg = { 0: 23, 2: 34, 4: 60, 5: 74, 7: 97, 9: 116, 11: 6 };
+  const deg = { 0: 5, 2: 19, 4: 37, 5: 62, 7: 96, 9: 111, 11: 125 }; // ROYGBIV (2.4.1)
   const colorsOk = l => l.lit.length === 14 && l.lit.every(m => deg[m % 12] === l.vel[m]);
   ok(lv[4].cfg === 0 && colorsOk(lv[4]), 'Full: every scale key in its own degree color (velocity = palette index), no setting sent to the LUMI: ' + JSON.stringify(lv[4].vel));
   ok(lv[3].cfg === 0 && colorsOk(lv[3]), 'Colors: the same per-key coloration');
   ok(lv.chip === '#439af5', 'the sheet shows the LUMI color each screen color becomes: ' + lv.chip);
-  ok(lv[2].cfg === 0 && lv[2].lit.join() === '48,60' && lv[1].lit.join() === '48,60' && lv[1].vel[48] === 23, 'Target / Tonic: only the home keys, in the home color: ' + lv[1].lit);
+  ok(lv[2].cfg === 0 && lv[2].lit.join() === '48,60' && lv[1].lit.join() === '48,60' && lv[1].vel[48] === 5, 'Target / Tonic: only the home keys, in the home color: ' + lv[1].lit);
   ok(lv[0].cfg === 0 && lv[0].lit.length === 0, 'None: nothing lit');
 
   console.log('# sole LUMI Display master + scale lock (the clef dropdown)');
@@ -157,11 +157,11 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     App.midi.guide(null, null); o.clear = __lit();
     return o;
   });
-  ok(gd[4][64] === 60 && gd[4][65] === 74 && gd[4][60] === 23, 'Full: the note to play in its mapped pitch color, the next one blinking in its color, the rest of the scale stays colored');
-  ok(gd[2][64] === 60 && !gd[2][65], 'Target: only the note to play');
+  ok(gd[4][64] === 37 && gd[4][65] === 62 && gd[4][60] === 5, 'Full: the note to play in its mapped pitch color, the next one blinking in its color, the rest of the scale stays colored');
+  ok(gd[2][64] === 37 && !gd[2][65], 'Target: only the note to play');
   ok(!gd[1][64] && keys(gd[1]).join() === '48,60', 'Tonic: no guide, home keys only');
   const blink = await page.evaluate(async () => { App.help.set(4); App.midi.guide(64, 65); const a = __lit()[65]; await new Promise(r => setTimeout(r, 350)); const b = __lit()[65]; App.midi.guide(null, null); App.help.set(1); return [a, b]; });
-  ok(blink[0] === 74 && blink[1] === undefined, 'the next note really blinks (color, off): ' + JSON.stringify(blink));
+  ok(blink[0] === 62 && blink[1] === undefined, 'the next note really blinks (color, off): ' + JSON.stringify(blink));
   ok(keys(gd.clear).join() === '48,60', 'guide cleared, the layout stays');
 
   console.log('# the octave buttons are followed');
