@@ -34,4 +34,17 @@ const naturalEdit = note.slice(); naturalEdit[4] = '#2040ff'; const edited = P.n
 ok(edited[4] === '#5e6dff' && edited[3] !== notes[3] && edited[6] === notes[6] && edited[2] === notes[2], 'a custom natural maps once and updates only neighboring altered-pitch blends');
 const callerCopy = P.intervals(degree); callerCopy[0] = '#000000';
 ok(P.intervals(degree)[0] === intervals[0] && Object.isFrozen(P.table), 'caller edits cannot corrupt the cached profile or palette');
+// SCALE DEGREE colors (2.4.1): the selected scale's degrees take the 7 colors in order
+const roy = ['#ff5c5c','#ff9a3d','#ffe14a','#62d96b','#4aa3ff','#8c7dff','#d47cf5'], R = P.mapped(roy);
+const SC = { major:[0,2,4,5,7,9,11], aeolian:[0,2,3,5,7,8,10], lydian:[0,2,4,6,7,9,11], minorPent:[0,3,5,7,10], majorPent:[0,2,4,7,9], blues:[0,3,5,6,7,10] };
+ok(same(P.scaleIntervals(roy, SC.major), P.intervals(roy)), 'major scale degree colors equal the legacy interval colors');
+ok(same([60,62,64,65,67,69,71,72].map(n => P.sample(n, 0, 'interval', roy, note, SC.major).color), R.concat([R[0]])), 'C major: C4..C5 white keys read R O Y G B I V then red again');
+ok(same([67,69,71,72,74,76,78,79].map(n => P.sample(n, 7, 'interval', roy, note, SC.major).color), R.concat([R[0]])), 'G major: G is red, A orange ... F# violet, G red');
+ok(same(SC.aeolian.map(s => P.sample(57 + s, 9, 'interval', roy, note, SC.aeolian).color), R), 'A minor: A B C D E F G = degrees 1-7 in order (C is yellow, not a blend)');
+ok(P.sample(6, 0, 'interval', roy, note, SC.lydian).color === R[3], 'lydian #4 is degree 4 green');
+ok(same(SC.minorPent.map(s => P.scaleIntervals(roy, SC.minorPent)[s]), [R[0], R[2], R[3], R[4], R[6]]), 'minor pentatonic numbers by interval: 1 b3 4 5 b7 = red yellow green blue violet');
+ok(same(SC.majorPent.map(s => P.scaleIntervals(roy, SC.majorPent)[s]), [R[0], R[1], R[2], R[4], R[5]]), 'major pentatonic: 1 2 3 5 6 = red orange yellow blue indigo');
+const bl = P.scaleIntervals(roy, SC.blues);
+ok(bl[6] === P.quantize(P.midpoint(R[3], R[4])) && bl[1] === P.quantize(P.midpoint(R[0], R[2])), 'blues b5 and out-of-scale notes blend their nearest scale neighbors');
+ok(P.sample(61, 0, 'interval', roy, note).color === P.intervals(roy)[1], 'no scale given keeps the legacy major layout');
 console.log('ALL PASS (' + checks + ' checks)');
