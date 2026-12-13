@@ -167,12 +167,14 @@ window.App = (function () {
 
   function watchServiceWorker() {
     if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
-    var reloaded = false;
+    var reloaded = false, hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       // only when THIS window asked for the new version; another window's
-      // restart just leaves the update banner here
+      // restart just leaves the update banner here (a first install taking
+      // control of a page that had no worker is not an update)
       if (swAsked && !reloaded) { reloaded = true; location.reload(); }
-      else if (!swAsked) showUpdateBanner({}, 'ready');
+      else if (!swAsked && hadController) showUpdateBanner({}, 'ready');
+      hadController = true;
     });
     navigator.serviceWorker.ready.then(function (reg) {
       var ready = function () { if (navigator.serviceWorker.controller) showUpdateBanner({}, 'ready'); };
