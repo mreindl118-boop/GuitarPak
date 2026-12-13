@@ -396,9 +396,9 @@
         var dim = '';
         if (ssStr >= 0 && !onSS) dim = ' opacity="0.3"';
         else if (mband && (f < mband[0] || f > mband[1])) dim = ' opacity="0.5"';
-        s.push('<circle cx="' + cx + '" cy="' + cy + '" r="11.5" fill="' + fill + '"' +
+        s.push('<circle class="fb-note" data-pc="' + pc + '" cx="' + cx + '" cy="' + cy + '" r="11.5" fill="' + fill + '"' +
           (step === 0 ? ' stroke="var(--text)" stroke-width="1.6"' : '') + dim + '/>');
-        s.push('<text x="' + cx + '" y="' + (cy + 4) + '"' + up(cx, cy) +
+        s.push('<text class="fb-note" data-pc="' + pc + '" x="' + cx + '" y="' + (cy + 4) + '"' + up(cx, cy) +
           ' text-anchor="middle" font-size="11.5" font-weight="700" fill="' + DEG_TEXT + '"' +
           dim + '>' + label + '</text>');
       }

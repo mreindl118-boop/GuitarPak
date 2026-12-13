@@ -55,15 +55,43 @@
     }
     return intervalCache[key].slice();
   }
+  // SCALE DEGREE colors (Matt 2026-12-13): the selected scale's own degrees take
+  // the seven colors in order - degree 1 = colors[0] ... degree 7 = colors[6] -
+  // so in A minor the b3 (C) is degree 3's color, not a blend. 7-note scales use
+  // their step order (lydian #4 = degree 4, locrian b5 = degree 5). Shorter
+  // scales (pentatonic, blues) number each tone by its interval (b3/3 = 3,
+  // b7/7 = 7); a blues b5 and every note outside the scale is the blend of the
+  // nearest scale tones below and above. No steps = the major scale (legacy).
+  var GENERIC = [0, 1, 1, 2, 2, 3, -1, 4, 5, 5, 6, 6];
+  function scaleIntervals(degrees, steps) {
+    if (!steps || !steps.length) return intervals(degrees);
+    var key = degrees.join('|') + '@' + steps.join(',');
+    if (!intervalCache[key]) {
+      var colors = mapped(degrees), out = new Array(12), i;
+      if (steps.length === 7) steps.forEach(function (st, d) { out[mod(st)] = colors[d]; });
+      else steps.forEach(function (st) { var g = GENERIC[mod(st)]; if (g >= 0) out[mod(st)] = colors[g]; });
+      if (out[0] == null) out[0] = colors[0];
+      var anchor = out.slice();
+      for (i = 0; i < 12; i++) {
+        if (anchor[i] != null) continue;
+        var lo = i, hi = i;
+        do { lo = mod(lo - 1); } while (anchor[lo] == null);
+        do { hi = mod(hi + 1); } while (anchor[hi] == null);
+        out[i] = quantize(midpoint(anchor[lo], anchor[hi]));
+      }
+      intervalCache[key] = Object.freeze(out);
+    }
+    return intervalCache[key].slice();
+  }
   function noteColors(colors) { return intervals(naturals.map(function (semi) { return colors[semi]; })); }
-  function sample(note, root, mode, degrees, notes) {
+  function sample(note, root, mode, degrees, notes, steps) {
     var pitch = pc(note), tonic = pc(root);
     if (pitch == null || tonic == null) return null;
-    var relative = mod(pitch - tonic), color = mode === 'note' ? noteColors(notes)[pitch] : intervals(degrees)[relative];
+    var relative = mod(pitch - tonic), color = mode === 'note' ? noteColors(notes)[pitch] : scaleIntervals(degrees, steps)[relative];
     return { pc: pitch, interval: relative, color: color, velocity: nearest(color), label: labels[relative] };
   }
   var api = Object.freeze({ table: Object.freeze(table), pc: pc, rgb: rgb, nearest: nearest,
-    quantize: quantize, mapped: mapped, notes: noteColors, midpoint: midpoint, intervals: intervals, sample: sample,
+    quantize: quantize, mapped: mapped, notes: noteColors, midpoint: midpoint, intervals: intervals, scaleIntervals: scaleIntervals, sample: sample,
     naturals: Object.freeze(naturals), labels: Object.freeze(labels) });
   if (typeof window !== 'undefined') window.SLNotePalette = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

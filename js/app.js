@@ -98,7 +98,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.3.3';
+  var APP_VERSION = '2.4.1';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -1066,15 +1066,20 @@ window.App = (function () {
   };
 
   // ---- NOTE COLORS: the one palette behind every page and the LUMI keybed.
-  // Mode 'interval' (default): all twelve semitones above the selected root,
-  // seven natural colors (fb.colors) plus quantized neighboring-color blends.
+  // Mode 'interval' (default): the selected SCALE's degrees take the seven
+  // colors in order (1 = red ... 7 = violet, fb.colors), every other semitone
+  // a quantized blend of its scale neighbors (SLNotePalette.scaleIntervals).
   // Mode 'note': absolute pitch class, natural CDEFGAB anchors (fb.noteColors)
   // plus derived accidental blends. Every C keeps its color in every key.
   // Store fb.colorMode; emit 'colors' {mode, what} on changes. The legacy
   // forNote(pc, step) signature remains accepted, with step ignored.
   var HEX6 = /^#[0-9a-fA-F]{6}$/;
-  // one bright color per degree, all light enough for dark label text
-  var DEGREE_DEFAULTS = ['#ffab47', '#e8d44d', '#7ad97a', '#4cc9b0', '#6ea8fe', '#b48ef0', '#ff85b3'];
+  // one bright color per degree, all light enough for dark label text.
+  // ROYGBIV (Matt 2026-12-13): 1 red, 2 orange, 3 yellow, 4 green, 5 blue,
+  // 6 indigo, 7 violet - the scale's root is always red. The pre-2.4 palette
+  // (amber first) still stored as fb.colors reads as the new default.
+  var DEGREE_DEFAULTS = ['#ff5c5c', '#ff9a3d', '#ffe14a', '#62d96b', '#4aa3ff', '#8c7dff', '#d47cf5'];
+  var OLD_DEGREE_DEFAULTS = ['#ffab47', '#e8d44d', '#7ad97a', '#4cc9b0', '#6ea8fe', '#b48ef0', '#ff85b3'];
   // Preserve the legacy C..B source array in storage. Only its seven
   // natural anchors are editable; accidental values are derived below.
   // Displayed RGB is the same quantized program-table value sent to LUMI.
@@ -1110,11 +1115,20 @@ window.App = (function () {
     return v;
   }
   function colMode() { return colRead('fb.colorMode', function (v) { return v === 'note' ? 'note' : 'interval'; }); }
-  function degCols() { return colRead('fb.colors', function (v) { return validCols(v, 7) ? v.slice() : DEGREE_DEFAULTS.slice(); }); }
+  function degCols() {
+    return colRead('fb.colors', function (v) {
+      return validCols(v, 7) && v.join() !== OLD_DEGREE_DEFAULTS.join() ? v.slice() : DEGREE_DEFAULTS.slice();
+    });
+  }
+  // the selected scale's semitone steps: Interval colors follow ITS degrees
+  function scaleSteps() {
+    var info = Theory.scaleInfo(0, store.get('fb.scale', 'minorPent'));
+    return info ? info.steps : null;
+  }
   function noteCols() { return colRead('fb.noteColors', function (v) { return validCols(v, 12) ? v.slice() : NOTE_DEFAULTS.slice(); }); }
   function colorsChanged(what) { emit('colors', { mode: colMode(), what: what }); }
   var notePalette = window.SLNotePalette;
-  function pitchSample(note) { return notePalette.sample(note, store.get('fb.root', 9), colMode(), degCols(), noteCols()); }
+  function pitchSample(note) { return notePalette.sample(note, store.get('fb.root', 9), colMode(), degCols(), noteCols(), scaleSteps()); }
   var colors = {
     DEGREE_DEFAULTS: notePalette.mapped(DEGREE_DEFAULTS),
     NOTE_DEFAULTS: notePalette.notes(NOTE_DEFAULTS),
@@ -1123,7 +1137,7 @@ window.App = (function () {
     notes: function () { return notePalette.notes(noteCols()); },
     sourceNotes: function () { return noteCols().slice(); },
     sourceDegrees: function () { return degCols().slice(); },
-    chromatic: function () { return colMode() === 'note' ? notePalette.notes(noteCols()) : notePalette.intervals(degCols()); },
+    chromatic: function () { return colMode() === 'note' ? notePalette.notes(noteCols()) : notePalette.scaleIntervals(degCols(), scaleSteps()); },
     // Chromatic pitch identity is independent of scale membership. The old
     // step argument remains accepted for call-site compatibility; interval
     // color now means one of all twelve semitones above the selected root.
