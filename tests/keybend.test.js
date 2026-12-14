@@ -1,4 +1,4 @@
-// Key Bend chip in the top-bar key menu (2.4.4): one switch for pitch bend from
+// Key Bend chip in the top-bar key menu (2.4.5): one switch for pitch bend from
 // a LUMI (or any keyboard). Off = notes stay in tune in soundLAB AND on the
 // MIDI Hub's synth; on = bends pass. Actual Hub + MIDI service, fake ports.
 const { chromium } = require('playwright');

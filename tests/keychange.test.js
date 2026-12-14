@@ -77,6 +77,7 @@ async function open(browser, helper) {
     window.SL_NP_CONFIG = { poll: 150, settle: 60, ask: 500, rbSpacing: 0 };
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('guitarlab.np.modes', 'false');   // the mode finder listens too (2.4.4): off, so the asks counted here are key changes only
     localStorage.setItem('guitarlab.help.seen', 'true'); localStorage.setItem('guitarlab.help.done', 'true'); localStorage.setItem('guitarlab.qz.landed', 'true');
   });
   await ctx.route(BASE + '/**', helper.handler);
