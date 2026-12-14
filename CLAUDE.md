@@ -16,6 +16,11 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.2 (BETA ONLY, 2026-12-15, PR #140 into v2; sw CACHE v25): THE SYNTH PAGE
+UNDER KEYS IS GONE from `v2` (the Synth TAB with Deck, Live and Hub is not
+touched). It was the Piano keyboard with a synth sound: the "Keyboard sound"
+picker on Piano (#pn-voice, labelled Voice before) does that job and
+App.keys.setVoice(id) sets it for other pages. Read "The trim" below, step A2b.
 2.5.1 (BETA ONLY, 2026-12-15, PR #139 into v2; sw CACHE v24): THE TRAINER PAGE
 IS GONE from `v2`. One-minute chord changes is the third card of Chords
 (js/chords.js, the Trainer's store keys) and the random practice prompts are
@@ -339,7 +344,12 @@ js/piano.js       │ (piano: keyboard twin of the fretboard — degree-colored
                   │  colors, labels, fingers, now/next rings + LEDs; pressed
                   │  keys flash data-dc (their degree color) at every level;
                   │  key-aware fingering cycleFingers/fingering, 1-2 octaves;
-                  │  App.keys = the API keylessons.js drives)
+                  │  App.keys = the API keylessons.js drives; SOUND (2.5.2):
+                  │  #pn-voice "Keyboard sound" = Grand piano or a
+                  │  DAW.SYNTH_PRESETS id (pn.voice; pn.synthPreset = the last
+                  │  synth sound; "Sound" alone is the runner's checkbox),
+                  │  applyVoice the one setter, App.keys.setVoice(id) / voice()
+                  │  for other modules; there is no Synth page any more)
 js/keylessons.js  │ SCALE LESSONS on the Keys page (mounted into #pn-lessons
                   │  by piano.js init): LESSONS (25, tiers start/build/
                   │  stretch) x STEPS (10 speed levels, quarters@60 ->
@@ -934,6 +944,39 @@ its own yes from the owner):
 - Suites: `chordchanges` and `prompts` (new, in tests/run.sh), `trim` (A2a
   checks), `remote-runners` (the pedal on the chord-changes card), `nav`.
 
+A2b (2.5.2: the Synth page under Keys removed; the second of A2's folds):
+
+- WHAT IT WAS: page 'synth', registered by js/piano.js (v0.68.0). It BORROWED
+  the Keys page's DOM (children re-parented on show and hide), hid the scale
+  lessons card and forced pn.voice to the last synth preset, and left it
+  there, so Piano sounded like the synth afterwards too. One keyboard, two
+  buttons.
+- GONE: the page id, #panel-synth, the Synth button under Keys (Keys = Piano |
+  Charts | Pads | LUMI), the re-parenting and '#panel-synth #pn-lessons'.
+  `MOVED.synth` sends an old link to Piano and says where the sound is picked.
+  The Synth TAB (group gsynth: deck, liveset, midihub) is another thing and is
+  not touched.
+- ONE SOUND SETTING: #pn-voice on Piano, labelled "Keyboard sound" (it was
+  "Voice"; not just "Sound": the runner strip on the same card has a Sound
+  checkbox, #pn-sound, the November plan missed that):
+  Grand piano + DAW.SYNTH_PRESETS. applyVoice(id) in js/piano.js is the one
+  setter (pn.voice; pn.synthPreset = the last synth sound). Other modules call
+  App.keys.setVoice(id) (false for an id that is no sound) and read
+  App.keys.voice(). Never add a second sound picker or a page that forces one.
+- LEARN: the Synth instrument's "Synth keyboard" entry (js/learn-instruments.js,
+  entry.voice 'synth') opens Piano with pn.synthPreset (Super saw when that
+  sound is gone) and, like "Keys scale lessons", emits 'learn:lesson' first, so
+  a scale lesson started there is credited to Synth. The Learn CATEGORY 'synth'
+  (IDS, credit, progress, plan) is not the page: it stays as it is.
+- WHAT THE OWNER SEES BESIDES THE BUTTON: with a synth sound the scale lessons
+  card is on the page (the Synth page hid it), so the lessons, their lowest-key
+  double-tap and the remote's NEXT work there as on Piano; the Piano help tour
+  has a Keyboard sound step.
+- DATA: pn.voice and pn.synthPreset are read and written as before; nothing is
+  deleted. A stored last page or Keys member 'synth' lands on Piano.
+- Suites: `trim` (A2b checks), `nav`, `smoke`, `context-global`; `remote-keys`
+  lost its Synth page block with the page.
+
 ## Cross-module conventions
 
 - FLOW PASS (v2, tests/flow.test.js): the clef #ctx-btn is the KEY CHIP - it
@@ -963,15 +1006,16 @@ its own yes from the owner):
   switched on/off anywhere during a run ticks/unticks Click. The runner's own
   tick only sounds when the click cannot start (Jam owns the beat).
 
-- BACK TO BASICS (v0.68.0): 'synth' is a page registered by piano.js: it
-  BORROWS the Keys page's DOM (children reparented on show/hide) with the
-  voice forced to a synth preset (pn.synthPreset) — one keyboard, two pills.
+- ONE KEYBOARD, ONE SOUND PICKER (2.5.2; it was BACK TO BASICS v0.68.0, a
+  'synth' page that borrowed the Keys page's DOM): the synth sounds are the
+  Keyboard sound picker on Piano (#pn-voice, App.keys.setVoice). See "The
+  trim", A2b.
 - SECTION TAB BAR (v0.70.0; app.js GROUPS + populateNav): the main nav is a
   tab bar of GROUPS (icon + label), not a drop-down — Learn (quiz=Exercises
   HOME/chords/theory/practiceplan), Guitar (fretboard/tab/notation/helix),
-  Keys (piano/chart/synth/pads/lumipractice), SYNTH (1.3: deck/liveset/
-  midihub), Play (songs/jam), Train (shed/vocal/tuner; 1.3: the Practice
-  tab became Train; 2.5.1: the Trainer page left it).
+  Keys (piano/chart/pads/lumipractice; 2.5.2: the Synth page left it), SYNTH
+  (1.3: deck/liveset/midihub), Play (songs/jam), Train (shed/vocal/tuner; 1.3:
+  the Practice tab became Train; 2.5.1: the Trainer page left it).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed
   along the bottom (<= 900px) — #tabbar-m sits OUTSIDE <header> because the
   header's backdrop-filter / auto-hide transform would trap a fixed child.

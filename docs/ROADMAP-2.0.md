@@ -73,7 +73,7 @@ own and next to FL Studio. The design system is `docs/DESIGN-SYSTEM.md`.
 |---|---|---|
 | A1 | Studio space, sequencer/arranger, sampler and plug-in API removed; synth and drum sounds kept as a library; Pads is play-only | done in 2.5.0 (December 2026, pull request #137) |
 | A2a | The Trainer page removed: one-minute chord changes is a card on Chords and the random prompts are a card on Plan (the owner's choice: keep them); the session log and interval ear trainer are cut (the practice session on Plan and Exercises do those jobs) | done in 2.5.1 (December 2026, pull request #139) |
-| A2b | The Synth page = the Sound picker on Piano | not started; needs the owner's fresh yes |
+| A2b | The Synth page under Keys removed: the Keyboard sound picker on Piano (called Voice before) has the synth sounds; Learn's "Synth keyboard" opens Piano with the last synth sound | done in 2.5.2 (December 2026, pull request #140) |
 | A2c | LUMI practice = a section under the Keys lessons | not started; needs the owner's fresh yes (the page got new work in 2.3.2) |
 | A3a | Score player, synth-out and rule engine are shared files; the main app no longer calls the Hub | not started |
 | A3b | soundLAB Gear (`gear.html`): Deck, Live sets, MIDI Hub, Helix leave the main app | not started; needs a fresh yes (the Deck's MODX view was asked for in December) |

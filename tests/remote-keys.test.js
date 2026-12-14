@@ -9,9 +9,8 @@
 // a true retry of the level just played that never lowers the saved level;
 // STOP = Lessons; a NEXT right after the run ends only shows the score),
 // the Keys runner taking the remote while it plays / guides / was paused by
-// it (and letting go when the page is left or a lesson is opened), the Synth
-// page (the lesson card is hidden there: the runner only, no hidden lesson
-// from NEXT or the lowest-key double-tap), the pedal hints, the help tour, a
+// it (and letting go when the page is left or a lesson is opened), the pedal
+// hints, the help tour, a
 // MODX CC end to end (claimed: no 'midi:raw'), the lessons' own lowest-key
 // double-tap firing ONCE with the remote's double-tap option on (no
 // remoteKey here), Listen first leaving nothing of the old demo on the
@@ -310,35 +309,6 @@ const MAP = { next: { midi: { t: 'cc', n: 86, ch: null, port: '' }, key: null },
   ok(rn.gStop === 'Paused' && rn.gPaused && rn.gResume === 'Resume' && rn.gAt === 2 && rn.gPlaying, 'Guide: STOP pauses, NEXT resumes at the same note');
   ok(rn.gRestart === 'Restart' && rn.gFrom === 1, 'Guide paused by the remote: BACK restarts from the first note');
   ok(rn.idleBack === false && rn.idleStop === false, 'a reset runner and the list: BACK / STOP have nothing to do');
-
-  console.log('# the Synth page: the lesson card is hidden there, so the remote drives the runner only');
-  const sy = await page.evaluate(async () => {
-    const playing = () => /Pause/.test(__q('#pn-play').textContent);
-    const metOn = () => __q('#met-btn').classList.contains('on');
-    App.switchTo('synth'); await __wait(120);
-    App.emit('met:toggle'); await __wait(150);
-    const o = { hidden: !__q('#pn-lessons').offsetParent, met0: metOn() };
-    __claims.length = 0;
-    o.next = __ra('next'); o.noRun = !__kl().run; o.met1 = metOn(); o.focus = document.documentElement.classList.contains('kl-running');
-    o.claims = __claims.slice();
-    o.back = __ra('back'); o.stop = __ra('stop');
-    App.emit('met:toggle'); await __wait(60);
-    // the runner strip is on this page: NEXT / STOP / BACK drive it
-    __q('#pn-play').click(); await __wait(60);
-    o.rNext = __ra('next'); o.rStop = __ra('stop'); o.rPaused = !playing();
-    o.rResume = __ra('next'); o.rPlaying = playing(); o.rNoRun = !__kl().run;
-    __q('#pn-reset').click();
-    // the lessons' lowest-key double-tap does not start a hidden run here either
-    const ck = __kl().controlKey;
-    __tapKey(ck); await __wait(60); __tapKey(ck); await __wait(80);
-    o.dbl = !__kl().run;
-    App.switchTo('piano'); await __wait(120);
-    return o;
-  });
-  ok(sy.hidden && sy.met0 && sy.next === false && sy.noRun && sy.met1 && !sy.focus && !sy.claims.length && sy.back === false && sy.stop === false,
-    'Synth page, idle runner: NEXT / BACK / STOP have nothing to do (false), no hidden lesson, the metronome keeps going: ' + J(sy));
-  ok(sy.rNext === 'Playing…' && sy.rStop === 'Paused' && sy.rPaused && sy.rResume === 'Resume' && sy.rPlaying && sy.rNoRun, 'Synth page: the runner takes NEXT / STOP');
-  ok(sy.dbl, 'Synth page: a double-tap of the lowest key starts no hidden lesson');
 
   console.log('# hints + help tour');
   const ht = await page.evaluate(async () => {

@@ -303,6 +303,24 @@
     if (sel.value !== pnVoice) { sel.value = 'piano'; pnVoice = 'piano'; } // preset gone
   }
 
+  // the ONE sound setting of this keyboard (the Keyboard sound picker, App.keys.setVoice).
+  // pn.synthPreset = the last synth sound: the Learn page's "Synth keyboard"
+  // entry opens the keyboard with it.
+  function applyVoice(id) {
+    pnVoice = id;
+    App.store.set('pn.voice', pnVoice);
+    if (pnVoice !== 'piano') App.store.set('pn.synthPreset', pnVoice);
+    if (pnVoice === 'piano' && pnSyn) { try { pnSyn.allNotesOff(); } catch (e) { /* ok */ } }
+    heldSynth = {};
+  }
+  function setVoice(id) { // 'piano' or a DAW.SYNTH_PRESETS id; false = no such sound
+    var ok = id === 'piano' || ((window.DAW && DAW.SYNTH_PRESETS) || []).some(function (p) { return p.id === id; });
+    if (!ok) return false;
+    applyVoice(id);
+    paintVoiceSel();
+    return true;
+  }
+
   var pianoSources = [];
   function trackPianoSource(src, gain) {
     var v = { src: src, gain: gain }; pianoSources.push(v);
@@ -1114,8 +1132,7 @@
   // on-screen pause, leaving the page or opening a lesson hands NEXT back to
   // the lesson card). NEXT = skip a note in Guide / resume (a timed run just
   // plays on); BACK = a note back in Guide, else restart from the first
-  // note; STOP = pause, keeping the place. The Synth page hides the lesson
-  // card, so there the remote drives this runner only.
+  // note; STOP = pause, keeping the place.
   var ppHeld = false;
   function ppBusy() { return pp.running || pp.guiding || ppHeld; }
   function ppRemote(action) {
@@ -1285,10 +1302,7 @@
 
   // ---------------- init ----------------
 
-  var pianoRoot = null, synthRoot = null;
-
   function init(rootEl) {
-    pianoRoot = rootEl;
     App.injectCSS('piano',
       // the scale name is the card's h2 (global .card h2: Bebas + amber dot)
       '.card h2.pn-title{margin:0}' +
@@ -1352,7 +1366,6 @@
       '.pn-key.pn-hit-ok{stroke:#4cc9b0 !important;stroke-width:5 !important}' +
       '.pn-key.pn-hit-meh{stroke:#ffd166 !important;stroke-width:5 !important}' +
       '.pn-key.pn-hit-bad{stroke:#ff5d5d !important;stroke-width:5 !important;fill:#ff8f8f !important}' +
-      '#panel-synth #pn-lessons{display:none}' +
       // FULL SCREEN: the keyboard only, big; exit x + Play top right, the
       // key chip + metronome top left (app.js .fs-dock)
       '.pn-card.pn-max{position:fixed;inset:0;z-index:200;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;' +
@@ -1406,7 +1419,7 @@
               '<span class="chip" id="pn-octlabel"></span>' +
               '<button type="button" class="btn sm" id="pn-octup" aria-label="Keys octave up">' + App.icon('plus', 13) + '</button>' +
             '</span>' +
-            '<label class="field pn-inl" title="What this keyboard sounds like — the sampled grand, or the MPE synth presets (full pitch-bend / pressure expression from a ROLI)">Voice' +
+            '<label class="field pn-inl" title="What this keyboard sounds like: the grand piano, or a synth sound (full pitch-bend and pressure from a ROLI)">Keyboard sound' +
               '<select id="pn-voice"><option value="piano">Grand piano</option></select></label>' +
             '<button type="button" class="btn sm" id="pn-qwmap" title="Remap which computer key plays which note">Remap</button>' +
             '<button type="button" class="btn sm" id="pn-rotate" title="Rotate the keyboard (portrait / landscape)" aria-label="Rotate the keyboard">' + App.icon('rotate', 14) + '</button>' +
@@ -1552,13 +1565,7 @@
     pnVoice = App.store.get('pn.voice', 'piano');
     var vsel = document.getElementById('pn-voice');
     if (vsel) {
-      vsel.addEventListener('change', function () {
-        pnVoice = this.value;
-        App.store.set('pn.voice', pnVoice);
-        if (pnVoice !== 'piano') App.store.set('pn.synthPreset', pnVoice);
-        if (pnVoice === 'piano' && pnSyn) { try { pnSyn.allNotesOff(); } catch (e) { /* ok */ } }
-        heldSynth = {};
-      });
+      vsel.addEventListener('change', function () { applyVoice(this.value); });
     }
     paintVoiceSel(); // presets may land later (daw/synth.js loads after us)
 
@@ -1974,6 +1981,9 @@
     releaseRemote: function () { ppHeld = false; }, // a lesson was opened: NEXT starts it
     scrollTo: function (alignLeft) { scrollToWindow(!!alignLeft); },
     render: function () { render(); },
+    // the Keyboard sound picker for other modules: setVoice('piano' | a synth preset id)
+    setVoice: setVoice,
+    voice: function () { return pnVoice; },
     warm: function () { try { decodeAll(App.getAudio()); } catch (e) { /* no audio */ } },
     ready: function () { var b = pianoBank().bank; for (var k in b) return true; return false; }
   };
@@ -1984,46 +1994,6 @@
     onHide: onHide,
     onRemote: onRemote // no remoteKey: the lessons keep their own lowest-key double-tap
   });
-
-  // ---- the SYNTH page: the same playable keyboard, voice forced to the
-  // synth presets. One DOM, borrowed while the page is open — every
-  // input path (touch, QWERTY, MIDI, tone-in) and the Perform layer come
-  // along for free.
-  App.register('synth', {
-    init: function (rootEl) {
-      synthRoot = rootEl;
-    },
-    onShow: function () {
-      if (pianoRoot && synthRoot) {
-        while (pianoRoot.firstChild) synthRoot.appendChild(pianoRoot.firstChild);
-      }
-      paintVoiceSel();
-      var sel = document.getElementById('pn-voice');
-      var last = App.store.get('pn.synthPreset', 'saw');
-      if (sel) {
-        sel.value = last;
-        if (sel.value !== last) sel.value = 'saw';
-        pnVoice = sel.value === 'piano' ? 'saw' : sel.value;
-        sel.value = pnVoice;
-        App.store.set('pn.voice', pnVoice);
-      }
-      render();
-      paintPerf();
-      scrollToWindow();
-    },
-    onHide: function () {
-      onHide();
-      if (pianoRoot && synthRoot) {
-        while (synthRoot.firstChild) pianoRoot.appendChild(synthRoot.firstChild);
-      }
-    },
-    onKey: modules_onKey_passthrough,
-    // the runner strip only: the lesson card is hidden on this page
-    // ('#panel-synth #pn-lessons'), so NEXT never starts a lesson nobody sees
-    onRemote: function (action) { return ppRemote(action) || false; }
-  });
-
-  function modules_onKey_passthrough(e) { /* QWERTY handled by document-level qw listeners */ }
 
   // the sampled piano voice, shared with other modules (chords' piano
   // voicings), plus the tone-library setting surface for the Settings tab
