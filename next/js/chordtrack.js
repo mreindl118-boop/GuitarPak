@@ -21,7 +21,7 @@
 
   var N = 4096, HOP = 512;
   var QUAL = { maj: [0, 4, 7], min: [0, 3, 7], dim: [0, 3, 6] };
-  var PARENT = { major: 0, minor: 3, mixolydian: 5, dorian: 10 };
+  var PARENT = { major: 0, minor: 3, mixolydian: 5, dorian: 10, lydian: 7, phrygian: 8 };
   var MAJOR = [0, 2, 4, 5, 7, 9, 11];
   var DEFAULTS = {
     fmin: 65, fmax: 2000,      // Hz used for the treble buckets
@@ -50,8 +50,8 @@
     var qs = ['maj', 'min', 'min', 'maj', 'maj', 'min', 'dim'];
     for (var d = 0; d < 7; d++) out[notes[d] + ':' + qs[d]] = 1;
     var t = key.pc;
-    if (key.mode === 'minor' || key.mode === 'dorian') { out[mod12(t + 7) + ':maj'] = 1; out[mod12(t + 5) + ':maj'] = 1; }
-    if (key.mode === 'major' || key.mode === 'mixolydian') { out[mod12(t + 10) + ':maj'] = 1; out[mod12(t + 5) + ':min'] = 1; }
+    if (key.mode === 'minor' || key.mode === 'dorian' || key.mode === 'phrygian') { out[mod12(t + 7) + ':maj'] = 1; out[mod12(t + 5) + ':maj'] = 1; }
+    if (key.mode === 'major' || key.mode === 'mixolydian' || key.mode === 'lydian') { out[mod12(t + 10) + ':maj'] = 1; out[mod12(t + 5) + ':min'] = 1; }
     return out;
   }
 
