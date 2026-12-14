@@ -537,6 +537,13 @@
   }
 
   // ---- incoming ----
+  // channels Thru left bent, so switching Key Bend off can put them back in tune
+  var thruBends = {};
+  App.on('midi:bendon', function (e) {
+    if (e && e.on) return;
+    Object.keys(thruBends).forEach(function (c) { if (hasOut()) send([0xE0 | +c, 0, 64], 'raw'); });
+    thruBends = {};
+  });
   function onRaw(d) {
     var b = d && d.bytes; if (!b || !b.length) return;
     logMsg('in', b);
@@ -565,7 +572,10 @@
     var reflected = !ownsRelease && t !== 0x90 && echoIndex >= 0;
     if (reflected) hubEchoes.splice(echoIndex, 1);
     if (splitLearn && t === 0x90 && b[2] > 0) { splitLearn = false; if (els.splitat) els.splitat.value = String(b[1]); toast('Split key: ' + noteName(b[1]) + ' — tap Two zones'); }
-    if (!hubSending && !reflected && !(App.practiceRouter && App.practiceRouter.active) && g('thru', false) && b[0] !== 0xFE && hasOut() && !/lumi/i.test(hubOutName() || '')) {
+    // Key Bend off (top bar / Settings): a LUMI's key wiggle never reaches the synth
+    var bendBlocked = t === 0xE0 && !(App.midi && App.midi.bendOn);
+    if (!hubSending && !reflected && !bendBlocked && !(App.practiceRouter && App.practiceRouter.active) && g('thru', false) && b[0] !== 0xFE && hasOut() && !/lumi/i.test(hubOutName() || '')) {
+      if (t === 0xE0) { if (b[1] === 0 && b[2] === 64) delete thruBends[b[0] & 15]; else thruBends[b[0] & 15] = true; }
       rulePort = d.port || '';
       try {
         send(b, 'thru', d.portId);
