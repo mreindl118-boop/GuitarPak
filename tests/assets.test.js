@@ -11,8 +11,8 @@
 //      refuses a list that names the same file twice)
 //   3. index.html has no <script> for a module that left the app
 //
-// Phase A (docs/plans/phase-a/PLAN.md): A1 took out studio, arrange and
-// plugins. A3b adds gear.html to PAGES below.
+// The trim (2.5.0) took out studio, arrange and plugins. A page file that
+// joins the app (another .html) is added to PAGES below.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const env = require('./env');
 let fails = 0;

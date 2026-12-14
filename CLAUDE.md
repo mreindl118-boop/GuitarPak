@@ -16,6 +16,11 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.0 (BETA ONLY, 2026-12-14, PR #137 into v2; sw CACHE v23): THE STUDIO IS
+GONE from `v2` - the Studio space (Timeline, Editor, Song, Ideas), the loop/song
+sequencer, the sampler and the plug-in API - together with a dead-code pass.
+Read "The trim" below before touching pages in js/app.js, js/daw/ or
+js/pads.js. `main` (live) keeps the Studio until the owner says go live.
 2.0.0 WENT LIVE (2026-11-11): `main` = v2 at that point (1.4.1 + scale dots,
 Keys > Charts, the controller remote), served at /GuitarPak/.
 2.1.0 WENT LIVE (2026-11-19, Matt's yes): PRs #107 weak-spot map (Exercises),
@@ -41,9 +46,9 @@ one phase per draft PR into `v2`; the owner merges. Beta + live share
 `localStorage` (same `guitarlab.*` keys, so progress carries over; prefix
 `soundlab2.*` comes in Phase A). Service-worker caches are named by scope
 (`sl2-live-*` / `sl2-next-*`, sw.js) so live and beta never clear each other's.
-2.0 cuts the Studio/DAW, sampler and
-plug-in API and splits gear control into `gear.html` (soundLAB Gear) — see the
-roadmap before touching those areas.
+The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Splitting gear
+control into `gear.html` (soundLAB Gear) is on the roadmap, NOT started, and
+needs the owner's fresh yes.
 
 ## Layout
 
@@ -811,17 +816,18 @@ tools/artifact_build.py  stages the multi-file claude.ai artifact (see below)
 version.json      auto-update feed (source of truth for latest version)
 ```
 
-## soundLAB 2.0 Phase A ("Trim") — state on `v2`
+## The trim: Studio removed (2.5.0, December 2026) — state on `v2`
 
-Plan: `docs/plans/phase-a/PLAN.md` (five draft PRs into `v2`: A1 Studio /
-sequencer / sampler / plug-in API out, A2 the three folds, A3a + A3b
-`gear.html`, A4 storage prefix; its section 1 = the rules for every Phase A PR,
-Appendix C = words that look like a cut feature and are not). State per step:
-`docs/ROADMAP-2.0.md` "Phase A status". Phase A is NOT a release: never touch
-`APP_VERSION`, `version.json`, `android/AndroidManifest.xml` or `releases/`; in
-`sw.js` only the `CACHE` number, `ASSETS` and (A1) the fetch lookup. Today's
-look, no new
-components.
+Step A1 of the roadmap's Phase A, redone on the December code (the November
+pull requests #99 to #106 were never merged). State per step:
+`docs/ROADMAP-2.0.md` "Phase A status". The November plan for all the steps is
+NOT on `v2`: branch `claude/verify-project-files-4bchk6-v2`,
+`docs/plans/phase-a/` (read it for the reasoning, re-check every line it
+names). A cut the owner can see or hear needs his yes first and is a normal
+versioned beta release (`APP_VERSION`, `version.json` web + notes, sw `CACHE`).
+Before asking, list every control the cut removes: load the two builds side by
+side and compare every page (2.5.0 also took Play loop / Record off Pads, and
+the first card to the owner left that out). Today's look, no new components.
 
 A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
 
@@ -836,7 +842,7 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
   stored tab) goes to `MOVED[id].to`, else HOME, and `MOVED[id].say` is shown
   with App.toast — never a blank panel, never saved as the last tab. A page
   that leaves the app gets its MOVED row in the same commit (the four Studio
-  ids are in; A2 and A3b add rows).
+  ids are in).
 - A PAGE IS THREE THINGS changed in ONE commit: its id in PAGES (+ GROUPS),
   its `<section class="panel" id="panel-…">` and its `<script>` tag in
   index.html (boot writes `Module "<id>" failed to load` into a panel that
@@ -853,22 +859,21 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
   `Woodshed.importTrack` stays (tests/remote-shed.test.js).
 - #cx-met drives ONLY the metronome (`met:toggle`); transport owners are met,
   jam, keys, quiz, chart.
-- REMOVED-FEATURE DATA IS NEVER WRITTEN OR DELETED (the live app, 2.0.0 = the
-  code before the trim, shares the origin and still uses it): st.*, ideas.list, song.name, sd.*, plugins.list,
+- REMOVED-FEATURE DATA IS NEVER WRITTEN OR DELETED (the live app shares the
+  origin and still uses it until the trim goes live): st.*, ideas.list,
+  song.name, sd.*, plugins.list,
   app.space, app.tabStudio, app.click, pads.track have no reader and no
   writer; the IndexedDB 'guitarlab-daw' is never opened. Settings › Backup
   import skips those keys (`DEAD` in js/settings.js), writes string values
-  only and says how many it skipped; the export is unchanged until A4.
+  only and says how many it skipped; the export is unchanged.
 - NO PLUG-IN API: js/plugins.js, plugins/, PLUGINS.md and the Settings card
   are gone, nothing runs stored code. `App.addPage(id, label, sp, mod)` stays
   as an INTERNAL test hook (tests/remote.test.js; `sp` is ignored).
-- sw.js: `CACHE` = `PREFIX + 'v7'` ('sl2-next-v7' on the beta, 'sl2-live-v7'
-  at the live address; A2 v8, A3a v9, A3b v10, A4 v11; v6 = the live 2.1.0. The
-  numbers only have to rise: a step takes the next one after whatever `v2`
-  holds when it is merged). The fetch handler looks ONLY in its own cache
-  (`caches.open(CACHE)` then `match(req, {ignoreSearch: true})`), never the
-  global `caches.match`: the live worker's cache on the same origin can hold
-  older copies of the same URLs (read from the code, not measured).
+- sw.js: the fetch handler looks ONLY in its own cache (`caches.open(CACHE)`
+  then `match(req, {ignoreSearch: true})`), never the global `caches.match`:
+  another cache on the same origin can hold older copies of the same URLs
+  (read from the code, not measured). `CACHE` numbers only have to rise: a
+  change takes the next one after whatever `v2` holds when it is merged.
 - Suites added to the one list in tests/run.sh: `trim` (browser: what is gone
   stays gone, stored Studio data is byte-identical after a visit to every
   page, a stale stored space/tab boots to Exercises and App.switchTo('arrange')
@@ -1070,8 +1075,8 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
   LUMI via a stubbed requestMIDIAccess), keys, practice,
   game, quiz, nav, smoke, taps, update, midihub (a fake synth port: raw tap,
   rules on Thru / input filter, profiles + SysEx builders, clock), audioin
-  (fake media device), btmidi (a fake Android MidiBridge), trim (2.0 Phase
-  A: what left the app stays gone, 1.x data untouched), assets (pure Node:
+  (fake media device), btmidi (a fake Android MidiBridge), trim (what left
+  the app in 2.5.0 stays gone, older saved data untouched), assets (pure Node:
   index.html scripts <-> disk <-> sw.js ASSETS). Run them
   before every release and add a suite or checks for new features.
   `SL_LOG_DIR` keeps concurrent baseline/feature test logs separate. The

@@ -1,6 +1,6 @@
-// soundLAB 2.0, Phase A ("Trim"): what left the app is gone, what stays still
-// works, and the 1.x data on the same origin is never touched.
-// Plan: docs/plans/phase-a/PLAN.md (section 4.5; A2 and A3b add to this file).
+// The trim (soundLAB 2.5.0, December 2026): what left the app is gone, what
+// stays still works, and the data older versions saved on the same origin is
+// never touched. A later cut or fold adds its checks to this file.
 //
 // A1 = the Studio space, the loop/song sequencer, the sampler and its
 // database, and the plug-in API are out:
