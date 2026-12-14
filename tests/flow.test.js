@@ -1,7 +1,7 @@
 // FLOW: one key and one tempo, visible on every page and followed by every
 // tool - the key chip in the top bar, key titles as doors to the one picker,
-// Chords + Jam on pentatonic / blues scales, the shared tempo, "Use it on",
-// and the retired Studio button.
+// Chords + Jam on pentatonic / blues scales, the shared tempo, "Use it on"
+// (and no Studio button: the Studio left the app).
 const { chromium } = require('playwright');
 const env = require('./env');
 let fails = 0;
@@ -77,16 +77,9 @@ const setBar = (page, id, value) => page.evaluate(([id, value]) => { const el = 
   ok(went.active === 'chords' && !went.open && /^E Natural Minor/.test(went.label), '"Use it on Chords" lands on Chords in the same key: ' + JSON.stringify(went));
   ok(errs.length === 0, 'no page errors' + (errs.length ? '\n    ' + errs.join('\n    ') : ''));
 
-  console.log('# the Studio button');
-  const s0 = await page.evaluate(() => ({ hidden: document.getElementById('space-btn').getClientRects().length === 0, order: [...document.querySelectorAll('#tabs > button')].filter(x => x.getClientRects().length).map(x => x.id).join(',') }));
-  ok(s0.hidden && s0.order === 'help-btn,settings-btn,ctx-btn,lights-btn,met-btn', 'no Studio button by default: ' + JSON.stringify(s0));
-  await go(page, 'settings'); await page.click('#set-studio'); await page.waitForTimeout(100);
-  ok(await page.evaluate(() => App.studioShown() && document.getElementById('space-btn').getClientRects().length > 0), 'Settings > Studio brings the button back');
-  await page.click('#space-btn'); await page.waitForTimeout(900);
-  await page.evaluate(() => App.setStudioShown(false));
-  ok(await page.evaluate(() => App.space === 'studio' && document.getElementById('space-btn').getClientRects().length > 0 && document.getElementById('cx-go').hidden), 'inside the Studio the way home always shows');
-  await page.click('#space-btn'); await page.waitForTimeout(900);
-  ok(await page.evaluate(() => App.space === 'practice' && document.getElementById('space-btn').getClientRects().length === 0), 'back in practice it is gone again');
+  console.log('# no Studio button');
+  const s0 = await page.evaluate(() => ({ gone: !document.getElementById('space-btn') && !document.getElementById('set-studio') && App.space === undefined && App.setSpace === undefined, order: [...document.querySelectorAll('#tabs > button')].filter(x => x.getClientRects().length).map(x => x.id).join(',') }));
+  ok(s0.gone && s0.order === 'help-btn,settings-btn,ctx-btn,lights-btn,met-btn', 'the Studio is gone: no button, no Settings switch, no workspace: ' + JSON.stringify(s0));
   await page.reload(); await page.waitForFunction(() => window.App && App.active);
   ok(await page.evaluate(() => document.getElementById('ctx-key').textContent === 'E minor pent' && document.getElementById('ctx-tempo').textContent === '96'), 'key and tempo survive a reload');
   await ctx.close();
