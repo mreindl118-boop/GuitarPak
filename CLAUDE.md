@@ -136,6 +136,13 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   calls guide only when its now/next targets change, so the
                   blink keeps time; Wait mode lights the first note at Go).
                   Nothing calls App.midi.light/dark for practice any more.
+                  2.4.3 NOTE-ON LUMI = EVERY OCTAVE: paint() uses wanted(isLumi())
+                  so a LUMI lit by note messages (no SysEx / painter failed)
+                  gets the layout on all 128 notes - its own program shows the
+                  ones inside its octave window, so it lights before a key is
+                  played (the 2-octave guess from rangeLo left it dark until a
+                  touch). Suites read the window via __lit (filtered to range());
+                  tests/lumi-fallback.test.js covers it.
 js/midiguitar.js  MIDI GUITAR (2.0 beta / v2, docs/MIDI-GUITAR.md): a guitar
                   with one MIDI channel per string (the Rock Band 3 Squier via
                   the UR24C's MIDI IN). FOUND BY ITSELF from one strum (mg.port
