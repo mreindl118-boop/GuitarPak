@@ -34,60 +34,49 @@ window.App = (function () {
   var modules = {};
   var active = null;
   var audioCtx = null;
-  // Two workspaces over one app: Practice (the original tool set) and Studio
-  // (the DAW side). One clock, one key, one MIDI service — the context bar
-  // stays put; only the page set changes, behind a screen-wipe transition.
-  // Settings is deliberately in NEITHER list: it's an overlay page opened by
-  // the ever-present gear in the header, from any page in either space.
-  var SPACES = {
-    practice: ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'synth', 'pads', 'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'trainer', 'theory'],
-    studio: ['arrange', 'tracks', 'song', 'ideas']
-  };
+  // One app, one page set: every page shares the clock, the key and the MIDI
+  // service, and the context bar stays put. The first page is the home.
+  // Settings is deliberately NOT in the list: it's an overlay page opened by
+  // the ever-present gear in the header, from any page.
+  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'synth', 'pads', 'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'trainer', 'theory'];
+  var HOME = PAGES[0];
   var SPACE_LABELS = {
     metronome: 'Metronome', fretboard: 'Fretboard', tab: 'Tab', notation: 'Notation',
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
     trainer: 'Trainer', theory: 'Theory', settings: 'Settings', shed: 'Shed', synth: 'Synth',
-    song: 'Song', arrange: 'Arrange', tracks: 'Tracks', pads: 'Pads', ideas: 'Ideas',
+    pads: 'Pads',
     quiz: 'Exercises', midihub: 'MIDI Hub', deck: 'Synth deck', liveset: 'Live sets', lumipractice: 'LUMI', practiceplan: 'Practice plan', helix: 'Helix Stadium', chart: 'Chord charts', vocal: 'Voice trainer'
   };
-  // overlays live outside both page sets: the metronome opens as a SHEET over
+  // overlays live outside the page list: the metronome opens as a SHEET over
   // whatever page you're on (corner icon), settings toggles in place (gear)
-  var PANEL_ORDER = SPACES.practice.concat(SPACES.studio).concat(['metronome', 'lights', 'settings']);
+  var PANEL_ORDER = PAGES.concat(['metronome', 'lights', 'settings']);
   // Tab GROUPS: related pages share one entry in the page menu; the members
   // show as a sub-tab strip under the context bar. Pages/modules are untouched
-  // — this is navigation only, so cross-links (fb:practice, st:edit, plugin
-  // pages) keep addressing pages by id and the owning group follows along.
-  var GROUPS = {
-    practice: [
-      { id: 'gtheory', label: 'Learn', icon: 'learn', pages: ['quiz', 'chords', 'theory', 'practiceplan'] }, // Exercises = the home
-      { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'tab', 'notation', 'helix'] }, // helix = Helix Stadium (js/helix.js)
-      { id: 'gkeys', label: 'Keys', icon: 'keys', pages: ['piano', 'chart', 'synth', 'pads', 'lumipractice'] },
-      { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'] }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
-      { id: 'gplay', label: 'Play', icon: 'note', pages: ['songs', 'jam'] },
-      { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'trainer', 'tuner'] } // 1.3 (primer A1): 'Practice' is the space, 'Train' the tab // the game first
-    ],
-    studio: [
-      { id: 'gstudio', label: 'Studio', icon: 'sliders', pages: ['arrange', 'tracks'] }, // the DAW home
-      { id: 'gsketch', label: 'Sketch', icon: 'idea', pages: ['song', 'ideas'] }
-    ]
-  };
+  // — this is navigation only, so cross-links (fb:practice) keep addressing
+  // pages by id and the owning group follows along.
+  var GROUPS = [
+    { id: 'gtheory', label: 'Learn', icon: 'learn', pages: ['quiz', 'chords', 'theory', 'practiceplan'] }, // Exercises = the home
+    { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'tab', 'notation', 'helix'] }, // helix = Helix Stadium (js/helix.js)
+    { id: 'gkeys', label: 'Keys', icon: 'keys', pages: ['piano', 'chart', 'synth', 'pads', 'lumipractice'] },
+    { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'] }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
+    { id: 'gplay', label: 'Play', icon: 'note', pages: ['songs', 'jam'] },
+    { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'trainer', 'tuner'] } // 1.3 (primer A1): the tab is called 'Train' // the game first
+  ];
   // short member names for the strip (fall back to SPACE_LABELS)
   var SUB_LABELS = {
     fretboard: 'Neck', tab: 'Tab', notation: 'Notation', piano: 'Piano',
     chords: 'Chords', theory: 'Circle', songs: 'Songs', jam: 'Jam',
     trainer: 'Trainer', shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
-    song: 'Song', ideas: 'Ideas', tracks: 'Editor', arrange: 'Timeline', pads: 'Pads', synth: 'Synth',
+    pads: 'Pads', synth: 'Synth',
     quiz: 'Exercises', midihub: 'Hub', deck: 'Deck', liveset: 'Live', lumipractice: 'LUMI', practiceplan: 'Plan', helix: 'Helix', chart: 'Charts', vocal: 'Voice'
   };
 
   function groupOf(name) {
-    var gs = GROUPS.practice.concat(GROUPS.studio);
-    for (var i = 0; i < gs.length; i++) {
-      if (gs[i].pages.indexOf(name) !== -1) return gs[i];
+    for (var i = 0; i < GROUPS.length; i++) {
+      if (GROUPS[i].pages.indexOf(name) !== -1) return GROUPS[i];
     }
     return null;
   }
-  var space = 'practice';
   var prevTab = null; // where the gear came from, to toggle back to
 
   // ---- auto-update ----
@@ -98,7 +87,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.4.5';
+  var APP_VERSION = '2.5.0';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -280,7 +269,6 @@ window.App = (function () {
     keys: '<path d="M10 13v4"/><path d="M14 13v4"/><path d="M18 13v4"/><path d="M2 13h20"/><path d="M22 11.5A3.5 3.5 0 0018.5 8a3.52 3.52 0 01-3.173-2A7 7 0 002 9v10a2 2 0 002 2h16a2 2 0 002-2z"/><path d="M6 13v4"/>',
     note: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
     target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-    idea: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
     lights: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
     metronome: '<path d="M12 11.4V9.1"/><path d="m12 17 6.59-6.59"/><path d="m15.05 5.7-.218-.691a3 3 0 0 0-5.663 0L4.418 19.695A1 1 0 0 0 5.37 21h13.253a1 1 0 0 0 .951-1.31L18.45 16.2"/><circle cx="20" cy="9" r="2"/>',
     help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
@@ -297,10 +285,7 @@ window.App = (function () {
     faster: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
     slower: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
     infinity: '<path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8"/>',
-    timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
-    trophy: '<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>',
     mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
-    drum: '<path d="m2 2 8 8"/><path d="m22 2-8 8"/><ellipse cx="12" cy="9" rx="10" ry="5"/><path d="M7 13.4v7.9"/><path d="M12 14v8"/><path d="M17 13.4v7.9"/><path d="M2 9v8a10 5 0 0 0 20 0V9"/>',
     pickdown: '<path d="M6 19.5v-9a6 6 0 0 1 12 0v9"/>',
     pickup: '<path d="M5 5.5 12 19l7-13.5"/>',
     // Follow Spotify (js/nowplaying.js): audio-lines, skip-back, skip-forward (lucide-static 1.89; skip triangles filled like play)
@@ -358,8 +343,8 @@ window.App = (function () {
       var speakers = audioCtx.destination;
       masterGain = audioCtx.createGain();
       masterGain.gain.value = volPref() / 100;
-      // app-wide soft clipper: chords, the jam band and the studio stack
-      // voices — without it the sum clips harshly at the DAC. A WaveShaper
+      // app-wide soft clipper: chords, the jam band and the synth sounds
+      // stack voices — without it the sum clips harshly at the DAC. A WaveShaper
       // with oversample 'none' adds ZERO delay; the DynamicsCompressor used
       // before carries a fixed ~6ms lookahead on every note.
       var pre = audioCtx.createGain();
@@ -754,19 +739,15 @@ window.App = (function () {
     get active() { return wakeCount > 0; }
   };
 
-  function spaceOf(name) {
-    return SPACES.studio.indexOf(name) !== -1 ? 'studio' : 'practice';
-  }
+  var TAB_KEY = 'app.tab'; // the last page, opened again at the next start
 
-  function tabStoreKey(sp) { return sp === 'studio' ? 'app.tabStudio' : 'app.tab'; }
-
-  // SECTION TAB BAR — the app's main navigation: one tab per group of the
-  // current space (icon + label). Rendered twice: in the top bar on wide
+  // SECTION TAB BAR — the app's main navigation: one tab per group of
+  // pages (icon + label). Rendered twice: in the top bar on wide
   // screens and fixed along the bottom on phones / portrait tablets (CSS
   // shows one). The pages inside a section are the pill strip (#subnav).
   function populateNav() {
     var cur = active && groupOf(active), h = '';
-    GROUPS[space].forEach(function (g) {
+    GROUPS.forEach(function (g) {
       var on = cur === g;
       h += '<button type="button" class="tabbar-btn' + (on ? ' active' : '') + '" data-group="' + g.id + '"' +
         (on ? ' aria-current="page"' : '') + '>' + icon(g.icon || 'plus', 20) + '<span>' + g.label + '</span></button>';
@@ -778,7 +759,7 @@ window.App = (function () {
   }
 
   function goGroup(gid) {
-    var gs = GROUPS[space];
+    var gs = GROUPS;
     for (var i = 0; i < gs.length; i++) {
       if (gs[i].id !== gid) continue;
       if (groupOf(active) === gs[i]) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // tap the open tab: back to the top
@@ -808,10 +789,27 @@ window.App = (function () {
     if (g) g.classList.toggle('active', active === 'settings');
   }
 
+  // pages that left this app: where they went and what to say (docs/ROADMAP-2.0.md, Phase A)
+  var MOVED = {
+    arrange: { say: 'The Studio is no longer part of soundLAB.' },
+    tracks:  { say: 'The Studio is no longer part of soundLAB.' },
+    song:    { say: 'The Studio is no longer part of soundLAB.' },
+    ideas:   { say: 'The Studio is no longer part of soundLAB.' }
+  };
+  // an id that is not a page of this app (an old link, a stored tab) goes
+  // where MOVED says, and otherwise to the home page — never to a blank screen
+  function resolvePage(name) {
+    if (name === 'settings' || SHEETS[name] || PAGES.indexOf(name) !== -1) return name;
+    var mv = MOVED[name];
+    if (mv && mv.say) toast(mv.say);
+    return (mv && mv.to) || HOME;
+  }
+
   function switchTo(name) {
     if (sheet && !SHEETS[name]) closeSheet(); // going somewhere: the overlay steps aside
+    name = resolvePage(name);
     if (name === active) return;
-    // settings is space-agnostic: overlay in place, no wipe, no nav entry
+    // settings is not in the page list: overlay in place, no nav entry
     if (name === 'settings') {
       prevTab = active;
       if (active && modules[active] && modules[active].onHide) {
@@ -833,8 +831,6 @@ window.App = (function () {
     }
     // overlay utilities open over the current page instead of replacing it
     if (SHEETS[name]) { openSheet(name); return; }
-    // crossing into the other workspace? go through the wipe
-    if (spaceOf(name) !== space) { setSpace(spaceOf(name), name); return; }
     if (active && modules[active] && modules[active].onHide) {
       try { modules[active].onHide(); } catch (e) { console.error(active + '.onHide', e); }
     }
@@ -844,7 +840,7 @@ window.App = (function () {
     }
     guardUp();
     active = name;
-    if (name === SPACES[space][0]) visited.length = 0; // home: Back from here leaves
+    if (name === HOME) visited.length = 0; // home: Back from here leaves
     var g = groupOf(name);
     if (g) store.set('app.gtab.' + g.id, name); // remember the member per group
     populateNav();
@@ -858,7 +854,7 @@ window.App = (function () {
     if (modules[name] && modules[name].onShow) {
       try { modules[name].onShow(); } catch (e) { console.error(name + '.onShow', e); }
     }
-    store.set(tabStoreKey(space), name);
+    store.set(TAB_KEY, name);
     paintGear();
     paintChrome();
   }
@@ -1019,11 +1015,11 @@ window.App = (function () {
     topbar.addEventListener('focusin', showBar);
   }
 
-  // plugin surface: add a whole page at runtime (SoundLab.registerPage)
+  // internal page hook (used by tests/remote.test.js): add a whole page at
+  // runtime. The third argument once named a workspace; it is ignored.
   function addPage(id, label, sp, mod) {
     if (!id || !/^[a-z][a-z0-9_-]*$/.test(id) || PANEL_ORDER.indexOf(id) !== -1) return false;
     if (!mod || typeof mod.init !== 'function') return false;
-    sp = SPACES[sp] ? sp : 'practice';
     var main = document.querySelector('main');
     if (!main) return false;
     var sec = document.createElement('section');
@@ -1031,16 +1027,16 @@ window.App = (function () {
     sec.id = 'panel-' + id;
     main.appendChild(sec);
     SPACE_LABELS[id] = String(label || id).slice(0, 20);
-    SPACES[sp].push(id);
+    PAGES.push(id);
     PANEL_ORDER.push(id);
-    GROUPS[sp].push({ id: 'gpl-' + id, label: SPACE_LABELS[id], icon: 'plus', pages: [id] });
+    GROUPS.push({ id: 'gpl-' + id, label: SPACE_LABELS[id], icon: 'plus', pages: [id] });
     SUB_LABELS[id] = SPACE_LABELS[id];
     modules[id] = mod;
     try {
       mod.init(sec);
     } catch (e) {
-      console.error('plugin page ' + id, e);
-      sec.innerHTML = '<div class="error">Plugin page "' + id + '" crashed during init: ' + e.message + '</div>';
+      console.error('added page ' + id, e);
+      sec.innerHTML = '<div class="error">Page "' + id + '" crashed during init: ' + e.message + '</div>';
     }
     populateNav();
     return true;
@@ -1048,9 +1044,9 @@ window.App = (function () {
 
   function toggleSettings() {
     if (active === 'settings') {
-      var back = (prevTab && prevTab !== 'settings' && SPACES[space].indexOf(prevTab) !== -1)
-        ? prevTab : store.get(tabStoreKey(space), SPACES[space][0]);
-      if (SPACES[space].indexOf(back) === -1) back = SPACES[space][0];
+      var back = (prevTab && prevTab !== 'settings' && PAGES.indexOf(prevTab) !== -1)
+        ? prevTab : store.get(TAB_KEY, HOME);
+      if (PAGES.indexOf(back) === -1) back = HOME;
       switchTo(back);
     } else {
       switchTo('settings');
@@ -1233,7 +1229,7 @@ window.App = (function () {
   // ---- Back: Android's back gesture (and the browser's) walks back through
   // the app instead of leaving it: help tour, sheet, settings, the page's own
   // back (module.onBack() -> true when it handled it, e.g. a quiz run -> the
-  // path), the previous page, the space's home. One guard entry sits on top
+  // path), the previous page, the home page. One guard entry sits on top
   // of the history; each Back pops it, we unwind one step and put it back.
   // With nothing left to unwind the guard stays down, a hint says the next
   // Back leaves, and any tap re-arms it.
@@ -1253,10 +1249,9 @@ window.App = (function () {
     if (m && m.onBack) { try { if (m.onBack()) return true; } catch (e) { console.error(active + '.onBack', e); } }
     while (visited.length) {
       var p = visited.pop();
-      if (p !== active && modules[p] && SPACES[spaceOf(p)] && !SHEETS[p]) { goBackTo(p); return true; }
+      if (p !== active && modules[p] && PAGES.indexOf(p) !== -1 && !SHEETS[p]) { goBackTo(p); return true; }
     }
-    if (space !== 'practice') { backNav = true; setSpace('practice'); setTimeout(function () { backNav = false; visited.length = 0; }, 700); return true; }
-    if (active !== SPACES.practice[0]) { goBackTo(SPACES.practice[0]); return true; }
+    if (active !== HOME) { goBackTo(HOME); return true; }
     return false;
   }
   // CONTROLLER REMOTE (js/remote.js): a pedal, a synth button or a page
@@ -1340,80 +1335,6 @@ window.App = (function () {
         t = setTimeout(function () { mb.classList.remove('tick'); }, 110);
       });
     }
-  }
-
-  // ---- workspace wipe ----
-  var wiping = false;
-  var wipeId = 0; // each wipe's safety timers only ever touch their own wipe
-
-  function applySpace(sp, tab) {
-    space = sp;
-    store.set('app.space', sp);
-    document.documentElement.setAttribute('data-space', sp);
-    var btn = document.getElementById('space-btn');
-    if (btn) {
-      btn.innerHTML = sp === 'studio'
-        ? icon('left', 14) + ' Practice'
-        : icon('right', 14) + ' Studio';
-      btn.setAttribute('aria-label', sp === 'studio' ? 'Back to the practice tools' : 'Over to the studio');
-    }
-    paintSpaceBtn();
-    populateNav();
-    var next = tab || store.get(tabStoreKey(sp), SPACES[sp][0]);
-    if (SPACES[sp].indexOf(next) === -1) next = SPACES[sp][0];
-    switchTo(next);
-    emit('space', { space: sp });
-  }
-
-  // 2.x: the Studio (recording side) was cut from the plan, so its button no
-  // longer sits in the top bar. Settings > Studio brings it back (app.studio);
-  // while you ARE in the Studio it always shows, as the way home.
-  function studioShown() { return store.get('app.studio', false) === true; }
-  function paintSpaceBtn() {
-    var btn = document.getElementById('space-btn');
-    if (btn) btn.hidden = !(space === 'studio' || studioShown());
-  }
-  function setStudioShown(on) { store.set('app.studio', !!on); paintSpaceBtn(); emit('studio:shown', { on: !!on }); }
-
-  function setSpace(sp, tab) {
-    if (sp === space || !SPACES[sp] || wiping) return;
-    var wipe = document.getElementById('wipe');
-    if (!wipe) { applySpace(sp, tab); return; }
-    wiping = true;
-    var my = ++wipeId;
-    var toStudio = sp === 'studio';
-    // sweep in from the side we're heading toward, swap under cover, sweep on
-    wipe.style.transition = 'none';
-    wipe.style.transform = 'translateX(' + (toStudio ? '102%' : '-102%') + ')';
-    wipe.style.display = 'block';
-    // force layout so the jump is committed before animating
-    void wipe.offsetWidth;
-    wipe.style.transition = 'transform 0.26s ease-in';
-    wipe.style.transform = 'translateX(0)';
-    var swapped = false;
-    function onEnd() {
-      if (!swapped) {
-        swapped = true;
-        applySpace(sp, tab);
-        wipe.style.transition = 'transform 0.26s ease-out';
-        wipe.style.transform = 'translateX(' + (toStudio ? '-102%' : '102%') + ')';
-        return;
-      }
-      wipe.removeEventListener('transitionend', onEnd);
-      wipe.style.display = 'none';
-      wiping = false;
-    }
-    wipe.addEventListener('transitionend', onEnd);
-    // safety: never leave the curtain stuck if transitionend is swallowed
-    // (a quick second switch starts a new wipe: this one's timers stand down)
-    setTimeout(function () {
-      if (my !== wipeId) return;
-      if (wiping && !swapped) onEnd();
-      setTimeout(function () {
-        if (my !== wipeId) return;
-        if (wiping) { wipe.removeEventListener('transitionend', onEnd); wipe.style.display = 'none'; wiping = false; }
-      }, 400);
-    }, 400);
   }
 
   // ---- persistent context bar: key / scale / mode / bpm / time ----
@@ -1569,10 +1490,8 @@ window.App = (function () {
         h += '<button type="button" class="chip" data-cxgo="' + g[0] + '">' + g[1] + '</button>';
       });
       goRow.innerHTML = h;
-      goRow.hidden = space !== 'practice';
     }
     ctxOnOpen = paintGo;
-    on('space', paintGo);
     goRow.addEventListener('click', function (e) {
       var b = e.target.closest('[data-cxgo]');
       if (b) switchTo(b.getAttribute('data-cxgo'));
@@ -1664,44 +1583,25 @@ window.App = (function () {
       emit('sig', { sig: this.value, source: 'bar' });
     });
 
-    // THE transport button: one button, live on every tab, driving whichever
-    // clock the current space owns — the metronome in Practice, the loop or
-    // the song (on the Timeline) in the Studio. All transports are mutually
-    // exclusive via the transport:claim bus event.
+    // THE transport button: one button, live on every page, driving the
+    // metronome. All transports are mutually exclusive via the
+    // transport:claim bus event.
     var met = document.getElementById('cx-met');
     if (met) {
       var metRuns = false;
-      function anyRunning() {
-        var eng = window.DAW && DAW.engine;
-        return metRuns || !!(eng && (eng.playing || eng.songPlaying));
-      }
-      // Practice: metronome glyph + play/stop, so it never reads as the
-      // page's own Play (which plays the scale). Studio: plain play/stop —
-      // there it runs the loop or the song.
+      function anyRunning() { return metRuns; }
+      // metronome glyph + play/stop, so it never reads as the page's own
+      // Play (which plays the scale)
       function paintCx() {
         var runs = anyRunning();
         met.classList.toggle('on', runs);
-        met.innerHTML = (space === 'practice' ? icon('metronome', 16) : '') + icon(runs ? 'stop' : 'play', 12);
+        met.innerHTML = icon('metronome', 16) + icon(runs ? 'stop' : 'play', 12);
         met.setAttribute('aria-pressed', String(runs));
         if (!runs) met.classList.remove('tick');
       }
       paintCx();
-      met.addEventListener('click', function () {
-        var eng = window.DAW && DAW.engine;
-        if (space === 'studio' && eng) {
-          if (eng.songPlaying) { eng.songStop(); return; }
-          if (eng.playing) { eng.stop(); return; }
-          if (active === 'arrange') eng.songPlay();
-          else if (eng.tracks.length) eng.play();
-          else emit('met:toggle', {});
-          return;
-        }
-        emit('met:toggle', {});
-      });
+      met.addEventListener('click', function () { emit('met:toggle', {}); });
       on('met:state', function (d) { metRuns = !!(d && d.running); paintCx(); });
-      on('st:state', paintCx);
-      on('st:tr', paintCx);
-      on('space', paintCx);
       var tickTimer = null;
       function cxTick() {
         met.classList.add('tick');
@@ -1709,7 +1609,6 @@ window.App = (function () {
         tickTimer = setTimeout(function () { met.classList.remove('tick'); }, 110);
       }
       on('met:beat', cxTick);
-      on('st:step', function (d) { if (d && d.step % 4 === 0) cxTick(); }); // studio beats pulse too
     }
 
     // mirror changes made anywhere else
@@ -1832,13 +1731,6 @@ window.App = (function () {
     wireSheets();
     wireBack();
 
-    var spaceBtn = document.getElementById('space-btn');
-    if (spaceBtn) {
-      spaceBtn.addEventListener('click', function () {
-        setSpace(space === 'studio' ? 'practice' : 'studio');
-        this.blur();
-      });
-    }
     var gearBtn = document.getElementById('settings-btn');
     if (gearBtn) {
       gearBtn.innerHTML = icon('gear', 16);
@@ -1848,19 +1740,11 @@ window.App = (function () {
       });
     }
 
-    // theory-first: the app ALWAYS opens in Practice — the Studio is one
-    // button away but never the front door (v0.68.0 back-to-basics)
-    var startSpace = 'practice';
-    space = startSpace;
-    document.documentElement.setAttribute('data-space', space);
-    if (spaceBtn) {
-      spaceBtn.innerHTML = space === 'studio'
-        ? icon('left', 14) + ' Practice'
-        : icon('right', 14) + ' Studio';
-    }
     populateNav();
-    var startTab = store.get(tabStoreKey(space), SPACES[space][0]);
-    if (SPACES[space].indexOf(startTab) === -1) startTab = SPACES[space][0];
+    // the last page comes back; a stored id that is no longer a page goes
+    // where MOVED says or home, and an overlay (a sheet) is never a start page
+    var startTab = resolvePage(store.get(TAB_KEY, HOME));
+    if (PAGES.indexOf(startTab) === -1) startTab = HOME;
     switchTo(startTab);
 
     var foot = document.querySelector('.foot');
@@ -1948,15 +1832,10 @@ window.App = (function () {
     wake: wake,
     setTheme: setTheme,
     get themePref() { return store.get('app.theme', 'dark'); },
-    switchTo: switchTo,
     boot: boot,
     version: APP_VERSION,
     checkForUpdate: checkForUpdate,
     get active() { return active; },
-    get space() { return space; },
-    setSpace: setSpace,
-    studioShown: studioShown,
-    setStudioShown: setStudioShown,
     switchTo: switchTo,
     addPage: addPage,
     setVolume: setVolume,

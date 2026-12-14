@@ -19,7 +19,6 @@
   var NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function q(sel, r) { return (r || root).querySelector(sel); }
-  function qa(sel, r) { return Array.prototype.slice.call((r || root).querySelectorAll(sel)); }
   function g(k, d) { return App.store.get('synthtab.' + k, d); }
   function set(k, v) { App.store.set('synthtab.' + k, v); }
   function P() { var d = App.synthDeck; return d && d.perform && d.perform.ready() ? d.perform : null; }
