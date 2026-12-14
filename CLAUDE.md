@@ -66,7 +66,11 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   platform 'web'|'ios'|'android'. Pitch bend is OFF by
                   default (midi.bendOn; Settings Pitch bend Off/±2/±12/±48):
                   dispatch drops 0xE0 unless on; setBendOn(false) emits
-                  midi:bend semis 0 on all 16 channels. + THE KEYBED (v0.74.0):
+                  midi:bend semis 0 on all 16 channels. 2.4.4 KEY BEND chip
+                  #cx-bend in the key menu's toggles (beside LUMI Display /
+                  Scale Lock) = setBendOn; 'midi:bendon' {on, range} repaints
+                  it + Settings; the Hub's Thru drops 0xE0 while off and
+                  re-centres channels it bent (suite keybend). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
                   ON shows the selected scale at every Help level and gives

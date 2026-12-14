@@ -98,7 +98,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.4.2';
+  var APP_VERSION = '2.4.4';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -266,6 +266,7 @@ window.App = (function () {
     bolt: '<path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"/>',
     flame: '<path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/>',
     snow: '<path d="m10 20-1.25-2.5L6 18"/><path d="M10 4 8.75 6.5 6 6"/><path d="m14 20 1.25-2.5L18 18"/><path d="m14 4 1.25 2.5L18 6"/><path d="m17 21-3-6h-4"/><path d="m17 3-3 6 1.5 3"/><path d="M2 12h6.5L10 9"/><path d="m20 10-1.5 2 1.5 2"/><path d="M22 12h-6.5L14 15"/><path d="m4 10 1.5 2L4 14"/><path d="m7 21 3-6-1.5-3"/><path d="m7 3 3 6h4"/>',
+    spline: '<circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/>',
     lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
@@ -1557,7 +1558,7 @@ window.App = (function () {
 
     // the dropdown's two toggles: the keyboard's LEDs show the scale, and
     // scale lock (only in-key notes play)
-    var ledB = document.getElementById('cx-led'), lockB = document.getElementById('cx-lock'), tnote = document.getElementById('cx-tnote');
+    var ledB = document.getElementById('cx-led'), lockB = document.getElementById('cx-lock'), bendB = document.getElementById('cx-bend'), tnote = document.getElementById('cx-tnote');
     var colorOptions = document.createElement('div');
     colorOptions.className = 'seg cx-colors'; colorOptions.setAttribute('role', 'group');
     colorOptions.setAttribute('aria-label', 'LUMI and screen pitch colors');
@@ -1579,10 +1580,13 @@ window.App = (function () {
       var m = App.midi, led = !!(m && m.displayEnabled), lk = lockOn();
       if (ledB) { ledB.classList.toggle('active', led); ledB.setAttribute('aria-pressed', String(led)); }
       if (lockB) { lockB.classList.toggle('active', lk); lockB.setAttribute('aria-pressed', String(lk)); }
+      var bd = !!(m && m.bendOn);
+      if (bendB) { bendB.classList.toggle('active', bd); bendB.setAttribute('aria-pressed', String(bd)); }
       if (!tnote) return;
       var sc = Theory.SCALES[curScale()], name = Theory.pcName(curRoot(), Theory.FLAT_KEYS.has(curRoot())) + ' ' + (sc ? sc.name.replace(/\s*\(.*\)$/, '') : '');
       var msg = [];
       if (led && m && m.displayState) msg.push(m.displayState.reason);
+      if (bd) msg.push('Key Bend on: slide or wiggle a key to bend its pitch (up to ' + m.bendRange + ' semitones; change it in Settings).');
       if (lk) msg.push('Only ' + name + ' pitched notes play across tools, playback and MIDI. Drums and recorded/live audio keep their own sound.');
       tnote.textContent = msg.join(' ');
       tnote.hidden = !msg.length;
@@ -1595,7 +1599,11 @@ window.App = (function () {
       lockB.innerHTML = icon('lock', 15) + ' Scale Lock';
       lockB.addEventListener('click', function () { App.scaleLock.set(!lockOn()); paintToggles(); });
     }
-    ['fb:set', 'lights:led', 'lights:display-enabled', 'help:level', 'midi:state', 'scale:lock'].forEach(function (ev) { on(ev, paintToggles); });
+    if (bendB) {
+      bendB.innerHTML = icon('spline', 15) + ' Key Bend';
+      bendB.addEventListener('click', function () { if (App.midi && App.midi.setBendOn) App.midi.setBendOn(!App.midi.bendOn); paintToggles(); });
+    }
+    ['fb:set', 'lights:led', 'lights:display-enabled', 'help:level', 'midi:state', 'scale:lock', 'midi:bendon'].forEach(function (ev) { on(ev, paintToggles); });
     if (cbtn) cbtn.addEventListener('click', paintToggles);
     paintToggles();
     refreshAll();
