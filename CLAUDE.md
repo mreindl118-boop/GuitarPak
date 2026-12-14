@@ -1016,6 +1016,13 @@ version.json      auto-update feed (source of truth for latest version)
   scratch folder (`npm i playwright@1.49.1 && npx playwright install chromium`)
   and run suites with NODE_PATH=<that>/node_modules SL_URL=http://127.0.0.1:4573/index.html
   against the preview server (tests/run.sh expects python3 + a free 4573).
+- UPDATES WAIT (2.4.2, tests/sw-update.test.js): sw.js never skipWaiting()s by
+  itself any more (only on the 'skip-waiting' message from app.js
+  applyWebUpdate = the banner's Restart now / Update now, or once when the
+  PREFIX+'waits' marker cache is missing = moving off a pre-2.4.2 worker). The
+  open app shows "update ready" instead of reloading mid-practice (which looked
+  like a crash). Never put skipWaiting back in install or reload on every
+  controllerchange.
 - The service worker is cache-first: after editing, bump `CACHE` in sw.js and,
   in the preview, unregister SW + clear caches + reload twice — otherwise you
   WILL verify stale files (this has bitten repeatedly).

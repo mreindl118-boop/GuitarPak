@@ -98,7 +98,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.4.1';
+  var APP_VERSION = '2.4.2';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -140,6 +140,52 @@ window.App = (function () {
     try { return h && typeof h.shellVersion === 'function' ? String(h.shellVersion() || '') : ''; } catch (e) { return ''; }
   }
 
+  // 2.4.2: a web update NEVER restarts the app by itself (it used to reload
+  // mid-practice the moment a release landed, which looked like a crash). The
+  // new service worker waits; Restart now / Update now tells it to take over
+  // ('skip-waiting'), then controllerchange reloads this page once.
+  var swAsked = false;
+  function applyWebUpdate() {
+    swAsked = true;
+    if (!('serviceWorker' in navigator)) { location.reload(); return; }
+    var fallback = setTimeout(function () { location.reload(); }, 30000);
+    function take(w) { try { w.postMessage({ type: 'skip-waiting' }); } catch (e) { clearTimeout(fallback); location.reload(); } }
+    navigator.serviceWorker.getRegistration().then(function (reg) {
+      if (!reg) { clearTimeout(fallback); location.reload(); return; }
+      if (reg.waiting) { take(reg.waiting); return; }
+      // not downloaded yet: fetch it, then take over once it is installed
+      reg.addEventListener('updatefound', function () {
+        var w = reg.installing;
+        if (w) w.addEventListener('statechange', function () { if (w.state === 'installed') take(w); });
+      });
+      reg.update().then(function () {
+        if (reg.waiting) take(reg.waiting);
+        else if (!reg.installing) { clearTimeout(fallback); location.reload(); } // nothing new: plain reload
+      }).catch(function () { clearTimeout(fallback); location.reload(); });
+    }).catch(function () { clearTimeout(fallback); location.reload(); });
+  }
+
+  function watchServiceWorker() {
+    if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+    var reloaded = false, hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      // only when THIS window asked for the new version; another window's
+      // restart just leaves the update banner here (a first install taking
+      // control of a page that had no worker is not an update)
+      if (swAsked && !reloaded) { reloaded = true; location.reload(); }
+      else if (!swAsked && hadController) showUpdateBanner({}, 'ready');
+      hadController = true;
+    });
+    navigator.serviceWorker.ready.then(function (reg) {
+      var ready = function () { if (navigator.serviceWorker.controller) showUpdateBanner({}, 'ready'); };
+      if (reg.waiting) ready();
+      reg.addEventListener('updatefound', function () {
+        var w = reg.installing;
+        if (w) w.addEventListener('statechange', function () { if (w.state === 'installed') ready(); });
+      });
+    }).catch(function () {});
+  }
+
   function showUpdateBanner(info, kind) {
     if (document.getElementById('app-update')) return;
     var bar = document.createElement('div');
@@ -147,7 +193,9 @@ window.App = (function () {
     var msg = document.createElement('span');
     msg.textContent = kind === 'apk'
       ? 'A new soundLAB Android app (v' + String(info.version) + ') is available.'
-      : 'soundLAB v' + String(info.version) + ' is available.';
+      : kind === 'ready'
+        ? 'A soundLAB update is ready. It starts when you restart.'
+        : 'soundLAB v' + String(info.version) + ' is available.';
     bar.appendChild(msg);
 
     var go = document.createElement('button');
@@ -159,17 +207,11 @@ window.App = (function () {
         location.href = info.apk;
       };
     } else {
-      go.textContent = 'Update now';
+      go.textContent = kind === 'ready' ? 'Restart now' : 'Update now';
       go.onclick = function () {
-        if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.getRegistration().then(function (reg) {
-            if (reg) reg.update();
-            // controllerchange triggers the reload; fall back if it doesn't
-            setTimeout(function () { location.reload(); }, 1500);
-          });
-        } else {
-          location.reload();
-        }
+        go.disabled = true;
+        go.textContent = 'Updating…';
+        applyWebUpdate();
       };
     }
     var later = document.createElement('button');
@@ -1794,18 +1836,8 @@ window.App = (function () {
     var foot = document.querySelector('.foot');
     if (foot) foot.textContent += ' · v' + APP_VERSION;
 
-    // silent web auto-update: when an updated service worker takes control of
-    // a page that already had one, reload once to pick up the new assets
-    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-      var hadController = !!navigator.serviceWorker.controller;
-      var reloaded = false;
-      navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (hadController && !reloaded) {
-          reloaded = true;
-          location.reload();
-        }
-      });
-    }
+    // web updates wait for the player (see applyWebUpdate)
+    watchServiceWorker();
 
     prefetchPluck('steel');            // universal fallback / stand-in bank
     prefetchPluck(pluckTonePref());    // the chosen tone (no-op if steel/synth)
