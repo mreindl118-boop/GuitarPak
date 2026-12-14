@@ -38,12 +38,12 @@ window.App = (function () {
   // service, and the context bar stays put. The first page is the home.
   // Settings is deliberately NOT in the list: it's an overlay page opened by
   // the ever-present gear in the header, from any page.
-  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'synth', 'pads', 'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'trainer', 'theory'];
+  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'synth', 'pads', 'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
   var HOME = PAGES[0];
   var SPACE_LABELS = {
     metronome: 'Metronome', fretboard: 'Fretboard', tab: 'Tab', notation: 'Notation',
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
-    trainer: 'Trainer', theory: 'Theory', settings: 'Settings', shed: 'Shed', synth: 'Synth',
+    theory: 'Theory', settings: 'Settings', shed: 'Shed', synth: 'Synth',
     pads: 'Pads',
     quiz: 'Exercises', midihub: 'MIDI Hub', deck: 'Synth deck', liveset: 'Live sets', lumipractice: 'LUMI', practiceplan: 'Practice plan', helix: 'Helix Stadium', chart: 'Chord charts', vocal: 'Voice trainer'
   };
@@ -60,13 +60,13 @@ window.App = (function () {
     { id: 'gkeys', label: 'Keys', icon: 'keys', pages: ['piano', 'chart', 'synth', 'pads', 'lumipractice'] },
     { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'] }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
     { id: 'gplay', label: 'Play', icon: 'note', pages: ['songs', 'jam'] },
-    { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'trainer', 'tuner'] } // 1.3 (primer A1): the tab is called 'Train' // the game first
+    { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'tuner'] } // 1.3 (primer A1): the tab is called 'Train' // the game first
   ];
   // short member names for the strip (fall back to SPACE_LABELS)
   var SUB_LABELS = {
     fretboard: 'Neck', tab: 'Tab', notation: 'Notation', piano: 'Piano',
     chords: 'Chords', theory: 'Circle', songs: 'Songs', jam: 'Jam',
-    trainer: 'Trainer', shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
+    shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
     pads: 'Pads', synth: 'Synth',
     quiz: 'Exercises', midihub: 'Hub', deck: 'Deck', liveset: 'Live', lumipractice: 'LUMI', practiceplan: 'Plan', helix: 'Helix', chart: 'Charts', vocal: 'Voice'
   };
@@ -87,7 +87,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.5.0';
+  var APP_VERSION = '2.5.1';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -487,7 +487,7 @@ window.App = (function () {
     });
   }
 
-  // Plucked-string voice shared by fretboard / chords / jam / trainer:
+  // Plucked-string voice shared by fretboard / chords / jam:
   // the chosen sampled tone when its bank is decoded, synth twin otherwise.
   var pluckVoices = [];
   function trackPluck(node, gain) {
@@ -764,7 +764,10 @@ window.App = (function () {
       if (gs[i].id !== gid) continue;
       if (groupOf(active) === gs[i]) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // tap the open tab: back to the top
       var pg = store.get('app.gtab.' + gid, gs[i].pages[0]);
-      if (gs[i].pages.indexOf(pg) === -1) pg = gs[i].pages[0];
+      if (gs[i].pages.indexOf(pg) === -1) { // the remembered member left the app: say where it went, once
+        if (MOVED[pg] && MOVED[pg].say) toast(MOVED[pg].say, MOVED[pg].ms);
+        pg = gs[i].pages[0];
+      }
       switchTo(pg);
       return;
     }
@@ -794,14 +797,15 @@ window.App = (function () {
     arrange: { say: 'The Studio is no longer part of soundLAB.' },
     tracks:  { say: 'The Studio is no longer part of soundLAB.' },
     song:    { say: 'The Studio is no longer part of soundLAB.' },
-    ideas:   { say: 'The Studio is no longer part of soundLAB.' }
+    ideas:   { say: 'The Studio is no longer part of soundLAB.' },
+    trainer: { to: 'chords', ms: 9000, say: 'The Trainer page is gone. Under Learn: chord changes are on Chords, random prompts on Plan, ear tests in Exercises.' }
   };
   // an id that is not a page of this app (an old link, a stored tab) goes
   // where MOVED says, and otherwise to the home page — never to a blank screen
   function resolvePage(name) {
     if (name === 'settings' || SHEETS[name] || PAGES.indexOf(name) !== -1) return name;
     var mv = MOVED[name];
-    if (mv && mv.say) toast(mv.say);
+    if (mv && mv.say) toast(mv.say, mv.ms);
     return (mv && mv.to) || HOME;
   }
 

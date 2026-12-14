@@ -55,7 +55,7 @@ The active page decides, through its module hook `onRemote(action, info)`:
 | LUMI practice | Start · Check → next target · skip a target in guided flow | — | Stop |
 | Practice plan | Launch the next block not yet done | Relaunch the last block | — |
 | Fretboard / Tab / Notation runner, Songs | Play / pause | Restart | Stop |
-| Trainer | Count a chord change · new interval | Hear it again | End the chord run / pause the session |
+| Chords: one-minute chord changes (while a run goes) | Count a chord change | — | End the run |
 | Live sets, the Deck | Next slot (or next program; never while the Deck's Map Learn listens) | Previous | — |
 
 The order of checks:

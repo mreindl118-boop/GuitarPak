@@ -35,7 +35,9 @@ Not a page. Three small pieces on top of what the app already has:
 `start(uid)` sets the Learn category to the part's instrument, pushes the
 block's key / scale / tempo over the bus (`fb:set`, `tempo`, `fb:practice` for
 the Neck runner), switches to the block's page and shows its one-line hint as
-an `App.toast`. The clock (`ps.run`) is wall-clock based and ticks on a 500 ms
+an `App.toast`. A block that names `at` (a selector) opens with that part of
+the page in view: Friday's guitar block "One-minute changes" lands on the
+one-minute chord changes card of Chords (`#ch-cc-card`). The clock (`ps.run`) is wall-clock based and ticks on a 500 ms
 interval; `App.wake` tag `ps-run` keeps the screen on.
 
 - 1 minute left (blocks over 2 minutes): one soft beep.
