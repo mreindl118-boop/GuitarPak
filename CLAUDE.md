@@ -1029,7 +1029,14 @@ version.json      auto-update feed (source of truth for latest version)
   PREFIX+'waits' marker cache is missing = moving off a pre-2.4.2 worker). The
   open app shows "update ready" instead of reloading mid-practice (which looked
   like a crash). Never put skipWaiting back in install or reload on every
-  controllerchange.
+  controllerchange. 2.4.3 THE BAR WAITS FOR THE DOWNLOAD: version.json (raw
+  main) changes at merge time, minutes before the Pages deploy (or never, when
+  it fails), so a bar offered from it alone reloaded the same files in a loop.
+  checkForUpdate -> offerWebUpdate: with a service worker it only calls
+  reg.update() (retry 3 min, doubling to 60) and the 'ready' bar comes when a
+  worker is waiting; 'Update now' (plain reload) only without a worker. Suites
+  update + sw-update ("the feed says a newer version, but the site does not
+  have it yet").
 - The service worker is cache-first: after editing, bump `CACHE` in sw.js and,
   in the preview, unregister SW + clear caches + reload twice — otherwise you
   WILL verify stale files (this has bitten repeatedly).
