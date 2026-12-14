@@ -5,7 +5,8 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v18';
+var CACHE = PREFIX + 'v19';
+var WAITS = PREFIX + 'waits'; // marker: the active worker understands 'skip-waiting'
 var ASSETS = [
   '.',
   'index.html',
@@ -122,16 +123,28 @@ self.addEventListener('install', function (e) {
     caches.open(CACHE).then(function (c) {
       // cache:'reload' bypasses the HTTP cache so updates always precache fresh files
       return c.addAll(ASSETS.map(function (u) { return new Request(u, { cache: 'reload' }); }));
-    }).then(function () { return self.skipWaiting(); })
+    }).then(function () {
+      // one last jump: a worker from before 2.4.2 has no way to hear
+      // 'skip-waiting', so the first waiting-style worker takes over as before
+      return caches.has(WAITS).then(function (calm) { if (!calm) return self.skipWaiting(); });
+    })
+    // 2.4.2: otherwise NO skipWaiting here. A new version waits until the open app asks
+    // ('skip-waiting', sent by Restart now) or every soundLAB window is closed,
+    // so a release never restarts the app in the middle of practice.
   );
+});
+
+self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE && (k.indexOf(PREFIX) === 0 || k.indexOf('soundlab2-') === 0 ||
+      return Promise.all(keys.filter(function (k) { return k !== CACHE && k !== WAITS && (k.indexOf(PREFIX) === 0 || k.indexOf('soundlab2-') === 0 ||
         (!BETA && k.indexOf('guitarlab-') === 0)); }).map(function (k) { return caches.delete(k); }));
-    }).then(function () { return self.clients.claim(); })
+    }).then(function () { return caches.open(WAITS); })
+      .then(function () { return self.clients.claim(); })
   );
 });
 
