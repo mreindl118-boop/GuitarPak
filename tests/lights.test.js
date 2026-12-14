@@ -5,6 +5,8 @@
 // off here with lights.painter false), never a setting sent to a LUMI, tonic / guide / reveal lights by
 // Help level, the keyboard's octave range followed from played notes, pads
 // owning the keybed, lights off, a non-LUMI keyboard, the control center.
+// a LUMI lit by note messages gets C major in EVERY octave (2.4.2): MIDI 0-127 = 75 keys
+const CMAJ_ALL = 75;
 const { chromium } = require('playwright');
 const env = require('./env');
 let fails = 0;
@@ -30,7 +32,8 @@ async function newPage(browser, name, seed) {
     // what the keybed shows: replay note on/off; the old LUMI setting frames
     // (benob/LUMI-lights config: F0 00 21 10 77 <id> 10 ...) must never be sent:
     // one of them ("night mode") really switched the LUMI's stored mode
-    window.__lit = () => { const l = {}; window.__sent.forEach(b => { if (b[0] === 0x90) l[b[1]] = b[2]; else if (b[0] === 0x80) delete l[b[1]]; }); return l; };
+    window.__litAll = () => { const l = {}; window.__sent.forEach(b => { if (b[0] === 0x90) l[b[1]] = b[2]; else if (b[0] === 0x80) delete l[b[1]]; }); return l; };
+    window.__lit = () => { const a = window.__litAll(), m = window.App && App.midi; if (!m || !m.range) return a; const r = m.range(), inWin = k => +k >= r.lo && +k <= r.hi; if (Array.isArray(a)) return a.filter(inWin); const o = {}; for (const k in a) if (inWin(k)) o[k] = a[k]; return o; }; // the LUMI's playing window: a LUMI lit by note messages gets every octave (2.4.2)
     window.__cfg = () => window.__sent.filter(b => b[0] === 0xf0 && b[1] === 0 && b[2] === 0x21 && b[3] === 0x10 && b[4] === 0x77 && b[6] === 0x10).length;
     window.__play = (n) => { inp.onmidimessage({ data: new Uint8Array([0x90, n, 100]) }); inp.onmidimessage({ data: new Uint8Array([0x80, n, 0]) }); };
   }, [name, seed || {}]);
@@ -148,7 +151,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     const sent = __sent.slice(from);
     return { sysex: sent.filter(b => b[0] === 0xf0).length, notes: sent.filter(b => b[0] === 0x90).length };
   });
-  ok(col.sysex === 0 && col.notes === 14, 'a repaint re-sends the key colors and never a setting (brightness is not set on the LUMI): ' + JSON.stringify(col));
+  ok(col.sysex === 0 && col.notes === CMAJ_ALL, 'a repaint re-sends the key colors and never a setting (brightness is not set on the LUMI): ' + JSON.stringify(col));
 
   console.log('# guide lights obey the Help level');
   const gd = await page.evaluate(() => {
@@ -335,13 +338,13 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     window.__out = reopened;
     return result;
   });
-  ok(recovery.resendNotes === 14, 'Re-send restores all 14 C-major key colors even when the cached layout is unchanged');
+  ok(recovery.resendNotes === CMAJ_ALL, 'Re-send restores every C-major key colors even when the cached layout is unchanged');
   ok(recovery.offNotes === 0, 'Re-send leaves app lighting off when it is disabled');
-  ok(recovery.oldOffs === 14 && recovery.selectedNotes === 14, 'switching outputs clears the old device and lights the new device');
+  ok(recovery.oldOffs === CMAJ_ALL && recovery.selectedNotes === CMAJ_ALL, 'switching outputs clears the old device and lights the new device');
   ok(recovery.disconnected && recovery.disconnectedMessages === 0, 'a disconnected output is unavailable and receives no lighting commands');
   ok(recovery.removedSelected && recovery.synthMessages === 0 && recovery.preferredOutput === 'out2', 'the missing selected LUMI keeps its preference and never routes lighting to an available GS synthesizer');
-  ok(recovery.reconnectNotes === 14, 'the same output object reconnects with all key colors restored');
-  ok(recovery.reopenedNotes === 14, 'a replacement output object with the same port ID gets a fresh layout');
+  ok(recovery.reconnectNotes === CMAJ_ALL, 'the same output object reconnects with all key colors restored');
+  ok(recovery.reopenedNotes === CMAJ_ALL, 'a replacement output object with the same port ID gets a fresh layout');
 
   const padsRecovery = await page.evaluate(() => {
     App.switchTo('pads');
@@ -395,7 +398,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     window.__out = replacement;
     return result;
   });
-  ok(failedSends.initialNotes === 13 && failedSends.retriedNotes.join() === String(failedSends.failedNote), 'a failed note-on is retried by the next ordinary layout update instead of being cached as lit');
+  ok(failedSends.initialNotes === CMAJ_ALL - 1 && failedSends.retriedNotes.join() === String(failedSends.failedNote), 'a failed note-on is retried by the next ordinary layout update instead of being cached as lit');
   ok(failedSends.retriedSysex === 0, 'no LUMI setting is ever sent, so there is nothing to retry');
   ok(failedSends.retriedOffs.join() === String(failedSends.failedOff), 'a failed note-off remains pending and is retried on the next layout update');
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
@@ -471,7 +474,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
       result.notes = __posts.filter(message => message.cmd === 'send' && message.data[0] === 0x90).length;
       return result;
     });
-    ok(bridgeRecovery.disconnected && bridgeRecovery.notes === 14, 'the native MIDI bridge restores the scale after removing and reconnecting the same output ID');
+    ok(bridgeRecovery.disconnected && bridgeRecovery.notes === CMAJ_ALL, 'the native MIDI bridge restores the scale after removing and reconnecting the same output ID');
     ok(!bridgeRecovery.otherOutput && bridgeRecovery.preferredOutput === 7, 'the native bridge also keeps its selected output instead of switching to a synthesizer');
     ok(e2.length === 0, 'no page errors (android bridge)');
     await ctx2.close();
