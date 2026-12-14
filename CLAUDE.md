@@ -1077,8 +1077,8 @@ font/icon/sample file at its real path. Build + publish from any session:
 
 Inside the viewer: mic (tuner, tone-in, Woodshed audio), Web MIDI, file
 downloads (backup export, WAV export), offline/service worker and confirm()
-dialogs are refused by the frame — everything else runs. `tools/bundle.py`
-(old single-file build) is superseded.
+dialogs are refused by the frame — everything else runs. The old single-file build
+(`tools/bundle.py`) was removed in the December 2026 streamlining pass.
 
 ## Cloud / mobile sessions (claude.ai/code, PC off)
 
