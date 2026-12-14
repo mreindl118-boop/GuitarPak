@@ -1,6 +1,17 @@
-// The trim (soundLAB 2.5.0 to 2.5.2, December 2026): what left the app is gone,
+// The trim (soundLAB 2.5.0 to 2.5.3, December 2026): what left the app is gone,
 // what stays still works, and the data older versions saved on the same origin
 // is never touched. A later cut or fold adds its checks to this file.
+//
+// A2c = the LUMI practice page under Keys is out (2.5.3), with its own port
+// pickers, its simulated keyboard and the synth sound route (js/lumi-practice.js,
+// js/practice-router.js). Its two drills are Exercises levels that light the
+// keys through the one shared lighting engine:
+//   - no LUMI panel, script, style sheet or button under Keys; an old link
+//     lands on Piano and says where the drills are, a remembered Keys member
+//     says it once
+//   - "Find the note on the keys" and "Play the chord" in Exercises hand their
+//     target keys to App.midi.guide while the question is open
+//   - the LUMI Display and Scale Lock switches in the key menu stay
 //
 // A2b = the Synth page under Keys is out (2.5.2). It was the Piano keyboard
 // with a synth sound, so the Keyboard sound picker on Piano (labelled Voice
@@ -41,18 +52,20 @@ const J = JSON.stringify;
 // ---- what this app is (A2 and A3b edit these lists) ----
 // the page list of js/app.js (PAGES), in its order; Settings is an overlay page
 const PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads',
-  'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  'deck', 'liveset', 'midihub', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
 // pages that left the app: App.switchTo(id) goes where MOVED in js/app.js says (home when it names no page) and says why
 const STUDIO = { say: /Studio is no longer part of soundLAB\./, to: 'quiz' };
 const MOVED = { arrange: STUDIO, tracks: STUDIO, song: STUDIO, ideas: STUDIO,
   trainer: { say: /Trainer page is gone\. Under Learn: chord changes are on Chords, random prompts on Plan, ear tests in Exercises\./, to: 'chords' },
-  synth: { say: /Synth page is gone\..*pick a synth under Keyboard sound/, to: 'piano' } };
+  synth: { say: /Synth page is gone\..*pick a synth under Keyboard sound/, to: 'piano' },
+  lumipractice: { say: /LUMI practice page is gone\..*drills are in Learn › Exercises\..*Key lights work on every page/, to: 'piano' } };
 // a tab or pill with one of these names would be a way into a removed page ("Songs" is not "Song")
-const GONE_LABELS = /^(studio|sketch|timeline|editor|song|ideas|trainer)$/i;
-// controls that went with the Studio, the capture, the sequencer and the plug-in API, and (2.5.1) the Trainer's four cards
+const GONE_LABELS = /^(studio|sketch|timeline|editor|song|ideas|trainer|lumi)$/i;
+// controls that went with the Studio, the capture, the sequencer and the plug-in API, (2.5.1) the Trainer's four cards and (2.5.3) the LUMI practice page
 const GONE_IDS = ['space-btn', 'cx-rec', 'cx-rec-msg', 'wipe', 'set-click', 'set-retro', 'set-voice', 'set-plugin-file',
   'ws-track', 'pd-play', 'pd-rec', 'pd-click', 'pd-clear', 'pd-recinfo', 'pd-track', 'pd-mk',
-  'tr-sess-start', 'tr-sess-label', 'tr-sess-list', 'tr-pr-key', 'tr-pr-chal', 'tr-pr-go', 'tr-ear-play', 'tr-ear-grid', 'tr-cc-start', 'tr-cc-count'];
+  'tr-sess-start', 'tr-sess-label', 'tr-sess-list', 'tr-pr-key', 'tr-pr-chal', 'tr-pr-go', 'tr-ear-play', 'tr-ear-grid', 'tr-cc-start', 'tr-cc-count',
+  'lp-mode', 'lp-flow', 'lp-kind', 'lp-low', 'lp-channel', 'lp-start', 'lp-stop', 'lp-check', 'lp-next', 'lp-answers', 'lp-input', 'lp-output', 'lp-sound-output', 'lp-arm', 'lp-test'];
 // help tours of removed pages (js/help.js)
 const GONE_TOURS = ['song', 'arrange', 'tracks', 'ideas', 'trainer'];
 // keys of removed features: no 2.0 code writes or deletes them (same pattern as the Backup skip in js/settings.js)
@@ -183,7 +196,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   const lost = tour.seen.filter(x => x.active !== x.id || x.shown !== x.id || !x.seen);
   ok(lost.length === 0, 'visited ' + tour.seen.length + ' pages, each one the active page with its own panel visible' + (lost.length ? '\n    not shown: ' + J(lost) : ''));
   const badLabels = tour.labels.filter(t => GONE_LABELS.test(t));
-  ok(tour.labels.includes('Learn') && badLabels.length === 0, 'no tab or pill reads Studio, Sketch, Timeline, Editor, Song or Ideas (' + tour.labels.length + ' labels seen)' +
+  ok(tour.labels.includes('Learn') && badLabels.length === 0, 'no tab or pill reads Studio, Sketch, Timeline, Editor, Song, Ideas, Trainer or LUMI (' + tour.labels.length + ' labels seen)' +
     (badLabels.length ? '\n    found: ' + badLabels.join(', ') : ''));
   const gone = await page.evaluate((ids) => ({
     found: ids.filter(id => document.getElementById(id)),
@@ -316,7 +329,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     App.switchTo('quiz'); await __wait(150);
     return o;
   });
-  ok(a2b.pills === 'Piano|Charts|Pads|LUMI' && !a2b.panel, 'Keys is Piano | Charts | Pads | LUMI and there is no Synth panel: ' + J([a2b.pills, a2b.panel]));
+  ok(a2b.pills === 'Piano|Charts|Pads' && !a2b.panel, 'Keys is Piano | Charts | Pads and there is no Synth panel: ' + J([a2b.pills, a2b.panel]));
   ok(/(^|\|)Synth(\||$)/.test(a2b.tabs), 'the Synth tab (Deck, Live, Hub) is still a tab: ' + a2b.tabs);
   ok(a2b.label === 'Keyboard sound' && a2b.options.join('|') === 'Grand piano|Super saw|Warm pad|Soft keys|Round bass',
     'the picker on Piano is called Keyboard sound and lists the grand piano and the four synth sounds: ' + J([a2b.label, a2b.options]));
@@ -336,6 +349,56 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     ok(a2b.learnGone && a2b.learnGone.join() === 'piano,piano,true,saw,saw,true,synth', 'a remembered sound that is no longer in the list opens Piano with Super saw: ' + J(a2b.learnGone));
     ok(a2b.creditAfter === 'piano', 'back on the old Learn category, the lessons count for Piano again: ' + a2b.creditAfter);
   }
+
+  console.log('# A2c the LUMI practice page is gone; its two drills are Exercises levels that light the keys');
+  const a2c = await page.evaluate(async () => {
+    const q = id => document.getElementById(id), o = {};
+    App.switchTo('piano'); await __wait(200);
+    o.pills = Array.from(document.querySelectorAll('#subnav .subtab')).map(b => b.textContent.trim()).join('|');
+    o.left = { panel: !!q('panel-lumipractice'), page: !!document.querySelector('script[src*="lumi-practice.js"]'),
+      route: !!document.querySelector('script[src*="practice-router.js"]'), css: !!document.querySelector('link[href*="lumi-practice.css"]'),
+      hook: typeof window.SLLumiPractice, router: typeof App.practiceRouter };
+    // the two switches the page pointed at live in the key menu, on every page
+    o.switches = [!!q('cx-led'), !!q('cx-lock')];
+    App.switchTo('settings'); await __wait(200);
+    const rc = q('set-remote-card');
+    o.remoteText = rc ? /LUMI practice/.test(rc.textContent) : null;
+    // the same two drills in Exercises: the level is found by what it asks, not by its id
+    if (!window.SLQuiz || !App.midi || !App.midi.guide) return o;
+    const ids = SLQuiz.levels({ all: true });
+    const find = test => ids.find(id => { for (let i = 0; i < 4; i++) { const g = SLQuiz.gen(id); if (g && test(g)) return true; } return false; });
+    const note = find(g => g.kind === 'single' && g.board === 'keys' && g.pc != null && /^kf:/.test(g.item || ''));
+    const chord = find(g => g.kind === 'set' && g.board === 'keys' && /^Play /.test(g.prompt || '') && /^ch:/.test(g.item || ''));
+    o.levels = [note || null, chord || null];
+    const guide = App.midi.guide; let calls = [];
+    App.midi.guide = function (now) { calls.push(Array.isArray(now) ? now.slice() : now); return guide.apply(this, arguments); };
+    const lit = async lid => {
+      App.switchTo('quiz'); await __wait(150);
+      calls = []; SLQuiz.start(lid); await __wait(250);
+      const g = SLQuiz.q, want = !g ? [] : g.kind === 'set' ? Object.keys(g.pcs || {}).map(Number) : [g.pc];
+      const last = calls.filter(c => Array.isArray(c) && c.length).pop() || [];
+      const got = last.map(n => ((n % 12) + 12) % 12);
+      const r = { view: SLQuiz.view, prompt: g && g.prompt, want: want.slice().sort((a, b) => a - b).join(), got: got.slice().sort((a, b) => a - b).join(),
+        real: last.every(n => Number.isInteger(n) && n >= 0 && n <= 127) };
+      SLQuiz.stop(); await __wait(120);
+      return r;
+    };
+    o.note = note ? await lit(note) : null;
+    o.chord = chord ? await lit(chord) : null;
+    App.midi.guide = guide;
+    App.switchTo('quiz'); await __wait(150);
+    return o;
+  });
+  ok(a2c.pills === 'Piano|Charts|Pads', 'Keys is Piano | Charts | Pads: ' + a2c.pills);
+  const stillLumi = Object.keys(a2c.left).filter(k => a2c.left[k] !== false && a2c.left[k] !== 'undefined');
+  ok(stillLumi.length === 0, 'no LUMI practice panel, script, synth-route script, style sheet, SLLumiPractice or App.practiceRouter' + (stillLumi.length ? '\n    still there: ' + J(stillLumi) : ''));
+  ok(a2c.switches.join() === 'true,true', 'the LUMI Display and Scale Lock switches are still in the key menu: ' + J(a2c.switches));
+  ok(a2c.remoteText === false, 'Settings › Hands-free control no longer lists LUMI practice: ' + J(a2c.remoteText));
+  ok(a2c.levels && a2c.levels[0] && a2c.levels[1], 'Exercises has a "find the note on the keys" level and a "play the chord" level: ' + J(a2c.levels));
+  if (a2c.note) ok(a2c.note.view === 'run' && a2c.note.want !== '' && a2c.note.got === a2c.note.want && a2c.note.real,
+    'Exercises "' + a2c.note.prompt + '": the key to find goes to the shared key lights while the question is open: ' + J([a2c.note.want, a2c.note.got]));
+  if (a2c.chord) ok(a2c.chord.view === 'run' && a2c.chord.want.split(',').length >= 3 && a2c.chord.got === a2c.chord.want && a2c.chord.real,
+    'Exercises "' + a2c.chord.prompt + '": every key of the chord goes to the shared key lights while the question is open: ' + J([a2c.chord.want, a2c.chord.got]));
 
   console.log('# A1 a removed page id never leaves a blank screen');
   const moved = await page.evaluate(async ([ids, to]) => {
@@ -449,6 +512,36 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     'the Keys tab remembered the Synth page: it opens Piano, says it once, and remembers Piano: ' + J([stale4.keys, stale4.toast, stale4.member]));
   ok(stale4.again[0] === 'piano' && stale4.again[1] === '', 'the next tap on Keys says nothing: ' + J(stale4.again));
   ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale Synth member)' + lines(errs.concat(logs)));
+  await ctx.close();
+
+  console.log('# A2c a stored last page or a remembered Keys member that was the LUMI practice page');
+  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'app.tab': 'lumipractice', 'app.gtab.gkeys': 'lumipractice' }));
+  const stale5 = await page.evaluate(() => {
+    const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
+    return { boot: [App.active, __shown(), __seen('piano')], toast: __toast(), tab: read('app.tab'), member: read('app.gtab.gkeys') };
+  });
+  ok(stale5.boot.join() === 'piano,piano,true' && MOVED.lumipractice.say.test(stale5.toast) && stale5.tab === 'piano' && stale5.member === 'piano',
+    'app.tab = lumipractice boots to Piano, says where the drills are, and stores real pages: ' + J([stale5.boot, stale5.toast, stale5.tab, stale5.member]));
+  ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale LUMI practice page as the last page)' + lines(errs.concat(logs)));
+  await ctx.close();
+  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'app.gtab.gkeys': 'lumipractice' }));
+  const stale6 = await page.evaluate(async () => {
+    const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
+    const o = { boot: [App.active, __toast()] };
+    const tap = async () => { const b = document.querySelector('#tabbar .tabbar-btn[data-group="gkeys"]'); if (b) b.click(); await __wait(200); };
+    await tap();
+    o.keys = [App.active, __shown(), __seen('piano')]; o.toast = __toast(); o.member = read('app.gtab.gkeys');
+    const t = document.getElementById('app-toast'); if (t) { t.hidden = true; t.textContent = ''; }
+    App.switchTo('quiz'); await __wait(150);
+    await tap();
+    o.again = [App.active, __toast()];
+    return o;
+  });
+  ok(stale6.boot.join() === 'quiz,', 'a remembered Keys member alone changes nothing at boot (Exercises, no note): ' + J(stale6.boot));
+  ok(stale6.keys.join() === 'piano,piano,true' && MOVED.lumipractice.say.test(stale6.toast) && stale6.member === 'piano',
+    'the Keys tab remembered the LUMI practice page: it opens Piano, says it once, and remembers Piano: ' + J([stale6.keys, stale6.toast, stale6.member]));
+  ok(stale6.again[0] === 'piano' && stale6.again[1] === '', 'the next tap on Keys says nothing: ' + J(stale6.again));
+  ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale LUMI practice member)' + lines(errs.concat(logs)));
   await ctx.close();
 
   console.log('# A1 Backup import skips removed features');

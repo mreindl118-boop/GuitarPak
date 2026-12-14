@@ -80,7 +80,6 @@ All of this goes through the one keybed API (`guide`, `reveal`, `hideLayout`,
 | Songs, Woodshed, Charts, Voice | their now/next targets (`guide`) |
 | Exercises | layout hidden during a question, answers revealed (`hideLayout`, `reveal`); weak spots "Light them on the LUMI" |
 | Pads | only its 8 pad keys on a dark LUMI (`claim` + `light`) |
-| LUMI practice | its lease frame (targets / correct / wrong) |
 | Synth Deck, Live set, Hub | with a key split (the Hub's split, or a read Performance whose Parts cover different keys): each key in its Part's keyboard-map color (`claim` + `light`, new); no split: the scale |
 
 ## API

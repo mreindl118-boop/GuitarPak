@@ -81,9 +81,9 @@ All reported tests use cloud browser/VM ports and simulations.
 both blend policies, enharmonic identity, all MIDI/root pairs and storage-source
 policy. `tests/colors.test.js` checks the clef selector, persistence, custom
 natural edits, live built-in redraw and emitted fake-LUMI values.
-`tests/midi-ports.test.js` and `tests/lumi-practice.test.js` check semantic frame
-color identity without weakening ownership, scale blocking or paired cleanup.
+`tests/midi-ports.test.js` checks semantic frame color identity without
+weakening ownership or paired cleanup.
 
 ```sh
-tests/run.sh note-palette colors midi-ports lumi-practice display-master lights lumidisplay
+tests/run.sh note-palette colors midi-ports display-master lights lumidisplay
 ```

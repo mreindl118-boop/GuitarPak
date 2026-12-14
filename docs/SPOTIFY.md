@@ -44,7 +44,7 @@ updates stop for that song and a chip offers **Follow the song again**. A
 running Keys scale lesson holds the change; it lands when the lesson ends (see
 the next section).
 
-## Keys lessons and LUMI practice (2.3.2)
+## Keys lessons (2.3.2)
 
 Matt's ask (2026-12-11): "make it so practice and learn mode keys respond to
 spotify link".
@@ -69,10 +69,8 @@ spotify link".
   pentatonic), if the app was following the song when it started. A key changed
   by hand before or during the lesson is kept. (Before 2.3.2 every lesson left
   Follow Spotify stuck on "changed by hand".)
-- **LUMI practice** (Keys > LUMI): a key change made by Follow Spotify gives
-  new targets in the new key and the session goes on, with the status "The
-  Spotify song moved to A minor. New targets in its key; the session goes
-  on." A key changed by hand still stops the session.
+- The LUMI practice page (Keys > LUMI), which moved its targets with the
+  song, left the app in 2.5.3.
 - The Keys page's own practice runner already rebuilds on every `fb:set`.
 - API for other pages: `App.nowPlaying.songKey()` = `{pc, mode, name, song,
   title, artist}` or null (the part playing now when key changes are on),

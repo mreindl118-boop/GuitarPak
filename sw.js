@@ -5,14 +5,13 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v25';
+var CACHE = PREFIX + 'v26';
 var WAITS = PREFIX + 'waits'; // marker: the active worker understands 'skip-waiting'
 var ASSETS = [
   '.',
   'index.html',
   'css/tokens.css',
   'css/style.css',
-  'css/lumi-practice.css',
   'fonts/barlow-400.woff2',
   'fonts/barlow-500.woff2',
   'fonts/barlowcond-600.woff2',
@@ -27,7 +26,6 @@ var ASSETS = [
   'js/midi.js',
   'js/midiguitar.js',
   'js/remote.js',
-  'js/practice-router.js',
   'js/tonein.js',
   'js/audioin.js',
   'js/metronome.js',
@@ -72,7 +70,6 @@ var ASSETS = [
   'js/synthtab.js',
   'js/synthlive.js',
   'data/modx-performances.json',
-  'js/lumi-practice.js',
   'js/xp.js',
   'js/quiz.js',
   'js/practicesession.js',
