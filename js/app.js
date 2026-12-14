@@ -127,11 +127,34 @@ window.App = (function () {
           if (bundled) return; // the bundled offline copy can't refresh itself
         }
         var latest = info.web || info.version;
-        if (latest && verNum(latest) > verNum(APP_VERSION)) showUpdateBanner({ version: latest }, 'web');
+        if (latest && verNum(latest) > verNum(APP_VERSION)) offerWebUpdate(latest);
       })
       .catch(function () {
         lastUpdateCheck = 0; // failed (offline / blocked) — allow an early retry
       });
+  }
+
+  // 2.4.3: version.json above changes the moment a release is merged, but the
+  // live site only gets the new files after its deploy has run every test
+  // (minutes later, or never when a deploy fails). An "Update now" offered from
+  // version.json alone reloaded the same old version and asked again, in a loop
+  // (Matt: "update now, then it flickers, asking for the same version"). With a
+  // service worker, the bar now waits until the update has really downloaded:
+  // ask the worker to fetch it, and the 'ready' bar comes from
+  // watchServiceWorker once it is installed. Not on the site yet: look again
+  // in 3 minutes, then less often. Without a service worker every start loads
+  // the site's own files, so a plain reload is the update.
+  var offerT = null, offerWait = 3 * 60 * 1000;
+  function offerWebUpdate(latest) {
+    var sw = navigator.serviceWorker;
+    if (!sw || !/^https?:$/.test(location.protocol)) { showUpdateBanner({ version: latest }, 'web'); return; }
+    sw.getRegistration().then(function (reg) {
+      if (!reg || !reg.active) return; // no worker yet: this page came straight from the site
+      if (reg.waiting) { showUpdateBanner({ version: latest }, 'ready'); return; }
+      if (!reg.installing) reg.update().catch(function () {});
+      if (!offerT) offerT = setTimeout(function () { offerT = null; checkForUpdate(true); }, offerWait);
+      offerWait = Math.min(offerWait * 2, 60 * 60 * 1000);
+    }).catch(function () {});
   }
 
   // the Android app's own version (its JS bridge) — '' everywhere else
@@ -178,11 +201,10 @@ window.App = (function () {
     });
     navigator.serviceWorker.ready.then(function (reg) {
       var ready = function () { if (navigator.serviceWorker.controller) showUpdateBanner({}, 'ready'); };
+      var track = function (w) { if (w) w.addEventListener('statechange', function () { if (w.state === 'installed') ready(); }); };
       if (reg.waiting) ready();
-      reg.addEventListener('updatefound', function () {
-        var w = reg.installing;
-        if (w) w.addEventListener('statechange', function () { if (w.state === 'installed') ready(); });
-      });
+      track(reg.installing); // already downloading when the app came up (the browser checks at launch)
+      reg.addEventListener('updatefound', function () { track(reg.installing); });
     }).catch(function () {});
   }
 

@@ -140,6 +140,13 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   calls guide only when its now/next targets change, so the
                   blink keeps time; Wait mode lights the first note at Go).
                   Nothing calls App.midi.light/dark for practice any more.
+                  2.4.3 NOTE-ON LUMI = EVERY OCTAVE: paint() uses wanted(isLumi())
+                  so a LUMI lit by note messages (no SysEx / painter failed)
+                  gets the layout on all 128 notes - its own program shows the
+                  ones inside its octave window, so it lights before a key is
+                  played (the 2-octave guess from rangeLo left it dark until a
+                  touch). Suites read the window via __lit (filtered to range());
+                  tests/lumi-fallback.test.js covers it.
 js/midiguitar.js  MIDI GUITAR (2.0 beta / v2, docs/MIDI-GUITAR.md): a guitar
                   with one MIDI channel per string (the Rock Band 3 Squier via
                   the UR24C's MIDI IN). FOUND BY ITSELF from one strum (mg.port
@@ -1026,7 +1033,14 @@ version.json      auto-update feed (source of truth for latest version)
   PREFIX+'waits' marker cache is missing = moving off a pre-2.4.2 worker). The
   open app shows "update ready" instead of reloading mid-practice (which looked
   like a crash). Never put skipWaiting back in install or reload on every
-  controllerchange.
+  controllerchange. 2.4.3 THE BAR WAITS FOR THE DOWNLOAD: version.json (raw
+  main) changes at merge time, minutes before the Pages deploy (or never, when
+  it fails), so a bar offered from it alone reloaded the same files in a loop.
+  checkForUpdate -> offerWebUpdate: with a service worker it only calls
+  reg.update() (retry 3 min, doubling to 60) and the 'ready' bar comes when a
+  worker is waiting; 'Update now' (plain reload) only without a worker. Suites
+  update + sw-update ("the feed says a newer version, but the site does not
+  have it yet").
 - The service worker is cache-first: after editing, bump `CACHE` in sw.js and,
   in the preview, unregister SW + clear caches + reload twice — otherwise you
   WILL verify stale files (this has bitten repeatedly).

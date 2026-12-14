@@ -1351,7 +1351,7 @@
         if (chordSet.indexOf(Theory.mod12(m)) !== -1) { want[m] = lumi ? guideColorVel(m) : 127; continue; }
         v = lumi ? lumiKeyVel(m) : (degVel(m) ? 18 : 0);
         // note-on colors cannot dim a LUMI (velocity = color): there only the chord shows
-        if (v && (!lumi || full)) { want[m] = v; dimKeys[m] = true; } else delete want[m];
+        if (v && (!lumi || (full && painterOwns()))) { want[m] = v; dimKeys[m] = true; } else delete want[m];
       }
     }
     revealSet.forEach(function (pc) { for (var x = lo; x <= hi; x++) if (Theory.mod12(x) === pc) want[x] = lumi ? guideColorVel(x) : 127; });
@@ -1376,7 +1376,10 @@
       return;
     }
     if (!lightsOn()) { allDark(); return; }               // off: nothing lit (no setting is ever sent to a LUMI)
-    var want = wanted(), m;
+    // a LUMI lit by note messages gets every octave (2.4.2): its own program
+    // shows them inside whatever window its octave buttons picked, so it lights
+    // at once instead of waiting for a played key to correct the range guess
+    var want = wanted(isLumi()), m;
     for (m in lit) if (!want[m]) dark(Number(m));
     for (m in want) if (force === true || lit[m] !== want[m]) light(Number(m), want[m]);
   }
