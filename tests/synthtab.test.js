@@ -68,18 +68,22 @@ async function newPage(browser, seed, viewport) {
 
   console.log('# strips: tap and drag anywhere, coalesced, on the Part channel');
   const st = await page.evaluate(async () => {
+    // The MODX view asks the synth for its sound once, 500 ms after the Deck opens: one read-only
+    // dump request. On a slow machine it lands inside any window below (a hosted run failed the
+    // tap check that way), so a strip's own sends are counted without it.
+    const READ = '240 67 32 127 28 7 14 37 0 247', sends = () => __bytes().filter(b => b !== READ);
     const s = __q('#panel-deck .st-strip[data-cc="95"]');
     __clear();
     __pt(s, 'pointerdown', s.getBoundingClientRect().width * 0.5); await __wait(40);
-    const o = { afterTap: __bytes().slice(), val: s.getAttribute('aria-valuenow'), shown: __q('#st-superval').textContent };
+    const o = { afterTap: sends(), val: s.getAttribute('aria-valuenow'), shown: __q('#st-superval').textContent };
     for (let i = 0; i < 20; i++) __pt(s, 'pointermove', s.getBoundingClientRect().width * (0.5 + i * 0.02));
     await __wait(60); __pt(s, 'pointerup', s.getBoundingClientRect().width * 0.9); await __wait(40);
-    o.afterDrag = __bytes().filter(b => !/^240 /.test(b)); /* the MODX view sends one read-only dump request on open */ o.valEnd = s.getAttribute('aria-valuenow'); o.lumi = __by.lumi.length;
+    o.afterDrag = sends(); o.valEnd = s.getAttribute('aria-valuenow'); o.lumi = __by.lumi.length;
     // fine mode: far below the strip, 10 % of the width moves the value a quarter as much
     const c = __q('#panel-deck .st-strip[data-cc="74"]'); __clear();
     __pt(c, 'pointerdown', 0); await __wait(40);
     __pt(c, 'pointermove', 0, 200); __pt(c, 'pointermove', c.getBoundingClientRect().width * 0.4, 200); await __wait(60); __pt(c, 'pointerup', 0, 200); await __wait(40);
-    o.fine = +c.getAttribute('aria-valuenow'); o.fineBytes = __bytes().slice();
+    o.fine = +c.getAttribute('aria-valuenow'); o.fineBytes = sends();
     // the Hub's own knob twin follows
     o.hubKnob = SLMidiHub.knob(95);
     return o;
