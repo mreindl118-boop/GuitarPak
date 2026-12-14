@@ -170,92 +170,6 @@
     return { color: color, isKeyRoot: step === 0, deg: step + 1 };
   }
 
-  // ---------------- small vertical diagram (the "now playing" box) ----------------
-
-  function renderShapeSVG(shape) {
-    var NS = 'http://www.w3.org/2000/svg';
-    var kinfo = keyInfo();
-    var pf = Theory.FLAT_KEYS.has(st.keyPc);
-    var tunMidi = Theory.TUNINGS.standard.midi;
-    var SP_X = 13, SP_Y = 17, LEFT = 24, TOP = 30;
-    var gw = SP_X * 5, gh = SP_Y * 5;
-    var W = LEFT + gw + 12, H = TOP + gh + 8;
-
-    var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-    svg.setAttribute('width', W);
-    svg.setAttribute('height', H);
-    svg.setAttribute('class', 'ch-svg');
-
-    function line(x1, y1, x2, y2, cls) {
-      var l = document.createElementNS(NS, 'line');
-      l.setAttribute('x1', x1); l.setAttribute('y1', y1);
-      l.setAttribute('x2', x2); l.setAttribute('y2', y2);
-      l.setAttribute('class', cls);
-      svg.appendChild(l);
-    }
-    function text(x, y, str, cls, anchor) {
-      var t = document.createElementNS(NS, 'text');
-      t.setAttribute('x', x); t.setAttribute('y', y);
-      t.setAttribute('class', cls);
-      t.setAttribute('text-anchor', anchor || 'middle');
-      t.textContent = str;
-      svg.appendChild(t);
-    }
-
-    function noteDot(cx, cy, r, pc) {
-      var tone = keyTone(kinfo, pc);
-      var c = document.createElementNS(NS, 'circle');
-      c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', r);
-      c.setAttribute('fill', tone.color);
-      if (tone.isKeyRoot) {
-        c.setAttribute('stroke', '#ffffff');
-        c.setAttribute('stroke-width', '1.3');
-      }
-      svg.appendChild(c);
-      var t = document.createElementNS(NS, 'text');
-      t.setAttribute('x', cx); t.setAttribute('y', cy + 2.4);
-      t.setAttribute('text-anchor', 'middle');
-      t.setAttribute('font-size', '6.6');
-      t.setAttribute('font-weight', '700');
-      t.setAttribute('fill', '#1c1206');
-      t.textContent = Theory.pcName(pc, pf);
-      svg.appendChild(t);
-    }
-
-    var f, s;
-    for (f = 0; f <= 5; f++) line(LEFT, TOP + f * SP_Y, LEFT + gw, TOP + f * SP_Y, 'ch-line');
-    for (s = 0; s < 6; s++) line(LEFT + s * SP_X, TOP, LEFT + s * SP_X, TOP + gh, 'ch-string');
-
-    if (shape.baseFret === 1) {
-      var nut = document.createElementNS(NS, 'rect');
-      nut.setAttribute('x', LEFT - 1);
-      nut.setAttribute('y', TOP - 3.5);
-      nut.setAttribute('width', gw + 2);
-      nut.setAttribute('height', 4);
-      nut.setAttribute('class', 'ch-nut');
-      svg.appendChild(nut);
-    } else {
-      text(LEFT - 6, TOP + SP_Y * 0.5 + 3.5, String(shape.baseFret), 'ch-fretnum', 'end');
-    }
-
-    for (s = 0; s < 6; s++) {
-      var fr = shape.frets[s];
-      var x = LEFT + s * SP_X;
-      if (fr === -1) {
-        text(x, TOP - 8, 'X', 'ch-xo', 'middle');
-      } else if (fr === 0) {
-        noteDot(x, TOP - 10.5, 4.6, Theory.mod12(tunMidi[s]));
-      } else {
-        var row = fr - shape.baseFret;
-        if (row < 0) row = 0;
-        if (row > 4) row = 4;
-        noteDot(x, TOP + (row + 0.5) * SP_Y, 5.6, Theory.mod12(tunMidi[s] + fr));
-      }
-    }
-    return svg;
-  }
-
   // ---------------- card 1: chord explorer ----------------
 
   function curShape() {
@@ -1023,11 +937,6 @@
     '.ch-fnline{font-size:14px;}' +
     '.ch-field{display:inline-flex;flex-direction:column;gap:4px;font-size:11.5px;' +
       'letter-spacing:1.4px;text-transform:uppercase;color:var(--label,var(--muted));font-weight:600;}' +
-    '.ch-line{stroke:var(--line);stroke-width:1;}' +
-    '.ch-string{stroke:var(--muted);stroke-opacity:.55;stroke-width:1;}' +
-    '.ch-nut{fill:var(--text);}' +
-    '.ch-xo{fill:var(--muted);font-size:9px;font-weight:700;}' +
-    '.ch-fretnum{fill:var(--muted);font-size:9.5px;}' +
     '.ch-palette{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px;}' +
     '.chip.ch-pal{cursor:pointer;font-family:inherit;color:var(--text);gap:7px;' +
       'border-color:var(--deg-c,var(--ctl-border));}' +

@@ -26,7 +26,6 @@
 
   var WHITE_PCS = [0, 2, 4, 5, 7, 9, 11];
   var W = 24, H = 104, BW = 15, BH = 64;
-  var TOOLS = ['dot', '1', '2', '3', '4', '5', 'erase'];
   var EXTRA = { // chord types the shared Theory table does not carry
     add2: { intervals: [0, 2, 4, 7], symbol: 'add2' },
     madd2: { intervals: [0, 2, 3, 7], symbol: 'm(add2)' },
