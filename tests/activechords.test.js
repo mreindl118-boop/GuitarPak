@@ -120,25 +120,24 @@ const shown = page => page.evaluate(() => ({ a: SLActiveChords.state(), chip: (d
   ok(/^Now .*\(heard\)$/.test(s1.cc), 'the row names it, heard on this first play: ' + s1.cc);
   // the Keys page: chord dots bright, the rest of the key dim
   await page.evaluate(() => App.switchTo('piano')); await page.waitForTimeout(300);
+  // a chord change starts a .12 s fade: finish any running fade first, so the read is the
+  // brightness the CSS asks for, not a frame in the middle of a fade (the song changes chord
+  // every 0.8 s here, so a read could land inside one: the live deploy of 2.4.2 failed on that)
   const dots = await page.evaluate(() => {
+    document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} });
     const on = SLActiveChords.state().pcs, r = { on: [], off: [] };
     document.querySelectorAll('#pn-svg .pn-sdot').forEach(d => { const o = +getComputedStyle(d).opacity; (on.indexOf(+d.getAttribute('data-pc')) !== -1 ? r.on : r.off).push(o); });
     return r;
   });
   ok(dots.on.length > 0 && dots.on.every(o => o > 0.9) && dots.off.length > 0 && dots.off.every(o => o < 0.5), 'Keys: chord dots bright, key dots dim ' + JSON.stringify({ on: dots.on.length, off: dots.off.length }));
   await page.evaluate(() => App.switchTo('fretboard')); await page.waitForTimeout(300);
-  // (a chord change right at the look leaves the last chord's rings fading for 0.28 s: look again)
-  let neck;
-  for (let tries = 0; tries < 4; tries++) {
-  neck = await page.evaluate(() => {
+  const neck = await page.evaluate(() => {
+    document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} });
     const on = SLActiveChords.state().pcs; let a = 0, bad = 0;
     document.querySelectorAll('#fb-svg .fb-jam-ring').forEach(r => { const o = +getComputedStyle(r).opacity, inn = on.indexOf(+r.getAttribute('data-pc')) !== -1; if (inn && o > 0.5) a++; if (!inn && o > 0.5) bad++; });
     const notes = [...document.querySelectorAll('#fb-svg circle.fb-note')].filter(c => on.indexOf(+c.getAttribute('data-pc')) === -1).map(c => +getComputedStyle(c).opacity);
     return { a, bad, dim: notes.length && notes.every(o => o < 0.5) };
   });
-  if (neck.a > 6 && neck.bad === 0 && neck.dim) break;
-  await page.waitForTimeout(350);
-  }
   ok(neck.a > 6 && neck.bad === 0 && neck.dim, 'Neck: rings on the chord notes, the key dims ' + JSON.stringify(neck));
   const memo = await page.evaluate(() => { const m = App.store.get('np.chordmap') || {}, k = Object.keys(m)[0]; return k ? m[k].l : null; });
   ok(memo && memo.length >= 4, 'saved for the song while it plays (' + (memo ? memo.length : 0) + ' chord changes)');

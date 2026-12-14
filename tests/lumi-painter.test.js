@@ -38,7 +38,8 @@ async function newPage(browser, o) {
     window.__key = (n, on) => feed(new Uint8Array(on ? [0x90, n, 100] : [0x80, n, 0]));
     setInterval(() => { while (dev.queue.length) feed(dev.queue.shift()); dev.tick(); }, 4);
     // what the note path lit (velocity per key) and how many SysEx frames went out
-    window.__lit = () => { const l = {}; window.__sent.forEach(b => { if (b[0] === 0x90 && b[2]) l[b[1]] = b[2]; else if (b[0] === 0x80 || b[0] === 0x90) delete l[b[1]]; }); return l; };
+    window.__litAll = () => { const l = {}; window.__sent.forEach(b => { if (b[0] === 0x90 && b[2]) l[b[1]] = b[2]; else if (b[0] === 0x80 || b[0] === 0x90) delete l[b[1]]; }); return l; };
+    window.__lit = () => { const a = window.__litAll(), m = window.App && App.midi; if (!m || !m.range) return a; const r = m.range(), inWin = k => +k >= r.lo && +k <= r.hi; if (Array.isArray(a)) return a.filter(inWin); const o = {}; for (const k in a) if (inWin(k)) o[k] = a[k]; return o; }; // the LUMI's playing window: a LUMI lit by note messages gets every octave (2.4.2)
     window.__sysex = () => window.__sent.filter(b => b[0] === 0xf0).length;
     // the old benob LUMI settings SysEx (dev-id 0x37): night mode, scale mode, colors, brightness
     window.__config = () => window.__sent.filter(b => b[0] === 0xf0 && b[5] === 0x37).length;
