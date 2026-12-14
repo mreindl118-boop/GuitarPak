@@ -309,6 +309,9 @@ async function newPage(browser, seed) {
     __clear(); __q('#mh-cvsend').click(); o.sendAll = __by.modx1.length; o.sendAllCcs = __by.modx1.map(b => b[1]).sort((a, b) => a - b).join();
     const r2 = __q('#sdk-mtable tr[data-ctl="asw2"]'); o.asw2Conf = r2 && r2.querySelector('.sdk-conf').dataset.conf;
     o.asw1Num = (__q('#sdk-mtable tr[data-ctl="asw1"] input[name="num"]') || {}).value;
+    // The Deck saves 300 ms after the last change. Read the store after that, or this only passes
+    // while nothing was saved before the reset (it failed on a busy machine, where an earlier save landed).
+    await __wait(350);
     const stored = App.store.get('midihub.deck', null); o.mapsGone = !stored || !stored.maps || !stored.maps.yamaha;
     o.lumi = __by.lumi.length; __clear();
     return o;
