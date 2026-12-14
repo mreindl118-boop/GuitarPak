@@ -3,12 +3,17 @@ const env = require('./env');
 let fails = 0;
 function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console.log('  FAIL', msg); } }
 const FEED = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
-async function run(b, url, feed, shell) {
+// noSW: a browser without service workers (every start loads the site's files,
+// so Update now = a reload). With a worker, a newer feed alone never shows
+// Update now: the bar waits until the new version has downloaded (2.4.3;
+// tests/sw-update.test.js covers that bar).
+async function run(b, url, feed, shell, noSW) {
   const ctx = await b.newContext();
-  await ctx.addInitScript((shell) => {
+  await ctx.addInitScript(([shell, noSW]) => {
     localStorage.setItem('guitarlab.help.seen', 'true'); localStorage.setItem('guitarlab.help.done', 'true'); localStorage.setItem('guitarlab.qz.landed', 'true');
     if (shell) window.GuitarLabHost = { shellVersion: () => shell, setKeepScreenOn: () => {} };
-  }, shell || null);
+    if (noSW) delete Navigator.prototype.serviceWorker;
+  }, [shell || null, !!noSW]);
   await ctx.route(FEED, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(feed) }));
   const p = await ctx.newPage();
   const errs = [];
@@ -34,14 +39,18 @@ async function run(b, url, feed, shell) {
   x = await run(b, WEB, { version: OLD, web: V, apk });
   ok(x.r === null, 'web, up to date: no banner ' + JSON.stringify(x.r));
   x = await run(b, WEB, { version: OLD, web: NEWER, apk });
-  ok(x.r && new RegExp('v' + esc(NEWER) + ' is available').test(x.r.text) && x.r.btn === 'Update now', 'web, newer web build: Update now ' + JSON.stringify(x.r));
-  x = await run(b, WEB, { version: BIG, apk });
+  ok(x.r === null, 'web, the feed is newer but the site has no new files yet: no Update now (it only reloaded the same version, in a loop) ' + JSON.stringify(x.r));
+  x = await run(b, WEB, { version: OLD, web: NEWER, apk }, null, true);
+  ok(x.r && new RegExp('v' + esc(NEWER) + ' is available').test(x.r.text) && x.r.btn === 'Update now', 'web without a service worker, newer web build: Update now ' + JSON.stringify(x.r));
+  x = await run(b, WEB, { version: BIG, apk }, null, true);
   ok(x.r && /v9\.0\.0/.test(x.r.text), 'web, feed without a web field still works ' + JSON.stringify(x.r));
   console.log('# Android shell (live site + GuitarLabHost)');
   x = await run(b, WEB, { version: SHELL, web: V, apk }, SHELL);
   ok(x.r === null, 'shell, nothing new: no banner ' + JSON.stringify(x.r));
   x = await run(b, WEB, { version: SHELL, web: NEWER, apk }, SHELL);
-  ok(x.r && x.r.btn === 'Update now' && !/Android/.test(x.r.text), 'shell, newer web build: refreshes like the web, no APK download ' + JSON.stringify(x.r));
+  ok(x.r === null, 'shell, newer web build: like the web (waits for the download), no APK download ' + JSON.stringify(x.r));
+  x = await run(b, WEB, { version: SHELL, web: NEWER, apk }, SHELL, true);
+  ok(x.r && x.r.btn === 'Update now' && !/Android/.test(x.r.text), 'shell without a service worker, newer web build: refreshes like the web, no APK download ' + JSON.stringify(x.r));
   x = await run(b, WEB, { version: BIG, web: BIG, apk }, SHELL);
   ok(x.r && /Android app \(v9\.0\.0\)/.test(x.r.text) && x.r.btn === 'Download', 'shell, genuinely newer APK: Download offered ' + JSON.stringify(x.r));
   console.log('# bundled offline copy (file://)');

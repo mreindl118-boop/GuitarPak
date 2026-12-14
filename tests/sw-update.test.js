@@ -47,13 +47,26 @@ const srv = http.createServer((req, res) => {
   await p.reload();
   await p.waitForFunction(() => window.App && App.active && navigator.serviceWorker.controller, null, { timeout: 30000 });
 
+  // Matt 2026-12-14: "update now, then it flickers, the app asking for the same version".
+  // version.json on GitHub said 2.4.2 the moment it was merged, but the live site's deploy
+  // had stopped, so Update now reloaded the same files and the bar came straight back.
+  console.log('# the feed says a newer version, but the site does not have it yet');
+  const V = /APP_VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(env.ROOT, 'js/app.js'), 'utf8'))[1];
+  const NEWER = V.split('.').map((n, i) => i === 2 ? +n + 1 : +n).join('.');
+  await ctx.unroute('https://raw.githubusercontent.com/**');
+  await ctx.route('https://raw.githubusercontent.com/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ version: '0.75.0', web: NEWER }) }));
+  await p.evaluate(() => App.checkForUpdate(true));
+  await wait(2500);
+  let r = await p.evaluate(() => navigator.serviceWorker.getRegistration().then(g => ({ banner: (document.getElementById('app-update') || {}).textContent || '', waiting: !!g.waiting })));
+  ok(!r.banner && !r.waiting, 'no Update now while the site still has the same files (tapping it only reloaded the same version, in a loop): ' + JSON.stringify(r));
+
   console.log('# a new release arrives while soundLAB is open and in use');
   await p.evaluate(() => { window.__alive = 1; App.switchTo('piano'); });
   release = 1;
-  await p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
-  await regUntil(p, 'g => g.waiting && !g.installing', 60000);
+  await p.evaluate(() => App.checkForUpdate(true)); // the feed check now fetches it
+  ok(await regUntil(p, 'g => g.waiting && !g.installing', 60000), 'the feed check downloads the new version by itself');
   await wait(1500);
-  let r = await p.evaluate(() => ({ alive: window.__alive === 1, page: window.App && App.active, banner: (document.getElementById('app-update') || {}).textContent || '' })).catch(e => ({ err: String(e) }));
+  r = await p.evaluate(() => ({ alive: window.__alive === 1, page: window.App && App.active, banner: (document.getElementById('app-update') || {}).textContent || '' })).catch(e => ({ err: String(e) }));
   ok(r.alive, 'the open app is NOT reloaded by itself (still on the Keys page, nothing lost): ' + JSON.stringify(r));
   ok(/update|ready/i.test(r.banner || ''), 'a banner says an update is ready: ' + JSON.stringify(r.banner));
   r = await p.evaluate(() => navigator.serviceWorker.getRegistration().then(g => ({ waiting: !!g.waiting })));
