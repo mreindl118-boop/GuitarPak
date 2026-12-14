@@ -28,12 +28,13 @@
   function theory() { return root.Theory || (typeof global !== 'undefined' && global.Theory) || null; }
 
   // ---------------------------------------------------------------- song keys
-  var MODES = ['major', 'minor', 'mixolydian', 'dorian'];
-  var MODE_ID = { major: 'M', minor: 'm', mixolydian: 'x', dorian: 'd' };
-  var ID_MODE = { M: 'major', m: 'minor', x: 'mixolydian', d: 'dorian' };
-  var MODE_WORD = { major: 'major', minor: 'minor', mixolydian: 'Mixolydian', dorian: 'Dorian' };
-  var PARENT = { major: 0, minor: 3, mixolydian: 5, dorian: 10 };   // the major key with the same seven notes sits this far up
-  var MINORISH = { minor: true, dorian: true };
+  // (2.4.4: Lydian + Phrygian too, so the mode finder (modefinder.js) can name any home note)
+  var MODES = ['major', 'minor', 'mixolydian', 'dorian', 'lydian', 'phrygian'];
+  var MODE_ID = { major: 'M', minor: 'm', mixolydian: 'x', dorian: 'd', lydian: 'l', phrygian: 'p' };
+  var ID_MODE = { M: 'major', m: 'minor', x: 'mixolydian', d: 'dorian', l: 'lydian', p: 'phrygian' };
+  var MODE_WORD = { major: 'major', minor: 'minor', mixolydian: 'Mixolydian', dorian: 'Dorian', lydian: 'Lydian', phrygian: 'Phrygian' };
+  var PARENT = { major: 0, minor: 3, mixolydian: 5, dorian: 10, lydian: 7, phrygian: 8 };   // the major key with the same seven notes sits this far up
+  var MINORISH = { minor: true, dorian: true, phrygian: true };
   var SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
   function mod12(n) { return ((Math.round(n) % 12) + 12) % 12; }
@@ -41,7 +42,7 @@
   function key(pc, mode) { return { pc: mod12(pc), mode: MODES.indexOf(mode) >= 0 ? mode : 'major' }; }
   function keyId(k) { return k.pc + MODE_ID[k.mode]; }
   function fromId(id) {
-    var m = /^(\d{1,2})([mMxd])$/.exec(String(id || ''));
+    var m = /^(\d{1,2})([mMxdlp])$/.exec(String(id || ''));
     if (!m || Number(m[1]) > 11) return null;
     return key(Number(m[1]), ID_MODE[m[2]]);
   }
@@ -70,7 +71,7 @@
     if (cur === 'majorPent' || cur === 'minorPent') out = minor ? 'minorPent' : 'majorPent';
     else if (cur === 'blues') out = 'blues';
     else if (cur === 'harmonicMinor' || cur === 'melodicMinor') out = minor ? cur : 'major';
-    else out = { major: 'major', minor: 'aeolian', mixolydian: 'mixolydian', dorian: 'dorian' }[k.mode];
+    else out = { major: 'major', minor: 'aeolian', mixolydian: 'mixolydian', dorian: 'dorian', lydian: 'lydian', phrygian: 'phrygian' }[k.mode];
     var T = theory();
     if (T && T.SCALES && !T.SCALES[out]) out = minor ? 'aeolian' : 'major';
     return { root: k.pc, scale: out };

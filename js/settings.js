@@ -838,6 +838,7 @@
       paintBend();
     });
     if (App.midi) paintBend();
+    App.on('midi:bendon', function () { if (App.midi) paintBend(); });
 
     document.getElementById('set-open-lights').addEventListener('click', function () { App.switchTo('lights'); });
 

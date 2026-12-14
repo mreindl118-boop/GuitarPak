@@ -1450,10 +1450,13 @@
       App.store.set('midi.bendOn', !!on);
       // switching off lets go of any bend still applied, on every channel
       if (!on) for (var c = 0; c < 16; c++) App.emit('midi:bend', { chan: c, semis: 0 });
+      // the top-bar Key Bend chip, Settings and the MIDI Hub repaint / let go on this
+      App.emit('midi:bendon', { on: !!on, range: bendRange });
     },
     setBendRange: function (r) {
       bendRange = [2, 12, 48].indexOf(r) !== -1 ? r : 2;
       App.store.set('midi.bendRange', bendRange);
+      App.emit('midi:bendon', { on: bendOn(), range: bendRange });
     },
     enable: function () { App.store.set('midi.wanted', true); return enable(); },
     // raw access for the MIDI Hub page: send any bytes to the output (channel
