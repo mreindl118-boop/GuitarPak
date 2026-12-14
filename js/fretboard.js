@@ -68,11 +68,9 @@
     state.lefty = !!App.store.get('fb.lefty', false);
     var ori = App.store.get('fb.orient', window.innerWidth > 900 ? 'h' : 'v');
     if (ori === 'v' || ori === 'h') state.orient = ori;
-    var vw = App.store.get('fb.view', 'board');
     // view is derived from the active PAGE now (Fretboard / Tab / Notation
     // are top-level tabs sharing this module's state + runner)
     state.view = 'board';
-    if (vw) { /* legacy fb.view value ignored */ }
     var to = App.store.get('tab.orient', 'h');
     if (to === 'h' || to === 'v') state.tabOri = to;
     var vf = App.store.get('tab.fit', 'fit');

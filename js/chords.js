@@ -937,11 +937,6 @@
     '.ch-fnline{font-size:14px;}' +
     '.ch-field{display:inline-flex;flex-direction:column;gap:4px;font-size:11.5px;' +
       'letter-spacing:1.4px;text-transform:uppercase;color:var(--label,var(--muted));font-weight:600;}' +
-    '.ch-line{stroke:var(--line);stroke-width:1;}' +
-    '.ch-string{stroke:var(--muted);stroke-opacity:.55;stroke-width:1;}' +
-    '.ch-nut{fill:var(--text);}' +
-    '.ch-xo{fill:var(--muted);font-size:9px;font-weight:700;}' +
-    '.ch-fretnum{fill:var(--muted);font-size:9.5px;}' +
     '.ch-palette{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px;}' +
     '.chip.ch-pal{cursor:pointer;font-family:inherit;color:var(--text);gap:7px;' +
       'border-color:var(--deg-c,var(--ctl-border));}' +
