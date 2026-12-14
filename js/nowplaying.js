@@ -52,6 +52,7 @@
     tempo: store.get('np.tempo', true) !== false,
     keys: store.get('np.keys', true) !== false,   // key changes inside the song (keyfollow.js)
     chords: store.get('np.chords', false) === true, // ACTIVE CHORDS: the chord playing now (chordfollow.js)
+    modes: store.get('np.modes', true) !== false,   // THE REAL HOME NOTE: the mode heard from the chords (modefinder.js)
     listen: null,         // Spotify Link can listen (1.4+): null = not asked yet
     link: 'off',          // off | connecting | asking | up | down | denied | unsupported
     fails: 0,
@@ -136,6 +137,11 @@
   }
   function startKey() { var s = st.song; return s && s.decision && s.decision.key ? s.decision.key : null; }
   function songKey() { var s = st.song; return s && s.live && st.keys ? s.live.key : startKey(); }
+  // THE REAL KEY (2.4.4): the mode the chords say, on the home note they keep landing on
+  // (Spotify's "D major" heard as A Mixolydian), while the song plays in the key it was found for.
+  // A key picked by hand wins; a key change inside the song goes back to plain major / minor.
+  function modeOn() { var s = st.song, m = s && s.mode; return !!(st.modes && m && m.changed && s.decision && s.decision.confidence !== 'you' && SK.sameKey(songKey(), m.base)); }
+  function realKey() { return modeOn() ? st.song.mode.key : songKey(); }
   // the user changed the key by hand after it was set for this song
   // (a scale lesson's own key does not count: it was following when the lesson took the key, or not)
   function handChanged() {
@@ -149,7 +155,7 @@
   // family: the scale family to keep (after a lesson: the one from before it)
   function follow(force, family) { push(force, family); announce(); }
   function push(force, family) {
-    var s = st.song, k = songKey();
+    var s = st.song, k = realKey();
     if (!st.on || !s || !k) return;
     if (!force && lessonOn()) { st.held = true; return; }   // a scale lesson owns the key now
     st.held = false;
@@ -163,7 +169,7 @@
   // 'np:key': the song's key is new (a new song, a key change inside it, a pick), or gone
   var said = '';
   function announce() {
-    var s = st.song, k = st.on && s ? songKey() : null, sig = k ? s.id + '|' + SK.keyId(k) : '';
+    var s = st.song, k = st.on && s ? realKey() : null, sig = k ? s.id + '|' + SK.keyId(k) : '';
     if (sig === said) return;
     said = sig;
     App.emit('np:key', k ? { song: s.id, title: s.np.title, key: { pc: k.pc, mode: k.mode }, name: SK.keyName(k) } : { song: null, key: null });
@@ -195,6 +201,7 @@
     var s = st.song; if (!s) return;
     s.decision = SK.decide(s.db, s.audio, overrideGet(s.id));
     syncChanges();
+    modeCheck(true, true);
     follow(force); followTempo(false);
   }
 
@@ -285,25 +292,77 @@
         if (ids.length > CHORD_SONGS) ids.sort(function (a, b) { return (m[a].u || 0) - (m[b].u || 0); }).slice(0, ids.length - CHORD_SONGS).forEach(function (k) { delete m[k]; });
         try { store.set('np.chordmap', m); } catch (e) { /* storage full: keep going live */ }
       },
-      onChord: function (now, next, info) { if (App.activeChords) App.activeChords.set(now, next, info); paintChords(); },
-      onState: function () { paintChords(); },
+      onChord: function (now, next, info) { if (App.activeChords && (st.chords || !now)) App.activeChords.set(now, next, info); paintChords(); },
+      onState: function () { paintChords(); modeCheck(false); },
       every: everyMs
     });
     return CF;
   }
-  function canChords() { return st.on && st.chords && st.listen === true && !!makeChords(); }
+  // the chord listener runs for Active chords and for the mode finder (which only reads its list)
+  // (a key changed by hand stops the mode finder's listening for the song, like key changes)
+  function canChords() { return st.on && (st.chords || (st.modes && !handChanged())) && st.listen === true && !!makeChords(); }
   // tell the chord follower the song and its key (called on every /api/now answer)
   function syncChords() {
     var s = st.song;
     if (!CF && !canChords()) return;
     if (!s || !canChords()) { CF.song(null); if (App.activeChords) App.activeChords.clear(); return; }
+    if (!st.chords && App.activeChords && App.activeChords.state().now) App.activeChords.clear();
     var k = songKey();
     CF.song(s.id, k ? { pc: k.pc, mode: k.mode } : null);
   }
   function setChords(on) {
     st.chords = !!on; store.set('np.chords', st.chords);
-    if (CF) CF.enable(st.chords);
+    if (CF) CF.enable(st.chords || st.modes);
+    if (!st.chords && App.activeChords) App.activeChords.clear();
     syncChords(); paint();
+  }
+
+  // ---------------------------------------------------------------- the real home note (2.4.4)
+  // modefinder.js reads the song's chords (heard now + remembered) against the key Spotify
+  // gave. A new answer replaces one already in use only after it holds for 3 looks in a row
+  // (about 6 s), so the key never flickers while the chords come in.
+  var MF = window.SLModeFinder, MODE_EVERY = 2000, MODE_HOLD = 3;
+  function modeCheck(force, quiet) {
+    var s = st.song;
+    if (!s || !MF || handChanged()) return;       // a key changed by hand: the mode found so far waits with it
+    var now = Date.now();
+    if (!force && s.modeAt && now - s.modeAt < MODE_EVERY) return;
+    s.modeAt = now;
+    var base = startKey(), was = modeOn() ? SK.keyId(realKey()) : '';
+    if (!st.modes || !base || !CF || CF.state().song !== s.id) { s.mode = null; s.modeNext = null; }
+    else {
+      var r = MF.find(base, CF.list(), { end: s.np.duration || 0 });
+      var id = r.changed ? SK.keyId(r.key) : 'base', cur = s.mode && s.mode.changed ? SK.keyId(s.mode.key) : 'base';
+      if (!s.mode || s.mode.confidence === 'none' || !SK.sameKey(s.mode.base, base) || id === cur) { s.mode = r; s.modeNext = null; }
+      else {
+        s.modeNext = s.modeNext && s.modeNext.id === id ? { id: id, n: s.modeNext.n + 1 } : { id: id, n: 1 };
+        if (s.modeNext.n >= MODE_HOLD) { s.mode = r; s.modeNext = null; }
+      }
+    }
+    var is = modeOn() ? SK.keyId(realKey()) : '';
+    if (is !== was && !quiet) { follow(false); paint(); }
+    else if (!quiet) paintMode();
+  }
+  function setModes(on) {
+    st.modes = !!on; store.set('np.modes', st.modes);
+    if (CF) CF.enable(st.chords || st.modes);
+    syncChords(); modeCheck(true); follow(false); paint();
+  }
+  function modesText() {
+    var s = st.song, m = s && s.mode;
+    if (!st.modes) return 'Spotify only says major or minor. This hears the real home note.';
+    if (st.listen === false) return 'Needs the newer Spotify Link on the PC';
+    if (!s || !s.decision || !s.decision.key) return 'Spotify only says major or minor. This hears the real home note.';
+    if (s.decision.confidence === 'you') return 'Off for this song: you picked the key';
+    if (!m || m.confidence === 'none') return CF && CF.state().listening ? 'Listening to the chords for the home note…' : 'Hears the home note from the chords when the song plays';
+    if (modeOn()) return 'Home note ' + SK.keyName(m.key).split(' ')[0] + ', heard from ' + m.changes + ' chord changes';
+    if (m.changed) return 'The song changed key, so plain ' + SK.keyName(songKey());
+    return 'The chords agree with Spotify: ' + SK.keyName(m.base);
+  }
+  var modePaintT = null;
+  function paintMode() {
+    if (!ui || !ui.mc || modePaintT) return;
+    modePaintT = setTimeout(function () { modePaintT = null; setSwitch(ui.msw, st.modes); text(ui.mc, modesText()); }, 0);
   }
   function chordsText() {
     if (!st.chords) return 'Lights the chord playing now. The rest of the key dims.';
@@ -373,6 +432,7 @@
     else { st.song.status = n.status; if (st.held) follow(false); paint(); }
     if (FW && st.song && st.song.id === id) FW.now(n, id);
     if (CF || canChords()) { syncChords(); if (CF && st.song && st.song.id === id) CF.now(n, id); }
+    modeCheck(false);
   }
   function tick() {
     if (!st.on || st.busy || !supported()) return;
@@ -505,11 +565,12 @@
           '</span>' +
         '</div>' +
         '<div class="np-key" id="np-key" hidden>' +
-          '<div class="np-keyline"><span class="np-badge" id="np-badge"></span><b class="np-keyname" id="np-keyname"></b></div>' +
+          '<div class="np-keyline"><span class="np-badge" id="np-badge"></span><i class="np-root" id="np-root" aria-hidden="true" hidden></i><b class="np-keyname" id="np-keyname"></b><small class="np-notes" id="np-notes" hidden></small></div>' +
           '<p class="np-why" id="np-why"></p>' +
           '<div class="np-alts" id="np-alts" hidden></div>' +
         '</div>' +
         '<div class="np-opt" id="np-opt"><span class="np-optlabel"><b>Tempo too</b><small id="np-bpm"></small></span></div>' +
+        '<div class="np-opt" id="np-mopt"><span class="np-optlabel"><b>Real home note (mode)</b><small id="np-mc"></small></span></div>' +
         '<div class="np-opt" id="np-kopt"><span class="np-optlabel"><b>Key changes too</b><small id="np-kc"></small></span></div>' +
         '<div class="np-opt" id="np-copt"><span class="np-optlabel"><b>Active chords</b><small id="np-cc"></small></span></div>' +
       '</div>';
@@ -517,6 +578,9 @@
     head.appendChild(main);
     var tsw = sw('np-tempo', 'Set the tempo from the song too');
     sec.querySelector('#np-opt').appendChild(tsw);
+    var msw = sw('np-modes', 'Hear the real home note and mode from the chords');
+    sec.querySelector('#np-mopt').appendChild(msw);
+    msw.addEventListener('click', function () { setModes(!st.modes); });
     var ksw = sw('np-keys', 'Follow key changes inside the song too');
     sec.querySelector('#np-kopt').appendChild(ksw);
     var csw = sw('np-chords', 'Light the chord playing now');
@@ -544,7 +608,7 @@
       artist: sec.querySelector('#np-artist'), album: sec.querySelector('#np-album'), play: sec.querySelector('#np-play'),
       prev: sec.querySelector('#np-prev'), next: sec.querySelector('#np-next'), key: sec.querySelector('#np-key'), badge: sec.querySelector('#np-badge'),
       keyname: sec.querySelector('#np-keyname'), why: sec.querySelector('#np-why'), alts: sec.querySelector('#np-alts'), tsw: tsw, bpm: sec.querySelector('#np-bpm'),
-      ksw: ksw, kc: sec.querySelector('#np-kc'), csw: csw, cc: sec.querySelector('#np-cc'),
+      ksw: ksw, kc: sec.querySelector('#np-kc'), csw: csw, cc: sec.querySelector('#np-cc'), msw: msw, mc: sec.querySelector('#np-mc'), notes: sec.querySelector('#np-notes'), root: sec.querySelector('#np-root'),
       msgSig: '', altSig: '', playSig: ''
     };
   }
@@ -601,7 +665,7 @@
     ui.sec.classList.toggle('on', on);
     show(ui.body, on);
     var sub = !supported() ? 'Works on the studio PC' : !on ? 'Use the key of the song playing in Spotify' :
-      st.link === 'up' ? (s && songKey() ? 'Following: ' + SK.keyName(songKey()) : 'Spotify Link connected') :
+      st.link === 'up' ? (s && realKey() ? 'Following: ' + SK.keyName(realKey()) : 'Spotify Link connected') :
       st.link === 'down' ? 'Spotify Link is not running' : st.link === 'denied' ? 'Blocked by Chrome' : 'Connecting…';
     text(ui.sub, sub);
     // the key chip says it follows the song (a small live mark): a page-level class,
@@ -639,21 +703,30 @@
     // the key
     show(ui.key, live && !!s);
     if (live && s) {
-      var d = s.decision || { confidence: 'none', why: '', alternatives: [] }, k = songKey();
+      var d = s.decision || { confidence: 'none', why: '', alternatives: [] }, k = realKey(), modal = modeOn();
       var finding = s.loading && d.confidence === 'none';
       var level = finding ? 'busy' : d.confidence;
       ui.badge.dataset.level = level;
       text(ui.badge, BADGES[level] + (s.loading && !finding && d.confidence !== 'you' ? ' …' : ''));
       text(ui.keyname, k ? SK.keyName(k) : '–');
       ui.keyname.classList.toggle('none', !k);
+      // the mode leads; the major key with the same notes (what Spotify said) rides along small
+      var parentNote = modal ? SK.keyName(s.mode.base) + (SK.sameNotes(k, s.mode.base) ? ' notes' : ' + one note') : '';
+      text(ui.notes, parentNote); show(ui.notes, !!parentNote);
+      ui.key.classList.toggle('modal', modal);
+      // the home note's own color (the root is degree 1: red in the default palette)
+      var C = App.colors, rc = k && C ? (C.mode() === 'interval' ? C.degrees()[0] : C.forPitch(60 + k.pc)) : '';
+      show(ui.root, !!rc); if (rc && ui.root.style.background !== rc) ui.root.style.background = rc;
       var sk = startKey(), later = s.live && st.keys && sk && (s.live.key.pc !== sk.pc || s.live.key.mode !== sk.mode);
       text(ui.why, finding ? 'Looking the song up and listening to a short clip.' : s.netError ? 'Could not reach the song catalogs. Check the internet, then play the song again.' :
-        (later ? 'The song starts in ' + SK.keyName(sk) + '. ' : '') + d.why);
+        (later ? 'The song starts in ' + SK.keyName(sk) + '. ' : '') + (modal ? 'Spotify says ' + SK.keyName(s.mode.base) + '. ' + s.mode.why : d.why));
       paintAlts(s, d, k);
     }
     setSwitch(ui.tsw, st.tempo);
     setSwitch(ui.ksw, st.keys);
     text(ui.kc, changesText());
+    setSwitch(ui.msw, st.modes);
+    text(ui.mc, modesText());
     setSwitch(ui.csw, st.chords);
     text(ui.cc, chordsText());
     var b = songBpm(s);
@@ -664,8 +737,10 @@
   function paintAlts(s, d, k) {
     var again = !!k && handChanged() && d.confidence !== 'none';
     var list = k && !(s.loading && d.confidence === 'none') ? d.alternatives.slice(0, 3) : [];
+    var spot = modeOn() ? s.mode.base : null;     // the mode is shown: Spotify's own key is one tap away
+    if (spot) list = [spot].concat(list.filter(function (a) { return !SK.sameKey(a, spot) && !SK.sameKey(a, k); })).slice(0, 3);
     var auto = d.confidence === 'you' && d.auto ? d.auto : null;
-    var sig = JSON.stringify([list.map(SK.keyId), auto && SK.keyId(auto), d.confidence === 'you', again, k && SK.keyId(k)]);
+    var sig = JSON.stringify([list.map(SK.keyId), auto && SK.keyId(auto), d.confidence === 'you', again, k && SK.keyId(k), spot && SK.keyId(spot)]);
     if (sig === ui.altSig) return;
     ui.altSig = sig; ui.alts.innerHTML = '';
     show(ui.alts, !!(list.length || again || d.confidence === 'you'));
@@ -680,7 +755,7 @@
       var c = el('button', 'chip np-alt'); c.type = 'button';
       if (isAuto) c.setAttribute('data-npauto', ''); else c.setAttribute('data-npkey', SK.keyId(a));
       c.appendChild(document.createTextNode(SK.keyName(a)));
-      if (isAuto) c.appendChild(el('small', '', 'automatic')); else if (SK.sameNotes(a, k)) c.appendChild(el('small', '', 'same notes'));
+      if (isAuto) c.appendChild(el('small', '', 'automatic')); else if (spot && SK.sameKey(a, spot)) c.appendChild(el('small', '', 'Spotify says')); else if (SK.sameNotes(a, k)) c.appendChild(el('small', '', 'same notes'));
       c.title = isAuto ? 'Back to the key soundLAB found' : 'Use ' + SK.keyName(a) + ' for this song. soundLAB remembers it.';
       ui.alts.appendChild(c);
     });
@@ -714,6 +789,7 @@
     setTempo: setTempo,
     setKeys: setKeys,
     setChords: setChords,
+    setModes: setModes,
     chooseKey: chooseKey,
     clearPick: clearPick,
     control: control,
@@ -722,20 +798,23 @@
     client: CLIENT,
     // the song's key (the part playing now when key changes are on), for other modules; null = none
     songKey: function () {
-      var s = st.song, k = st.on && s ? songKey() : null;
-      return k ? { pc: k.pc, mode: k.mode, name: SK.keyName(k), song: s.id, title: s.np.title, artist: s.np.artist } : null;
+      var s = st.song, k = st.on && s ? realKey() : null, b = st.on && s ? songKey() : null;
+      return k ? { pc: k.pc, mode: k.mode, name: SK.keyName(k), song: s.id, title: s.np.title, artist: s.np.artist,
+        spotify: b && !SK.sameKey(b, k) ? { pc: b.pc, mode: b.mode, name: SK.keyName(b) } : null } : null;
     },
     // the app key is the one Follow Spotify set for the song (not changed by hand, no lesson holding it)
-    following: function () { var s = st.song; return !!(st.on && s && s.pushed && songKey() && !st.lesson && !handChanged()); },
+    following: function () { var s = st.song; return !!(st.on && s && s.pushed && realKey() && !st.lesson && !handChanged()); },
     state: function () {
       var s = st.song;
       return {
         on: st.on, tempo: st.tempo, link: st.link, fails: st.fails, advert: st.advert, held: st.held, lesson: st.lesson ? { follow: st.lesson.follow, scale: st.lesson.scale } : null,
         song: s ? { id: s.id, title: s.np.title, artist: s.np.artist, status: s.status, loading: s.loading, fromCache: s.fromCache, netError: s.netError,
-          key: songKey() ? SK.keyName(songKey()) : '', confidence: s.decision ? s.decision.confidence : '', bpm: songBpm(s),
+          key: realKey() ? SK.keyName(realKey()) : '', spotifyKey: songKey() ? SK.keyName(songKey()) : '',
+          mode: s.mode ? { key: s.mode.key ? SK.keyName(s.mode.key) : '', changed: s.mode.changed, on: modeOn(), confidence: s.mode.confidence, why: s.mode.why, scores: s.mode.scores.slice(0, 3), seconds: s.mode.seconds, changes: s.mode.changes } : null,
+          confidence: s.decision ? s.decision.confidence : '', bpm: songBpm(s),
           alts: s.decision ? s.decision.alternatives.slice(0, 3).map(SK.keyName) : [], pushed: s.pushed } : null,
         handChanged: handChanged(),
-        keys: st.keys, listen: st.listen, chords: st.chords, chordFollow: CF ? CF.state() : null,
+        keys: st.keys, listen: st.listen, chords: st.chords, modes: st.modes, chordFollow: CF ? CF.state() : null,
         changes: FW ? (function (f) { return { song: f.song, held: f.held, listening: f.listening, hearing: f.hearing, error: f.error, list: f.changes, live: s && s.live ? { key: SK.keyName(s.live.key), why: s.live.why, t: s.live.t } : null }; })(FW.state()) : null
       };
     }
