@@ -19,7 +19,8 @@ async function newPage(browser, seed) {
     const out = { id: 'out1', name: 'LUMI Keys BLOCK', state: 'connected', send: b => window.__sent.push(Array.from(b)) };
     const access = { inputs: new Map([['in1', inp]]), outputs: new Map([['out1', out]]), sysexEnabled: true, onstatechange: null };
     navigator.requestMIDIAccess = () => Promise.resolve(access);
-    window.__lit = () => { const l = {}; window.__sent.forEach(b => { if (b[0] === 0x90) l[b[1]] = b[2]; else if (b[0] === 0x80) delete l[b[1]]; }); return l; };
+    window.__litAll = () => { const l = {}; window.__sent.forEach(b => { if (b[0] === 0x90) l[b[1]] = b[2]; else if (b[0] === 0x80) delete l[b[1]]; }); return l; };
+    window.__lit = () => { const a = window.__litAll(), m = window.App && App.midi; if (!m || !m.range) return a; const r = m.range(), inWin = k => +k >= r.lo && +k <= r.hi; if (Array.isArray(a)) return a.filter(inWin); const o = {}; for (const k in a) if (inWin(k)) o[k] = a[k]; return o; }; // the LUMI's playing window: a LUMI lit by note messages gets every octave (2.4.2)
     window.__on = (n, v) => (inp.onmidimessage || (() => {}))({ data: new Uint8Array([0x90, n, v || 100]) });
     window.__off = (n) => (inp.onmidimessage || (() => {}))({ data: new Uint8Array([0x80, n, 0]) });
     window.__tap = (n) => { window.__on(n); window.__off(n); };

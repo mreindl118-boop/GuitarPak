@@ -211,7 +211,7 @@ async function fullApp(browser) {
       const el = document.getElementById('lp-' + id); el.value = value; el.dispatchEvent(new Event('change'));
     };
     window.__click = id => document.getElementById('lp-' + id).click();
-    window.__lit = () => {
+    window.__litAll = () => {
       const keys = {};
       __sent.filter(s => s.portId === 'lumi-display').forEach(s => {
         const b = s.bytes;
@@ -220,6 +220,7 @@ async function fullApp(browser) {
       });
       return keys;
     };
+    window.__lit = () => { const a = window.__litAll(), m = window.App && App.midi; if (!m || !m.range) return a; const r = m.range(), inWin = k => +k >= r.lo && +k <= r.hi; if (Array.isArray(a)) return a.filter(inWin); const o = {}; for (const k in a) if (inWin(k)) o[k] = a[k]; return o; }; // the LUMI's playing window: a LUMI lit by note messages gets every octave (2.4.2)
   });
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
