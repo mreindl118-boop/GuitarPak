@@ -196,6 +196,18 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   html.chord-live/cp-<pc> CSS, #ac-chip by the key chip,
                   App.midi.chord(pcs) = keybed layer: chord bright, key 30 %).
                   Suite activechords; docs/SPOTIFY.md "Active chords".
+                  REAL HOME NOTE (2.4.4): np.modes switch (default ON);
+                  js/modefinder.js (SLModeFinder.find(base, chordList)) scores
+                  each of the key's 6 modal roots (+ Mixolydian of a major key /
+                  Dorian of a minor key = one note outside) from the chord list
+                  (dwell 0.65, resolutions 0.2, first chord), Spotify's root has a
+                  head start; a new answer must hold 3 looks (~6 s). nowplaying
+                  realKey() = the mode (A Mixolydian for "D major") -> fb:set,
+                  np:key, songKey() {.., spotify}; songKey() internal stays
+                  Spotify's key (key changes, chord tracker). Hand pick ('you')
+                  or a hand change = off. The chord listener runs for modes even
+                  with Active chords off (onChord gated). SongKey MODES gained
+                  lydian 'l' + phrygian 'p'. Suite modes.
 js/tonein.js      1/4"/audio-in TONE-IN: pitch-detects the selected audio
                   input (audio.inId; toggle audio.tonein in Settings) and
                   emits midi:note {silent:true} — instrument pages show the

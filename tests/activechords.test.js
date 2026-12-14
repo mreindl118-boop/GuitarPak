@@ -127,12 +127,18 @@ const shown = page => page.evaluate(() => ({ a: SLActiveChords.state(), chip: (d
   });
   ok(dots.on.length > 0 && dots.on.every(o => o > 0.9) && dots.off.length > 0 && dots.off.every(o => o < 0.5), 'Keys: chord dots bright, key dots dim ' + JSON.stringify({ on: dots.on.length, off: dots.off.length }));
   await page.evaluate(() => App.switchTo('fretboard')); await page.waitForTimeout(300);
-  const neck = await page.evaluate(() => {
+  // (a chord change right at the look leaves the last chord's rings fading for 0.28 s: look again)
+  let neck;
+  for (let tries = 0; tries < 4; tries++) {
+  neck = await page.evaluate(() => {
     const on = SLActiveChords.state().pcs; let a = 0, bad = 0;
     document.querySelectorAll('#fb-svg .fb-jam-ring').forEach(r => { const o = +getComputedStyle(r).opacity, inn = on.indexOf(+r.getAttribute('data-pc')) !== -1; if (inn && o > 0.5) a++; if (!inn && o > 0.5) bad++; });
     const notes = [...document.querySelectorAll('#fb-svg circle.fb-note')].filter(c => on.indexOf(+c.getAttribute('data-pc')) === -1).map(c => +getComputedStyle(c).opacity);
     return { a, bad, dim: notes.length && notes.every(o => o < 0.5) };
   });
+  if (neck.a > 6 && neck.bad === 0 && neck.dim) break;
+  await page.waitForTimeout(350);
+  }
   ok(neck.a > 6 && neck.bad === 0 && neck.dim, 'Neck: rings on the chord notes, the key dims ' + JSON.stringify(neck));
   const memo = await page.evaluate(() => { const m = App.store.get('np.chordmap') || {}, k = Object.keys(m)[0]; return k ? m[k].l : null; });
   ok(memo && memo.length >= 4, 'saved for the song while it plays (' + (memo ? memo.length : 0) + ' chord changes)');
