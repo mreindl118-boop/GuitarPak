@@ -15,7 +15,8 @@
     practiceplan: [
       { t: 'Practice plan', x: 'A short session built from your teacher’s notes. Open Teacher’s lesson notes, paste or import the text, review the mapping and accept it. Each student keeps a separate plan on this device.' },
       { sel: '#pp-today', t: 'One block at a time', x: 'Start opens the linked tool with its supported settings. New lesson runs and recorded playing or answering time measure completion. Old scores and idle page time do not finish today’s blocks. A Next pedal or synth button (Settings › Hands-free control) opens the next unfinished block from here, and Back opens the last one again.' },
-      { sel: '#pp-gaps', t: 'What to build next', x: 'Unmatched assignments and missing setup hooks become module gaps with their original text. Export them to choose future improvements. Google Doc links are bookmarks; no account connection is required.' }
+      { sel: '#pp-gaps', t: 'What to build next', x: 'Unmatched assignments and missing setup hooks become module gaps with their original text. Export them to choose future improvements. Google Doc links are bookmarks; no account connection is required.' },
+      { sel: '#pp-prompts', t: 'Random practice prompts', x: 'Not sure what to play? Tap a button and it deals you a key, a mode, a chord or a challenge. When the prompt has a key, Go sets up the Fretboard for it and starts the runner.' }
     ],
     metronome: [
       { t: 'Metronome', x: 'It opens over whatever page you’re on and keeps clicking after you close it — the icon in the top corner glows and pulses on the beat while it runs. Its tempo is the ONE shared tempo: the Jam band and the practice runners follow it.' },
@@ -36,7 +37,8 @@
     ],
     chords: [
       { t: 'Chords', x: 'A chord book that knows your key. Pick any chord to see voicings, its theory, and which scale to solo with over it. The View picker shows each chord as guitar shapes, piano keys, tab, or notation.' },
-      { t: 'Progressions', x: 'Load a classic progression and play it — the neck follows the sounding chord live so you can watch the changes happen.' }
+      { t: 'Progressions', x: 'Load a classic progression and play it — the neck follows the sounding chord live so you can watch the changes happen.' },
+      { t: 'One-minute chord changes', x: 'The last card on this page. Pick two chords, press Start 60 s and count every clean switch: tap the big button, press Space, or use your pedal. Your best score is kept for each pair.' }
     ],
     piano: [
       { t: 'Piano', x: 'The keyboard twin of the fretboard — same key, same note colors. Play it by touch, with your computer keyboard (A W S E D… Z/X shifts octave), or a MIDI keyboard like a ROLI.' },
@@ -68,9 +70,6 @@
       { sel: '#vx-ch', t: 'Which input', x: 'The UR24C sends input 1 on the Left and input 2 (your Helix XLR mic) on the Right. Pick the side your voice is on; the L and R meters show which one moves.' },
       { sel: '#vx-rec', t: 'Record a take', x: 'Press Record, wait for the 4 clicks, then sing. When it stops you get a score and one tip. Play it back alone or with the notes.' },
       { sel: '#vx-st', t: 'Hear myself', x: 'Plays your voice into your headphones. For zero delay, use the MIX knob on the UR24C instead.' }
-    ],
-    trainer: [
-      { t: 'Trainer', x: 'Practice prompts: it deals you a key, scale and tempo to work on. Hit Go and it sets up the Fretboard for that exact drill — a fresh challenge every time.' }
     ],
     quiz: [
       { t: 'Exercises', x: 'A course in short levels of 10 questions: Notes, Intervals, Chords, Scales and Key signatures. Every right answer earns XP; quick answers and runs of 5 earn more.' },

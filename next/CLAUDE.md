@@ -16,6 +16,13 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.1 (BETA ONLY, 2026-12-15, PR #139 into v2; sw CACHE v24): THE TRAINER PAGE
+IS GONE from `v2`. One-minute chord changes is the third card of Chords
+(js/chords.js, the Trainer's store keys) and the random practice prompts are
+the second card of Learn > Plan (js/practiceplan.js; the owner chose to keep
+them); the session log and the interval ear trainer are cut (twins: the
+practice session on Learn > Plan, Exercises > Intervals > Ear). Read "The trim"
+below, step A2a.
 2.5.0 (BETA ONLY, 2026-12-14, PR #137 into v2; sw CACHE v23): THE STUDIO IS
 GONE from `v2` - the Studio space (Timeline, Editor, Song, Ideas), the loop/song
 sequencer, the sampler and the plug-in API - together with a dead-code pass.
@@ -311,9 +318,16 @@ js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
 js/metronome.js   ┐ feature modules; each registers (metronome = the corner
                   │  sheet, not a page — see OVERLAY SHEETS)
 js/fretboard.js   │ App.register(name, {init, onShow, onHide, onKey})
-js/chords.js      │ DOM ids/CSS prefixed met-/fb-/ch-/jam-/tun-/tr-
+js/chords.js      │ DOM ids/CSS prefixed met-/fb-/ch-/jam-/tun-
                   │ (chords: chord-explorer neck + theory panel + progression
-                  │  player; the neck follows the sounding chord live)
+                  │  player; the neck follows the sounding chord live; card 3
+                  │  #ch-cc-card = ONE-MINUTE CHORD CHANGES since 2.5.1: two of
+                  │  15 open chords, 60 s, +1 by button / Space / the remote's
+                  │  NEXT (STOP = Reset), best per pair; store keys are the old
+                  │  Trainer's tr.ccA / tr.ccB / tr.best.<A-B>; a run owns Space
+                  │  (the progression player gets it back after) and is
+                  │  cancelled by Reset or leaving the page; no remoteKey here.
+                  │  Suite tests/chordchanges.test.js)
                   │ (fretboard.js also registers the 'tab' and 'notation'
                   │  PAGES — thin panels over the same state + runner; the
                   │  runner keeps playing across the fb/tab/notation trio,
@@ -413,7 +427,6 @@ js/jam.js         │ (jam: auto-band — genre presets write an intro/A/B/endin
                   │  BANDS chips = kit+bass+comp combos, samples preload on
                   │  page show)
 js/tuner.js       │
-js/trainer.js     │
 js/theorytab.js   │ (theory: circle of fifths + key guide + degree ear quiz)
 js/settings.js    ┘ (settings: app-level prefs — theme dark/light/auto; MIDI
                      ports + bend; lighting moved to Lights & help)
@@ -537,6 +550,12 @@ js/practiceplan.js PRACTICE PLAN ('practiceplan', Learn group pill "Plan",
                   pp.active / pp.sessions (90 days) / pp.history / pp.running
                   / pp.gaps. App.practicePlan test hook. Suite
                   tests/practiceplan.test.js.
+                  RANDOM PRACTICE PROMPTS (2.5.1, from the Trainer page): the
+                  second card, #pp-prompts (ids pp-pr-*): Random key / mode /
+                  chord / challenge (six kinds), the five before it under
+                  Previous. Session-only, nothing stored, no block, no pedal
+                  action. Go = fb:practice {root, scale?, bpm?}. Suite
+                  tests/prompts.test.js (Math.random fed from a queue).
 js/practicesession.js PRACTICE SESSION (v2 beta, prefix ps-, store ps.*; docs/
                   PRACTICE-SESSION.md): NOT a page - the first card of Learn >
                   Plan (#ps-card, mounted by practiceplan.js), a countdown chip
@@ -884,6 +903,37 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
   (js/synthtab.js, js/synthlive.js); "Studio" in Jam is a drum kit id
   (jam2.kit = 'studio'); `addPage` in js/synthdeck.js is the Deck's own.
 
+A2a (2.5.1: the Trainer page removed; the first of A2's three folds, each one
+its own yes from the owner):
+
+- WHY IT IS NOT THE NOVEMBER FOLD: the November plan moved three Trainer cards
+  into a "Free practice" section on Plan. Since then the practice session card
+  (js/practicesession.js, 2.3.0) times practice and logs it, and its Friday
+  guitar block "One-minute changes" already opened Chords. So the tool with no
+  twin moved to the page that block opens, and the owner kept one more: the
+  random prompts (asked "remove the Trainer?", he answered "yes, but keep the
+  random prompts"). They are ONE card on Plan, not a section.
+- GONE: page 'trainer', js/trainer.js, its panel, pill, help tour and the ids
+  tr-sess-*, tr-pr-*, tr-ear-*, tr-cc-*. Train = Woodshed | Voice | Tuner.
+  `MOVED.trainer` sends an old link to Chords and says where things went (a
+  MOVED row may carry `ms`, the toast time); goGroup says it once when a tab
+  group remembered a member that left.
+- KEPT ON CHORDS: card 3 (see js/chords.js above). A practice-session block
+  may name `at` (a selector): launch() scrolls that part of the page into view
+  instead of the top (the Friday block uses '#ch-cc-card').
+- KEPT ON PLAN: the random prompts, card 2 (see js/practiceplan.js above), the
+  same four buttons and the same six challenges. The 15 open chords are ONE
+  list now, Theory.OPEN_CHORDS (the Chords card and the "Switch between"
+  challenge read it). The Plan tour (js/help.js) names the card.
+- DATA: tr.ccA, tr.ccB and tr.best.* are read and written by the Chords card
+  (old best scores carry over). tr.sessions, tr.earBest and tr.earHarm have no
+  reader and no writer and are in the Backup skip (`DEAD`); nothing is deleted.
+- The Chords page has an onRemote now (only the run: NEXT = +1, STOP = Reset)
+  and no remoteKey: the page listens to the keys, so the lowest key is never
+  reserved there (on the Trainer a double-tap could count a change).
+- Suites: `chordchanges` and `prompts` (new, in tests/run.sh), `trim` (A2a
+  checks), `remote-runners` (the pedal on the chord-changes card), `nav`.
+
 ## Cross-module conventions
 
 - FLOW PASS (v2, tests/flow.test.js): the clef #ctx-btn is the KEY CHIP - it
@@ -920,8 +970,8 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
   tab bar of GROUPS (icon + label), not a drop-down — Learn (quiz=Exercises
   HOME/chords/theory/practiceplan), Guitar (fretboard/tab/notation/helix),
   Keys (piano/chart/synth/pads/lumipractice), SYNTH (1.3: deck/liveset/
-  midihub), Play (songs/jam), Train (shed/trainer/tuner; 1.3: the Practice
-  tab became Train).
+  midihub), Play (songs/jam), Train (shed/vocal/tuner; 1.3: the Practice
+  tab became Train; 2.5.1: the Trainer page left it).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed
   along the bottom (<= 900px) — #tabbar-m sits OUTSIDE <header> because the
   header's backdrop-filter / auto-hide transform would trap a fixed child.
@@ -1028,8 +1078,8 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
   from anywhere), `met:state` {running}, `met:beat` {beat} (context-bar
   transport button + pulse). Events: `tempo` {bpm, source} (met.bpm is the ONE
   shared tempo — always guard against echo via `source`), `jam:chord`,
-  `jam:stopped`, `fb:practice` {root?, scale?, bpm?} (Trainer prompt "Go" —
-  fretboard applies it, switches tabs, starts the runner), `fb:scale`
+  `jam:stopped`, `fb:practice` {root?, scale?, bpm?} (Chords "Practice it", the Circle, Exercises, a practice block,
+  a random prompt on Plan — fretboard applies it, switches tabs, starts the runner), `fb:scale`
   {root, scale} (fretboard scale changed — chords page follows 7-note scales),
   `fb:set` {source, root?, scale?, mode?, pattern?, dir?} (Tab page pushes
   linked practice state; fretboard applies without switching tabs). The
