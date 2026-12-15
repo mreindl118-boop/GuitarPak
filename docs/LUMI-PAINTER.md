@@ -73,7 +73,7 @@ All of this goes through the one keybed API (`guide`, `reveal`, `hideLayout`,
 | Page | LUMI |
 |---|---|
 | Any page without its own lights | the selected key's scale by Help level (Full/Colors scale, Target/Tonic home keys, None dark) |
-| Neck runner, Tab, Notation, Keys / Synth runner, scale lessons | the note to play now + the next one blinking (`guide`) |
+| Neck runner, Tab, Notation, Keys runner, scale lessons | the note to play now + the next one blinking (`guide`) |
 | Chords | the chord on screen, in its tones' colors (`guide`) |
 | Jam | the band's sounding chord, every octave the keyboard has (`guide`, new); handed on when leaving, back on return, cleared on Stop |
 | Theory / Circle | a tapped key changes the app key: its scale |

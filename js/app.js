@@ -38,12 +38,12 @@ window.App = (function () {
   // service, and the context bar stays put. The first page is the home.
   // Settings is deliberately NOT in the list: it's an overlay page opened by
   // the ever-present gear in the header, from any page.
-  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'synth', 'pads', 'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
   var HOME = PAGES[0];
   var SPACE_LABELS = {
     metronome: 'Metronome', fretboard: 'Fretboard', tab: 'Tab', notation: 'Notation',
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
-    theory: 'Theory', settings: 'Settings', shed: 'Shed', synth: 'Synth',
+    theory: 'Theory', settings: 'Settings', shed: 'Shed',
     pads: 'Pads',
     quiz: 'Exercises', midihub: 'MIDI Hub', deck: 'Synth deck', liveset: 'Live sets', lumipractice: 'LUMI', practiceplan: 'Practice plan', helix: 'Helix Stadium', chart: 'Chord charts', vocal: 'Voice trainer'
   };
@@ -57,7 +57,7 @@ window.App = (function () {
   var GROUPS = [
     { id: 'gtheory', label: 'Learn', icon: 'learn', pages: ['quiz', 'chords', 'theory', 'practiceplan'] }, // Exercises = the home
     { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'tab', 'notation', 'helix'] }, // helix = Helix Stadium (js/helix.js)
-    { id: 'gkeys', label: 'Keys', icon: 'keys', pages: ['piano', 'chart', 'synth', 'pads', 'lumipractice'] },
+    { id: 'gkeys', label: 'Keys', icon: 'keys', pages: ['piano', 'chart', 'pads', 'lumipractice'] }, // 2.5.2: the Synth page is the Keyboard sound picker on Piano
     { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'] }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
     { id: 'gplay', label: 'Play', icon: 'note', pages: ['songs', 'jam'] },
     { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'tuner'] } // 1.3 (primer A1): the tab is called 'Train' // the game first
@@ -67,7 +67,7 @@ window.App = (function () {
     fretboard: 'Neck', tab: 'Tab', notation: 'Notation', piano: 'Piano',
     chords: 'Chords', theory: 'Circle', songs: 'Songs', jam: 'Jam',
     shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
-    pads: 'Pads', synth: 'Synth',
+    pads: 'Pads',
     quiz: 'Exercises', midihub: 'Hub', deck: 'Deck', liveset: 'Live', lumipractice: 'LUMI', practiceplan: 'Plan', helix: 'Helix', chart: 'Charts', vocal: 'Voice'
   };
 
@@ -87,7 +87,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.5.1';
+  var APP_VERSION = '2.5.2';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -798,7 +798,8 @@ window.App = (function () {
     tracks:  { say: 'The Studio is no longer part of soundLAB.' },
     song:    { say: 'The Studio is no longer part of soundLAB.' },
     ideas:   { say: 'The Studio is no longer part of soundLAB.' },
-    trainer: { to: 'chords', ms: 9000, say: 'The Trainer page is gone. Under Learn: chord changes are on Chords, random prompts on Plan, ear tests in Exercises.' }
+    trainer: { to: 'chords', ms: 9000, say: 'The Trainer page is gone. Under Learn: chord changes are on Chords, random prompts on Plan, ear tests in Exercises.' },
+    synth:   { to: 'piano', ms: 7000, say: 'The Synth page is gone. It was this keyboard: pick a synth under Keyboard sound, above the keys.' }
   };
   // an id that is not a page of this app (an old link, a stored tab) goes
   // where MOVED says, and otherwise to the home page — never to a blank screen
