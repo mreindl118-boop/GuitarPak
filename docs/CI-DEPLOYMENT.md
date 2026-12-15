@@ -131,8 +131,7 @@ GitHub-hosted Chromium must run those cases through the ordinary full suite.
 MIDI/device tests use simulated ports and audio fixtures. They do not verify a
 physical LUMI program, RGB appearance, octave alignment, Local Control, external
 synth sound or real microphone/instrument performance. See
-[the palette/profile evidence](NOTE-PALETTE.md),
-[guided practice](LUMI-PRACTICE.md), and the validation report for those limits.
+[the palette/profile evidence](NOTE-PALETTE.md) and the validation report for those limits.
 
 ## 2.0 beta at next/ (branch v2)
 

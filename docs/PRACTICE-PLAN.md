@@ -132,6 +132,27 @@ days are shared across soundLAB on this browser/device; the displayed completed
 blocks belong to the selected student. They are different measures and should
 not be interpreted as isolated student practice minutes.
 
+## Random practice prompts
+
+The second card of the page (`#pp-prompts`), right under the practice session.
+It came over from the Trainer page in 2.5.1 with the same four buttons:
+
+- **Random key**: "Key of Bb".
+- **Random mode**: a key and one of the 13 scales, "A Phrygian Dominant".
+- **Random chord**: a root and one of the 11 chord qualities, "Ebm".
+- **Random challenge**: one of six: a preset progression in a key, an
+  improvisation over a key and scale at 60 to 120 BPM, a note to find on two
+  strings, an arpeggio, the diatonic chords of a major key, or two of the 15
+  open chords (`Theory.OPEN_CHORDS`) to switch between at a tempo.
+
+A prompt is an idea, not a block: nothing is timed, counted or measured, and
+nothing is stored. The prompt and the five before it (**Previous**, newest
+first) live in memory until the app closes. When a prompt carries a key (a
+key, a mode, an improvisation), **Go → Fretboard** emits `fb:practice` with its
+root, scale and tempo: the Fretboard applies them, opens and starts its runner,
+the way a fretboard block does. The card has no pedal action and no key of its
+own. Suite: `tests/prompts.test.js`.
+
 ## Local plans, history, and gaps
 
 - `pp.students`: student IDs/names, saved Doc bookmarks, selected instrument,

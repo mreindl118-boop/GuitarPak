@@ -19,14 +19,15 @@
 
   // block: id, title, min (its share), core (kept in short sessions), page,
   // area (what the row says), hint (one line, shown as a toast on launch),
-  // optional root / scale / bpm pushed to the shared key + tempo first.
+  // optional root / scale / bpm pushed to the shared key + tempo first, and
+  // optional at = the part of the page the block is about (scrolled into view).
   function B(id, title, min, core, page, area, hint, extra) { return Object.assign({ id: id, title: title, min: min, core: !!core, page: page, area: area, hint: hint }, extra || {}); }
   var SONG = 'Loop the hardest 4 bars at 70% speed. 3 clean times, then speed up.';
   var TEMPLATES = {
     guitar: function (wd) {
       if (wd === 5) return { name: 'Guitar: chords + neck', blocks: [
         B('tune', 'Tune + warm up', 2, 1, 'tuner', 'Tuner', 'Tune all 6 strings. Then frets 1-2-3-4 on every string, slow and even.'),
-        B('changes', 'One-minute changes', 7, 1, 'chords', 'Chords', 'Pick 2 chords from a band song. Switch for 1 minute and count the switches.'),
+        B('changes', 'One-minute changes', 7, 1, 'chords', 'Chords', 'Pick 2 chords from a band song. Press Start 60 s and count every switch.', { at: '#ch-cc-card' }),
         B('spots', 'Weak spots on the neck', 5, 0, 'quiz', 'Exercises', 'Open the Progress tab and tap your weakest spot on the neck map. Answer by playing.'),
         B('riffB', 'Song part, slow', 6, 0, 'shed', 'Woodshed', SONG),
         B('fun', 'Play for fun', 4, 0, 'jam', 'Jam', 'Play whatever you want. This is the reward.')] };
@@ -155,7 +156,8 @@
       if (b.page === 'fretboard' && b.root != null) App.emit('fb:practice', { root: b.root, scale: b.scale, bpm: b.bpm });
       else App.switchTo(b.page);
     }
-    try { window.scrollTo(0, 0); } catch (e) { /* no window scroll in tests */ }
+    var at = b.at ? document.querySelector(b.at) : null;
+    try { if (at) at.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0); } catch (e) { /* no window scroll in tests */ }
     if (App.toast) App.toast(b.title + ': ' + b.hint, 7000);
   }
   function start(uid) {

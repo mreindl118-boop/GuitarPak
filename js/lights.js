@@ -206,7 +206,6 @@
         '.lc-notes{gap:5px}.lc-notes .lc-deg i{width:21px}' + // 12 note colors fit one row on a phone
 
         '#lc-bright{flex:1;min-width:120px}.lc-val{font-variant-numeric:tabular-nums;font-size:13px;min-width:3em}' +
-        '.lc-chk{display:flex;gap:8px;align-items:center;font-size:13.5px}' +
         '.lc-warn{font-size:13.5px;color:var(--warn)}.lc-acts{display:flex;gap:8px;flex-wrap:wrap}');
       el.addEventListener('click', onClick);
       el.addEventListener('input', onInput);

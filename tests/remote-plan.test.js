@@ -1,12 +1,9 @@
-// CONTROLLER REMOTE on LUMI practice (js/lumi-practice.js) and the Practice
-// plan (js/practiceplan.js): onRemote next / back / stop does what the
-// on-screen buttons do (Start, Check answer, Next target, a guided skip that
-// counts nothing, Stop; launch the next unfinished block, open the last one
-// again), never tests / arms / routes a device, 'nothing here' returns false,
-// a learned CC works end to end (claimed: never reaches 'midi:raw'), and the
-// reserved double-tap key is claimed only where remoteKey allows it (LUMI
-// practice in simulated mode, the plan page) — in hardware mode the key is
-// an answer like any other.
+// CONTROLLER REMOTE on the Practice plan (js/practiceplan.js): onRemote next /
+// back / stop launches the next unfinished block and opens the last one again,
+// 'nothing here' returns false, a learned CC works end to end (claimed: never
+// reaches 'midi:raw'), and the reserved double-tap key is claimed on the plan
+// page. (Until 2.5.3 this suite also covered the LUMI practice page, which
+// left the app.)
 const { chromium } = require('playwright');
 const env = require('./env');
 let fails = 0;
@@ -22,9 +19,8 @@ async function newPage(browser, seed) {
     for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
     window.__wait = ms => new Promise(r => setTimeout(r, ms));
     window.__q = s => document.querySelector(s);
-    window.__raw = []; window.__notes = []; window.__ev = []; window.__hw = [];
-    // Web MIDI ports with onmidimessage (App.midi) AND addEventListener
-    // (subscribeInput: LUMI practice's own hardware answer stream)
+    window.__raw = []; window.__notes = []; window.__ev = [];
+    // Web MIDI ports with onmidimessage (App.midi) and addEventListener
     function port(id, name) {
       const ls = new Set();
       return { id, name, type: 'input', state: 'connected', onmidimessage: null,
@@ -51,169 +47,15 @@ async function newPage(browser, seed) {
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.active && App.remote && window.SLLumiPractice && App.practicePlan);
-  // the remote must never reach device output, port selection or the sound route
-  await page.evaluate(() => {
-    ['leaseKeybedOutput', 'sendToOutput', 'setInput', 'setOutput', 'enable'].forEach(k => {
-      const f = App.midi[k]; if (typeof f !== 'function') return;
-      App.midi[k] = function () { __hw.push(k); return f.apply(this, arguments); };
-    });
-    if (App.practiceRouter) { const s = App.practiceRouter.start; App.practiceRouter.start = function () { __hw.push('route'); return s.apply(this, arguments); }; }
-  });
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.active && App.remote && App.practicePlan);
   return { ctx, page, errs };
 }
 
 (async () => {
   const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required'] });
 
-  console.log('# LUMI practice: guided (Wait until correct), simulated');
-  let { ctx, page, errs } = await newPage(browser);
-  const lg = await page.evaluate(async () => {
-    const o = {}, S = () => SLLumiPractice.snapshot();
-    App.switchTo('lumipractice'); await __wait(150);
-    o.idle = J([__ra('back'), __ra('stop'), S().running]);
-    o.start = __ra('next'); o.s1 = S(); o.startBtn = __q('#lp-start').textContent;
-    const t1 = S().target.join();
-    o.skip = __ra('next'); o.s2 = S(); o.t2 = S().target.join(); o.t1 = t1;
-    // hold the exact target on the simulated pads: the auto-advance is pending
-    S().target.forEach(n => __q('[data-answer-note="' + n + '"]').click());
-    await __wait(30); o.advancing = S().advancing; const t3 = S().target.join();
-    o.race = __ra('next'); o.raceTarget = S().target.join() === t3;
-    await __wait(800); o.s4 = S(); o.t4 = S().target.join(); o.t3 = t3;
-    // the pedal pressed just AFTER the advance brought up the next target
-    // (the right notes, then 'got it, move on'): the new target stays
-    S().target.forEach(n => __q('[data-answer-note="' + n + '"]').click());
-    await __wait(760); const t5 = S().target.join();
-    o.late = __ra('next'); o.s6 = S(); o.lateKept = S().target.join() === t5 && t5 !== o.t4;
-    await __wait(950);
-    o.later = __ra('next'); o.laterSkip = S().target.join() !== t5; o.s7 = S();
-    o.back = __ra('back');
-    o.stop = __ra('stop'); o.s5 = S(); o.status = __q('#lp-status').textContent;
-    o.stopAgain = __ra('stop');
-    o.hw = __hw.slice();
-    return o;
-    function J(x) { return JSON.stringify(x); }
-  });
-  ok(lg.idle === '[false,false,false]', 'idle: Back and Stop are "nothing here" (false): ' + lg.idle);
-  ok(lg.start === 'Start' && lg.s1.running && lg.s1.target.length === 1 && lg.s1.attempts === 0 && /Restart session/.test(lg.startBtn), 'NEXT not running = Start (the Start button path): ' + lg.start);
-  ok(lg.skip === 'Skip' && lg.s2.running && lg.t2 !== lg.t1 && lg.s2.correct === 0 && lg.s2.attempts === 0, 'guided NEXT skips to the next target and counts nothing: ' + lg.t1 + ' -> ' + lg.t2);
-  ok(lg.advancing && lg.race === 'Moving on…' && lg.raceTarget, 'a NEXT while the exact target is held does not skip it (the advance is on its way)');
-  ok(lg.s4.correct === 1 && lg.s4.attempts === 1 && lg.t4 !== lg.t3, 'the pending advance still counts the answer once: ' + lg.s4.correct + '/' + lg.s4.attempts);
-  ok(lg.late === 'Moving on…' && lg.lateKept && lg.s6.correct === 2 && lg.s6.attempts === 2, 'a NEXT just after the advance fired keeps the target it brought up (no second move): ' + lg.late + ' ' + lg.s6.correct + '/' + lg.s6.attempts);
-  ok(lg.later === 'Skip' && lg.laterSkip && lg.s7.correct === 2 && lg.s7.attempts === 2, 'a NEXT well after the advance is a skip again, uncounted: ' + lg.later);
-  ok(lg.back === false, 'BACK has nothing to do on LUMI practice (false)');
-  ok(lg.stop === 'Stopped' && !lg.s5.running && lg.status === 'Stopped. Start again when ready.' && lg.stopAgain === false, 'STOP = the Stop button (status text), a second Stop is "nothing here": ' + lg.status);
-  ok(lg.hw.length === 0 && !lg.s5.armed && !lg.s5.tested && !lg.s5.leased, 'no device output, lease, port change or sound route was touched: ' + JSON.stringify(lg.hw));
-
-  console.log('# LUMI practice: manual check and next');
-  const lm = await page.evaluate(async () => {
-    const o = {}, S = () => SLLumiPractice.snapshot();
-    const f = __q('#lp-flow'); f.value = 'manual'; f.dispatchEvent(new Event('change'));
-    o.flow = S().flow;
-    o.start = __ra('next');
-    o.wrong = __ra('next'); o.s1 = S(); o.result1 = __q('#lp-result').textContent;
-    S().target.forEach(n => __q('[data-answer-note="' + n + '"]').click());
-    o.right = __ra('next'); o.s2 = S(); o.checkDisabled = __q('#lp-check').disabled;
-    const t = S().target.join(), serial = t;
-    o.next = __ra('next'); o.s3 = S(); o.changed = S().target.join() !== serial; o.held = S().held.length;
-    return o;
-  });
-  ok(lm.flow === 'manual' && lm.start === 'Start', 'manual flow: NEXT starts');
-  ok(lm.wrong === 'Try again' && lm.s1.attempts === 1 && !lm.s1.answered && /Try again/.test(lm.result1), 'NEXT before an answer = Check answer (counts one check): ' + lm.result1);
-  ok(lm.right === 'Correct' && lm.s2.answered && lm.s2.correct === 1 && lm.s2.attempts === 2 && lm.checkDisabled, 'NEXT with the exact notes held = Check answer, correct');
-  ok(lm.next === 'Next target' && lm.changed && !lm.s3.answered && lm.held === 0 && lm.s3.attempts === 2, 'NEXT after a correct check = Next target (simulated answers released, no extra check)');
-
-  console.log('# LUMI practice: hardware mode');
-  const lh = await page.evaluate(async () => {
-    const o = {}, S = () => SLLumiPractice.snapshot();
-    __ra('stop'); await __wait(20);
-    o.simKey = App.remoteKeyPage();
-    const m = __q('#lp-mode'); m.value = 'hardware'; m.dispatchEvent(new Event('change')); await __wait(20);
-    o.hwKey = App.remoteKeyPage(); __clearToast();
-    o.next = __ra('next'); o.running = S().running; o.toast = __toast();
-    o.hw = __hw.slice();
-    return o;
-  });
-  ok(lh.simKey === true && lh.hwKey === false, 'remoteKey: the double-tap key is reserved in simulated mode only');
-  ok(lh.next === 'Not started' && !lh.running && /Choose an available synth or LUMI answer input/.test(lh.toast), 'a hardware start without an input toasts why: ' + lh.toast);
-  ok(lh.hw.length === 0, 'the failed start changed no port or output: ' + JSON.stringify(lh.hw));
-  ok(!errs.length, 'no page errors: ' + J(errs)); await ctx.close();
-
-  console.log('# LUMI practice through MIDI: a learned CC and the double-tap key');
-  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'remote.dbl': true }));
-  const le = await page.evaluate(async () => {
-    const o = {}, S = () => SLLumiPractice.snapshot();
-    App.switchTo('lumipractice'); await __wait(150);
-    __raw.length = 0;
-    __press(86); await __wait(40);
-    o.cc = S().running; o.hud = __hud(); o.raw = __raw.filter(b => /^176 8[567] /.test(b)).length;
-    await __wait(300);
-    __press(85); await __wait(40); o.stop = !S().running + '|' + __hud();
-    await __wait(300);
-    // one strike of the lowest key: claimed and silent, nothing happens
-    o.lo = App.midi.range().lo; __notes.length = 0; __ev.length = 0;
-    __strike(o.lo, 'li'); await __wait(400);
-    o.one = S().running + '|' + __notes.length + '|' + __ev.length;
-    // two strikes within 350 ms = NEXT = Start
-    __strike(o.lo, 'li'); await __wait(60); __strike(o.lo, 'li'); await __wait(40);
-    o.two = S().running + '|' + __notes.length + '|' + __ev.join() + '|' + __hud();
-    await __wait(300);
-    // hardware mode: the key is an answer like any other, never a remote gesture
-    __ra('stop');
-    const m = __q('#lp-mode'); m.value = 'hardware'; m.dispatchEvent(new Event('change')); await __wait(20);
-    const i = __q('#lp-input'); i.value = 'li'; i.dispatchEvent(new Event('change')); await __wait(20);
-    __q('#lp-start').click(); await __wait(20);
-    o.hwRunning = S().running;
-    __notes.length = 0; __ev.length = 0;
-    __send([0x90, o.lo, 90], 'li'); await __wait(60); __send([0x80, o.lo, 0], 'li'); __send([0x90, o.lo, 90], 'li'); await __wait(40);
-    o.hwHeld = S().held.join(); o.hwNotes = __notes.join(); o.hwEv = __ev.join(); o.hwStill = S().running;
-    __send([0x80, o.lo, 0], 'li');
-    return o;
-  });
-  ok(le.cc === true && /Start/.test(le.hud) && le.raw === 0, 'CC 86 press + release starts the session, the HUD says Start, the CC never reaches midi:raw: ' + le.hud);
-  ok(le.stop === 'true|' + 'Stopped', 'CC 85 stops it, the HUD says Stopped: ' + le.stop);
-  ok(le.one === 'false|0|0', 'one strike of the lowest key alone: no note, no action: ' + le.one);
-  ok(/^true\|0\|next:dbltap:1\|.*Start/.test(le.two), 'two strikes within 350 ms = NEXT (Start), silent: ' + le.two);
-  ok(le.hwRunning && le.hwHeld === String(le.lo) && /on 48/.test(le.hwNotes) && le.hwEv === '' && le.hwStill, 'hardware mode: the lowest key plays and is held as an answer, no remote gesture: ' + J(le));
-  ok(!errs.length, 'no page errors: ' + J(errs)); await ctx.close();
-
-  console.log('# LUMI practice, hardware: a NEXT learned on the answer keyboard\'s top key');
-  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': Object.assign({}, MAP, { next: { midi: { t: 'note', n: 108, ch: null, port: 'MODX-1' }, key: null } }) }));
-  const ln = await page.evaluate(async () => {
-    const o = {}, S = () => SLLumiPractice.snapshot();
-    App.switchTo('lumipractice'); await __wait(150);
-    const m = __q('#lp-mode'); m.value = 'hardware'; m.dispatchEvent(new Event('change')); await __wait(20);
-    const i = __q('#lp-input'); i.value = 'mi'; i.dispatchEvent(new Event('change')); await __wait(20);
-    __q('#lp-start').click(); await __wait(20);
-    o.running = S().running; const t1 = S().target.slice();
-    // hold the exact target on the MODX: the guided advance is pending
-    t1.forEach(n => __send([0x90, n, 90])); await __wait(30);
-    o.advancing = S().advancing;
-    __notes.length = 0;
-    __send([0x90, 108, 100]); await __wait(30);
-    o.hud = __hud(); o.held = S().held.join(); o.feedback = S().feedback; o.stillAdvancing = S().advancing;
-    __send([0x80, 108, 0]); await __wait(800);
-    o.s2 = S(); o.moved = S().target.join() !== t1.join(); o.notes108 = __notes.filter(n => / 108$/.test(n)).length;
-    t1.forEach(n => __send([0x80, n, 0])); await __wait(20);
-    // manual flow: the bound key held alongside the answer is no extra note
-    const f = __q('#lp-flow'); f.value = 'manual'; f.dispatchEvent(new Event('change')); await __wait(20);
-    __q('#lp-start').click(); await __wait(20);
-    const t2 = S().target.slice();
-    t2.forEach(n => __send([0x90, n, 90])); await __wait(20);
-    __send([0x90, 108, 100]); await __wait(30);
-    o.mHeld = S().held.join() === t2.join(); o.mFeedback = S().feedback; o.mAnswered = S().answered; o.mCorrect = S().correct;
-    __send([0x80, 108, 0]); t2.forEach(n => __send([0x80, n, 0]));
-    __ra('stop');
-    return o;
-  });
-  ok(ln.running && ln.advancing && /Moving on/.test(ln.hud), 'the learned top key on the answer input = NEXT while the advance is pending: ' + ln.hud);
-  ok(ln.held && !/108/.test(ln.held) && ln.feedback === 'correct' && ln.stillAdvancing, 'the remote key is never held as an answer, the advance stays on its way: held ' + ln.held + ', ' + ln.feedback);
-  ok(ln.moved && ln.s2.correct === 1 && ln.s2.attempts === 1 && ln.notes108 === 0, 'the pending advance lands and counts once: ' + ln.s2.correct + '/' + ln.s2.attempts);
-  ok(ln.mHeld && ln.mFeedback !== 'wrong' && ln.mAnswered && ln.mCorrect === 1, 'manual flow: the remote key is no wrong extra note; it checks the held answer as correct: ' + ln.mFeedback);
-  ok(!errs.length, 'no page errors: ' + J(errs)); await ctx.close();
-
   console.log('# Practice plan');
-  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'remote.dbl': true }));
+  let { ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'remote.dbl': true });
   const pp = await page.evaluate(async () => {
     const o = {}, P = App.practicePlan;
     App.practiceInstrument.set('piano');

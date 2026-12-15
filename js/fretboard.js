@@ -68,11 +68,9 @@
     state.lefty = !!App.store.get('fb.lefty', false);
     var ori = App.store.get('fb.orient', window.innerWidth > 900 ? 'h' : 'v');
     if (ori === 'v' || ori === 'h') state.orient = ori;
-    var vw = App.store.get('fb.view', 'board');
     // view is derived from the active PAGE now (Fretboard / Tab / Notation
     // are top-level tabs sharing this module's state + runner)
     state.view = 'board';
-    if (vw) { /* legacy fb.view value ignored */ }
     var to = App.store.get('tab.orient', 'h');
     if (to === 'h' || to === 'v') state.tabOri = to;
     var vf = App.store.get('tab.fit', 'fit');
@@ -2094,7 +2092,7 @@
       // same announcement as for a change made on this page
       App.emit('fb:scale', { root: state.root, scale: state.scale });
     });
-    // one-click practice from a Trainer prompt: apply root/scale/tempo, jump
+    // one-click practice from another page (Chords, Circle, Exercises, a practice block, a random prompt on Plan): apply root/scale/tempo, jump
     // to this tab, and start the runner (emitted inside the click gesture, so
     // the AudioContext is allowed to start)
     App.on('fb:practice', function (d) {

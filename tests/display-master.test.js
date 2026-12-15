@@ -1,6 +1,7 @@
 // Full app + simulated EventTarget MIDI ports. No physical device I/O.
 // Verify the independent display master and lock controls through the real
-// shared MIDI renderer, instructional page, and selected synth sound route.
+// shared MIDI renderer. (Until 2.5.3 this suite also drove the LUMI practice
+// page and its synth sound route; both left the app.)
 const { chromium } = require('playwright');
 const env = require('./env');
 let checks = 0;
@@ -35,10 +36,6 @@ async function openApp(browser) {
     if (localStorage.getItem('test.master.ports') === 'true') __addPorts();
     navigator.requestMIDIAccess = () => { __requests++; return Promise.resolve(__access); };
     window.__receive = bytes => __access.inputs.get('synth-in').receive(bytes);
-    window.__change = (id, value) => {
-      const el = document.getElementById('lp-' + id); el.value = value; el.dispatchEvent(new Event('change'));
-    };
-    window.__click = id => document.getElementById('lp-' + id).click();
     window.__litAll = () => {
       const keys = {};
       __sent.filter(m => m.portId === 'lumi-out').forEach(m => {
@@ -53,7 +50,7 @@ async function openApp(browser) {
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.setDisplayEnabled && App.practiceRouter);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.setDisplayEnabled);
   return { page, context, errors };
 }
 
@@ -64,12 +61,20 @@ async function openApp(browser) {
     console.log('# display ON without a configured device is honest and permission-free');
     const noPort = await page.evaluate(() => {
       App.midi.setDisplayEnabled(true);
-      return { enabled: App.midi.displayEnabled, state: App.midi.displayState, requests: __requests, sent: __sent.length };
+      App.ctx(true);
+      const note = document.getElementById('cx-tnote');
+      const shown = note && !note.hidden ? note.textContent : '';
+      App.ctx(false);
+      return { enabled: App.midi.displayEnabled, state: App.midi.displayState, requests: __requests, sent: __sent.length, shown };
     });
     ok(noPort.enabled && !noPort.state.configured && !noPort.state.connected && noPort.requests === 0 && noPort.sent === 0,
       'ON records display intent without inventing a device or requesting MIDI permission');
     ok(typeof noPort.state.reason === 'string' && noPort.state.reason.length > 0,
       'unconfigured display exposes a useful connection reason');
+    // 2.5.3: the reason sent people to the LUMI practice page (Keys > LUMI), which left the app
+    ok(/Settings › MIDI keyboard/.test(noPort.state.reason) && /Key lights/.test(noPort.state.reason) && !/Keys\s*(→|›|>)\s*LUMI|LUMI practice/.test(noPort.state.reason),
+      'the reason names the place that exists (Settings › MIDI keyboard, Key lights), not the LUMI page that left: "' + noPort.state.reason + '"');
+    ok(noPort.shown.indexOf(noPort.state.reason) !== -1, 'the key menu shows that reason under the LUMI Display switch: "' + noPort.shown + '"');
 
     await page.evaluate(async () => {
       __addPorts(); localStorage.setItem('test.master.ports', 'true');
@@ -123,38 +128,30 @@ async function openApp(browser) {
     });
     ok(style.offStyle && style.onStyle, 'Guide colors style does not act as a second display master');
 
-    console.log('# master OFF releases an active lesson frame while synth sound continues');
-    await page.evaluate(() => {
+    console.log('# master OFF releases an active lesson target and nothing relights the keys');
+    const active = await page.evaluate(() => {
       App.emit('fb:set', { source: 'test', root: 0, scale: 'major', mode: 1 });
-      App.scaleLock.set(true); App.switchTo('lumipractice');
-      __change('mode', 'hardware'); __change('flow', 'guided'); __change('kind', 'major');
-      __change('input', 'synth-in'); __change('output', 'lumi-out'); __change('sound-output', 'synth-out');
-      __click('start');
-      const ack = document.getElementById('lp-local-control'); ack.checked = true; ack.dispatchEvent(new Event('change'));
-      __click('sound-start'); __click('test');
+      App.scaleLock.set(true); App.help.set(0);
+      const scale = Object.keys(__lit()).map(Number);
+      App.midi.guide([61], null); // a lesson target outside the scale: only a target can light it
+      return { scale, lit: Object.keys(__lit()).map(Number) };
     });
-    await page.waitForFunction(() => SLLumiPractice.snapshot().tested);
-    await page.evaluate(() => __click('arm'));
-    const active = await page.evaluate(() => ({ page: SLLumiPractice.snapshot(), sound: App.practiceRouter.state, lit: Object.keys(__lit()).length }));
-    ok(active.page.armed && active.page.leased && active.sound.active && active.lit === 3,
-      'instructional frame and independent synth route can be active together');
+    ok(active.scale.length === 14 && !active.scale.includes(61) && active.lit.includes(61),
+      'with the display ON a lesson target lights on top of the scale, at Help None');
     const off = await page.evaluate(() => {
       App.midi.setDisplayEnabled(false);
+      const cleared = Object.keys(__lit()).length;
       const from = __sent.length;
       App.midi.guide(60, 62); App.midi.repaint();
-      __receive([0x90, 48, 100]); __receive([0x90, 49, 100]);
-      return { s: SLLumiPractice.snapshot(), sound: App.practiceRouter.state, state: App.midi.displayState,
-        lit: Object.keys(__lit()).length, after: __sent.slice(from),
-        disabled: document.getElementById('lp-test').disabled && document.getElementById('lp-arm').disabled };
+      __receive([0x90, 48, 100]); __receive([0x80, 48, 0]);
+      return { cleared, state: App.midi.displayState, lit: Object.keys(__lit()).length, after: __sent.slice(from) };
     });
-    ok(!off.s.armed && !off.s.leased && off.s.running && off.disabled && off.lit === 0 && !off.state.enabled,
-      'OFF disarms only the display, clears its held frame, and disables display test/arm');
-    ok(off.sound.active && off.sound.forwarded === 1 && off.sound.blocked === 1 && off.s.feedback === 'wrong' &&
-      off.after.some(m => m.portId === 'synth-out' && m.bytes[0] === 0x90 && m.bytes[1] === 48) &&
-      off.after.every(m => m.portId !== 'lumi-out' || (m.bytes[0] & 0xf0) !== 0x90 || !m.bytes[2]),
-      'OFF leaves raw answer grading and independent allowed-note synth sound active without relighting LUMI');
+    ok(off.cleared === 0 && off.lit === 0 && !off.state.enabled,
+      'OFF clears the target and the scale from the keys');
+    ok(off.after.every(m => m.portId !== 'lumi-out' || (m.bytes[0] & 0xf0) !== 0x90 || !m.bytes[2]),
+      'a new lesson target, a repaint and a played key send no light to an OFF display');
     await page.waitForTimeout(850);
-    ok(await page.evaluate(() => Object.keys(__lit()).length === 0 && !SLLumiPractice.snapshot().armed),
+    ok(await page.evaluate(() => Object.keys(__lit()).length === 0),
       'guide blink timers cannot relight an OFF display');
     const frameOff = await page.evaluate(() => {
       const lease = App.midi.leaseKeybedOutput('lumi-out', 'test-off');
@@ -167,10 +164,11 @@ async function openApp(browser) {
       'semantic frames reject OFF rather than bypassing the master');
     const reconnect = await page.evaluate(() => {
       __access.onstatechange();
-      return { enabled: App.midi.displayEnabled, page: SLLumiPractice.snapshot(), lit: Object.keys(__lit()).length };
+      return { enabled: App.midi.displayEnabled, lit: Object.keys(__lit()).length };
     });
-    ok(!reconnect.enabled && !reconnect.page.armed && reconnect.lit === 0,
-      'inventory refresh cannot re-arm or relight an OFF display');
+    ok(!reconnect.enabled && reconnect.lit === 0,
+      'inventory refresh cannot relight an OFF display');
+    await page.evaluate(() => App.midi.guide(null, null));
 
     console.log('# display and lock preferences persist independently');
     await page.reload();
@@ -186,6 +184,45 @@ async function openApp(browser) {
       lit: Object.keys(__lit()).length, selected: App.midi.displayState.outputId }));
     ok(savedOn.display && !savedOn.lock && savedOn.selected === 'lumi-out' && savedOn.lit === 14,
       'reload remembers display ON and independently disabled Scale Lock');
+    console.log('# a saved empty display output (the "None" of the LUMI practice page that left in 2.5.3) counts as not set');
+    // That page had the only picker for the display output: it could save '' (lights off on
+    // every page, no fallback) and was the only way out of it again. Without the page, '' means
+    // "not chosen": the lights follow the output picked in Settings, LUMI Display is the on/off.
+    const none = await page.evaluate(() => {
+      const raw = k => localStorage.getItem('guitarlab.' + k);
+      const synthLights = from => __sent.slice(from).filter(m => m.portId === 'synth-out' && (m.bytes[0] & 0xf0) === 0x90 && m.bytes[2]).length;
+      const o = {};
+      App.midi.setOutput('lumi-out');                         // Settings › MIDI keyboard › Key lights = the LUMI
+      App.store.set('lights.outputId', ''); App.store.set('lights.outputName', '');
+      App.midi.repaint();
+      o.lumi = { stored: raw('lights.outputId'), state: App.midi.displayState, lit: Object.keys(__lit()).length };
+      App.midi.setDisplayEnabled(false); o.off = Object.keys(__lit()).length;
+      App.store.set('lights.outputId', '');                   // still the old page's None while the switch is off
+      App.midi.setDisplayEnabled(true);
+      o.on = { lit: Object.keys(__lit()).length, stored: raw('lights.outputId'), state: App.midi.displayState };
+      // no LUMI picked anywhere: nothing is invented, and a synth never gets "lights" (it would play them)
+      App.store.set('lights.outputId', ''); App.store.set('lights.outputName', '');
+      const from = __sent.length;
+      App.midi.setOutput('synth-out'); App.midi.repaint();
+      App.ctx(true);
+      const note = document.getElementById('cx-tnote');
+      o.synth = { state: App.midi.displayState, lumiLit: Object.keys(__lit()).length, synthLights: synthLights(from), shown: note && !note.hidden ? note.textContent : '' };
+      App.ctx(false);
+      App.midi.setOutput('lumi-out'); App.midi.repaint();
+      o.back = { state: App.midi.displayState, lit: Object.keys(__lit()).length };
+      return o;
+    });
+    ok(none.lumi.stored === '""' && none.lumi.state.enabled && none.lumi.state.configured && none.lumi.state.connected && /LUMI/.test(none.lumi.state.name) && none.lumi.lit === 14,
+      'a saved empty display output no longer switches the key lights off everywhere: they are on the LUMI picked in Settings: ' + JSON.stringify([none.lumi.stored, none.lumi.state.name, none.lumi.lit]));
+    ok(none.off === 0 && none.on.lit === 14 && none.on.stored === '"lumi-out"' && none.on.state.outputId === 'lumi-out',
+      'LUMI Display off and on again works from that state and remembers the LUMI: ' + JSON.stringify([none.off, none.on.lit, none.on.stored]));
+    ok(!none.synth.state.configured && !none.synth.state.connected && none.synth.lumiLit === 0 && none.synth.synthLights === 0,
+      'with a synth picked under Key lights and no LUMI chosen, nothing is lit and no light note goes to the synth: ' + JSON.stringify([none.synth.state.configured, none.synth.lumiLit, none.synth.synthLights]));
+    ok(/Settings › MIDI keyboard/.test(none.synth.shown) && !/Keys\s*(→|›|>)\s*LUMI/.test(none.synth.shown),
+      'the key menu then says where to pick the LUMI: "' + none.synth.shown + '"');
+    ok(none.back.state.configured && none.back.state.connected && none.back.lit === 14,
+      'picking the LUMI under Key lights again brings the lights back: ' + JSON.stringify([none.back.state.name, none.back.lit]));
+
     ok(errors.length === 0, 'display master full app has no browser exceptions: ' + errors.join('; '));
     await context.close();
   } finally { await browser.close(); }

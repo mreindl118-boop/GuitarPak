@@ -21,7 +21,6 @@
   var source = null;      // MediaStreamAudioSourceNode
   var analyser = null;    // AnalyserNode, fftSize 2048
   var timeBuf = null;     // Float32Array for time-domain samples
-  var det = null;         // scratch Float32Array for NSDF values
   var rafId = 0;
   var listening = false;
   var pendingMic = false; // getUserMedia request in flight (permission prompt open)

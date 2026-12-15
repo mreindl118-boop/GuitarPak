@@ -26,8 +26,8 @@
  * App.midi.send — the keybed lights share the same output, so a synth output
  * should keep key lights OFF (the Hub warns when they're on). Stores
  * midihub.* (ch, oct, vel, thru, rulesIn, rulesApp, profile, dev, model,
- * ccs, rules, hex, view, naming). Notes played here also emit note:input so
- * the Studio capture dot records them.
+ * ccs, rules, hex, view, naming). Notes played here also emit note:input
+ * {src: 'midihub'}, like the app's other on-screen keys.
  */
 (function () {
   'use strict';
@@ -537,6 +537,13 @@
   }
 
   // ---- incoming ----
+  // channels Thru left bent, so switching Key Bend off can put them back in tune
+  var thruBends = {};
+  App.on('midi:bendon', function (e) {
+    if (e && e.on) return;
+    Object.keys(thruBends).forEach(function (c) { if (hasOut()) send([0xE0 | +c, 0, 64], 'raw'); });
+    thruBends = {};
+  });
   function onRaw(d) {
     var b = d && d.bytes; if (!b || !b.length) return;
     logMsg('in', b);
@@ -556,8 +563,6 @@
         learning = null; renderRules(); toast('Learned: ' + dd.text);
       }
     }
-    // The explicit scale-locked practice route owns forwarding while active.
-    // A saved Hub Thru setting must not duplicate or bypass its note filter.
     var t = b[0] & 0xF0, source = sourceKey(b, 'thru', d.portId);
     var ownsRelease = (t === 0x80 || (t === 0x90 && b[2] === 0)) && Object.prototype.hasOwnProperty.call(sentSources, source);
     hubEchoes = hubEchoes.filter(function (x) { return x.until > performance.now(); });
@@ -565,7 +570,10 @@
     var reflected = !ownsRelease && t !== 0x90 && echoIndex >= 0;
     if (reflected) hubEchoes.splice(echoIndex, 1);
     if (splitLearn && t === 0x90 && b[2] > 0) { splitLearn = false; if (els.splitat) els.splitat.value = String(b[1]); toast('Split key: ' + noteName(b[1]) + ' — tap Two zones'); }
-    if (!hubSending && !reflected && !(App.practiceRouter && App.practiceRouter.active) && g('thru', false) && b[0] !== 0xFE && hasOut() && !/lumi/i.test(hubOutName() || '')) {
+    // Key Bend off (top bar / Settings): a LUMI's key wiggle never reaches the synth
+    var bendBlocked = t === 0xE0 && !(App.midi && App.midi.bendOn);
+    if (!hubSending && !reflected && !bendBlocked && g('thru', false) && b[0] !== 0xFE && hasOut() && !/lumi/i.test(hubOutName() || '')) {
+      if (t === 0xE0) { if (b[1] === 0 && b[2] === 64) delete thruBends[b[0] & 15]; else thruBends[b[0] & 15] = true; }
       rulePort = d.port || '';
       try {
         send(b, 'thru', d.portId);
@@ -1812,7 +1820,7 @@
     }
   });
 
-  // test / plugin hook
+  // test hook (Songs, the Synth Deck and the Synth tab call it too)
   window.SLMidiHub = { decode: decode, applyRules: applyRules, PROFILES: PROFILES, parseHex: parseHex, hex: hex, get rules() { return rules(); },
     split: { get: splitSpec, set: setSplit, enable: enableSplit, text: splitText, rules: splitRules, defaultPort: defaultSplitPort }, get outId() { return hubOutId(); }, knob: function (cc) { return kv(cc); }, turn: turn,
     // the Player: load a file (name, ArrayBuffer) -> summary; play/pause/stop/seek(seconds)
