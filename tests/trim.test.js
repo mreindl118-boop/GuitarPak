@@ -1,6 +1,28 @@
-// The trim (soundLAB 2.5.0 and 2.5.1, December 2026): what left the app is gone,
+// The trim (soundLAB 2.5.0 to 2.5.3, December 2026): what left the app is gone,
 // what stays still works, and the data older versions saved on the same origin
 // is never touched. A later cut or fold adds its checks to this file.
+//
+// A2c = the LUMI practice page under Keys is out (2.5.3), with its own port
+// pickers, its simulated keyboard and the synth sound route (js/lumi-practice.js,
+// js/practice-router.js). Its two drills are Exercises levels that light the
+// keys through the one shared lighting engine:
+//   - no LUMI panel, script, style sheet or button under Keys; an old link
+//     lands on Piano and says where the drills are, a remembered Keys member
+//     says it once
+//   - "Find the note on the keys" and "Play the chord" in Exercises hand their
+//     target keys to App.midi.guide while the question is open
+//   - the LUMI Display and Scale Lock switches in the key menu stay
+//
+// A2b = the Synth page under Keys is out (2.5.2). It was the Piano keyboard
+// with a synth sound, so the Keyboard sound picker on Piano (labelled Voice
+// before) does its job:
+//   - no Synth panel and no Synth button under Keys (the Synth TAB with Deck,
+//     Live and Hub stays); an old link lands on Piano and says where the sound
+//     is picked, a remembered Keys member says it once
+//   - a pick stores the sound and the last synth sound; App.keys.setVoice sets
+//     it for other pages; a MIDI key plays the picked sound
+//   - Learn > Synth > "Synth keyboard" opens Piano with the last synth sound,
+//     with the scale lessons in view (the Synth page hid them)
 //
 // A2a = the Trainer page is out (2.5.1). One-minute chord changes is a card on
 // Chords with the Trainer's saved pair and best scores, the random prompts are
@@ -29,18 +51,21 @@ const J = JSON.stringify;
 
 // ---- what this app is (A2 and A3b edit these lists) ----
 // the page list of js/app.js (PAGES), in its order; Settings is an overlay page
-const PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'synth', 'pads',
-  'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+const PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads',
+  'deck', 'liveset', 'midihub', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
 // pages that left the app: App.switchTo(id) goes where MOVED in js/app.js says (home when it names no page) and says why
 const STUDIO = { say: /Studio is no longer part of soundLAB\./, to: 'quiz' };
 const MOVED = { arrange: STUDIO, tracks: STUDIO, song: STUDIO, ideas: STUDIO,
-  trainer: { say: /Trainer page is gone\. Under Learn: chord changes are on Chords, random prompts on Plan, ear tests in Exercises\./, to: 'chords' } };
+  trainer: { say: /Trainer page is gone\. Under Learn: chord changes are on Chords, random prompts on Plan, ear tests in Exercises\./, to: 'chords' },
+  synth: { say: /Synth page is gone\..*pick a synth under Keyboard sound/, to: 'piano' },
+  lumipractice: { say: /LUMI practice page is gone\..*drills are in Learn › Exercises\..*Key lights work on every page/, to: 'piano' } };
 // a tab or pill with one of these names would be a way into a removed page ("Songs" is not "Song")
-const GONE_LABELS = /^(studio|sketch|timeline|editor|song|ideas|trainer)$/i;
-// controls that went with the Studio, the capture, the sequencer and the plug-in API, and (2.5.1) the Trainer's four cards
+const GONE_LABELS = /^(studio|sketch|timeline|editor|song|ideas|trainer|lumi)$/i;
+// controls that went with the Studio, the capture, the sequencer and the plug-in API, (2.5.1) the Trainer's four cards and (2.5.3) the LUMI practice page
 const GONE_IDS = ['space-btn', 'cx-rec', 'cx-rec-msg', 'wipe', 'set-click', 'set-retro', 'set-voice', 'set-plugin-file',
   'ws-track', 'pd-play', 'pd-rec', 'pd-click', 'pd-clear', 'pd-recinfo', 'pd-track', 'pd-mk',
-  'tr-sess-start', 'tr-sess-label', 'tr-sess-list', 'tr-pr-key', 'tr-pr-chal', 'tr-pr-go', 'tr-ear-play', 'tr-ear-grid', 'tr-cc-start', 'tr-cc-count'];
+  'tr-sess-start', 'tr-sess-label', 'tr-sess-list', 'tr-pr-key', 'tr-pr-chal', 'tr-pr-go', 'tr-ear-play', 'tr-ear-grid', 'tr-cc-start', 'tr-cc-count',
+  'lp-mode', 'lp-flow', 'lp-kind', 'lp-low', 'lp-channel', 'lp-start', 'lp-stop', 'lp-check', 'lp-next', 'lp-answers', 'lp-input', 'lp-output', 'lp-sound-output', 'lp-arm', 'lp-test'];
 // help tours of removed pages (js/help.js)
 const GONE_TOURS = ['song', 'arrange', 'tracks', 'ideas', 'trainer'];
 // keys of removed features: no 2.0 code writes or deletes them (same pattern as the Backup skip in js/settings.js)
@@ -171,7 +196,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   const lost = tour.seen.filter(x => x.active !== x.id || x.shown !== x.id || !x.seen);
   ok(lost.length === 0, 'visited ' + tour.seen.length + ' pages, each one the active page with its own panel visible' + (lost.length ? '\n    not shown: ' + J(lost) : ''));
   const badLabels = tour.labels.filter(t => GONE_LABELS.test(t));
-  ok(tour.labels.includes('Learn') && badLabels.length === 0, 'no tab or pill reads Studio, Sketch, Timeline, Editor, Song or Ideas (' + tour.labels.length + ' labels seen)' +
+  ok(tour.labels.includes('Learn') && badLabels.length === 0, 'no tab or pill reads Studio, Sketch, Timeline, Editor, Song, Ideas, Trainer or LUMI (' + tour.labels.length + ' labels seen)' +
     (badLabels.length ? '\n    found: ' + badLabels.join(', ') : ''));
   const gone = await page.evaluate((ids) => ({
     found: ids.filter(id => document.getElementById(id)),
@@ -207,7 +232,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   console.log('# A1 the kept sounds work with no engine');
   const snd = await page.evaluate(async () => {
     const o = {};
-    // Piano: pick a synth in the Sound picker, play a key
+    // Piano: pick a synth in the Keyboard sound picker, play a key
     App.switchTo('piano'); await __wait(200);
     const sel = document.getElementById('pn-voice');
     const preset = sel && Array.from(sel.options).map(x => x.value).find(v => v !== 'piano');
@@ -248,18 +273,138 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     App.switchTo('quiz'); await __wait(150);
     return o;
   });
-  ok(snd.presets > 1 && snd.preset && snd.voice === snd.preset, 'Piano: the Sound picker lists the synth sounds and takes one: ' + J([snd.presets, snd.preset, snd.voice]));
+  ok(snd.presets > 1 && snd.preset && snd.voice === snd.preset, 'Piano: the Keyboard sound picker lists the synth sounds and takes one: ' + J([snd.presets, snd.preset, snd.voice]));
   ok(snd.key && snd.synths >= 1 && snd.synthNotes >= 1, 'Piano: a key played with a synth sound goes through DAW.createSynth: ' + J([snd.key, snd.synths, snd.synthNotes]));
   ok(snd.jam && snd.jamRuns && snd.jamDrums >= 1, 'Jam starts and its drum kit plays through DAW.createDrums: ' + J([snd.jam, snd.jamRuns, snd.jamDrums]));
   ok(snd.jamStopped, 'Jam stops again');
   ok(snd.pad && snd.padFlash && snd.padDrums === 1, 'Pads: a hit flashes the pad and plays its own drum kit: ' + J([snd.pad, snd.padFlash, snd.padDrums]));
   ok(snd.kit === 'ok', 'DAW.createDrums(ctx).noteOn(...) plays all eight lanes: ' + snd.kit);
 
+  console.log('# A2b the Synth page is gone; the Keyboard sound picker on Piano has its sounds');
+  const a2b = await page.evaluate(async () => {
+    const q = id => document.getElementById(id), o = {};
+    const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
+    const lessons = () => { const c = q('pn-lessons'); return !!c && getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().height > 0; };
+    const key = async midi => { const n = __sound.synthNotes; App.emit('midi:note', { on: true, midi, vel: 100, chan: 0 }); await __wait(60);
+      App.emit('midi:note', { on: false, midi, vel: 0, chan: 0 }); return __sound.synthNotes - n; };
+    App.switchTo('piano'); await __wait(200);
+    o.pills = Array.from(document.querySelectorAll('#subnav .subtab')).map(b => b.textContent.trim()).join('|');
+    o.tabs = Array.from(document.querySelectorAll('#tabbar .tabbar-btn')).map(b => b.textContent.trim()).join('|');
+    o.panel = !!q('panel-synth');
+    const sel = q('pn-voice'), field = sel && sel.closest('label');
+    o.label = field ? Array.from(field.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('') : null;
+    o.options = sel ? Array.from(sel.options).map(x => x.textContent.trim()) : [];
+    o.sounds = Array.from(document.querySelectorAll('#panel-piano label')).filter(l => Array.from(l.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('') === o.label).length;
+    o.lessons = lessons();
+    if (!sel || !App.keys || !App.keys.setVoice) return o;
+    o.api = true;
+    // a pick by hand: the sound is stored, and so is the last synth sound
+    sel.value = 'pad'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    o.pick = [read('pn.voice'), read('pn.synthPreset'), App.keys.voice()];
+    // another page sets it through App.keys.setVoice; a sound that does not exist changes nothing
+    o.set = App.keys.setVoice('keys'); o.afterSet = [sel.value, read('pn.voice'), read('pn.synthPreset'), App.keys.voice()];
+    o.bad = App.keys.setVoice('nosuchsound'); o.afterBad = [sel.value, read('pn.voice'), read('pn.synthPreset'), App.keys.voice()];
+    o.synthKey = await key(60);
+    // back to the grand piano: the last synth sound stays remembered
+    o.grand = App.keys.setVoice('piano'); o.afterGrand = [sel.value, read('pn.voice'), read('pn.synthPreset'), App.keys.voice()];
+    o.grandKey = await key(62);
+    // Learn: the Synth instrument's "Synth keyboard" opens Piano with the last synth sound
+    const before = App.learnInstruments.get();
+    const learn = async () => {
+      App.switchTo('quiz'); await __wait(150);
+      App.learnInstruments.set('synth'); await __wait(80);
+      const b = Array.from(document.querySelectorAll('#learn-instrument-links button')).find(x => /Synth keyboard/.test(x.textContent));
+      if (!b) return null;
+      b.click(); await __wait(250);
+      return [App.active, __shown(), __seen('piano'), sel.value, read('pn.voice'), lessons(), ((q('pn-lessons').textContent || '').match(/Credit: (\w+)/) || [])[1]];
+    };
+    o.learn = await learn();
+    o.learnKey = await key(64);
+    // a remembered sound that is no longer in the list: the first synth sound
+    App.keys.setVoice('piano'); App.store.set('pn.synthPreset', 'nosuchsound');
+    o.learnGone = await learn();
+    // leave it as it was found: the grand piano, the Learn category
+    App.keys.setVoice('piano'); App.learnInstruments.set(before); await __wait(80);
+    o.creditAfter = ((q('pn-lessons').textContent || '').match(/Credit: (\w+)/) || [])[1];
+    App.switchTo('quiz'); await __wait(150);
+    return o;
+  });
+  ok(a2b.pills === 'Piano|Charts|Pads' && !a2b.panel, 'Keys is Piano | Charts | Pads and there is no Synth panel: ' + J([a2b.pills, a2b.panel]));
+  ok(/(^|\|)Synth(\||$)/.test(a2b.tabs), 'the Synth tab (Deck, Live, Hub) is still a tab: ' + a2b.tabs);
+  ok(a2b.label === 'Keyboard sound' && a2b.options.join('|') === 'Grand piano|Super saw|Warm pad|Soft keys|Round bass',
+    'the picker on Piano is called Keyboard sound and lists the grand piano and the four synth sounds: ' + J([a2b.label, a2b.options]));
+  ok(a2b.sounds === 1, 'it is the only control on the page labelled with that name (the runner keeps its own Sound checkbox): ' + a2b.sounds);
+  ok(a2b.lessons, 'the scale lessons card is on the Piano page');
+  ok(a2b.api === true, 'App.keys.setVoice and App.keys.voice are there for other pages');
+  if (a2b.api) {
+    ok(a2b.pick.join() === 'pad,pad,pad', 'a pick in the Keyboard sound picker stores the sound and the last synth sound: ' + J(a2b.pick));
+    ok(a2b.set === true && a2b.afterSet.join() === 'keys,keys,keys,keys', 'App.keys.setVoice("keys") sets the sound and moves the picker: ' + J([a2b.set, a2b.afterSet]));
+    ok(a2b.bad === false && a2b.afterBad.join() === 'keys,keys,keys,keys', 'App.keys.setVoice of a sound that does not exist says false and changes nothing: ' + J([a2b.bad, a2b.afterBad]));
+    ok(a2b.synthKey >= 1, 'a MIDI key with a synth sound plays the synth: ' + a2b.synthKey + ' synth note');
+    ok(a2b.grand === true && a2b.afterGrand.join() === 'piano,piano,keys,piano', 'back to Grand piano: the last synth sound stays remembered: ' + J([a2b.grand, a2b.afterGrand]));
+    ok(a2b.grandKey === 0, 'a MIDI key with Grand piano plays no synth note: ' + a2b.grandKey);
+    ok(a2b.learn && a2b.learn.join() === 'piano,piano,true,keys,keys,true,synth',
+      'Learn > Synth > "Synth keyboard" opens Piano with the last synth sound, the lessons in view and counted for Synth: ' + J(a2b.learn));
+    ok(a2b.learnKey >= 1, 'and a key played there sounds the synth: ' + a2b.learnKey + ' synth note');
+    ok(a2b.learnGone && a2b.learnGone.join() === 'piano,piano,true,saw,saw,true,synth', 'a remembered sound that is no longer in the list opens Piano with Super saw: ' + J(a2b.learnGone));
+    ok(a2b.creditAfter === 'piano', 'back on the old Learn category, the lessons count for Piano again: ' + a2b.creditAfter);
+  }
+
+  console.log('# A2c the LUMI practice page is gone; its two drills are Exercises levels that light the keys');
+  const a2c = await page.evaluate(async () => {
+    const q = id => document.getElementById(id), o = {};
+    App.switchTo('piano'); await __wait(200);
+    o.pills = Array.from(document.querySelectorAll('#subnav .subtab')).map(b => b.textContent.trim()).join('|');
+    o.left = { panel: !!q('panel-lumipractice'), page: !!document.querySelector('script[src*="lumi-practice.js"]'),
+      route: !!document.querySelector('script[src*="practice-router.js"]'), css: !!document.querySelector('link[href*="lumi-practice.css"]'),
+      hook: typeof window.SLLumiPractice, router: typeof App.practiceRouter };
+    // the two switches the page pointed at live in the key menu, on every page
+    o.switches = [!!q('cx-led'), !!q('cx-lock')];
+    App.switchTo('settings'); await __wait(200);
+    const rc = q('set-remote-card');
+    o.remoteText = rc ? /LUMI practice/.test(rc.textContent) : null;
+    // the same two drills in Exercises: the level is found by what it asks, not by its id
+    if (!window.SLQuiz || !App.midi || !App.midi.guide) return o;
+    const ids = SLQuiz.levels({ all: true });
+    const find = test => ids.find(id => { for (let i = 0; i < 4; i++) { const g = SLQuiz.gen(id); if (g && test(g)) return true; } return false; });
+    const note = find(g => g.kind === 'single' && g.board === 'keys' && g.pc != null && /^kf:/.test(g.item || ''));
+    const chord = find(g => g.kind === 'set' && g.board === 'keys' && /^Play /.test(g.prompt || '') && /^ch:/.test(g.item || ''));
+    o.levels = [note || null, chord || null];
+    const guide = App.midi.guide; let calls = [];
+    App.midi.guide = function (now) { calls.push(Array.isArray(now) ? now.slice() : now); return guide.apply(this, arguments); };
+    const lit = async lid => {
+      App.switchTo('quiz'); await __wait(150);
+      calls = []; SLQuiz.start(lid); await __wait(250);
+      const g = SLQuiz.q, want = !g ? [] : g.kind === 'set' ? Object.keys(g.pcs || {}).map(Number) : [g.pc];
+      const last = calls.filter(c => Array.isArray(c) && c.length).pop() || [];
+      const got = last.map(n => ((n % 12) + 12) % 12);
+      const r = { view: SLQuiz.view, prompt: g && g.prompt, want: want.slice().sort((a, b) => a - b).join(), got: got.slice().sort((a, b) => a - b).join(),
+        real: last.every(n => Number.isInteger(n) && n >= 0 && n <= 127) };
+      SLQuiz.stop(); await __wait(120);
+      return r;
+    };
+    o.note = note ? await lit(note) : null;
+    o.chord = chord ? await lit(chord) : null;
+    App.midi.guide = guide;
+    App.switchTo('quiz'); await __wait(150);
+    return o;
+  });
+  ok(a2c.pills === 'Piano|Charts|Pads', 'Keys is Piano | Charts | Pads: ' + a2c.pills);
+  const stillLumi = Object.keys(a2c.left).filter(k => a2c.left[k] !== false && a2c.left[k] !== 'undefined');
+  ok(stillLumi.length === 0, 'no LUMI practice panel, script, synth-route script, style sheet, SLLumiPractice or App.practiceRouter' + (stillLumi.length ? '\n    still there: ' + J(stillLumi) : ''));
+  ok(a2c.switches.join() === 'true,true', 'the LUMI Display and Scale Lock switches are still in the key menu: ' + J(a2c.switches));
+  ok(a2c.remoteText === false, 'Settings › Hands-free control no longer lists LUMI practice: ' + J(a2c.remoteText));
+  ok(a2c.levels && a2c.levels[0] && a2c.levels[1], 'Exercises has a "find the note on the keys" level and a "play the chord" level: ' + J(a2c.levels));
+  if (a2c.note) ok(a2c.note.view === 'run' && a2c.note.want !== '' && a2c.note.got === a2c.note.want && a2c.note.real,
+    'Exercises "' + a2c.note.prompt + '": the key to find goes to the shared key lights while the question is open: ' + J([a2c.note.want, a2c.note.got]));
+  if (a2c.chord) ok(a2c.chord.view === 'run' && a2c.chord.want.split(',').length >= 3 && a2c.chord.got === a2c.chord.want && a2c.chord.real,
+    'Exercises "' + a2c.chord.prompt + '": every key of the chord goes to the shared key lights while the question is open: ' + J([a2c.chord.want, a2c.chord.got]));
+
   console.log('# A1 a removed page id never leaves a blank screen');
   const moved = await page.evaluate(async ([ids, to]) => {
     const out = [];
     for (const id of ids) {
-      App.switchTo('piano'); await __wait(120);
+      App.switchTo(to[id] === 'piano' ? 'theory' : 'piano'); await __wait(120); // never start on the page it lands on
       const t = document.getElementById('app-toast'); if (t) { t.hidden = true; t.textContent = ''; }
       App.switchTo(id); await __wait(120);
       let stored; try { stored = JSON.parse(localStorage.getItem('guitarlab.app.tab')); } catch (e) { stored = 'unreadable'; }
@@ -334,6 +479,69 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     'the Train tab remembered the Trainer: it opens the Woodshed, says it once, and remembers the Woodshed: ' + J([stale2.train, stale2.trainToast, stale2.member]));
   ok(stale2.again[0] === 'shed' && stale2.again[1] === '', 'the next tap on Train says nothing: ' + J(stale2.again));
   ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale Trainer ids)' + lines(errs.concat(logs)));
+  await ctx.close();
+
+  console.log('# A2b a stored last page or a remembered Keys member that was the Synth page');
+  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'app.tab': 'synth', 'app.gtab.gkeys': 'synth', 'pn.voice': 'pad', 'pn.synthPreset': 'pad' }));
+  const stale3 = await page.evaluate(async () => {
+    const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
+    const sel = document.getElementById('pn-voice');
+    return { boot: [App.active, __shown(), __seen('piano')], toast: __toast(), tab: read('app.tab'), member: read('app.gtab.gkeys'),
+      sound: [sel && sel.value, read('pn.voice'), read('pn.synthPreset')] };
+  });
+  ok(stale3.boot.join() === 'piano,piano,true' && MOVED.synth.say.test(stale3.toast) && stale3.tab === 'piano' && stale3.member === 'piano',
+    'app.tab = synth boots to Piano, says where the synth sounds are, and stores real pages: ' + J([stale3.boot, stale3.toast, stale3.tab, stale3.member]));
+  ok(stale3.sound.join() === 'pad,pad,pad', 'and Piano still has the synth sound the Synth page left on (Warm pad): ' + J(stale3.sound));
+  ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale Synth page as the last page)' + lines(errs.concat(logs)));
+  await ctx.close();
+  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'app.gtab.gkeys': 'synth' }));
+  const stale4 = await page.evaluate(async () => {
+    const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
+    const o = { boot: [App.active, __toast()] };
+    const tap = async () => { const b = document.querySelector('#tabbar .tabbar-btn[data-group="gkeys"]'); if (b) b.click(); await __wait(200); };
+    await tap();
+    o.keys = [App.active, __shown(), __seen('piano')]; o.toast = __toast(); o.member = read('app.gtab.gkeys');
+    const t = document.getElementById('app-toast'); if (t) { t.hidden = true; t.textContent = ''; }
+    App.switchTo('quiz'); await __wait(150);
+    await tap();
+    o.again = [App.active, __toast()];
+    return o;
+  });
+  ok(stale4.boot.join() === 'quiz,', 'a remembered Keys member alone changes nothing at boot (Exercises, no note): ' + J(stale4.boot));
+  ok(stale4.keys.join() === 'piano,piano,true' && MOVED.synth.say.test(stale4.toast) && stale4.member === 'piano',
+    'the Keys tab remembered the Synth page: it opens Piano, says it once, and remembers Piano: ' + J([stale4.keys, stale4.toast, stale4.member]));
+  ok(stale4.again[0] === 'piano' && stale4.again[1] === '', 'the next tap on Keys says nothing: ' + J(stale4.again));
+  ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale Synth member)' + lines(errs.concat(logs)));
+  await ctx.close();
+
+  console.log('# A2c a stored last page or a remembered Keys member that was the LUMI practice page');
+  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'app.tab': 'lumipractice', 'app.gtab.gkeys': 'lumipractice' }));
+  const stale5 = await page.evaluate(() => {
+    const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
+    return { boot: [App.active, __shown(), __seen('piano')], toast: __toast(), tab: read('app.tab'), member: read('app.gtab.gkeys') };
+  });
+  ok(stale5.boot.join() === 'piano,piano,true' && MOVED.lumipractice.say.test(stale5.toast) && stale5.tab === 'piano' && stale5.member === 'piano',
+    'app.tab = lumipractice boots to Piano, says where the drills are, and stores real pages: ' + J([stale5.boot, stale5.toast, stale5.tab, stale5.member]));
+  ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale LUMI practice page as the last page)' + lines(errs.concat(logs)));
+  await ctx.close();
+  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'app.gtab.gkeys': 'lumipractice' }));
+  const stale6 = await page.evaluate(async () => {
+    const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
+    const o = { boot: [App.active, __toast()] };
+    const tap = async () => { const b = document.querySelector('#tabbar .tabbar-btn[data-group="gkeys"]'); if (b) b.click(); await __wait(200); };
+    await tap();
+    o.keys = [App.active, __shown(), __seen('piano')]; o.toast = __toast(); o.member = read('app.gtab.gkeys');
+    const t = document.getElementById('app-toast'); if (t) { t.hidden = true; t.textContent = ''; }
+    App.switchTo('quiz'); await __wait(150);
+    await tap();
+    o.again = [App.active, __toast()];
+    return o;
+  });
+  ok(stale6.boot.join() === 'quiz,', 'a remembered Keys member alone changes nothing at boot (Exercises, no note): ' + J(stale6.boot));
+  ok(stale6.keys.join() === 'piano,piano,true' && MOVED.lumipractice.say.test(stale6.toast) && stale6.member === 'piano',
+    'the Keys tab remembered the LUMI practice page: it opens Piano, says it once, and remembers Piano: ' + J([stale6.keys, stale6.toast, stale6.member]));
+  ok(stale6.again[0] === 'piano' && stale6.again[1] === '', 'the next tap on Keys says nothing: ' + J(stale6.again));
+  ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale LUMI practice member)' + lines(errs.concat(logs)));
   await ctx.close();
 
   console.log('# A1 Backup import skips removed features');

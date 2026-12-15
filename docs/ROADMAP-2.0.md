@@ -73,8 +73,8 @@ own and next to FL Studio. The design system is `docs/DESIGN-SYSTEM.md`.
 |---|---|---|
 | A1 | Studio space, sequencer/arranger, sampler and plug-in API removed; synth and drum sounds kept as a library; Pads is play-only | done in 2.5.0 (December 2026, pull request #137) |
 | A2a | The Trainer page removed: one-minute chord changes is a card on Chords and the random prompts are a card on Plan (the owner's choice: keep them); the session log and interval ear trainer are cut (the practice session on Plan and Exercises do those jobs) | done in 2.5.1 (December 2026, pull request #139) |
-| A2b | The Synth page = the Sound picker on Piano | not started; needs the owner's fresh yes |
-| A2c | LUMI practice = a section under the Keys lessons | not started; needs the owner's fresh yes (the page got new work in 2.3.2) |
+| A2b | The Synth page under Keys removed: the Keyboard sound picker on Piano (called Voice before) has the synth sounds; Learn's "Synth keyboard" opens Piano with the last synth sound | done in 2.5.2 (December 2026, pull request #140) |
+| A2c | The LUMI practice page under Keys removed, with its own port pickers and synth sound route: Exercises has both drills (Find the note on the keys, Play the chord) on the one shared lighting engine | done in 2.5.3 (December 2026, pull request #142) |
 | A3a | Score player, synth-out and rule engine are shared files; the main app no longer calls the Hub | not started |
 | A3b | soundLAB Gear (`gear.html`): Deck, Live sets, MIDI Hub, Helix leave the main app | not started; needs a fresh yes (the Deck's MODX view was asked for in December) |
 | A4 | Storage prefix `soundlab2.*` (beta: `soundlab2-next.*`) with the one-time copy from `guitarlab.*` | not started |
@@ -93,7 +93,7 @@ Decided while trimming (each takes effect with its step):
 - MIDI Hub Thru and key splits run while soundLAB Gear is open.
 - With soundLAB and Gear both visible, a bound pedal acts in soundLAB; Gear answers it when soundLAB is hidden
   or closed. Hear input sounds in one window.
-- LUMI practice on the Piano page: while its section is open it owns the pedal; starting a lesson closes it.
+- LUMI practice is not a section on the Piano page (the November plan): the page went in 2.5.3, its drills are Exercises levels.
 - The copy from `guitarlab.*` runs once per browser and never changes or deletes the 1.x data. Items that do
   not fit are tried again at each start. Studio, sampler and plug-in data is not copied and not deleted.
 

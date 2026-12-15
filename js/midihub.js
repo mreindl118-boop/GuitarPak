@@ -563,8 +563,6 @@
         learning = null; renderRules(); toast('Learned: ' + dd.text);
       }
     }
-    // The explicit scale-locked practice route owns forwarding while active.
-    // A saved Hub Thru setting must not duplicate or bypass its note filter.
     var t = b[0] & 0xF0, source = sourceKey(b, 'thru', d.portId);
     var ownsRelease = (t === 0x80 || (t === 0x90 && b[2] === 0)) && Object.prototype.hasOwnProperty.call(sentSources, source);
     hubEchoes = hubEchoes.filter(function (x) { return x.until > performance.now(); });
@@ -574,7 +572,7 @@
     if (splitLearn && t === 0x90 && b[2] > 0) { splitLearn = false; if (els.splitat) els.splitat.value = String(b[1]); toast('Split key: ' + noteName(b[1]) + ' — tap Two zones'); }
     // Key Bend off (top bar / Settings): a LUMI's key wiggle never reaches the synth
     var bendBlocked = t === 0xE0 && !(App.midi && App.midi.bendOn);
-    if (!hubSending && !reflected && !bendBlocked && !(App.practiceRouter && App.practiceRouter.active) && g('thru', false) && b[0] !== 0xFE && hasOut() && !/lumi/i.test(hubOutName() || '')) {
+    if (!hubSending && !reflected && !bendBlocked && g('thru', false) && b[0] !== 0xFE && hasOut() && !/lumi/i.test(hubOutName() || '')) {
       if (t === 0xE0) { if (b[1] === 0 && b[2] === 64) delete thruBends[b[0] & 15]; else thruBends[b[0] & 15] = true; }
       rulePort = d.port || '';
       try {

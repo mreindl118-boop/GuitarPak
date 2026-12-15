@@ -37,7 +37,7 @@
  * master lives in the treble-clef menu.
  *
  * CONTROLLER REMOTE (js/remote.js, App.keysLessons.remote via the Keys
- * page's onRemote only: the Synth page hides this card): NEXT = Start / Next
+ * page's onRemote): NEXT = Start / Next
  * level / Again / Go again (a passed top level selects the next lesson; a
  * playing run ignores it unless every note is judged); BACK = restart the
  * run, replay Listen first, or retry the level just played (start's step
@@ -139,7 +139,7 @@
   var root = null, view = 'list', R = null, last = null, demo = null, entryInstrument = null, doneAt = 0;
   App.on('learn:lesson',function(e){if(e&&e.kind==='keys'){stopAll(true);releaseRunner();entryInstrument=e.instrument==='synth'?'synth':'piano';if(root)paint();}});
   App.on('learn:instrument',function(){entryInstrument=null;if(R)stopAll(false);else if(root)paint();});
-  function creditInstrument(){return R?R.instrument:entryInstrument||(App.active==='synth'?'synth':'piano');}
+  function creditInstrument(){return R?R.instrument:entryInstrument||'piano';}
   function measure(r){if(!r||r.demo)return;var at=Date.now(),delta=(at-r.xpLast)/1000;r.xpLast=at;if(r.ctx.currentTime>=r.first&&delta>0&&delta<=1&&r.xpActivity!=null&&at-r.xpActivity<=5000)r.xpSeconds+=delta;}
   function recordRun(r,status){if(!r||r.demo||r.xpRecorded||!App.xp)return null;measure(r);r.xpRecorded=true;var hits=r.inf?r.inf.hits:r.targets.filter(function(t){return t.j&&t.j!=='miss';}).length,miss=r.inf?r.inf.miss:r.targets.filter(function(t){return t.j==='miss';}).length;return App.xp.finishLevel({sessionId:r.sessionId,instrument:r.instrument,status:status,mode:'keys:'+r.l.id,metrics:{engagedSeconds:r.xpSeconds,expected:r.inf?hits+miss:r.targets.length,matched:hits,missed:miss,extra:r.wrong,wrong:r.wrong}});}
 
@@ -187,7 +187,7 @@
     quiet = now - lastOther >= QUIET_MS;
     return false;
   }
-  // the Keys page only: the Synth page borrows the keyboard but hides this card
+  // the Keys page only: MIDI and taps on other pages never start or stop a lesson
   function onKeysPage() { return App.active === 'piano'; }
   // start from the list / results view, stop a run
   function tapControl() {
@@ -337,7 +337,7 @@
     var step = typeof stepOverride === 'number' && stepOverride >= 0 && stepOverride < STEPS.length ? stepOverride : p.step;
     App.emit('kl:run', { on: true, lesson: l.id });   // before the lesson's key: Follow Spotify knows it was not a hand change
     try { R = build(l, step, isDemo ? 1 : reps(), isDemo); } catch (e) { R = null; runEnded(); return; }
-    R.instrument=entryInstrument||(App.active==='synth'?'synth':'piano');R.sessionId='keys-'+Date.now()+'-'+Math.random().toString(36).slice(2);R.xpLast=Date.now();R.xpSeconds=0;R.xpActivity=null;R.xpRecorded=false;if(!R.demo&&App.xp)App.xp.beginSession({id:R.sessionId,instrument:R.instrument,source:'keys'});
+    R.instrument=entryInstrument||'piano';R.sessionId='keys-'+Date.now()+'-'+Math.random().toString(36).slice(2);R.xpLast=Date.now();R.xpSeconds=0;R.xpActivity=null;R.xpRecorded=false;if(!R.demo&&App.xp)App.xp.beginSession({id:R.sessionId,instrument:R.instrument,source:'keys'});
     App.emit('transport:claim', { owner: 'keys' });
     App.wake.acquire('kl-run');
     R.timer = setInterval(tick, 25);
@@ -938,7 +938,7 @@
       paint();
     },
     stop: function () { stopAll(false); entryInstrument=null; },
-    // the controller remote on the Keys / Synth page: false | true | HUD label
+    // the controller remote on the Keys page: false | true | HUD label
     remote: remote,
     // for the Exercises Progress tab: every lesson that has runs
     summary: function (instrument) {

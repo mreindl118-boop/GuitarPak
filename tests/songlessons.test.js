@@ -1,13 +1,13 @@
-// KEYS LESSONS AND LUMI PRACTICE FOLLOW SPOTIFY (2.3.2: js/keylessons.js "Song key" tab,
-// js/nowplaying.js 'kl:run' + songKey() / following(), js/lumi-practice.js).
+// KEYS LESSONS FOLLOW SPOTIFY (2.3.2: js/keylessons.js "Song key" tab,
+// js/nowplaying.js 'kl:run' + songKey() / following()). The LUMI practice page,
+// which moved its targets with the song, left the app in 2.5.3.
 // A fake Spotify Link (page.route on http://localhost:4590) plays songs whose keys are
 // picked in the test (np.over), so no catalog is needed.
 // Checks: the Song key tab lists the song's lessons and is selected; a lesson plays in
 // the song's key and the app goes back to the song's key (same scale family) when it
 // ends, also after a course lesson; a new song during a run waits for the run; a key
 // changed by hand before a lesson is kept; Follow off hides the tab and brings the
-// course lesson back; LUMI practice moves its targets with the song and still stops on
-// a hand change.
+// course lesson back.
 const { chromium } = require('playwright');
 const env = require('./env');
 let fails = 0;
@@ -144,22 +144,12 @@ function makeHelper() {
   ok(await until(() => App.store.get('fb.root') === 7, null, 3000), 'Follow the song again: G major');
   await page.click('#ctx-btn').catch(() => {});
 
-  // ---- LUMI practice: the targets move with the song, a hand change still stops it
-  await page.evaluate(() => App.switchTo('lumipractice'));
-  ok(await until(() => !!document.getElementById('lp-start')), 'LUMI practice page');
-  await page.click('#lp-start');
-  ok(await page.evaluate(() => SLLumiPractice.snapshot().running), 'a simulated session runs');
+  // ---- the next song, then a key changed by hand: the lessons still list the song's key
   h.title = 'Song C'; h.artist = 'Band C';
   ok(await until(() => App.store.get('fb.root') === 9, null, 6000), 'Song C moves the app key to A');
   await page.waitForTimeout(200);
-  const lp = await page.evaluate(() => ({ snap: SLLumiPractice.snapshot(), status: document.getElementById('lp-status').textContent, scale: App.store.get('fb.scale') }));
-  const inA = lp.snap.target.every(n => [9, 11, 0, 2, 4, 5, 7].indexOf(n % 12) >= 0);
-  ok(lp.snap.running && lp.snap.target.length === 1 && inA && lp.scale === 'aeolian', 'the session goes on with a target in A minor: ' + JSON.stringify([lp.snap.running, lp.snap.target, lp.scale]));
-  ok(/The Spotify song moved to A minor/.test(lp.status), 'it says why the target moved: ' + lp.status);
   await page.evaluate(() => { App.store.set('fb.root', 0); App.emit('fb:set', { source: 'user', root: 0 }); });
   await page.waitForTimeout(100);
-  const lp2 = await page.evaluate(() => ({ running: SLLumiPractice.snapshot().running, status: document.getElementById('lp-status').textContent }));
-  ok(!lp2.running && /Selected scale changed/.test(lp2.status), 'a hand change still stops it: ' + lp2.status);
 
   // ---- from the Learn tab: "Keys scale lessons" opens the lessons in the song's key
   await page.evaluate(() => App.switchTo('quiz'));

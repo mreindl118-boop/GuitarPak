@@ -73,14 +73,13 @@ All of this goes through the one keybed API (`guide`, `reveal`, `hideLayout`,
 | Page | LUMI |
 |---|---|
 | Any page without its own lights | the selected key's scale by Help level (Full/Colors scale, Target/Tonic home keys, None dark) |
-| Neck runner, Tab, Notation, Keys / Synth runner, scale lessons | the note to play now + the next one blinking (`guide`) |
+| Neck runner, Tab, Notation, Keys runner, scale lessons | the note to play now + the next one blinking (`guide`) |
 | Chords | the chord on screen, in its tones' colors (`guide`) |
 | Jam | the band's sounding chord, every octave the keyboard has (`guide`, new); handed on when leaving, back on return, cleared on Stop |
 | Theory / Circle | a tapped key changes the app key: its scale |
 | Songs, Woodshed, Charts, Voice | their now/next targets (`guide`) |
 | Exercises | layout hidden during a question, answers revealed (`hideLayout`, `reveal`); weak spots "Light them on the LUMI" |
 | Pads | only its 8 pad keys on a dark LUMI (`claim` + `light`) |
-| LUMI practice | its lease frame (targets / correct / wrong) |
 | Synth Deck, Live set, Hub | with a key split (the Hub's split, or a read Performance whose Parts cover different keys): each key in its Part's keyboard-map color (`claim` + `light`, new); no split: the scale |
 
 ## API
