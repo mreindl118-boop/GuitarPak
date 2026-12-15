@@ -244,21 +244,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(r.live, 'the Live set page shows the same zones');
   ok(r.off, 'split removed: the normal lights again');
 
-  console.log('# a lease (LUMI practice) frame');
-  r = await page.evaluate(async () => {
-    const lease = App.midi.leaseKeybedOutput('out1', 'painter-test');
-    const sent = lease && lease.frame({ target: [60, 64], channel: 0 });
-    await new Promise(res => setTimeout(res, 150));
-    const k = __keys();
-    const o = { sent, frame: k[12] === __led(App.colors.forPitch(60)) && k[16] === __led(App.colors.forPitch(64)) && k.filter(Boolean).length === 2 };
-    lease();
-    await new Promise(res => setTimeout(res, 150));
-    o.back = same(__keys(), __want(48, __cmaj));
-    return o;
-  });
-  ok(r.sent && r.frame, 'a practice lease shows its frame (2 target keys) in exact colors through the painter');
-  ok(r.back, 'releasing the lease restores the keybed');
-
   console.log('# LED scale off = dark; lights off / Display off = the LUMI\'s own program');
   r = await page.evaluate(async () => {
     App.midi.setLedMode('off');

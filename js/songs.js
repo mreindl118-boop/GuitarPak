@@ -834,7 +834,7 @@
 
   // other pages (Score review, the MIDI Hub Player) hand music over as a
   // MIDI file: fromMidi -> a song {name, steps, bars} with playable guitar
-  // positions (standard tuning), load() shows it here, toAscii() = the tab
+  // positions (standard tuning), load() shows it here
   App.songs = {
     fromMidi: function (bytes, name) { var s = parseMidiFile(bytes); if (!s) return null; s.name = String(name || 'From MIDI').slice(0, 120); return s; },
     load: function (song) {
@@ -844,7 +844,6 @@
       if (els.addmsg) els.addmsg.textContent = song.steps.length + ' steps, ' + song.bars + ' bar' + (song.bars === 1 ? '' : 's') + (song.from ? ' \u00b7 ' + song.from : '');
       return true;
     },
-    toAscii: toAscii,
     get current() { return cur; }
   };
 

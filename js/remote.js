@@ -380,25 +380,16 @@
   App.on('midi:state', function () { paint(); });
 
   App.remote = {
-    ACTIONS: ACTIONS, NAMES: NAMES,
     get map() { return map(); },
     get learning() { return learning ? learning.action : null; },
     learn: learn, cancelLearn: function () { learnOff(); }, clear: clear, setLatch: setLatch,
     setPageTurner: function (on) { set('pt', !!on); App.emit('remote:map', {}); paint(); },
     setDoubleTap: function (on) { set('dbl', !!on); App.emit('remote:map', {}); paint(); },
-    get pageTurner() { return ptOn(); }, get doubleTap() { return g('dbl', false) === true; },
-    bindingText: bindingText,
+    get pageTurner() { return ptOn(); },
     // what the Lights & help sheet and page hints say: '' when nothing is set
     summary: function () { var m = map(), out = []; ACTIONS.forEach(function (a) { var t = bindingText(a, m); if (t) out.push(NAMES[a] + ': ' + t); }); return out.join(' · '); },
     fire: fire, // (action, via) — tests and on-screen equivalents
     mount: mount, paint: paint,
-    claim: claim, // the midi.js claim fn (tests)
-    // is this message one of the remote's bound gestures? For a page that
-    // reads a port itself (App.midi.subscribeInput bypasses the claim)
-    owns: function (bytes, src) {
-      if (!bytes || bytes.length < 2) return false;
-      var m = map();
-      return ACTIONS.some(function (a) { return !!m[a].midi && matches(m[a].midi, bytes, src || {}); });
-    }
+    claim: claim // the midi.js claim fn (tests)
   };
 })();

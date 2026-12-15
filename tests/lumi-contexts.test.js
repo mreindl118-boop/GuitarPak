@@ -53,8 +53,8 @@ function targetFrame(frame) {
     await page.goto(env.URL);
     await page.waitForFunction(() => window.App && App.keysLessons && App.midi.setDisplayEnabled && window.SLQuiz && SLQuiz.lumiState);
     await page.evaluate(async () => {
-      await App.midi.enable(); App.midi.setDisplayOutput('lumi-out'); App.midi.setInput('synth-in');
-      App.midi.setDisplayEnabled(true); App.help.set(0); App.scaleLock.set(false);
+      await App.midi.enable(); App.midi.setInput('synth-in');
+      App.midi.setDisplayEnabled(true); App.help.set(0); App.scaleLock.set(false);   // Display ON pins the connected LUMI
       window.__guide = { now: [], next: [] }; window.__guides = [];
       const guide = App.midi.guide;
       App.midi.guide = function (now, next) {

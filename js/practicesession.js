@@ -382,9 +382,9 @@
     '@media(max-width:600px){.ps-pick{grid-template-columns:repeat(2,minmax(0,1fr))}.ps-clock{font-size:36px}}';
 
   App.practiceSession = {
-    mount: mount, state: state, setPicks: setPicks, setSing: setSing, setLength: setLen, start: start, pause: pause, resume: resume, addMinute: addMinute, finish: finish, checkin: checkin, cancel: cancel, repaint: paintAll,
+    mount: mount, state: state, setPicks: setPicks, setLength: setLen, start: start, pause: pause, resume: resume, finish: finish, cancel: cancel, repaint: paintAll,
     // test hooks: pin the weekday, jump the running clock
-    _weekday: function (n) { wd0 = n; paintAll(); }, _skip: function (ms) { var r = run(); if (r && r.running) { r.end -= ms; setRun(r); tick(); } }, _fit: fit
+    _weekday: function (n) { wd0 = n; paintAll(); }, _skip: function (ms) { var r = run(); if (r && r.running) { r.end -= ms; setRun(r); tick(); } }
   };
   window.SLSession = App.practiceSession;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

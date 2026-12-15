@@ -78,11 +78,13 @@ async function openApp(browser) {
 
     await page.evaluate(async () => {
       __addPorts(); localStorage.setItem('test.master.ports', 'true');
-      await App.midi.enable(); App.midi.setDisplayOutput('lumi-out');
+      await App.midi.enable();
+      App.midi.setDisplayEnabled(true);   // LUMI Display ON with the LUMI connected: that pins it as the display
       App.switchTo('fretboard'); App.ctx(true); App.help.set(0);
     });
-    const chosen = await page.evaluate(() => ({ state: App.midi.displayState, label: document.getElementById('cx-led').textContent }));
-    ok(chosen.state.configured && chosen.state.connected && chosen.state.outputId === 'lumi-out' && /LUMI Display/.test(chosen.label),
+    const chosen = await page.evaluate(() => ({ state: App.midi.displayState, label: document.getElementById('cx-led').textContent,
+      pinned: localStorage.getItem('guitarlab.lights.outputId') }));
+    ok(chosen.state.configured && chosen.state.connected && chosen.state.outputId === 'lumi-out' && chosen.pinned === '"lumi-out"' && /LUMI Display/.test(chosen.label),
       'one explicit LUMI route and one clearly named header master control are available');
 
     console.log('# lock and display remain independent in all four combinations');
@@ -153,15 +155,14 @@ async function openApp(browser) {
     await page.waitForTimeout(850);
     ok(await page.evaluate(() => Object.keys(__lit()).length === 0),
       'guide blink timers cannot relight an OFF display');
-    const frameOff = await page.evaluate(() => {
-      const lease = App.midi.leaseKeybedOutput('lumi-out', 'test-off');
+    const directOff = await page.evaluate(() => {
       const from = __sent.length;
-      const frame = lease && lease.frame({ target: [48], channel: 0 });
-      if (lease) lease();
-      return { frame, after: __sent.slice(from) };
+      App.midi.light(48, 100);                                     // a page that lights its own keys (Pads)
+      const sent = App.midi.sendTo('lumi-out', [0x90, 48, 100]);   // a plain note sent to the LUMI's port
+      return { sent, after: __sent.slice(from) };
     });
-    ok(frameOff.frame === false && frameOff.after.every(m => m.portId !== 'lumi-out' || (m.bytes[0] & 0xf0) !== 0x90 || !m.bytes[2]),
-      'semantic frames reject OFF rather than bypassing the master');
+    ok(directOff.sent === false && directOff.after.every(m => m.portId !== 'lumi-out' || (m.bytes[0] & 0xf0) !== 0x90 || !m.bytes[2]),
+      'a page lighting its own keys and a plain note to the LUMI are refused while OFF rather than bypassing the master');
     const reconnect = await page.evaluate(() => {
       __access.onstatechange();
       return { enabled: App.midi.displayEnabled, lit: Object.keys(__lit()).length };

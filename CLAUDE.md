@@ -98,8 +98,8 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
                   ON shows the selected scale at every Help level and gives
-                  active practice targets priority. OFF releases owned notes
-                  and display leases. The archived default LittleFoot program
+                  active practice targets priority. OFF releases owned notes.
+                  The archived default LittleFoot program
                   uses colourLookup[velocity] inside its 24-key window
                   (0 off, 1-126 hue sweep, 127 white). js/note-palette.js owns
                   this shared profile: App.colors maps screen and LED pitch
@@ -685,8 +685,8 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   MIDI (tempo track + one track per part). OPEN AS TAB:
                   songToMidi (format 0 at the song's own tempo, notes
                   shifted as set) -> App.songs.fromMidi -> load -> the Songs
-                  page (js/songs.js: App.songs {fromMidi, load, toAscii,
-                  current} + an Export tab button). Suite
+                  page (js/songs.js: App.songs {fromMidi, load, current}
+                  + an Export tab button). Suite
                   tests/midihub-player.test.js; tests/review-to-synth.test.js
                   (on feat/review-to-synth) drives Score review -> all three.
 js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
@@ -1013,10 +1013,15 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
 - NOT TOUCHED: the LUMI Display and Scale Lock switches in the key menu, the
   rest of the keybed engine, the painter (js/lumi-blocks.js), Follow Spotify,
   the Keys lessons' Song key tab.
-- LEFT IN PLACE WITHOUT AN APP USER (their suites still call them; a later
-  dead-code pass may take them out, with no version bump): in js/midi.js
-  App.midi.subscribeInput, leaseKeybedOutput (the lease frames, painter.frame)
-  and setDisplayOutput (suites pin their stand-in LUMI with it), App.remote.owns,
+- TAKEN OUT AFTER THE CUT (the dead-code pass of December 2026, no version
+  bump, nothing an owner can see): in js/midi.js App.midi.subscribeInput,
+  sendToOutput, explicitPortsSupported, leaseKeybedOutput (the lease, its
+  frames, painter.frame) and setDisplayOutput; App.remote.owns. ONE way to
+  light keys is left: the keybed engine (guide / reveal / chord / claim + light).
+  ONE way to reach a chosen port: App.midi.sendTo(id, bytes) and
+  bindMusicalOutput(id). Suites give the app its stand-in LUMI the way a person
+  does: the LUMI is the selected output and LUMI Display ON pins it
+  (setDisplayEnabled). Still in place without an app user:
   App.nowPlaying.following().
 - DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
 - Suites: `lumi-practice` and `practice-router` are deleted with their files
