@@ -149,6 +149,19 @@ const look = page => page.evaluate(() => {
   rv = await page.evaluate(() => ({ url: window.__opened[0] || '', n: SLNowPlaying.pending().length, bar: !document.getElementById('np-report').hidden }));
   ok(rv.url.indexOf('https://github.com/mreindl118-boop/GuitarPak/issues/new?labels=key-feedback&title=') === 0 && rv.url.length < 8000, 'Send opens a filled-in GitHub issue (' + rv.url.length + ' chars)');
   ok(rv.n === 0 && !rv.bar, 'sent songs leave the count; the bar goes');
+  // AUTOMATIC: another key picked, or the key changed by hand while the song plays
+  await page.evaluate(() => App.store.set('np.votes', {}));
+  await page.evaluate(() => SLNowPlaying.chooseKey({ pc: 2, mode: 'major' }));
+  rv = await page.evaluate(() => App.store.get('np.votes')['band m|modal song']);
+  ok(rv && rv.v === 'down' && rv.auto === 'pick' && rv.right === 'D major' && rv.shown === 'A Mixolydian', 'picking another key marks the shown one wrong by itself: ' + JSON.stringify(rv && { v: rv.v, auto: rv.auto, right: rv.right, shown: rv.shown }));
+  await page.evaluate(() => document.querySelector('[data-npvote="up"]').click());
+  ok(await page.evaluate(() => App.store.get('np.votes')['band m|modal song'].v === 'up'), 'a thumbs up undoes it');
+  await page.evaluate(() => { SLNowPlaying.clearPick(); App.store.set('np.votes', {}); });
+  await page.evaluate(() => { App.store.set('fb.scale', 'majorPent'); App.emit('fb:set', { source: 'user', scale: 'majorPent' }); });
+  ok(await page.evaluate(() => !App.store.get('np.votes')['band m|modal song']), 'same home note, pentatonic: practice, not marked');
+  await page.evaluate(() => { App.store.set('fb.root', 4); App.store.set('fb.scale', 'aeolian'); App.emit('fb:set', { source: 'user', root: 4, scale: 'aeolian' }); });
+  rv = await page.evaluate(() => App.store.get('np.votes')['band m|modal song']);
+  ok(rv && rv.v === 'down' && rv.auto === 'hand' && /^E minor/.test(rv.right), 'a new home note by hand marks it wrong by itself: ' + JSON.stringify(rv && rv.right));
   ok(errs.length === 0, 'no page errors: ' + errs.join(' | '));
   await ctx.close(); await b.close();
   console.log(fails ? fails + ' FAILED' : 'all passed');

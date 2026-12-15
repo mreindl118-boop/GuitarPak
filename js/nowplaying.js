@@ -27,7 +27,8 @@
  * song key ({key: null} when there is none).
  *
  * RIGHT OR WRONG (2.5.3): a thumbs up / down beside the song's key (np.votes per song,
- * the latest vote wins). Each thumbs-down keeps what soundLAB showed (key, Spotify's key,
+ * the latest vote wins). Picking another key for the song, or changing the key by hand
+ * while it plays, marks it wrong by itself (auto 'pick' | 'hand'; a thumbs up undoes it). Each thumbs-down keeps what soundLAB showed (key, Spotify's key,
  * the mode finder's scores, a key picked by hand afterwards). Once 5 songs are down
  * with no thumbs up and not sent yet, a bar offers "Send for a fix": one tap opens a
  * filled-in GitHub issue (label key-feedback) that a weekly Claude check reads.
@@ -518,8 +519,9 @@
   }
   function chooseKey(k) {
     var s = st.song; if (!s || !SK.isKey(k)) return;
+    var was = realKey();
+    if (was && !SK.sameKey(was, k)) autoDown(SK.keyName(k), 'pick');   // picking another key = the shown one was wrong
     overrideSet(s.id, k);
-    var all = votes(); if (all[s.id] && all[s.id].v === 'down' && !all[s.id].sent) { all[s.id].right = SK.keyName(k); store.set('np.votes', all); }
     redecide(true); paint();
   }
   function clearPick() {
@@ -760,23 +762,40 @@
     return Object.keys(all).filter(function (id) { return all[id] && all[id].v === 'down' && !all[id].sent; })
       .sort(function (a, b) { return (all[a].t || 0) - (all[b].t || 0); }).map(function (id) { return Object.assign({ id: id }, all[id]); });
   }
-  function vote(which) {
+  // AUTOMATIC: another key picked for the song, or the key changed by hand while it plays,
+  // marks the shown key wrong by itself (once per song; the right key is kept). A thumbs up
+  // on the song takes it back.
+  function autoDown(right, how) {
     var s = st.song, k = realKey(); if (!s || !k) return;
     var all = votes(), cur = all[s.id];
-    if (cur && cur.v === which && !cur.sent) delete all[s.id];        // the same thumb again = take it back
-    else {
+    if (cur && cur.sent) return;
+    if (cur && cur.v === 'down') { if (right && cur.right !== right) { cur.right = right; store.set('np.votes', all); } return; }
+    all[s.id] = record(s, k, 'down'); all[s.id].right = right || ''; all[s.id].auto = how;
+    save(all);
+    var n = pending().length;
+    if (App.toast) App.toast(n >= REPORT_AT ? n + ' songs marked wrong: ready to send for a fix' : 'Marked wrong by itself (' + n + ' of ' + REPORT_AT + '). Tap 👍 if it was right.');
+  }
+  function save(all) {
+    var ids = Object.keys(all);
+    if (ids.length > VOTE_MAX) ids.sort(function (a, b) { return (all[a].t || 0) - (all[b].t || 0); }).slice(0, ids.length - VOTE_MAX).forEach(function (id) { delete all[id]; });
+    store.set('np.votes', all);
+  }
+  function record(s, k, which) {
       var m = s.mode, d = s.decision || {};
-      all[s.id] = which === 'up' ? { v: 'up', t: Date.now(), title: s.np.title, artist: s.np.artist, shown: SK.keyName(k) } : {
+      return which === 'up' ? { v: 'up', t: Date.now(), title: s.np.title, artist: s.np.artist, shown: SK.keyName(k) } : {
         v: 'down', t: Date.now(), title: s.np.title, artist: s.np.artist, album: s.np.album || '',
         shown: SK.keyName(k), spotify: songKey() ? SK.keyName(songKey()) : '', confidence: d.confidence || '', why: d.why || '',
         mode: m ? { on: modeOn(), confidence: m.confidence, changes: m.changes, seconds: m.seconds,
           scores: (m.scores || []).slice(0, 3).map(function (x) { return SK.keyName(x) + ' ' + x.score; }) } : null,
         chords: !!(CF && CF.state().song === s.id && CF.list().length), right: d.confidence === 'you' ? SK.keyName(k) : ''
       };
-    }
-    var ids = Object.keys(all);
-    if (ids.length > VOTE_MAX) ids.sort(function (a, b) { return (all[a].t || 0) - (all[b].t || 0); }).slice(0, ids.length - VOTE_MAX).forEach(function (id) { delete all[id]; });
-    store.set('np.votes', all);
+  }
+  function vote(which) {
+    var s = st.song, k = realKey(); if (!s || !k) return;
+    var all = votes(), cur = all[s.id];
+    if (cur && cur.v === which && !cur.sent) delete all[s.id];        // the same thumb again = take it back
+    else all[s.id] = record(s, k, which);
+    save(all);
     var n = pending().length;
     if (all[s.id] && App.toast) App.toast(which === 'up' ? 'Thanks. Marked right.' : n >= REPORT_AT ? n + ' songs marked wrong: ready to send for a fix' : 'Marked wrong (' + n + ' of ' + REPORT_AT + '). Pick the right key below if you know it.');
     paint();
@@ -800,7 +819,8 @@
     list.forEach(function (r, i) {
       lines.push('### ' + (i + 1) + '. ' + r.title + ' - ' + r.artist);
       lines.push('- soundLAB showed: **' + r.shown + '**' + (r.spotify && r.spotify !== r.shown ? ' (Spotify / song database: ' + r.spotify + ')' : ''));
-      if (r.right) lines.push('- Right key (picked by hand): **' + r.right + '**');
+      if (r.right) lines.push('- Right key (' + (r.auto === 'hand' ? 'changed by hand while it played' : 'picked by hand') + '): **' + r.right + '**');
+      if (r.auto) lines.push('- Marked wrong automatically (' + (r.auto === 'hand' ? 'key changed by hand' : 'another key picked') + ')');
       lines.push('- Confidence: ' + (r.confidence || '?') + (r.why ? ' - ' + r.why : ''));
       if (r.mode) lines.push('- Mode finder: ' + (r.mode.on ? 'used' : 'not used') + ', ' + r.mode.confidence + ', ' + r.mode.changes + ' chord changes in ' + r.mode.seconds + ' s; top: ' + r.mode.scores.join(', '));
       else lines.push('- Mode finder: no chords heard' + (r.chords ? '' : ' (chord listening off or not reached)'));
@@ -863,6 +883,11 @@
       if (!d || d.source === 'spotify') return;
       if (st.lesson) { if (d.source !== 'kl') st.lesson.follow = false; paint(); return; }   // during a lesson only a hand change counts
       if (FW && st.song && handChanged()) FW.hold(true);     // changed by hand: stop listening for this song
+      if (st.on && st.song && st.song.pushed && handChanged() && d.source !== 'kl') {   // a key changed by hand = the shown key was wrong
+        var a = appNow(), p = st.song.pushed, sc = Theory.SCALES[a.scale];
+        // (only a new home note, or another 7-note mode: a pentatonic / blues of the same key is practice, not a fix)
+        if (a.root !== p.root || (sc && sc.steps.length === 7 && a.scale !== p.scale)) autoDown(Theory.keyShort(a.root, a.scale), 'hand');
+      }
       paint();
     });
     App.on('kl:run', function (d) { lessonRun(!!(d && d.on)); });

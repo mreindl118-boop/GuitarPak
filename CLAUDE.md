@@ -237,6 +237,10 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   mode scores; a later chooseKey writes .right). 5 unsent downs
                   = #np-report "Send for a fix" -> window.open GitHub issues/new
                   ?labels=key-feedback (title + body = reportText), marks .sent.
+                  AUTOMATIC: chooseKey of another key (auto 'pick') or a hand
+                  change while following (new root, or another 7-note mode;
+                  auto 'hand'; not a lesson, not pent/blues of the same key)
+                  = a down by itself; a thumbs up undoes it.
                   A weekly Claude check reads key-feedback issues. Suite modes.
 js/tonein.js      1/4"/audio-in TONE-IN: pitch-detects the selected audio
                   input (audio.inId; toggle audio.tonein in Settings) and
