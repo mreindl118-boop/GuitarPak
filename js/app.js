@@ -1197,14 +1197,12 @@ window.App = (function () {
   var notePalette = window.SLNotePalette;
   function pitchSample(note) { return notePalette.sample(note, store.get('fb.root', 9), colMode(), degCols(), noteCols(), scaleSteps()); }
   var colors = {
-    DEGREE_DEFAULTS: notePalette.mapped(DEGREE_DEFAULTS),
     NOTE_DEFAULTS: notePalette.notes(NOTE_DEFAULTS),
     mode: colMode,
     degrees: function () { return notePalette.mapped(degCols()); },
     notes: function () { return notePalette.notes(noteCols()); },
     sourceNotes: function () { return noteCols().slice(); },
     sourceDegrees: function () { return degCols().slice(); },
-    chromatic: function () { return colMode() === 'note' ? notePalette.notes(noteCols()) : notePalette.scaleIntervals(degCols(), scaleSteps()); },
     // Chromatic pitch identity is independent of scale membership. The old
     // step argument remains accepted for call-site compatibility; interval
     // color now means one of all twelve semitones above the selected root.
@@ -1811,7 +1809,6 @@ window.App = (function () {
     pluckSynth: pluckSynth,
     setPluckTone: setPluckTone,
     get pluckTone() { return pluckTonePref(); },
-    get pluckSampled() { return pluckReadyN.steel + pluckReadyN.electric + pluckReadyN.nylon > 0; },
     store: store,
     on: on,
     emit: emit,

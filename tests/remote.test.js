@@ -169,8 +169,6 @@ const BOUND = { next: { midi: { t: 'cc', n: 86, ch: null, port: 'MODX-1' }, key:
     // a page that says its own reason keeps it (no 'nothing here' on top)
     App.switchTo('rmtest'); await __wait(150); window.__rmSay = 'Load a song first'; await __wait(270);
     o.own = App.remote.fire('back', 'test') + '|' + __toast(); window.__rmSay = '';
-    // owns(): the bound gestures, for pages that read a port themselves
-    o.owns = App.remote.owns([0xB0, 86, 127], { port: 'MODX-1' }) + '|' + App.remote.owns([0xB0, 86, 127], { port: 'LUMI Keys BLOCK' }) + '|' + App.remote.owns([0x90, 108, 1], {}) + '|' + App.remote.owns([0x90, 60, 1], {});
     // a page without onRemote
     App.switchTo('chords'); await __wait(200); __clearToast(); await __wait(270);
     o.none = App.remote.fire('next', 'test') + '|' + __toast();
@@ -183,7 +181,6 @@ const BOUND = { next: { midi: { t: 'cc', n: 86, ch: null, port: 'MODX-1' }, key:
   ok(rt.tourMoved && rt.tourClosed, 'a help tour takes Next (next step) and Stop (closes) first');
   ok(rt.none === 'false|Nothing to move on here', 'a page without onRemote: the "nothing here" toast');
   ok(rt.own === 'false|Load a song first', 'a page that toasted its own reason keeps it: ' + rt.own);
-  ok(rt.owns === 'true|false|true|false', 'owns() knows the bound gestures, port-aware: ' + rt.owns);
   ok(/^settings\|.*Next works\|next:test:0:test$/.test(rt.settings), 'in Settings a press only shows that it works: ' + rt.settings);
   ok(!errs.length, 'no page errors: ' + J(errs)); await ctx.close();
 

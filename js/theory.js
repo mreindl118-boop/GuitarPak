@@ -1,8 +1,6 @@
 /* GuitarLab music-theory core. Exposed as window.Theory. No dependencies, no DOM.
  *
  * API summary (everything a module may rely on):
- *   Theory.SHARP / Theory.FLAT              12 note names, index = pitch class (C = 0)
- *   Theory.INTERVAL_NAMES                   ['R','b2','2','b3','3','4','b5','5','b6','6','b7','7']
  *   Theory.FLAT_KEYS                        Set of pitch classes conventionally spelled flat
  *   Theory.SCALES                           { id: { name, steps:[semitones from root] } }
  *   Theory.SCALE_ORDER                      array of scale ids in display order
@@ -573,10 +571,7 @@ window.Theory = (function () {
   }
 
   return {
-    SHARP: SHARP,
-    FLAT: FLAT,
     FLAT_KEYS: FLAT_KEYS,
-    INTERVAL_NAMES: INTERVAL_NAMES,
     SCALES: SCALES,
     SCALE_ORDER: SCALE_ORDER,
     SCALE_GROUPS: SCALE_GROUPS,

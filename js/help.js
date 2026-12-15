@@ -275,5 +275,5 @@
   // the shell boots synchronously after all scripts — run right after
   setTimeout(init, 0);
 
-  window.Help = { open: openTour, welcome: welcome, TOURS: TOURS, close: close, isOpen: function () { return !!ov; } };
+  window.Help = { open: openTour, TOURS: TOURS, close: close, isOpen: function () { return !!ov; } };
 })();

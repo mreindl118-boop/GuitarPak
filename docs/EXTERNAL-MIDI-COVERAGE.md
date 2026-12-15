@@ -1,8 +1,8 @@
 # External MIDI Scale lock coverage
 
-Scope: soundLAB's built-in MIDI ingress and send services, the MIDI Hub and
-the optional synth practice route. The existing treble-clef **Scale lock** is
-the master switch. Root/scale membership is shared; rejected note-ons are
+Scope: soundLAB's built-in MIDI ingress and send services and the MIDI Hub
+(the optional synth practice route left the app with the LUMI practice page in
+2.5.3). The existing treble-clef **Scale lock** is the master switch. Root/scale membership is shared; rejected note-ons are
 blocked, never snapped, remapped or quantized. All sixteen channels are covered,
 including MPE member channel 10; channel number alone is not a drum exemption.
 
@@ -13,11 +13,10 @@ including MPE member channel 10; channel number alone is not a drum exemption.
 | Hub virtual keys/QWERTY | Musical note-ons obey the same post-rule check. | Releases use stored sent notes; channel/rule/output changes clean up before accepting new mappings. |
 | Hub CC-to-note rules | Generated note-ons obey output membership. | Original controller identity retains the output note; value zero releases its actual target. |
 | Hub raw hex note messages | Shared service parses every complete message, including packed/running-status streams and notes after realtime prefixes. | Shared musical output ledger owns raw notes and exact original output objects. |
-| Public `App.midi.send`, `sendTo`, `sendToOutput` and generic lease `send` | All musical note-ons use the shared gate. Calling a low-level public API is not a scale-lock escape. | Shared output ledger tracks actual successful sends and sustain by destination/channel; cleanup pins original Web MIDI objects. |
-| Optional practice synth sound | Follows the same master switch; no separate lock mode. | Explicit source, synth output and display output; source/channel ledger, independent arm state, cleanup on boundaries. |
-| Semantic key lighting: `light`, `dark`, guide/reveal and lease `frame` | Explicit visual exemption only on an identified LUMI display. Instruction and wrong-answer LEDs remain visible even for an out-of-scale answer; generic synth destinations still receive musical filtering. | Private LED sends are kept distinct from musical sends. Practice display and synth sound reserve different outputs. |
+| Public `App.midi.send`, `sendTo` and an output bound with `bindMusicalOutput` | All musical note-ons use the shared gate. Calling a low-level public API is not a scale-lock escape. | Shared output ledger tracks actual successful sends and sustain by destination/channel; cleanup pins original Web MIDI objects. |
+| Key lighting: `light`, `dark`, guide/reveal | Explicit visual exemption only on an identified LUMI display. A target LED remains visible even for an out-of-scale note; generic synth destinations still receive musical filtering. | Private LED sends are kept distinct from musical sends and stay out of the musical cleanup ledger. |
 | SysEx, program/bank/configuration CCs and realtime clock/transport | Explicit protocol exemption, not a musical-note exemption. A raw buffer containing note messages still has every note parsed/gated. | Configuration bytes remain unchanged; Stop additionally releases tracked musical notes and sustain. |
-| Native Android/iOS shared MIDI backend | Shared musical send/ingress gating applies. | Native bridges cannot support the independent three-port practice workflow; that UI remains unavailable rather than selecting a fallback. |
+| Native Android/iOS shared MIDI backend | Shared musical send/ingress gating applies. | The native bridge has one selected output: `sendTo` with a port id and a bound output both use it. |
 
 The Hub flushes tracked musical outputs and discards old source mappings when
 rules, channel, output or Thru mode change, on root/scale/lock boundaries and
@@ -27,10 +26,9 @@ or disconnected send cannot establish actual hardware silence. Existing explicit
 user-operated Panic remains a separate feature.
 
 The physical synth must have **Local Control OFF** for software note lockout to
-control its internal sound. Disable external MIDI Thru and release keys/pedal
-before starting an explicit practice route. soundLAB never changes that hardware
-setting. Its filter cannot control independent sequencers, patch tuning or
-audio paths already inside the instrument.
+control its internal sound. soundLAB never changes that hardware setting. Its
+filter cannot control independent sequencers, patch tuning or audio paths
+already inside the instrument.
 
 The plug-in API was removed in soundLAB 2.0 (Phase A,
 [ROADMAP-2.0.md](ROADMAP-2.0.md)): the app no longer loads or runs user-supplied
