@@ -19,7 +19,7 @@
   };
   var ENTRIES = {
     piano: [{ label: 'Keys scale lessons', page: 'piano', target: 'pn-lessons', kind: 'Keyboard lessons' }, { label: 'Wait / Tempo practice', page: 'shed', kind: 'Performance practice' }],
-    synth: [{ label: 'Keys scale lessons', page: 'piano', target: 'pn-lessons', kind: 'Keyboard lessons' }, { label: 'Synth keyboard', page: 'synth', kind: 'Instrument' }, { label: 'Wait / Tempo practice', page: 'shed', kind: 'Performance practice' }],
+    synth: [{ label: 'Keys scale lessons', page: 'piano', target: 'pn-lessons', kind: 'Keyboard lessons' }, { label: 'Synth keyboard', page: 'piano', voice: 'synth', kind: 'Instrument' }, { label: 'Wait / Tempo practice', page: 'shed', kind: 'Performance practice' }],
     guitar: [{ label: 'Guitar fretboard', page: 'fretboard', kind: 'Guitar' }, { label: 'Guitar tab & notation', page: 'tab', kind: 'Guitar' }, { label: 'Performance practice', page: 'shed', kind: 'Performance practice' }],
     bass: [{ label: 'Bass fretboard exercises', page: 'quiz', level: 'notes/nat/neck/1', kind: 'Four-string bass' }, { label: 'Bass performance practice', page: 'shed', kind: 'Performance practice' }, { label: 'Guitar tab reference', page: 'tab', kind: 'Shared reference · six-string guitar' }],
     drums: [{ label: 'Drum pads', page: 'pads', kind: 'Drums' }, { label: 'Drum & rhythm library', page: 'shed', kind: 'Rhythm practice' }],
@@ -60,8 +60,11 @@
       var entry = ENTRIES[selected][Number(button.dataset.learnEntry)];
       if (!entry) return;
       if (entry.page === 'shed') App.emit('learn:practice', { instrument: selected });
-      if (entry.target === 'pn-lessons') App.emit('learn:lesson', { instrument: selected, kind: 'keys' });
+      // an entry that opens the Keys page says whose lessons they are: the scale lessons are on that page
+      if (entry.target === 'pn-lessons' || entry.voice === 'synth') App.emit('learn:lesson', { instrument: selected, kind: 'keys' });
       App.switchTo(entry.page);
+      // "Synth keyboard" = the Keys page with the last synth sound (2.5.2: there is no Synth page)
+      if (entry.voice === 'synth' && App.keys && App.keys.setVoice && !App.keys.setVoice(App.store.get('pn.synthPreset', 'saw'))) App.keys.setVoice('saw');
       if (entry.level && window.SLQuiz) SLQuiz.start(entry.level);
       if (entry.target) { var target = document.getElementById(entry.target); if (target) target.scrollIntoView({ block: 'start' }); }
     });

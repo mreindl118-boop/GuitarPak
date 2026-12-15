@@ -18,12 +18,12 @@
  * changes key, and remembers it per song (np.changes) so the next play moves on
  * time. A key changed by hand stops it for that song, like the song key.
  *
- * KEYS LESSONS AND LUMI PRACTICE (2.3.2): a Keys scale lesson plays in its own key
+ * KEYS LESSONS (2.3.2): a Keys scale lesson plays in its own key
  * ('kl:run' {on} from js/keylessons.js, which lists lessons in the song's key first);
  * its key is not a hand change, and when it ends the app goes back to the song's
  * key (same scale family). App.nowPlaying.songKey() = the song's key for other
- * modules, following() = the app key is the one set for the song (LUMI practice
- * moves its targets instead of stopping), 'np:key' {song, key, name} on a new
+ * modules, following() = the app key is the one set for the song,
+ * 'np:key' {song, key, name} on a new
  * song key ({key: null} when there is none).
  *
  * Nothing contacts localhost until the switch is on. Only song names leave the

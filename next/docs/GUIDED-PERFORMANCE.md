@@ -61,16 +61,14 @@ Virtual key sound uses the guarded DAW synth. Hardware MIDI sound uses existing
 app/Hub routes; this player does not create another external MIDI writer. To
 lock out an external synth's own engine, its **Local Control must be OFF** and
 external echo/Thru routing must be disabled manually. Software cannot suppress
-the synth's direct physical keyboard-to-engine path. See
-[PRACTICE-ROUTER.md](PRACTICE-ROUTER.md) for independent synth routing.
+the synth's direct physical keyboard-to-engine path.
 
 LUMI is optional. Select its display output separately from the performance
 input. Turning the sole display master off leaves on-screen practice available;
 turning it on restores the current instruction. Structured targets override the
 base scale layout. Display notes never supply performance answers. Shared
 lighting folds pitches into the LUMI window, while grading still requires the
-score's exact synth octave. See [LUMI-PRACTICE.md](LUMI-PRACTICE.md) for display
-ownership and the separate Keys → LUMI practice workflow, and
+score's exact synth octave. See
 [FEATURE-COVERAGE-2026-10-23.md](FEATURE-COVERAGE-2026-10-23.md) for context and
 routing coverage. The performance roll and keyboard use the shared pitch
 palette; its editor and color modes are documented in
@@ -135,6 +133,7 @@ raw arrival against its clock; it does not apply the older Woodshed `ws.cal`
 latency calibration. Tests use synthetic
 MIDI files, simulated ports/clocks and browser rendering. Web MIDI hardware,
 native iOS/Android device behavior, real timing latency, physical color/octave
-response and audible external lockout remain unverified. The separate
-Keys → LUMI independent port leases are Web MIDI-only; native bridge support
-must not be inferred from the player sharing the app's raw event API.
+response and audible external lockout remain unverified. Native bridge
+support must not be inferred from the player sharing the app's raw event API.
+(The Keys → LUMI practice page and its independent port leases left the app in
+2.5.3.)

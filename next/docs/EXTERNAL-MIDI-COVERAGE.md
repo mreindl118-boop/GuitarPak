@@ -44,7 +44,6 @@ Tests: `tests/midihub-lock.test.js` exercises the actual Hub and MIDI service
 with fake EventTarget ports, including post-rule membership, all channels,
 same-name multi-input collisions, MPE releases, rule changes, sustain, Stop,
 packed raw streams and protocol exemptions. `tests/midi-ports.test.js` covers
-the shared sender's output-object/lifecycle contract; `tests/practice-router.test.js`
-covers the explicit sound route and master switch. These are cloud simulations,
+the shared sender's output-object/lifecycle contract. These are cloud simulations,
 not hardware validations. Internal engines and previews have their own coverage
 in the overall Scale lock audit.
