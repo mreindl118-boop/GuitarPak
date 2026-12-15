@@ -1076,7 +1076,7 @@ button .ic, .chip .ic { display: inline-block; }
 .np-switch.on .np-knob { transform: translateX(20px); background: var(--sl-accent-ink); }
 .np-switch:focus-visible { outline: none; box-shadow: var(--sl-focus); }
 .np-body { display: grid; gap: var(--sl-space-3); }
-.np-body[hidden], .np-msg[hidden], .np-song[hidden], .np-key[hidden], .np-alts[hidden] { display: none; }
+.np-body[hidden], .np-msg[hidden], .np-song[hidden], .np-key[hidden], .np-alts[hidden], .np-report[hidden], .np-vote[hidden] { display: none; }
 /* plain-words states, with numbered steps when there is something to do */
 .np-msg { display: grid; gap: 6px; padding: var(--sl-space-3) var(--sl-space-3) var(--sl-space-3) 14px; border-radius: var(--sl-radius-md); background: var(--sl-surface-2); border-left: 3px solid var(--sl-line-strong); font-size: var(--sl-text-sm); line-height: var(--sl-leading); }
 .np-msg[data-tone="warn"] { border-left-color: var(--sl-warn); }
@@ -1121,6 +1121,15 @@ button .ic, .chip .ic { display: inline-block; }
 .np-altlabel { font-size: var(--sl-text-xs); color: var(--sl-ink-muted); }
 .np-alts .chip small { font-size: 11px; color: var(--sl-ink-muted); }
 .np-alts .np-again { border-color: var(--sl-accent-line); color: var(--sl-accent); background: var(--sl-accent-soft); }
+/* 2.5.3 right or wrong: two quiet thumbs at the end of the key line; a bar once 5 songs are marked wrong */
+.np-vote { margin-left: auto; display: inline-flex; gap: 4px; }
+.np-vbtn { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--sl-ink-muted); cursor: pointer; transition: color .15s, background .15s, border-color .15s; }
+.np-vbtn:hover { color: var(--sl-ink); background: color-mix(in srgb, var(--sl-ink-muted) 12%, transparent); }
+.np-vbtn:focus-visible { outline: 2px solid var(--sl-accent); outline-offset: 2px; }
+.np-vbtn[data-npvote="up"][aria-pressed="true"] { color: var(--sl-ok); background: color-mix(in srgb, var(--sl-ok) 15%, transparent); border-color: color-mix(in srgb, var(--sl-ok) 40%, transparent); }
+.np-vbtn[data-npvote="down"][aria-pressed="true"] { color: var(--sl-bad); background: color-mix(in srgb, var(--sl-bad) 14%, transparent); border-color: color-mix(in srgb, var(--sl-bad) 40%, transparent); }
+.np-report { display: flex; align-items: center; justify-content: space-between; gap: var(--sl-space-3); margin-top: var(--sl-space-2); padding: 8px 8px 8px 12px; border-radius: var(--sl-radius-md, 12px); background: var(--sl-accent-soft); border: 1px solid var(--sl-accent-line); font-size: var(--sl-text-sm); }
+.np-report .np-send { border-color: var(--sl-accent-line); color: var(--sl-accent); background: var(--sl-surface); font-weight: 600; }
 /* tempo too */
 .np-opt { display: flex; align-items: center; gap: var(--sl-space-3); }
 .np-optlabel { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; font-size: var(--sl-text-sm); }

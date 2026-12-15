@@ -231,6 +231,13 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   or a hand change = off. The chord listener runs for modes even
                   with Active chords off (onChord gated). SongKey MODES gained
                   lydian 'l' + phrygian 'p'. Suite modes.
+                  RIGHT OR WRONG (2.5.3): thumbs beside the key (.np-vote,
+                  data-npvote up|down; same thumb again = take back), np.votes
+                  per song (cap 200; a 'down' keeps shown/spotify/confidence/
+                  mode scores; a later chooseKey writes .right). 5 unsent downs
+                  = #np-report "Send for a fix" -> window.open GitHub issues/new
+                  ?labels=key-feedback (title + body = reportText), marks .sent.
+                  A weekly Claude check reads key-feedback issues. Suite modes.
 js/tonein.js      1/4"/audio-in TONE-IN: pitch-detects the selected audio
                   input (audio.inId; toggle audio.tonein in Settings) and
                   emits midi:note {silent:true} — instrument pages show the

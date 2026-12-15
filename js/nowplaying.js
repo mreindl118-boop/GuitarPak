@@ -26,6 +26,12 @@
  * moves its targets instead of stopping), 'np:key' {song, key, name} on a new
  * song key ({key: null} when there is none).
  *
+ * RIGHT OR WRONG (2.5.3): a thumbs up / down beside the song's key (np.votes per song,
+ * the latest vote wins). Each thumbs-down keeps what soundLAB showed (key, Spotify's key,
+ * the mode finder's scores, a key picked by hand afterwards). Once 5 songs are down
+ * with no thumbs up and not sent yet, a bar offers "Send for a fix": one tap opens a
+ * filled-in GitHub issue (label key-feedback) that a weekly Claude check reads.
+ *
  * Nothing contacts localhost until the switch is on. Only song names leave the
  * PC (to the catalogs, through the helper); nothing is recorded.
  * Test hook: window.SLNowPlaying. Test settings: window.SL_NP_CONFIG
@@ -512,7 +518,9 @@
   }
   function chooseKey(k) {
     var s = st.song; if (!s || !SK.isKey(k)) return;
-    overrideSet(s.id, k); redecide(true); paint();
+    overrideSet(s.id, k);
+    var all = votes(); if (all[s.id] && all[s.id].v === 'down' && !all[s.id].sent) { all[s.id].right = SK.keyName(k); store.set('np.votes', all); }
+    redecide(true); paint();
   }
   function clearPick() {
     var s = st.song; if (!s) return;
@@ -565,9 +573,14 @@
           '</span>' +
         '</div>' +
         '<div class="np-key" id="np-key" hidden>' +
-          '<div class="np-keyline"><span class="np-badge" id="np-badge"></span><i class="np-root" id="np-root" aria-hidden="true" hidden></i><b class="np-keyname" id="np-keyname"></b><small class="np-notes" id="np-notes" hidden></small></div>' +
+          '<div class="np-keyline"><span class="np-badge" id="np-badge"></span><i class="np-root" id="np-root" aria-hidden="true" hidden></i><b class="np-keyname" id="np-keyname"></b><small class="np-notes" id="np-notes" hidden></small>' +
+            '<span class="np-vote" role="group" aria-label="Is this key right?">' +
+              '<button type="button" class="np-vbtn" data-npvote="up" aria-pressed="false" aria-label="Right key" title="Right key">' + icon('thumbsup', 16) + '</button>' +
+              '<button type="button" class="np-vbtn" data-npvote="down" aria-pressed="false" aria-label="Wrong key" title="Wrong key">' + icon('thumbsdown', 16) + '</button>' +
+            '</span></div>' +
           '<p class="np-why" id="np-why"></p>' +
           '<div class="np-alts" id="np-alts" hidden></div>' +
+          '<div class="np-report" id="np-report" hidden><span class="np-reporttext" id="np-reporttext"></span><button type="button" class="chip np-send" data-npsend>Send for a fix</button></div>' +
         '</div>' +
         '<div class="np-opt" id="np-opt"><span class="np-optlabel"><b>Tempo too</b><small id="np-bpm"></small></span></div>' +
         '<div class="np-opt" id="np-mopt"><span class="np-optlabel"><b>Real home note (mode)</b><small id="np-mc"></small></span></div>' +
@@ -595,6 +608,8 @@
       var c = e.target.closest('[data-npctl]'); if (c) { control(c.getAttribute('data-npctl')); return; }
       var a = e.target.closest('[data-npkey]'); if (a) { chooseKey(SK.fromId(a.getAttribute('data-npkey'))); return; }
       if (e.target.closest('[data-npauto]')) { clearPick(); return; }
+      var v = e.target.closest('[data-npvote]'); if (v) { vote(v.getAttribute('data-npvote')); return; }
+      if (e.target.closest('[data-npsend]')) { sendReport(); return; }
       if (e.target.closest('[data-npagain]')) {
         // the song's key again, then its key changes (a later part's key arrives through onKey)
         if (st.song) st.song.live = null;
@@ -603,6 +618,7 @@
       if (e.target.closest('[data-npretry]')) { st.link = 'connecting'; st.fails = 0; tick(); paint(); }
     });
     ui = {
+      vote: sec.querySelector('.np-vote'), report: sec.querySelector('#np-report'), reportText: sec.querySelector('#np-reporttext'),
       sec: sec, sub: sec.querySelector('#np-sub'), main: main, body: sec.querySelector('#np-body'), msg: sec.querySelector('#np-msg'),
       song: sec.querySelector('#np-song'), art: sec.querySelector('#np-art'), state: sec.querySelector('#np-state'), title: sec.querySelector('#np-title'),
       artist: sec.querySelector('#np-artist'), album: sec.querySelector('#np-album'), play: sec.querySelector('#np-play'),
@@ -721,7 +737,9 @@
       text(ui.why, finding ? 'Looking the song up and listening to a short clip.' : s.netError ? 'Could not reach the song catalogs. Check the internet, then play the song again.' :
         (later ? 'The song starts in ' + SK.keyName(sk) + '. ' : '') + (modal ? 'Spotify says ' + SK.keyName(s.mode.base) + '. ' + s.mode.why : d.why));
       paintAlts(s, d, k);
+      paintVote(s, k && !finding);
     }
+    paintReport(live);
     setSwitch(ui.tsw, st.tempo);
     setSwitch(ui.ksw, st.keys);
     text(ui.kc, changesText());
@@ -733,6 +751,77 @@
     text(ui.bpm, live && b ? b + ' BPM from the song' : 'Sets the metronome when the song’s tempo is known');
     if (revealBy) { if (Date.now() > revealBy || !on) revealBy = 0; else { reveal(); if (live && s && !s.loading) revealBy = 0; } }
   }
+  // ---------------------------------------------------------------- right or wrong (2.5.3)
+  var VOTE_MAX = 200, REPORT_AT = 5;
+  var ISSUE_URL = 'https://github.com/mreindl118-boop/GuitarPak/issues/new';
+  function votes() { var v = store.get('np.votes', {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  function pending() {
+    var all = votes();
+    return Object.keys(all).filter(function (id) { return all[id] && all[id].v === 'down' && !all[id].sent; })
+      .sort(function (a, b) { return (all[a].t || 0) - (all[b].t || 0); }).map(function (id) { return Object.assign({ id: id }, all[id]); });
+  }
+  function vote(which) {
+    var s = st.song, k = realKey(); if (!s || !k) return;
+    var all = votes(), cur = all[s.id];
+    if (cur && cur.v === which && !cur.sent) delete all[s.id];        // the same thumb again = take it back
+    else {
+      var m = s.mode, d = s.decision || {};
+      all[s.id] = which === 'up' ? { v: 'up', t: Date.now(), title: s.np.title, artist: s.np.artist, shown: SK.keyName(k) } : {
+        v: 'down', t: Date.now(), title: s.np.title, artist: s.np.artist, album: s.np.album || '',
+        shown: SK.keyName(k), spotify: songKey() ? SK.keyName(songKey()) : '', confidence: d.confidence || '', why: d.why || '',
+        mode: m ? { on: modeOn(), confidence: m.confidence, changes: m.changes, seconds: m.seconds,
+          scores: (m.scores || []).slice(0, 3).map(function (x) { return SK.keyName(x) + ' ' + x.score; }) } : null,
+        chords: !!(CF && CF.state().song === s.id && CF.list().length), right: d.confidence === 'you' ? SK.keyName(k) : ''
+      };
+    }
+    var ids = Object.keys(all);
+    if (ids.length > VOTE_MAX) ids.sort(function (a, b) { return (all[a].t || 0) - (all[b].t || 0); }).slice(0, ids.length - VOTE_MAX).forEach(function (id) { delete all[id]; });
+    store.set('np.votes', all);
+    var n = pending().length;
+    if (all[s.id] && App.toast) App.toast(which === 'up' ? 'Thanks. Marked right.' : n >= REPORT_AT ? n + ' songs marked wrong: ready to send for a fix' : 'Marked wrong (' + n + ' of ' + REPORT_AT + '). Pick the right key below if you know it.');
+    paint();
+  }
+  function paintVote(s, on) {
+    show(ui.vote, !!on);
+    var cur = s && votes()[s.id], v = cur && !cur.sent ? cur.v : '';
+    ui.vote.querySelectorAll('[data-npvote]').forEach(function (b) {
+      var p = b.getAttribute('data-npvote') === v ? 'true' : 'false';
+      if (b.getAttribute('aria-pressed') !== p) b.setAttribute('aria-pressed', p);
+    });
+  }
+  function paintReport(live) {
+    var n = pending().length;
+    show(ui.report, live && n >= REPORT_AT);
+    text(ui.reportText, n + ' songs marked wrong');
+  }
+  // the issue: plain words for Matt, the details for the fix
+  function reportText(list) {
+    var lines = ['soundLAB ' + (App.version || '') + ' · ' + list.length + ' songs marked wrong in Follow Spotify.', ''];
+    list.forEach(function (r, i) {
+      lines.push('### ' + (i + 1) + '. ' + r.title + ' - ' + r.artist);
+      lines.push('- soundLAB showed: **' + r.shown + '**' + (r.spotify && r.spotify !== r.shown ? ' (Spotify / song database: ' + r.spotify + ')' : ''));
+      if (r.right) lines.push('- Right key (picked by hand): **' + r.right + '**');
+      lines.push('- Confidence: ' + (r.confidence || '?') + (r.why ? ' - ' + r.why : ''));
+      if (r.mode) lines.push('- Mode finder: ' + (r.mode.on ? 'used' : 'not used') + ', ' + r.mode.confidence + ', ' + r.mode.changes + ' chord changes in ' + r.mode.seconds + ' s; top: ' + r.mode.scores.join(', '));
+      else lines.push('- Mode finder: no chords heard' + (r.chords ? '' : ' (chord listening off or not reached)'));
+      lines.push('- Marked: ' + new Date(r.t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC');
+      lines.push('');
+    });
+    lines.push('_Sent from soundLAB with one tap. Nothing else was sent._');
+    return lines.join('\n');
+  }
+  function sendReport() {
+    var list = pending(); if (!list.length) return;
+    var url = ISSUE_URL + '?labels=key-feedback&title=' + encodeURIComponent('Key feedback: ' + list.length + ' songs marked wrong') + '&body=' + encodeURIComponent(reportText(list));
+    var w = null; try { w = window.open(url, '_blank', 'noopener'); } catch (e) { w = null; }
+    var all = votes(), t = Date.now();
+    list.forEach(function (r) { if (all[r.id]) all[r.id].sent = t; });
+    store.set('np.votes', all);
+    api.lastReport = url;
+    if (App.toast) App.toast('GitHub opened in a new tab: press Submit new issue there.', 6000);
+    paint();
+  }
+
   // "Could also be": the next most likely keys, one tap each (remembered for the song)
   function paintAlts(s, d, k) {
     var again = !!k && handChanged() && d.confidence !== 'none';
@@ -790,6 +879,10 @@
     setKeys: setKeys,
     setChords: setChords,
     setModes: setModes,
+    vote: vote,
+    sendReport: sendReport,
+    pending: function () { return pending(); },
+    reportText: function () { return reportText(pending()); },
     chooseKey: chooseKey,
     clearPick: clearPick,
     control: control,
