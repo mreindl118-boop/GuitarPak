@@ -251,6 +251,43 @@
     var url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })), a = document.createElement('a');
     a.href = url; a.download = 'soundlab-module-gaps-' + dayKey() + '.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
+  // RANDOM PRACTICE PROMPTS: the second card of the page (#pp-prompts), under
+  // the practice session. It came over from the Trainer page in 2.5.1 with the
+  // same four buttons. A prompt is an idea, not a block: nothing is timed or
+  // counted, and nothing is stored (the prompt and the five before it live in
+  // memory until the app closes). "Go" hands a prompt's key / scale / tempo to
+  // the fretboard runner (fb:practice), the way a fretboard block does.
+  var pr = { text: '', go: null, hist: [] };
+  function rand(n) { return Math.floor(Math.random() * n); }
+  function pick(list) { return list[rand(list.length)]; }
+  function keyName(pc) { return Theory.pcName(pc, Theory.FLAT_KEYS.has(pc)); }
+  function randChord() { var pc = rand(12); return Theory.chordName(pc, pick(Theory.QUALITY_ORDER), Theory.FLAT_KEYS.has(pc)); }
+  function twoOf(draw) { var a = draw(), b = draw(); while (b === a) b = draw(); return [a, b]; }
+  var CHALLENGES = [
+    function () { return { text: 'Play "' + pick(Theory.PROGRESSIONS).name + '" in ' + keyName(rand(12)) }; },
+    function () { var pc = rand(12), sc = pick(Theory.SCALE_ORDER), bpm = 60 + rand(61); return { text: 'Improvise over ' + keyName(pc) + ' ' + Theory.SCALES[sc].name + ' at ' + bpm + ' BPM', go: { root: pc, scale: sc, bpm: bpm } }; },
+    function () { var st = twoOf(function () { return 1 + rand(6); }); return { text: 'Find every ' + keyName(rand(12)) + ' on strings ' + st[0] + ' and ' + st[1] }; },
+    function () { return { text: 'Play the ' + randChord() + ' arpeggio in three positions' }; },
+    function () { var pc = rand(12); return { text: 'Play the diatonic chords of ' + keyName(pc) + ' major: ' + Theory.diatonic(pc, 'major', false).map(function (c) { return c.name; }).join(' – ') }; },
+    function () { var ch = twoOf(function () { return pick(Theory.OPEN_CHORDS); }); return { text: 'Switch between ' + ch[0] + ' and ' + ch[1] + ' every bar at ' + (60 + rand(61)) + ' BPM' }; }
+  ];
+  var PROMPTS = {
+    'pp-pr-key': function () { var pc = rand(12); return { text: 'Key of ' + keyName(pc), go: { root: pc } }; },
+    'pp-pr-mode': function () { var pc = rand(12), sc = pick(Theory.SCALE_ORDER); return { text: keyName(pc) + ' ' + Theory.SCALES[sc].name, go: { root: pc, scale: sc } }; },
+    'pp-pr-chord': function () { return { text: randChord() }; },
+    'pp-pr-chal': function () { return pick(CHALLENGES)(); }
+  };
+  function newPrompt(id) {
+    var p = PROMPTS[id]();
+    if (pr.text) pr.hist = [pr.text].concat(pr.hist).slice(0, 5);
+    pr.text = p.text; pr.go = p.go || null; paintPrompt();
+  }
+  function paintPrompt() {
+    var cur = el('pp-pr-cur'); if (!cur) return;
+    cur.textContent = pr.text || 'Press a button for a prompt…'; cur.classList.toggle('pp-empty', !pr.text);
+    el('pp-pr-go').hidden = !pr.go; el('pp-pr-prevhead').hidden = !pr.hist.length;
+    el('pp-pr-hist').innerHTML = pr.hist.map(function (t) { return '<li><span class="muted">' + esc(t) + '</span></li>'; }).join('');
+  }
   function paintPreview() {
     if (!el('pp-preview')) return;
     el('pp-preview').hidden = !pending;
@@ -294,7 +331,7 @@
   function error(e) { message = e.message || String(e); el('pp-status').textContent = message; }
   function init(box) {
     rootEl = box; App.injectCSS('practiceplan', CSS);
-    box.innerHTML = '<div class="pp-wrap"><div class="pp-heading"><div><span class="pp-kicker">A little, every day</span><h1>Practice plan</h1><p class="pp-muted">Turn lesson notes into a clear next step.</p></div><button type="button" class="btn sm" id="pp-help">Lights & help</button></div><div id="ps-card" class="card"></div><div class="pp-profile card"><label>Student <select id="pp-student"></select></label><label>New student <input id="pp-name" maxlength="60" placeholder="Name"></label><button type="button" class="btn" id="pp-add">Add student</button></div><div id="pp-today" class="card"></div><div id="pp-week" class="card"></div><details class="card pp-notes"><summary>Teacher’s lesson notes</summary><div class="pp-fields"><label>Current Learn instrument <select id="pp-instrument" disabled>' + INSTRUMENTS.map(function (id) { return '<option value="' + id + '">' + esc(label(id)) + '</option>'; }).join('') + '</select></label><label>Google Doc link (optional, saved locally)<input id="pp-link" type="url" placeholder="https://docs.google.com/document/d/…"></label><a id="pp-doc" target="_blank" rel="noopener noreferrer" hidden>Open saved lesson Doc</a><label>Paste notes, one assignment per line<textarea id="pp-notes" rows="7" placeholder="G major scale, hands separate, 5 min&#10;Practice your piece, 5 min&#10;Intervals, 3 min"></textarea></label><div class="pp-actions"><button type="button" class="btn primary" id="pp-review">Review mapping</button><label class="pp-import">Import text / Docs JSON <input id="pp-file" type="file" accept=".txt,.md,.json,text/plain,application/json"></label></div><p class="pp-muted">The link is a bookmark. Paste or export the Doc’s text to import it. Notes stay in this browser; nothing is fetched or uploaded.</p><div id="pp-preview" hidden></div></div></details><div id="pp-gaps" class="card"></div><p id="pp-status" role="status" aria-live="polite"></p></div>';
+    box.innerHTML = '<div class="pp-wrap"><div class="pp-heading"><div><span class="pp-kicker">A little, every day</span><h1>Practice plan</h1><p class="pp-muted">Turn lesson notes into a clear next step.</p></div><button type="button" class="btn sm" id="pp-help">Lights & help</button></div><div id="ps-card" class="card"></div><div id="pp-prompts" class="card"><h2>Random practice prompts</h2><div class="row tight"><button type="button" class="btn" id="pp-pr-key">Random key</button><button type="button" class="btn" id="pp-pr-mode">Random mode</button><button type="button" class="btn" id="pp-pr-chord">Random chord</button><button type="button" class="btn primary" id="pp-pr-chal">Random challenge</button></div><div id="pp-pr-cur" class="pp-empty" role="status">Press a button for a prompt…</div><button type="button" class="btn primary sm" id="pp-pr-go" title="Set up the fretboard and start practicing" hidden>Go ' + App.icon('right', 13) + ' Fretboard</button><div class="small muted" id="pp-pr-prevhead" hidden>Previous</div><ul class="list" id="pp-pr-hist"></ul></div><div class="pp-profile card"><label>Student <select id="pp-student"></select></label><label>New student <input id="pp-name" maxlength="60" placeholder="Name"></label><button type="button" class="btn" id="pp-add">Add student</button></div><div id="pp-today" class="card"></div><div id="pp-week" class="card"></div><details class="card pp-notes"><summary>Teacher’s lesson notes</summary><div class="pp-fields"><label>Current Learn instrument <select id="pp-instrument" disabled>' + INSTRUMENTS.map(function (id) { return '<option value="' + id + '">' + esc(label(id)) + '</option>'; }).join('') + '</select></label><label>Google Doc link (optional, saved locally)<input id="pp-link" type="url" placeholder="https://docs.google.com/document/d/…"></label><a id="pp-doc" target="_blank" rel="noopener noreferrer" hidden>Open saved lesson Doc</a><label>Paste notes, one assignment per line<textarea id="pp-notes" rows="7" placeholder="G major scale, hands separate, 5 min&#10;Practice your piece, 5 min&#10;Intervals, 3 min"></textarea></label><div class="pp-actions"><button type="button" class="btn primary" id="pp-review">Review mapping</button><label class="pp-import">Import text / Docs JSON <input id="pp-file" type="file" accept=".txt,.md,.json,text/plain,application/json"></label></div><p class="pp-muted">The link is a bookmark. Paste or export the Doc’s text to import it. Notes stay in this browser; nothing is fetched or uploaded.</p><div id="pp-preview" hidden></div></div></details><div id="pp-gaps" class="card"></div><p id="pp-status" role="status" aria-live="polite"></p></div>';
     box.addEventListener('click', function (e) {
       var target = e.target.closest('button'); if (!target) return;
       try {
@@ -304,6 +341,8 @@
         if (target.id === 'pp-refresh') paintProgress();
         if (target.id === 'pp-help') App.switchTo('lights');
         if (target.id === 'pp-export') downloadGaps();
+        if (PROMPTS.hasOwnProperty(target.id)) newPrompt(target.id);
+        if (target.id === 'pp-pr-go' && pr.go) App.emit('fb:practice', pr.go);
         if (target.id === 'pp-add') {
           var name = el('pp-name').value.trim(); if (!name) throw new Error('Enter the new student’s name.');
           refresh(); App.store.set('pp.running', null);
@@ -329,6 +368,9 @@
     paint();
   }
   var CSS = '.pp-wrap{max-width:960px;margin:0 auto;display:grid;gap:14px}.pp-wrap h1{margin:0;font-size:38px}.pp-wrap h2,.pp-wrap h3{margin:0 0 6px}.pp-wrap p{margin:5px 0}.pp-wrap .card{margin:0}.pp-heading,.pp-profile,.pp-actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.pp-kicker{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent)}.pp-muted{color:var(--muted);font-size:14px}.pp-profile label,.pp-fields label{display:grid;gap:6px;min-width:0;flex:1}.pp-wrap input,.pp-wrap select,.pp-wrap textarea{font:inherit;color:var(--text);background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:10px;max-width:100%;min-width:0;width:100%;box-sizing:border-box}.pp-wrap textarea{resize:vertical;line-height:1.5}.pp-blocks{list-style:none;padding:0;margin:14px 0;display:grid;gap:10px}.pp-block{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:15px 0 4px;overflow-wrap:anywhere}.pp-body{flex:1;min-width:0}.pp-number{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--accent);border-radius:50%;color:var(--accent)}.pp-done .pp-number{background:var(--accent);color:var(--bg)}.pp-block h3{font-size:19px;margin-top:4px}.pp-source{font-size:14px;line-height:1.4}.pp-evidence{font-size:12px;color:var(--muted)}.pp-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0}.pp-week>div{display:grid;gap:7px;background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:10px 2px;text-align:center;font-size:13px}.pp-week small{font-size:11px;color:var(--muted)}.pp-notes summary{cursor:pointer;font-weight:600}.pp-fields{display:grid;gap:14px;padding-top:16px}.pp-import{font-size:13px;color:var(--muted);max-width:300px}.pp-wrap li{margin-bottom:10px}.pp-wrap a{color:var(--accent);overflow-wrap:anywhere}#pp-preview{border-top:1px solid var(--line);padding-top:15px}#pp-gaps{overflow-wrap:anywhere}#pp-status{font-size:14px;color:var(--accent);min-height:1em}@media(max-width:600px){.pp-wrap h1{font-size:30px}.pp-block{flex-wrap:wrap;gap:10px}.pp-block .btn{margin-left:42px;min-height:42px}.pp-block .pp-body{flex-basis:calc(100% - 44px)}.pp-week{gap:3px}.pp-week>div{font-size:11px;padding:8px 0}.pp-profile{align-items:end}.pp-profile label{flex-basis:100%}.pp-heading .btn{min-height:40px}.pp-wrap .card{padding:16px}}';
+  // the prompts card: a prompt names chords and keys (Db, Ebm, B°), so it is
+  // mixed-case condensed, never Bebas caps
+  CSS += '#pp-prompts h2{margin-bottom:14px}#pp-pr-cur{font-family:var(--font-condensed);font-weight:700;font-size:25px;line-height:1.3;letter-spacing:.2px;font-variant-numeric:tabular-nums;margin:14px 0 10px;min-height:33px;overflow-wrap:anywhere}#pp-pr-cur.pp-empty{font-family:var(--font-body);font-size:15px;font-weight:500;color:var(--muted)}#pp-pr-go[hidden],#pp-pr-prevhead[hidden]{display:none}#pp-pr-prevhead{margin-top:10px}#pp-pr-hist li{font-size:12.5px;margin-bottom:0}';
   // Keep this page's expanded Learn strip on one row on small screens. Scope
   // the integration style to the group containing this module; other groups
   // retain the shell's normal pill spacing and labels.

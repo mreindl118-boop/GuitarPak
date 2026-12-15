@@ -84,7 +84,7 @@
             '<button type="button" data-tone="synth">Synth</button>' +
           '</div>' +
         '</div>' +
-        '<div class="muted small set-theme-note">The voice for fretboard taps, scale practice, chord strums and trainer notes.</div>' +
+        '<div class="muted small set-theme-note">The voice for fretboard taps, scale practice and chord strums.</div>' +
         '<div class="set-sub">Piano</div>' +
         '<div class="fb-field">' +
           '<div class="seg" id="set-ptone">' +
@@ -173,7 +173,7 @@
       // the controller remote (js/remote.js renders the rows)
       '<div class="card" id="set-remote-card">' +
         '<h2>Hands-free control</h2>' +
-        '<div class="muted small">Move practice on from the instrument: a pedal, a button on your synth or a page-turner pedal does Next, Back and Stop on Exercises, Keys lessons, the Woodshed, LUMI practice, the Practice plan, Songs, the fretboard runner, the Trainer, Live sets and the Deck.</div>' +
+        '<div class="muted small">Move practice on from the instrument: a pedal, a button on your synth or a page-turner pedal does Next, Back and Stop on Exercises, Keys lessons, the Woodshed, LUMI practice, the Practice plan, Songs, the fretboard runner, chord changes on Chords, Live sets and the Deck.</div>' +
         '<div id="set-remote"></div>' +
       '</div>' +
       '<div class="card" id="set-audio-card">' +
@@ -857,9 +857,10 @@
     });
     // Phase A (2.0): keys of features that left the app — the Studio and its
     // prefs, ideas, the plug-in list, the workspace switch, the Pads drum
-    // track. The live app on this origin (2.0.0, the code before the trim) still owns them, so an import
+    // track, and the Trainer's session log and ear-trainer prefs (2.5.1). The
+    // live app on this origin (the code before the trim) still owns them, so an import
     // never writes them (a plug-in list is code the live app would run).
-    var DEAD = /^guitarlab\.(st\.|sd\.|ideas\.|song\.|plugins\.|app\.space$|app\.tabStudio$|app\.studio$|app\.click$|pads\.track$)/;
+    var DEAD = /^guitarlab\.(st\.|sd\.|ideas\.|song\.|plugins\.|app\.space$|app\.tabStudio$|app\.studio$|app\.click$|pads\.track$|tr\.sessions$|tr\.earBest$|tr\.earHarm$)/;
     document.getElementById('set-backup-in').addEventListener('change', function () {
       var f = this.files && this.files[0];
       var msg = document.getElementById('set-backup-msg');

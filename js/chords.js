@@ -9,7 +9,11 @@
  * Card 2: progression player — diatonic palette / presets build a chord
  *         track, played in a loop; the explorer neck follows the sounding
  *         chord live.
- * Registers as 'chords'. All ids/classes prefixed ch-, store keys 'ch.'.
+ * Card 3: one-minute chord changes — two chords, 60 seconds, count every
+ *         clean switch (the button, Space, or Next on a pedal). It lived on
+ *         the Trainer page until 2.5.1 and keeps that page's store keys.
+ * Registers as 'chords'. All ids/classes prefixed ch-, store keys 'ch.'
+ * (card 3: 'tr.ccA', 'tr.ccB', 'tr.best.<A-B>').
  */
 (function () {
   'use strict';
@@ -77,6 +81,16 @@
 
   var LOOKAHEAD = 0.15;     // seconds
   var TICK_MS = 25;
+
+  // card 3: the open chords of the classic one-minute drill, and one run
+  var CC_CHORDS = Theory.OPEN_CHORDS;
+  var cc = {
+    on: false,
+    timer: null,            // setInterval id (the countdown)
+    end: 0,                 // Date.now() when the minute is up
+    n: 0,                   // changes counted in this run
+    doneAt: 0               // when the last run ran out (a late Next is not an error)
+  };
 
   // ---------------- helpers ----------------
 
@@ -893,6 +907,78 @@
     b.classList.toggle('danger', play.on);
   }
 
+  // ---------------- one-minute chord changes ----------------
+
+  // one best score per pair, whichever way round it is picked
+  function ccBestKey() {
+    return 'tr.best.' + [els.ccA.value, els.ccB.value].sort().join('-');
+  }
+
+  function ccPaintBest() {
+    var b = App.store.get(ccBestKey(), null);
+    els.ccBest.textContent = 'Best: ' + (b == null ? '—' : b);
+  }
+
+  // the card at rest: pickers and Start open, the counter locked
+  function ccIdle(msg) {
+    if (cc.timer) { clearInterval(cc.timer); cc.timer = null; }
+    cc.on = false;
+    App.wake.release('ch-cc');
+    els.ccResult.textContent = msg;
+    els.ccStart.disabled = els.ccA.disabled = els.ccB.disabled = false;
+    els.ccCount.disabled = true;
+  }
+
+  function ccStart() {
+    if (cc.on) return;
+    App.getAudio(); // user gesture: unlock audio for the end-of-run chime
+    cc.on = true;
+    cc.n = 0;
+    cc.doneAt = 0;
+    cc.end = Date.now() + 60000;
+    App.wake.acquire('ch-cc');
+    els.ccNum.textContent = '0';
+    els.ccResult.textContent = '';
+    els.ccStart.disabled = els.ccA.disabled = els.ccB.disabled = true;
+    els.ccCount.disabled = false;
+    ccTick();
+    cc.timer = setInterval(ccTick, 150);
+  }
+
+  function ccTick() {
+    var rem = cc.end - Date.now();
+    if (rem <= 0) { ccFinish(); return; }
+    els.ccClock.textContent = String(Math.ceil(rem / 1000));
+  }
+
+  function ccFinish() {
+    var key = ccBestKey();
+    var prev = App.store.get(key, null);
+    var best = cc.n > 0 && (prev == null || cc.n > prev);
+    if (best) App.store.set(key, cc.n);
+    cc.doneAt = Date.now();
+    els.ccClock.textContent = '0';
+    App.pluck(76, 0, 0.3, 0.5); // chime: two quick high plucks
+    App.pluck(83, 0.15, 0.5, 0.5);
+    ccIdle(cc.n + ' changes per minute' + (best ? ' — new best!' : ''));
+    ccPaintBest();
+  }
+
+  function ccReset(say) {
+    var was = cc.on;
+    cc.n = 0;
+    cc.doneAt = 0; // a cancelled run did not run out
+    els.ccClock.textContent = '60';
+    els.ccNum.textContent = '0';
+    ccIdle(was && say ? 'Run cancelled.' : '');
+  }
+
+  function ccCount() {
+    if (!cc.on) return;
+    cc.n++;
+    els.ccNum.textContent = String(cc.n);
+  }
+
   // ---------------- init ----------------
 
   var CSS = '' +
@@ -962,6 +1048,10 @@
     '.ch-status{margin-top:10px;}' +
     '.ch-status:empty{display:none;}' +
     '#ch-clear[hidden]{display:none;}' +
+    // card 3: the +1 button is the whole width, amber while a run counts
+    '.ch-cc-count{width:100%;font-size:22px;padding:20px 10px;margin:12px 0 10px;border-radius:12px;}' +
+    '.ch-cc-count:not([disabled]){background:var(--accent);color:#171106;border-color:var(--accent);}' +
+    '.ch-cc-changes{text-align:center;}' +
     // rows mixing label-above selects with buttons: line up the bottom edges
     '.ch-exrow,.ch-playrow{align-items:flex-end;}' +
     '.ch-check,.ch-playrow>.muted{min-height:40px;}' +
@@ -1063,6 +1153,27 @@
           '<span class="muted small">Space toggles play</span>' +
         '</div>' +
         '<div id="ch-status" class="ch-status"></div>' +
+      '</div>' +
+      '<div class="card" id="ch-cc-card">' +
+        '<h2>One-minute chord changes</h2>' +
+        '<div class="row tight">' +
+          '<label class="field">Chord A<select id="ch-cc-a"></select></label>' +
+          '<label class="field">Chord B<select id="ch-cc-b"></select></label>' +
+          '<span class="chip" id="ch-cc-best">Best: &mdash;</span>' +
+        '</div>' +
+        '<div class="row" style="margin-top:10px">' +
+          '<div class="big-display" id="ch-cc-clock">60</div>' +
+          '<div class="ch-cc-changes">' +
+            '<div class="mid-display" id="ch-cc-num">0</div>' +
+            '<div class="small muted">changes</div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="btn ch-cc-count" id="ch-cc-count" disabled>+1 change (or Space)</button>' +
+        '<div class="row tight">' +
+          '<button type="button" class="btn primary" id="ch-cc-start">Start 60 s</button>' +
+          '<button type="button" class="btn" id="ch-cc-reset">Reset</button>' +
+          '<span class="small muted" id="ch-cc-result"></span>' +
+        '</div>' +
       '</div>';
 
     els.exName = document.getElementById('ch-ex-name');
@@ -1100,6 +1211,15 @@
     els.sheetWrap = document.getElementById('ch-sheetwrap');
     els.boardHint = document.getElementById('ch-boardhint');
     els.shapeRow = document.getElementById('ch-shaperow');
+    els.ccA = document.getElementById('ch-cc-a');
+    els.ccB = document.getElementById('ch-cc-b');
+    els.ccBest = document.getElementById('ch-cc-best');
+    els.ccClock = document.getElementById('ch-cc-clock');
+    els.ccNum = document.getElementById('ch-cc-num');
+    els.ccCount = document.getElementById('ch-cc-count');
+    els.ccStart = document.getElementById('ch-cc-start');
+    els.ccReset = document.getElementById('ch-cc-reset');
+    els.ccResult = document.getElementById('ch-cc-result');
   }
 
   function addOption(sel, value, label) {
@@ -1122,6 +1242,10 @@
     addOption(els.preset, '', '— choose preset —');
     Theory.PROGRESSIONS.forEach(function (p) {
       addOption(els.preset, p.id, p.name);
+    });
+    CC_CHORDS.forEach(function (c) {
+      addOption(els.ccA, c, c);
+      addOption(els.ccB, c, c);
     });
   }
 
@@ -1245,6 +1369,19 @@
       App.store.set('ch.barsPerChord', st.barsPerChord);
     });
     els.play.addEventListener('click', togglePlay);
+
+    // card 3: the pair is remembered, each pair has its own best
+    els.ccA.addEventListener('change', function () {
+      App.store.set('tr.ccA', els.ccA.value);
+      ccPaintBest();
+    });
+    els.ccB.addEventListener('change', function () {
+      App.store.set('tr.ccB', els.ccB.value);
+      ccPaintBest();
+    });
+    els.ccStart.addEventListener('click', ccStart);
+    els.ccReset.addEventListener('click', function () { ccReset(true); });
+    els.ccCount.addEventListener('click', ccCount);
   }
 
   function init(rootEl) {
@@ -1256,6 +1393,10 @@
     els.bpm.value = st.bpm;
     els.bars.value = String(st.barsPerChord);
     updateSegUI();
+    var ccA = App.store.get('tr.ccA', 'C'), ccB = App.store.get('tr.ccB', 'G');
+    els.ccA.value = CC_CHORDS.indexOf(ccA) !== -1 ? ccA : 'C';
+    els.ccB.value = CC_CHORDS.indexOf(ccB) !== -1 ? ccB : 'G';
+    ccPaintBest();
 
     wire();
     renderKeyLabel();
@@ -1310,12 +1451,18 @@
 
   function onHide() {
     stopPlayback();
+    if (cc.on) ccReset(true); // a one-minute run does not go on behind another page
     if (App.midi && App.midi.guide) App.midi.guide(null, null); // hand the keybed back
   }
 
   function onKey(e) {
-    if (e.repeat) return;
     if (e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar') {
+      if (cc.on) { // a one-minute run owns Space: every press is one change
+        e.preventDefault();
+        if (!e.repeat) ccCount();
+        return;
+      }
+      if (e.repeat) return;
       if (play.on || st.track.length) {
         e.preventDefault();
         togglePlay(); // keydown is a user gesture, so getAudio() inside is fine
@@ -1323,10 +1470,25 @@
     }
   }
 
+  // the CONTROLLER REMOTE (js/remote.js): a foot for the one-minute run, the
+  // one hands-busy thing on this page. NEXT counts a change while a run goes
+  // (like Space), STOP is its Reset. No remoteKey: this page listens to the
+  // keys (the chord match), so the lowest key is never reserved here.
+  function onRemote(action) {
+    if (action === 'next') {
+      if (cc.on) { ccCount(); return 'Change ' + cc.n; }
+      // the minute just ran out under the foot: say so, not "nothing here"
+      if (cc.doneAt && Date.now() - cc.doneAt < 1500) return 'Time’s up';
+      return false;
+    }
+    if (action === 'stop' && cc.on) { ccReset(true); return 'Run cancelled'; }
+    return false;
+  }
+
   function onShow() {
     renderKeyLabel();
     exRender(); // key or degree palette may have changed while away
   }
 
-  App.register('chords', { init: init, onShow: onShow, onHide: onHide, onKey: onKey });
+  App.register('chords', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onRemote: onRemote });
 })();

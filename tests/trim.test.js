@@ -1,6 +1,14 @@
-// The trim (soundLAB 2.5.0, December 2026): what left the app is gone, what
-// stays still works, and the data older versions saved on the same origin is
-// never touched. A later cut or fold adds its checks to this file.
+// The trim (soundLAB 2.5.0 and 2.5.1, December 2026): what left the app is gone,
+// what stays still works, and the data older versions saved on the same origin
+// is never touched. A later cut or fold adds its checks to this file.
+//
+// A2a = the Trainer page is out (2.5.1). One-minute chord changes is a card on
+// Chords with the Trainer's saved pair and best scores, the random prompts are
+// a card on Plan (suite prompts); the session log and the interval ear trainer
+// are gone:
+//   - no Trainer panel, pill, tour or control; an old link lands on Chords and
+//     says where things went, a remembered Train member says it once
+//   - the Trainer's session log and ear-trainer keys are never written
 //
 // A1 = the Studio space, the loop/song sequencer, the sampler and its
 // database, and the plug-in API are out:
@@ -22,19 +30,21 @@ const J = JSON.stringify;
 // ---- what this app is (A2 and A3b edit these lists) ----
 // the page list of js/app.js (PAGES), in its order; Settings is an overlay page
 const PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'synth', 'pads',
-  'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'trainer', 'theory'];
-// pages that left the app: App.switchTo(id) goes home and says why (MOVED in js/app.js)
-const MOVED = { arrange: /Studio is no longer part of soundLAB\./, tracks: /Studio is no longer part of soundLAB\./,
-  song: /Studio is no longer part of soundLAB\./, ideas: /Studio is no longer part of soundLAB\./ };
+  'deck', 'liveset', 'midihub', 'lumipractice', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+// pages that left the app: App.switchTo(id) goes where MOVED in js/app.js says (home when it names no page) and says why
+const STUDIO = { say: /Studio is no longer part of soundLAB\./, to: 'quiz' };
+const MOVED = { arrange: STUDIO, tracks: STUDIO, song: STUDIO, ideas: STUDIO,
+  trainer: { say: /Trainer page is gone\. Under Learn: chord changes are on Chords, random prompts on Plan, ear tests in Exercises\./, to: 'chords' } };
 // a tab or pill with one of these names would be a way into a removed page ("Songs" is not "Song")
-const GONE_LABELS = /^(studio|sketch|timeline|editor|song|ideas)$/i;
-// controls that went with the Studio, the capture, the sequencer and the plug-in API
+const GONE_LABELS = /^(studio|sketch|timeline|editor|song|ideas|trainer)$/i;
+// controls that went with the Studio, the capture, the sequencer and the plug-in API, and (2.5.1) the Trainer's four cards
 const GONE_IDS = ['space-btn', 'cx-rec', 'cx-rec-msg', 'wipe', 'set-click', 'set-retro', 'set-voice', 'set-plugin-file',
-  'ws-track', 'pd-play', 'pd-rec', 'pd-click', 'pd-clear', 'pd-recinfo', 'pd-track', 'pd-mk'];
+  'ws-track', 'pd-play', 'pd-rec', 'pd-click', 'pd-clear', 'pd-recinfo', 'pd-track', 'pd-mk',
+  'tr-sess-start', 'tr-sess-label', 'tr-sess-list', 'tr-pr-key', 'tr-pr-chal', 'tr-pr-go', 'tr-ear-play', 'tr-ear-grid', 'tr-cc-start', 'tr-cc-count'];
 // help tours of removed pages (js/help.js)
-const GONE_TOURS = ['song', 'arrange', 'tracks', 'ideas'];
+const GONE_TOURS = ['song', 'arrange', 'tracks', 'ideas', 'trainer'];
 // keys of removed features: no 2.0 code writes or deletes them (same pattern as the Backup skip in js/settings.js)
-const DEAD = '^guitarlab\\.(st\\.|sd\\.|ideas\\.|song\\.|plugins\\.|app\\.space$|app\\.tabStudio$|app\\.click$|pads\\.track$)';
+const DEAD = '^guitarlab\\.(st\\.|sd\\.|ideas\\.|song\\.|plugins\\.|app\\.space$|app\\.tabStudio$|app\\.click$|pads\\.track$|tr\\.sessions$|tr\\.earBest$|tr\\.earHarm$)';
 
 // what a 1.x profile holds. Raw strings, oddly spaced on purpose: a read-and-
 // write-back of the JSON would change the bytes and show up below.
@@ -51,8 +61,13 @@ const OLD = {
   'app.space': '"studio"',
   'app.tabStudio': '"arrange"',
   'app.click': 'true',
-  'pads.track': '"t1"'
+  'pads.track': '"t1"',
+  'tr.sessions': '[ {"dateISO":"2026-11-02T18:00:00.000Z","minutes":12,"label":"barre chords"} ]',
+  'tr.earBest': '7',
+  'tr.earHarm': 'true'
 };
+// what the Trainer saved for the one tool that stays: the pair and its best score
+const KEPT = { 'tr.ccA': '"Am"', 'tr.ccB': '"F"', 'tr.best.Am-F': '31' };
 
 // raw = { key: exact stored string }; json = { key: value } (stored as JSON, like App.store)
 async function newPage(browser, raw, json) {
@@ -99,7 +114,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
 
   // ---------------------------------------------------------------- A1
   console.log('# A1 boot on a 1.x profile: Studio data, a stored plug-in, the Studio workspace left open');
-  let { ctx, page, errs, logs } = await newPage(browser, OLD);
+  let { ctx, page, errs, logs } = await newPage(browser, Object.assign({}, OLD, KEPT));
   const boot = await page.evaluate(() => ({
     active: App.active, shown: __shown(), seen: __seen('quiz'),
     panels: Array.from(document.querySelectorAll('main > .panel[id^="panel-"]')).map(el => el.id.slice(6)).sort(),
@@ -167,6 +182,28 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   ok(gone.cards.length === 0, 'Settings has no Studio card and no Plugins card' + lines(gone.cards));
   ok(gone.pads === 8 && gone.remap, 'Pads is play-only: eight pads and Remap stay: ' + J([gone.pads, gone.remap]));
 
+  console.log('# A2a the Trainer page is gone; one-minute chord changes is on Chords with the old pair and best score, the random prompts are on Plan');
+  const a2 = await page.evaluate(async () => {
+    const q = id => document.getElementById(id), o = {};
+    App.switchTo('shed'); await __wait(200);
+    o.pills = Array.from(document.querySelectorAll('#subnav .subtab')).map(b => b.textContent.trim()).join('|');
+    o.script = !!document.querySelector('script[src*="trainer.js"]');
+    App.switchTo('chords'); await __wait(200);
+    o.cards = Array.from(document.querySelectorAll('#panel-chords .card > h2')).map(h => h.textContent.trim());
+    o.pair = [q('ch-cc-a') && q('ch-cc-a').value, q('ch-cc-b') && q('ch-cc-b').value];
+    o.best = q('ch-cc-best') ? q('ch-cc-best').textContent : null;
+    o.rest = [q('ch-cc-clock') && q('ch-cc-clock').textContent, q('ch-cc-count') && q('ch-cc-count').disabled, q('ch-cc-start') && !q('ch-cc-start').disabled];
+    App.switchTo('practiceplan'); await __wait(200);
+    o.prompts = Array.from(document.querySelectorAll('#panel-practiceplan #pp-prompts .row .btn')).map(b => b.textContent.trim()).join('|');
+    App.switchTo('quiz'); await __wait(150);
+    return o;
+  });
+  ok(a2.pills === 'Woodshed|Voice|Tuner' && !a2.script, 'Train is Woodshed | Voice | Tuner and js/trainer.js is not loaded: ' + J([a2.pills, a2.script]));
+  ok(a2.cards.join('|') === 'Chord explorer|Progression player|One-minute chord changes', 'Chords has three cards, the third is One-minute chord changes: ' + J(a2.cards));
+  ok(a2.pair.join() === 'Am,F' && a2.best === 'Best: 31', 'the card opens on the pair the Trainer saved (Am, F) with its best score: ' + J([a2.pair, a2.best]));
+  ok(a2.rest[0] === '60' && a2.rest[1] === true && a2.rest[2] === true, 'at rest: 60 on the clock, the +1 button locked, Start open: ' + J(a2.rest));
+  ok(a2.prompts === 'Random key|Random mode|Random chord|Random challenge', 'Plan has the random prompts with their four buttons: ' + J(a2.prompts));
+
   console.log('# A1 the kept sounds work with no engine');
   const snd = await page.evaluate(async () => {
     const o = {};
@@ -219,22 +256,22 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   ok(snd.kit === 'ok', 'DAW.createDrums(ctx).noteOn(...) plays all eight lanes: ' + snd.kit);
 
   console.log('# A1 a removed page id never leaves a blank screen');
-  const moved = await page.evaluate(async (ids) => {
+  const moved = await page.evaluate(async ([ids, to]) => {
     const out = [];
     for (const id of ids) {
       App.switchTo('piano'); await __wait(120);
       const t = document.getElementById('app-toast'); if (t) { t.hidden = true; t.textContent = ''; }
       App.switchTo(id); await __wait(120);
       let stored; try { stored = JSON.parse(localStorage.getItem('guitarlab.app.tab')); } catch (e) { stored = 'unreadable'; }
-      out.push({ id, active: App.active, shown: __shown(), seen: __seen('quiz'), toast: __toast(), stored });
+      out.push({ id, active: App.active, shown: __shown(), seen: __seen(to[id] || 'quiz'), toast: __toast(), stored });
     }
     return out;
-  }, Object.keys(MOVED).concat('nosuchpage'));
+  }, [Object.keys(MOVED).concat('nosuchpage'), Object.fromEntries(Object.keys(MOVED).map(id => [id, MOVED[id].to]))]);
   for (const m of moved) {
-    const say = MOVED[m.id];
-    ok(m.active === 'quiz' && m.shown === 'quiz' && m.seen, 'App.switchTo("' + m.id + '") lands on Exercises with a visible panel: ' + J([m.active, m.shown, m.seen]));
-    if (say) ok(say.test(m.toast), 'App.switchTo("' + m.id + '") says where the page went: "' + m.toast + '"');
-    ok(m.stored === 'quiz', 'App.switchTo("' + m.id + '") is not stored as the last page (app.tab = ' + J(m.stored) + ')');
+    const mv = MOVED[m.id], to = mv ? mv.to : 'quiz';
+    ok(m.active === to && m.shown === to && m.seen, 'App.switchTo("' + m.id + '") lands on ' + to + ' with a visible panel: ' + J([m.active, m.shown, m.seen]));
+    if (mv) ok(mv.say.test(m.toast), 'App.switchTo("' + m.id + '") says where the page went: "' + m.toast + '"');
+    ok(m.stored === to, 'App.switchTo("' + m.id + '") is not stored as the last page (app.tab = ' + J(m.stored) + ')');
   }
 
   console.log('# A1 the 1.x data on this origin is untouched');
@@ -250,6 +287,8 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   const daw = data.idb.filter(x => /guitarlab-daw/.test(x));
   ok(daw.length === 0, 'the sampler database guitarlab-daw is never opened or deleted (databases touched: ' + (data.idb.join(', ') || 'none') + ')');
   const changed = Object.keys(OLD).filter(k => data.now[k] !== OLD[k]);
+  const keptNow = await page.evaluate(keys => keys.map(k => localStorage.getItem('guitarlab.' + k)), Object.keys(KEPT));
+  ok(keptNow.join('|') === Object.values(KEPT).join('|'), 'the chord-change pair and best score the Trainer saved are as they were: ' + J(keptNow));
   ok(changed.length === 0, 'stored ' + Object.keys(OLD).join(', ') + ' are byte-identical after every page, the sounds and a pad hit' +
     (changed.length ? '\n    changed: ' + J(changed.map(k => k + ' = ' + data.now[k])) : ''));
   ok(data.all > 0 && data.writes.length === 0, 'no write, removal or clear of a removed-feature key (' + data.all + ' other writes seen)' + lines(data.writes));
@@ -271,17 +310,45 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale last page)' + lines(errs.concat(logs)));
   await ctx.close();
 
+  console.log('# A2a a stored last page or a remembered Train member that was the Trainer');
+  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'app.tab': 'trainer', 'app.gtab.gprac': 'trainer' }));
+  const stale2 = await page.evaluate(async () => {
+    const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
+    const o = { boot: [App.active, __shown(), __seen('chords')], bootToast: __toast(), bootTab: read('app.tab') };
+    const t = document.getElementById('app-toast'); if (t) { t.hidden = true; t.textContent = ''; }
+    const train = document.querySelector('#tabbar .tabbar-btn[data-group="gprac"]');
+    if (train) train.click();
+    await __wait(200);
+    o.train = [App.active, __shown(), __seen('shed')]; o.trainToast = __toast(); o.member = read('app.gtab.gprac');
+    if (t) { t.hidden = true; t.textContent = ''; }
+    App.switchTo('quiz'); await __wait(150);
+    const again = document.querySelector('#tabbar .tabbar-btn[data-group="gprac"]');
+    if (again) again.click();
+    await __wait(200);
+    o.again = [App.active, __toast()];
+    return o;
+  });
+  ok(stale2.boot.join() === 'chords,chords,true' && MOVED.trainer.say.test(stale2.bootToast) && stale2.bootTab === 'chords',
+    'app.tab = trainer boots to Chords, says where the Trainer went, and stores a real page: ' + J([stale2.boot, stale2.bootToast, stale2.bootTab]));
+  ok(stale2.train.join() === 'shed,shed,true' && MOVED.trainer.say.test(stale2.trainToast) && stale2.member === 'shed',
+    'the Train tab remembered the Trainer: it opens the Woodshed, says it once, and remembers the Woodshed: ' + J([stale2.train, stale2.trainToast, stale2.member]));
+  ok(stale2.again[0] === 'shed' && stale2.again[1] === '', 'the next tap on Train says nothing: ' + J(stale2.again));
+  ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale Trainer ids)' + lines(errs.concat(logs)));
+  await ctx.close();
+
   console.log('# A1 Backup import skips removed features');
   ({ ctx, page, errs, logs } = await newPage(browser));
   const file = J({ app: 'soundLAB', keys: {
     'guitarlab.fb.root': '7',
-    'guitarlab.plugins.list': J([{ id: 'pnew', name: 'from-a-backup', code: PLUGIN_CODE, on: true, error: '' }])
+    'guitarlab.plugins.list': J([{ id: 'pnew', name: 'from-a-backup', code: PLUGIN_CODE, on: true, error: '' }]),
+    'guitarlab.tr.sessions': J([{ dateISO: '2026-11-02T18:00:00.000Z', minutes: 12, label: 'from a backup' }]),
+    'guitarlab.tr.best.C-G': '44'
   } });
   await page.evaluate(async () => { App.switchTo('settings'); await __wait(200); });
   const hasInput = await page.evaluate(() => !!document.getElementById('set-backup-in') && !!document.getElementById('set-backup-msg'));
   ok(hasInput, 'Settings › Backup has its Import control');
   if (hasInput) {
-    const before = await page.evaluate(() => ({ root: localStorage.getItem('guitarlab.fb.root'), plugins: localStorage.getItem('guitarlab.plugins.list') }));
+    const before = await page.evaluate(() => ({ root: localStorage.getItem('guitarlab.fb.root'), plugins: localStorage.getItem('guitarlab.plugins.list'), best: localStorage.getItem('guitarlab.tr.best.C-G') }));
     const reloaded = page.waitForEvent('load', { timeout: 8000 }).then(() => true, () => false);
     await page.setInputFiles('#set-backup-in', { name: 'soundlab-settings.json', mimeType: 'application/json', buffer: Buffer.from(file) });
     // read at once: the page reloads about a second after it reports
@@ -289,11 +356,13 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
       const msg = document.getElementById('set-backup-msg'), t0 = Date.now();
       while (!msg.textContent && Date.now() - t0 < 5000) await __wait(20);
       return { msg: msg.textContent, root: localStorage.getItem('guitarlab.fb.root'), plugins: localStorage.getItem('guitarlab.plugins.list'),
-        wrote: __writes.filter(w => /^guitarlab\.plugins\./.test(w[1])).length };
+        sessions: localStorage.getItem('guitarlab.tr.sessions'), best: localStorage.getItem('guitarlab.tr.best.C-G'),
+        wrote: __writes.filter(w => /^guitarlab\.(plugins\.|tr\.sessions$)/.test(w[1])).length };
     });
     ok(before.root !== '7' && imp.root === '7', 'Backup import: guitarlab.fb.root is restored (' + J(before.root) + ' -> ' + J(imp.root) + ')');
-    ok(before.plugins === null && imp.plugins === null && imp.wrote === 0, 'Backup import: guitarlab.plugins.list is not written: ' + J([imp.plugins, imp.wrote]));
-    ok(/\b1 settings? restored\b/.test(imp.msg) && /\b1 from removed features skipped\b/.test(imp.msg), 'Backup import: the message names one restored and one skipped item: "' + imp.msg + '"');
+    ok(before.plugins === null && imp.plugins === null && imp.sessions === null && imp.wrote === 0, 'Backup import: guitarlab.plugins.list and the Trainer\'s session log are not written: ' + J([imp.plugins, imp.sessions, imp.wrote]));
+    ok(before.best === null && imp.best === '44', 'Backup import: a chord-change best score is restored (the card on Chords reads it): ' + J([before.best, imp.best]));
+    ok(/\b2 settings restored\b/.test(imp.msg) && /\b2 from removed features skipped\b/.test(imp.msg), 'Backup import: the message names two restored and two skipped items: "' + imp.msg + '"');
     ok(await reloaded, 'Backup import: the page reloads with the restored settings');
     await page.waitForFunction(() => window.App && App.active);
     await page.waitForTimeout(250);
