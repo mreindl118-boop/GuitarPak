@@ -532,7 +532,6 @@
       var len = 60 / bpm;
       return lastBeatT + Math.round((t - lastBeatT) / len) * len;
     },
-    jamOn: function () { return jamOn; },
     link: link
   };
 

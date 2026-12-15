@@ -957,8 +957,8 @@
     get run() { return R; },
     get view() { return view; },
     get last() { return last; },
-    LESSONS: LESSONS, STEPS: STEPS, WIN: WIN, SONG: SONG, lesson: lessonById, get selected() { return sel(); },
+    LESSONS: LESSONS, lesson: lessonById, get selected() { return sel(); },
     start: start, finish: function () { if (R) finish(); }, tick: tick,
-    get controlKey() { return ctrlKey(); }, tapControl: tapControl
+    get controlKey() { return ctrlKey(); }
   };
 })();

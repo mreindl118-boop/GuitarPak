@@ -391,8 +391,7 @@
 
   // ---- Web MIDI backend ----
 
-  // Recovered from b8ccb55 (codex/midi-hub-release-0.78.0-20261019),
-  // adapted additively: preserve main's All keyboards and selected handlers.
+  // one connected Web MIDI port by its exact id (never the native bridge's)
   function webPort(kind, id) {
     if (native || !access || typeof id !== 'string' || !id) return null;
     var found = null;
@@ -415,26 +414,6 @@
     parts.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
     return 'web:' + wanted + ':' + JSON.stringify(parts);
   }
-  function subscribeInput(portId, fn) {
-    var port = webPort('inputs', portId);
-    if (!port || typeof fn !== 'function' || !port.addEventListener || !port.removeEventListener) return null;
-    var active = true;
-    function listener(e) {
-      if (!active || webPort('inputs', portId) !== port || !e || !e.data) return;
-      fn({ bytes: Array.prototype.slice.call(e.data), portId: port.id });
-    }
-    try { port.addEventListener('midimessage', listener); } catch (e) { return null; }
-    return function () {
-      if (!active) return;
-      active = false;
-      try { port.removeEventListener('midimessage', listener); } catch (e) {}
-    };
-  }
-  function sendToOutputKind(portId, bytes, kind) {
-    var port = webPort('outputs', portId);
-    return !!port && writeOutput({ port: port, id: port.id, name: port.name || '', native: false }, bytes, kind || 'music');
-  }
-  function sendToOutput(portId, bytes) { return sendToOutputKind(portId, bytes, 'music'); }
 
   // 1.4.1 PORTS BY NAME: Chrome on Windows numbers ports by position
   // ("output-1", "output-2"...), and the order changes when another app
@@ -495,12 +474,11 @@
     var old = App.store.get('lights.on', null);
     return old === true || old === false ? old : !!configuredLumiRoute();
   }
-  var displayCleanupOk = true;
   function displayState() {
     var route = configuredLumiRoute(), saved = pinnedDisplayId();
     var configured = saved != null && saved !== '' || !!route, enabled = displayEnabled();
     return { enabled: enabled, configured: configured, connected: !!route,
-      outputId: saved != null ? saved : route ? route.id : '', name: route ? route.name : '', cleanupOk: displayCleanupOk,
+      outputId: saved != null ? saved : route ? route.id : '', name: route ? route.name : '',
       reason: !configured ? 'No LUMI is set up for the lights. Connect it in Settings › MIDI keyboard and pick it under Key lights.' :
         !route ? 'The configured LUMI display is disconnected or unavailable; no fallback is used.' :
         !enabled ? 'LUMI Display is off.' : 'LUMI Display is on: ' + route.name + '.' };
@@ -509,126 +487,15 @@
     var current = configuredLumiRoute();
     if (on !== false && current && pinnedDisplayId() == null) App.store.set('lights.outputId', String(current.id));
     App.store.set('lights.displayEnabled', on !== false);
-    displayCleanupOk = true;
     if (on === false) {
-      Object.keys(keybedLeases).forEach(function (id) {
-        var token = keybedLeases[id];
-        if (knownLumi(token.name) && token.release && token.release({ restore: false }) === false) displayCleanupOk = false;
-      });
       allDark();
-      if (!flushMusicalOutputs('LUMI Display switched off.', true)) displayCleanupOk = false;
-      if (Object.keys(lit).length) displayCleanupOk = false;
+      flushMusicalOutputs('LUMI Display switched off.', true);
       paint(true);   // a running painter hands the LUMI back to its own program (endAPIMode); nothing is set on it
     } else repaintAll(true);
     App.emit('lights:master', displayState());
     App.emit('lights:display-enabled', displayState());
     return displayState();
   }
-  function setDisplayOutput(id) {
-    allDark();
-    App.store.set('lights.outputId', typeof id === 'string' ? id : id == null ? '' : String(id));
-    var dp = !native && id != null && id !== '' ? webPort('outputs', String(id)) : null;
-    App.store.set('lights.outputName', dp ? dp.name || '' : '');
-    resetOutputLights(); repaintAll(true);
-    App.emit('lights:master', displayState());
-    App.emit('lights:display-enabled', displayState());
-    return displayState();
-  }
-
-  // A temporary exact-output lease suspends only the shared keybed engine.
-  // No port choice or saved lighting preference changes. It also blocks an
-  // early statechange repaint if the leased port is unplugged/replaced.
-  var keybedLeases = Object.create(null);
-  function keybedLeased() { var route = lightOutputRoute(); return !!(route && !route.native && keybedLeases[route.id]); }
-  function leaseKeybedOutput(portId, owner) {
-    var leasedPort = webPort('outputs', portId);
-    if (!leasedPort || typeof owner !== 'string' || !owner || keybedLeases[portId] || claimedBy) return null;
-    var lightRoute = lightOutputRoute();
-    if (lightRoute && !lightRoute.native && lightRoute.id === portId) {
-      allDark();
-      // A failed note-off cannot safely hand this route to another painter.
-      if (Object.keys(lit).length) return null;
-      resetOutputLights();
-    }
-    var token = { owner: owner, port: leasedPort, name: leasedPort.name };
-    keybedLeases[portId] = token;
-    var frameLit = Object.create(null), broken = false, releaseResult = true;
-    function originalPort() {
-      return webPort('outputs', portId) === token.port && token.port.name === token.name;
-    }
-    function clearFrame() {
-      if (painter.frame && painterFor(portId)) { painter.frame = {}; painterRender(); }
-      var keys = Object.keys(frameLit), ok = true;
-      keys.forEach(function (k) {
-        var n = frameLit[k];
-        if (!originalPort() || !sendToOutputKind(portId, [0x80 | n.channel, n.note, 0], 'led')) ok = false;
-        else delete frameLit[k]; // failed releases stay tracked for a retry
-      });
-      return ok;
-    }
-    function release(options) {
-      if (keybedLeases[portId] !== token) return releaseResult;
-      var cleared = clearFrame(); releaseResult = cleared;
-      delete keybedLeases[portId];
-      // Cleanup cannot replay a saved route onto a same-id replacement or
-      // a renamed device. Later app inventory events follow normal policy.
-      var lightRoute = lightOutputRoute();
-      if (painter.frame && painterFor(portId)) { painter.frame = null; }
-      if (cleared && !(options && options.restore === false) && lightRoute && lightRoute.port === token.port && originalPort()) {
-        repaintAll(true);
-      } else if (painterFor(portId)) painterRender();   // released without a repaint: the painter shows no frame
-      return cleared;
-    }
-    release.clear = clearFrame;
-    // Synth routing uses the same pinned ownership without LUMI frame
-    // semantics. A same-id replacement can never receive old route cleanup.
-    release.send = function (bytes) {
-      return keybedLeases[portId] === token && originalPort() && sendToOutput(portId, bytes);
-    };
-    // One semantic frame writer owns the instructional display. Palette
-    // indices remain here with the shared LUMI renderer, never in a page.
-    release.frame = function (frame) {
-      var configured = configuredLumiRoute();
-      if (!displayEnabled() || !configured || configured.port !== token.port || keybedLeases[portId] !== token || broken || !originalPort() ||
-          !/lumi/i.test(token.name || '') || /modx|montage|helix|stadium|virtual|loopback|loopmidi|thru|through/i.test(token.name || '')) return false;
-      frame = frame || {};
-      var channel = frame.channel == null ? 0 : frame.channel;
-      var roles = ['target', 'correct', 'wrong'];
-      if (!Number.isInteger(channel) || channel < 0 || channel > 15 || roles.some(function (role) {
-        return frame[role] != null && (!Array.isArray(frame[role]) || frame[role].some(function (n) { return !Number.isInteger(n) || n < 0 || n > 127; }));
-      })) { broken = true; clearFrame(); return false; }
-      var want = Object.create(null), ok = true;
-      roles.forEach(function (role) {
-        (frame[role] || []).forEach(function (n) {
-          want[channel + ':' + n] = { channel: channel, note: n,
-            vel: App.colors.lumiVelocity ? App.colors.lumiVelocity(n) : guideColorVel(n) };
-        });
-      });
-      // the painter runs on this LUMI: the frame shows in exact colors through it
-      // (its light program ignores note messages), no note bookkeeping
-      if (painterFor(portId)) {
-        var pf = {};
-        Object.keys(want).forEach(function (k) { pf[want[k].note] = want[k].vel; });
-        painter.frame = pf; painterRender();
-        return true;
-      }
-      Object.keys(frameLit).forEach(function (k) {
-        if (!ok || want[k]) return;
-        var n = frameLit[k];
-        if (sendToOutputKind(portId, [0x80 | n.channel, n.note, 0], 'led')) delete frameLit[k]; else ok = false;
-      });
-      Object.keys(want).forEach(function (k) {
-        if (!ok || (frameLit[k] && frameLit[k].vel === want[k].vel)) return;
-        var n = want[k];
-        if (sendToOutputKind(portId, [0x90 | n.channel, n.note, n.vel], 'led')) frameLit[k] = n; else ok = false;
-      });
-      if (!ok) { broken = true; clearFrame(); }
-      return ok;
-    };
-    token.release = release;
-    return release;
-  }
-
   function listen(p) { p.onmidimessage = function (e) { onMsg(e, p); }; }
   function pickWebInput(id) {
     inputs.forEach(function (p) { try { p.onmidimessage = null; } catch (e) {} });
@@ -787,10 +654,10 @@
     return native ? nativeOutId !== null : !!(output && output.state !== 'disconnected');
   }
 
-  // Public output is musical; internal keybed/frame writes alone carry the
+  // Public output is musical; internal keybed writes alone carry the
   // private LED exemption. Every emitted musical note-on shares the same gate,
   // including raw packets, native output, transformed Hub notes and MPE.
-  var musicalOutputs = [], musicCleanupOk = true;
+  var musicalOutputs = [];
   function parseOutput(bytes) {
     var messages = [], i = 0, status = 0;
     while (i < bytes.length) {
@@ -905,13 +772,12 @@
       });
     });
     musicalOutputs = musicalOutputs.filter(function (e) { return Object.keys(e.notes).length || Object.keys(e.used).length || Object.keys(e.bends).length; });
-    musicCleanupOk = ok;
     App.emit('midi:cleanup', { reason: reason || 'Musical routes stopped.', ok: ok });
     return ok;
   }
   function sendBytes(bytes, kind) { return writeOutput(kind === 'led' ? lightOutputRoute() : selectedOutputRoute(), bytes, kind || 'music'); }
-  // Preserve the existing selected-output fallback for the legacy Hub API;
-  // independent sendToOutput and lease.send continue to require exact ports.
+  // The Hub's own output: one chosen port by id; no id (or the native bridge) =
+  // the selected output.
   function sendTo(id, bytes) {
     if (id == null || id === '' || native) return sendBytes(bytes);
     var port = null;
@@ -939,7 +805,7 @@
   }
 
   function light(midi, vel) {
-    if (!hasLightOutput() || keybedLeased()) return;
+    if (!hasLightOutput()) return;
     midi = Math.max(0, Math.min(127, Math.round(midi)));
     var v = Math.max(1, Math.min(127, Math.round(vel == null ? 100 : vel)));
     if (painterOwns()) { lit[midi] = v; painterRender(); return; }
@@ -947,7 +813,7 @@
   }
 
   function dark(midi) {
-    if (!hasLightOutput() || keybedLeased()) return;
+    if (!hasLightOutput()) return;
     midi = Math.max(0, Math.min(127, Math.round(midi)));
     if (painterOwns()) { delete lit[midi]; painterRender(); return; }
     if (sendBytes([0x80, midi, 0], 'led')) delete lit[midi];
@@ -986,7 +852,7 @@
   // Store lights.painter false = never use it (troubleshooting).
   var LB = window.SLLumiBlocks || null;
   var painter = { sess: null, state: 'none', why: '', answered: false, route: null, failedFor: '', unlisten: null,
-    painted: [], pressed: {}, frame: null, octSynced: false, line: '' };
+    painted: [], pressed: {}, octSynced: false, line: '' };
   function routeKey(route) { return route ? (route.native ? 'n:' : 'w:') + route.id + '|' + (route.name || '') : ''; }
   function painterFits(route) {
     if (!LB || native || !route || route.native || !sysexOk() || App.store.get('lights.painter', true) === false) return false;
@@ -994,20 +860,16 @@
     return (knownLumi(route.name) || App.store.get('midi.lumi', null) === true) && isLumi();
   }
   // what the painter shows now - the same thing the note path would:
-  //   'paint'   the keybed (layout + guides + reveals), a lease's frame or a
-  //             claiming page's own keys (Pads) on a dark background
+  //   'paint'   the keybed (layout + guides + reveals) or a claiming page's
+  //             own keys (Pads) on a dark background
   //   'dark'    LED scale 'off' (night mode): a dark LUMI; keys pressed on it still flash
   //   'release' Lights & help Off / LUMI Display off: the LUMI goes back to its own
   //             program (endAPIMode) - "leave the keyboard's lights alone"
   function painterMode() {
-    if (keybedLeased()) return 'paint';
     if (claimedBy ? displayEnabled() : lightsOn()) return 'paint';
     return ledMode() === 'off' && App.store.get('lights.displayEnabled', null) !== false ? 'dark' : 'release';
   }
   function painterOwns() { return !!(painter.sess && painter.answered); }
-  function painterFor(portId) {
-    return painterOwns() && painter.route && !painter.route.native && painter.route.id === portId && webPort('outputs', portId) === painter.route.port;
-  }
   function painterNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   function painterSend(route, bytes) {
     if (!route || route.native || !originalOutput(route)) return false;
@@ -1067,7 +929,7 @@
     stopPainter(true);
     var sess = null;
     painter.state = 'starting'; painter.why = ''; painter.answered = false; painter.route = route;
-    painter.painted = []; painter.pressed = {}; painter.frame = null; painter.octSynced = false; painter.line = '';
+    painter.painted = []; painter.pressed = {}; painter.octSynced = false; painter.line = '';
     sess = LB.create({
       now: painterNow,
       send: function (bytes) { if (painter.sess === sess) painterSend(route, bytes); },
@@ -1107,7 +969,7 @@
     var s = painter.sess, had = !!s, answered = painter.answered;
     if (s) { try { if (tell !== false) s.stop(); else s.drop(); } catch (e) { /* port gone */ } }   // stop() sends endAPIMode through the live session
     painter.sess = null; unlistenPainterInput();
-    painter.state = 'none'; painter.why = ''; painter.answered = false; painter.painted = []; painter.pressed = {}; painter.frame = null;
+    painter.state = 'none'; painter.why = ''; painter.answered = false; painter.painted = []; painter.pressed = {};
     if (answered) {
       if (!claimedBy || after === 'close') lit = {};
       else if (after !== 'keep') Object.keys(lit).forEach(function (m) { if (!sendBytes([0x90, Number(m), lit[m]], 'led')) delete lit[m]; });
@@ -1121,18 +983,18 @@
     painterEmit();
     if (answered) paint(true);                           // the old way: note messages again (a claiming page's keys re-sent)
   }
-  // the colors on the LUMI right now: what the keybed shows (lit) or a lease's
-  // frame, with keys held on the LUMI itself shown white (its own program does
-  // that; the light program leaves it to the host)
+  // the colors on the LUMI right now: what the keybed shows (lit), with keys
+  // held on the LUMI itself shown white (its own program does that; the light
+  // program leaves it to the host)
   function painterRender(force) {
     var s = painter.sess;
     if (!s || !painter.answered) return;
-    var leased = keybedLeased(), dim = !leased && painterMode() !== 'paint';
-    var src = leased ? (painter.frame || {}) : dim ? {} : lit;
+    var dim = painterMode() !== 'paint';
+    var src = dim ? {} : lit;
     var bright = brightness() / 100, g = !!s.info().gamma, m, c, out;
     for (m = 0; m < 128; m++) {
       c = painter.pressed[m] ? 0xffffff : src[m] ? LUMI_TABLE[src[m]] || 0 : 0;
-      out = c ? LB.led(c, bright * (!leased && !painter.pressed[m] && dimKeys[m] ? DIM : 1), g) : 0;
+      out = c ? LB.led(c, bright * (!painter.pressed[m] && dimKeys[m] ? DIM : 1), g) : 0;
       if (force === true || painter.painted[m] !== out) { s.setNote(m, out); painter.painted[m] = out; }
     }
     out = dim ? 0 : LB.led(0x808080, bright, g);        // octave buttons: soft grey while they can move
@@ -1375,7 +1237,7 @@
   // compose + diff: only changed keys are sent
   function paint(force) {
     if (painter.sess && !hasLightOutput()) stopPainter(!!(painter.route && originalOutput(painter.route)));   // the LUMI's output went away
-    if (!hasLightOutput() || keybedLeased()) return;
+    if (!hasLightOutput()) return;
     if (painterPaint(force)) return;                       // a LUMI in exact colors (the BLOCKS painter)
     if (claimedBy) {
       if (force === true) Object.keys(lit).forEach(function (note) { light(Number(note), lit[note]); });
@@ -1470,18 +1332,12 @@
     // bytes | null that runs before dispatch (null drops the message)
     send: function (bytes) { return sendBytes(bytes); },
     sendTo: sendTo, // (portId, bytes): one chosen output, not the light output
-    get explicitPortsSupported() { return !native && !!access; },
-    subscribeInput: subscribeInput,
     inputFingerprint: inputFingerprint,
-    sendToOutput: sendToOutput,
-    leaseKeybedOutput: leaseKeybedOutput,
     get displayEnabled() { return displayEnabled(); },
     get displayState() { return displayState(); },
     setDisplayEnabled: setDisplayEnabled,
-    setDisplayOutput: setDisplayOutput,
     flushMusicalOutputs: flushMusicalOutputs,
     bindMusicalOutput: bindMusicalOutput,
-    get musicCleanupOk() { return musicCleanupOk; },
     // app sound for MIDI notes: the Settings switch + per-owner mutes (Hub)
     get appSound() { return voiceMode() !== 'off'; },
     setAppSound: function (on) { App.store.set('midi.appSound', on !== false); },
@@ -1495,14 +1351,12 @@
     // the controller remote's claim (js/remote.js): runs before 'midi:raw'
     // opts.allPorts() true = also hear the ports that are not the chosen input (for the claim only)
     setInputClaim: function (fn, opts) { inputClaim = typeof fn === 'function' ? fn : null; claimAllPorts = opts && typeof opts.allPorts === 'function' ? opts.allPorts : null; attachClaimPorts(); },
-    get inputClaim() { return inputClaim; },
     refreshClaim: function () { attachClaimPorts(); },
     setInput: setInput,
     setOutput: setOutput,
     bluetooth: function () { if (native) post({ cmd: 'bluetooth' }); },
     light: light,
     dark: dark,
-    allDark: allDark,
     // the keybed engine (see THE KEYBED above)
     guide: setGuide,
     // ACTIVE CHORDS: the chord's pitch classes ([] = none); see chordSet above
@@ -1524,7 +1378,6 @@
     get platform() { return iosMidi ? 'ios' : androidMidi ? 'android' : 'web'; },
     release: function (owner) { if (claimedBy === owner) { allDark(); claimedBy = null; repaintAll(); } },
     repaint: function () { repaintAll(true); },
-    lumiSync: function () { repaintAll(true); },
     range: range,
     learnRange: learnRange, // the remote: a claimed LUMI strike outside the window moves it, as a played one would
     fold: fold,
@@ -1542,8 +1395,6 @@
     },
     // LED scale (the clef dropdown): 'scale' | 'off' | 'auto'
     get ledMode() { return ledMode(); },
-    // is the keybed showing the scale right now (what the toggle displays)
-    get ledScale() { var m = ledMode(); return m === 'scale' || (m === 'auto' && lightsOn() && helpLvl() >= 3); },
     setLedMode: function (m) {
       App.store.set('lights.led', m === 'scale' || m === 'off' ? m : 'auto');
       if (m === 'off') allDark();

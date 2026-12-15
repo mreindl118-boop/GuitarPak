@@ -12,7 +12,7 @@ proven in Key Lights 1.2.0, where Matt confirmed "Yes, the colors match".
   from ROLI's roli_blocks_basics and keeps ROLI's ISC notice.
 - `js/midi.js` (the keybed, "EXACT LUMI COLORS" section): drives one session
   for the lights output and paints it from the same composed state as
-  before (layout + guides + reveals, a lease frame, or a claiming page's keys).
+  before (layout + guides + reveals, or a claiming page's keys).
 
 ## How it works
 
@@ -68,7 +68,7 @@ after connecting only syncs the window.
 ## What each page shows
 
 All of this goes through the one keybed API (`guide`, `reveal`, `hideLayout`,
-`claim` + `light`, leases). No page sends MIDI to the LUMI itself.
+`claim` + `light`). No page sends MIDI to the LUMI itself.
 
 | Page | LUMI |
 |---|---|
@@ -97,7 +97,7 @@ All of this goes through the one keybed API (`guide`, `reveal`, `hideLayout`,
 `tests/lumi-painter.test.js` drives the real app against `tests/fake-lumi.js`
 (the keyboard's side of the protocol, ported from Key Lights). It covers start,
 color equality with `App.colors`, guides, Chords, Jam, page switches, pressed
-keys, brightness, octave buttons, Pads, Synth zones, a lease, LED off, lights
+keys, brightness, octave buttons, Pads, Synth zones, LED off, lights
 off / Display off / pagehide hand-back, no-answer and old-firmware fallbacks,
 no SysEx permission, a non-LUMI keyboard, and no forbidden or settings
 traffic. `lights` and `colors` keep testing the note path (`lights` with

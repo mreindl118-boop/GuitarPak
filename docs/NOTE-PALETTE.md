@@ -33,13 +33,11 @@ in source storage but no longer override derived blends. The note editor shows
 seven editable natural anchors and five read-only derived accidental swatches.
 Custom natural edits update their adjacent altered-pitch blends immediately.
 
-Correct/wrong/target state keeps its pitch fill. The practice preview adds
-◎ Target, ✓ Correct and × Wrong labels, outlines and live text; the guided
-player similarly uses labels/icons/outlines. Instructional LUMI frames retain
-the mapped pitch hue rather than replacing it with white/green/red. These
-semantic frames are owned by the shared MIDI service and obey the single
-LUMI Display master. Sound-note filtering never suppresses a permitted
-instructional wrong-note display frame.
+Correct/wrong/target state keeps its pitch fill; the guided player shows
+feedback with labels, icons and outlines. A target lit on the LUMI keeps its
+mapped pitch hue rather than turning white/green/red. The key lights are owned
+by the shared MIDI service and obey the single LUMI Display master. Sound-note
+filtering (Scale lock) never suppresses a target light on the LUMI.
 
 ## Evidence and limits
 
@@ -81,8 +79,8 @@ All reported tests use cloud browser/VM ports and simulations.
 both blend policies, enharmonic identity, all MIDI/root pairs and storage-source
 policy. `tests/colors.test.js` checks the clef selector, persistence, custom
 natural edits, live built-in redraw and emitted fake-LUMI values.
-`tests/midi-ports.test.js` checks semantic frame color identity without
-weakening ownership or paired cleanup.
+`tests/midi-ports.test.js` checks that key lights on a LUMI stay outside the
+musical note gate and its cleanup ledger.
 
 ```sh
 tests/run.sh note-palette colors midi-ports display-master lights lumidisplay
