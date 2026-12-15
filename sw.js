@@ -5,14 +5,13 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v20';
+var CACHE = PREFIX + 'v26';
 var WAITS = PREFIX + 'waits'; // marker: the active worker understands 'skip-waiting'
 var ASSETS = [
   '.',
   'index.html',
   'css/tokens.css',
   'css/style.css',
-  'css/lumi-practice.css',
   'fonts/barlow-400.woff2',
   'fonts/barlow-500.woff2',
   'fonts/barlowcond-600.woff2',
@@ -27,7 +26,6 @@ var ASSETS = [
   'js/midi.js',
   'js/midiguitar.js',
   'js/remote.js',
-  'js/practice-router.js',
   'js/tonein.js',
   'js/audioin.js',
   'js/metronome.js',
@@ -42,6 +40,7 @@ var ASSETS = [
   'js/keyfollow.js',
   'js/chordtrack.js',
   'js/chordfollow.js',
+  'js/modefinder.js',
   'js/activechords.js',
   'js/songkey.js',
   'js/nowplaying.js',
@@ -50,13 +49,10 @@ var ASSETS = [
   'js/tuner.js',
   'js/vocal.js',
   'js/vocal-analysis.js',
-  'js/trainer.js',
   'js/theorytab.js',
   'js/settings.js',
   'js/daw/synth.js',
   'js/daw/engine.js',
-  'js/studio.js',
-  'js/arrange.js',
   'js/woodshed.js',
   'js/performance-engine.js',
   'js/performance-player.js',
@@ -74,14 +70,12 @@ var ASSETS = [
   'js/synthtab.js',
   'js/synthlive.js',
   'data/modx-performances.json',
-  'js/lumi-practice.js',
   'js/xp.js',
   'js/quiz.js',
   'js/practicesession.js',
   'js/practiceplan.js',
   'js/helix.js',
   'js/help.js',
-  'js/plugins.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/logo.svg',
@@ -155,7 +149,7 @@ self.addEventListener('fetch', function (e) {
   // MODX Controller iPad page (modx-ipad/) is its own app: always from the network
   if (e.request.url.indexOf('/modx-ipad/') !== -1) return;
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
+    caches.open(CACHE).then(function (c) { return c.match(e.request, { ignoreSearch: true }); }).then(function (hit) {
       return hit || fetch(e.request).then(function (res) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put(e.request, copy); });

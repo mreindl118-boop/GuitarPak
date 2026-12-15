@@ -26,7 +26,7 @@
 
   var N = 8192, HOP = 2048;                 // the key finder's slice and step
   var MAJOR = [0, 2, 4, 5, 7, 9, 11];
-  var PARENT = { major: 0, minor: 3, mixolydian: 5, dorian: 10 };
+  var PARENT = { major: 0, minor: 3, mixolydian: 5, dorian: 10, lydian: 7, phrygian: 8 };
   var DEFAULTS = {
     window: 12,        // seconds of music the "now" view looks at
     fill: 0.6,         // share of that window that must really have been heard

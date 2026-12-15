@@ -343,7 +343,7 @@
     return noiseBuf;
   }
 
-  // ---- drum KITS: the Studio engine's 808/909 synth kit, jam-side ----
+  // ---- drum KITS: the shared 808/909 synth drum kit, jam-side ----
   // DAW.createDrums (js/daw/engine.js) replaces the old fixed kick/snare/hat
   // trio. Each prebuilt is a per-lane {tune (semis), decay 0..1, level} set;
   // 'snare' picks the snare lane (1) or the clap lane (2, the 808 move).
@@ -1049,9 +1049,7 @@
       '#jam-keylabel{background:transparent;border-color:transparent;box-shadow:none;padding-left:0;' +
         'color:var(--label);font-weight:600}' +
       '.jam-mixlabel{font-size:12px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--label)}' +
-      '.jam-editor{margin-top:12px;padding:12px 14px;background:var(--card2);border:1px solid var(--line);border-radius:12px}' +
-      '.tab.jam-live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;' +
-        'background:var(--teal);margin-right:7px;}' // legacy contract, harmless
+      '.jam-editor{margin-top:12px;padding:12px 14px;background:var(--card2);border:1px solid var(--line);border-radius:12px}'
     );
 
     rootEl.innerHTML =

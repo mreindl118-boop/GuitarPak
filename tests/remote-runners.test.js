@@ -1,15 +1,15 @@
 // CONTROLLER REMOTE on the runner pages: the fretboard runner (pages
 // fretboard / tab / notation, js/fretboard.js), the Songs player
-// (js/songs.js), the Trainer (js/trainer.js), Live sets (js/synthlive.js)
-// and the Deck (js/synthtab.js). onRemote next / back / stop does what the
-// on-screen buttons do (Play / Pause, reset, Replay, +1 change, Next › /
-// ‹ Prev, program Prev / Next through the deck's funnel), 'nothing here'
+// (js/songs.js), one-minute chord changes on Chords (js/chords.js), Live
+// sets (js/synthlive.js) and the Deck (js/synthtab.js). onRemote next / back /
+// stop does what the on-screen buttons do (Play / Pause, reset, +1 change,
+// Next › / ‹ Prev, program Prev / Next through the deck's funnel), 'nothing here'
 // returns false, a learned CC works end to end (claimed: it never reaches
 // 'midi:raw' — so a foot switch learned on the same CC steps a Live set once,
 // not twice), the foot-switch Learn says the remote's pedal cannot be learned
 // (and times out), and the reserved double-tap key is claimed only where
-// remoteKey allows it (the Trainer; the runners and Songs only while the
-// lowest key is not a lit target) — on Live sets and the Deck the key plays.
+// remoteKey allows it (the runners and Songs only while the lowest key is
+// not a lit target) — on Chords, Live sets and the Deck the key plays.
 // Where nothing happens, a page that toasted its reason answers false (no
 // success HUD), so the remote adds neither its own note nor the sound hint.
 const { chromium } = require('playwright');
@@ -193,46 +193,48 @@ async function newPage(browser, seed) {
   ok(sg4.bars === 3 && sg4.next === false && /Loop range is empty/.test(sg4.toast) && /Play/.test(sg4.play), 'a loop with nothing to play: NEXT toasts why and answers false: ' + J([sg4.next, sg4.toast]));
   ok(/Loop range is empty/.test(sg4.pedal[0]) && !sg4.pedal[1] && sg4.pedal[2].join() === 'next:cc:0', 'the same from a pedal: the page’s reason stays, no HUD: ' + J(sg4.pedal));
 
-  console.log('# Trainer');
+  console.log('# Chords: one-minute chord changes');
   const tr = await page.evaluate(async () => {
     const o = {};
-    App.switchTo('trainer'); await __wait(250);
+    App.switchTo('chords'); await __wait(250);
     o.key = App.remoteKeyPage();
-    o.back0 = __ra('back'); o.stop0 = __ra('stop');
-    let p0 = __plucks;
-    o.next = __ra('next'); o.nextPl = __plucks - p0; o.replayOn = !__q('#tr-ear-replay').disabled; o.msg = __txt('#tr-ear-msg');
-    p0 = __plucks; o.back = __ra('back'); o.backPl = __plucks - p0;
-    __q('#tr-sess-start').click(); await __wait(60);
-    o.sessStop = __ra('stop'); o.sessBtn = __q('#tr-sess-start').hidden; o.sessLabel = __txt('#tr-sess-start');
+    o.next0 = __ra('next'); o.back0 = __ra('back'); o.stop0 = __ra('stop');
+    __q('#ch-cc-start').click(); await __wait(30);
+    o.c1 = __ra('next'); o.c2 = __ra('next'); o.ccNum = __txt('#ch-cc-num');
+    o.backRun = __ra('back'); o.ccNumB = __txt('#ch-cc-num');
+    o.ccStop = __ra('stop'); o.ccRes = __txt('#ch-cc-result'); o.ccStartOn = !__q('#ch-cc-start').disabled; o.ccNum2 = __txt('#ch-cc-num');
     o.stopAgain = __ra('stop');
-    __q('#tr-cc-start').click(); await __wait(30);
-    o.c1 = __ra('next'); o.c2 = __ra('next'); o.ccNum = __txt('#tr-cc-num');
-    o.ccStop = __ra('stop'); o.ccRes = __txt('#tr-cc-result'); o.ccStartOn = !__q('#tr-cc-start').disabled; o.ccNum2 = __txt('#tr-cc-num');
-    // the minute runs out under the foot: a late press is not an interval
-    __q('#tr-cc-start').click(); await __wait(30);
+    // the minute runs out under the foot: a late press is told so, and nothing plays
+    __q('#ch-cc-start').click(); await __wait(30);
     const real = Date.now, shift = 60100; Date.now = () => real() + shift;
-    await __wait(320); o.ccDone = !__q('#tr-cc-start').disabled;
-    p0 = __plucks; o.late = __ra('next'); o.latePl = __plucks - p0; // (the end-of-run chime already sounded)
+    await __wait(320); o.ccDone = !__q('#ch-cc-start').disabled;
+    const p0 = __plucks; o.late = __ra('next'); o.latePl = __plucks - p0; // (the end-of-run chime already sounded)
     Date.now = () => real() + 61900; // the same clock, past the 1.5 s after the run ran out
-    p0 = __plucks; o.after = __ra('next'); o.afterPl = __plucks - p0;
+    o.after = __ra('next');
     Date.now = real;
-    // a cancelled run never ran out: a minute after its start NEXT is an interval
-    __q('#tr-cc-start').click(); await __wait(50); __q('#tr-cc-reset').click(); await __wait(30);
+    // a cancelled run never ran out: a minute after its start NEXT has nothing to do
+    __q('#ch-cc-start').click(); await __wait(50); __q('#ch-cc-reset').click(); await __wait(30);
     Date.now = () => real() + 60200;
-    p0 = __plucks; o.cancelled = __ra('next'); o.cancelledPl = __plucks - p0;
+    o.cancelled = __ra('next');
     Date.now = real;
+    // a pedal end to end: CC 86 counts a change, CC 85 ends the run
+    __q('#ch-cc-start').click(); await __wait(30);
+    __ev.length = 0; __press(86); await __wait(60);
+    o.pedal = [__txt('#ch-cc-num'), __hud(), __ev.slice()];
+    __ev.length = 0; __press(85); await __wait(60);
+    o.pedalStop = [__txt('#ch-cc-result'), __ev.slice()];
     return o;
   });
-  ok(tr.key === true, 'the Trainer declares remoteKey (no MIDI grading there)');
-  ok(tr.back0 === false && tr.stop0 === false, 'nothing loaded or running: BACK and STOP have nothing to do');
-  ok(tr.next === 'New interval' && tr.nextPl === 2 && tr.replayOn && /Listen/.test(tr.msg), 'NEXT = Play interval: two notes sound, Replay unlocks: ' + J([tr.next, tr.nextPl, tr.msg]));
-  ok(tr.back === 'Again' && tr.backPl === 2, 'BACK = Replay: the same two notes again');
-  ok(tr.sessStop === 'Session paused' && !tr.sessBtn && /Resume/.test(tr.sessLabel) && tr.stopAgain === false, 'STOP pauses the running session clock (Resume shows); then nothing to stop');
+  ok(tr.key === false, 'Chords never reserves the lowest key (the page listens to the keys)');
+  ok(tr.next0 === false && tr.back0 === false && tr.stop0 === false, 'no run going: NEXT, BACK and STOP have nothing to do');
   ok(tr.c1 === 'Change 1' && tr.c2 === 'Change 2' && tr.ccNum === '2', 'during a chord-change run NEXT counts a change (like Space): ' + J([tr.c1, tr.c2, tr.ccNum]));
-  ok(tr.ccStop === 'Run cancelled' && /Run cancelled/.test(tr.ccRes) && tr.ccStartOn && tr.ccNum2 === '0', 'STOP = the run’s Reset (cancelled, unscored)');
-  ok(tr.ccDone && tr.late === 'Time’s up' && tr.latePl === 0, 'a NEXT just after the minute ran out plays nothing (Time’s up): ' + J([tr.late, tr.latePl]));
-  ok(tr.after === 'New interval' && tr.afterPl === 2, 'once the 1.5 s after the run ran out have passed, NEXT is Play interval again: ' + J([tr.after, tr.afterPl]));
-  ok(tr.cancelled === 'New interval' && tr.cancelledPl === 2, 'a run cancelled with Reset never "runs out": a minute after its start NEXT plays an interval: ' + J([tr.cancelled, tr.cancelledPl]));
+  ok(tr.backRun === false && tr.ccNumB === '2', 'BACK does nothing to a run');
+  ok(tr.ccStop === 'Run cancelled' && /Run cancelled/.test(tr.ccRes) && tr.ccStartOn && tr.ccNum2 === '0' && tr.stopAgain === false, 'STOP = the run’s Reset (cancelled, unscored); then nothing to stop');
+  ok(tr.ccDone && tr.late === 'Time’s up' && tr.latePl === 0, 'a NEXT just after the minute ran out says Time’s up and plays nothing: ' + J([tr.late, tr.latePl]));
+  ok(tr.after === false, 'once the 1.5 s after the run ran out have passed, NEXT has nothing to do: ' + J(tr.after));
+  ok(tr.cancelled === false, 'a run cancelled with Reset never "runs out": a minute after its start NEXT has nothing to do: ' + J(tr.cancelled));
+  ok(tr.pedal[0] === '1' && /Change 1/.test(tr.pedal[1]) && tr.pedal[2].join() === 'next:cc:1', 'CC 86 on a pedal counts a change: ' + J(tr.pedal));
+  ok(/Run cancelled/.test(tr.pedalStop[0]) && tr.pedalStop[1].join() === 'stop:cc:1', 'CC 85 ends the run: ' + J(tr.pedalStop));
 
   console.log('# Live sets');
   const lv = await page.evaluate(async () => {
@@ -355,7 +357,7 @@ async function newPage(browser, seed) {
   ok(dk.lumi === 0, 'nothing reached the LUMI');
   ok(dk.e2e[0] === dk.pc0 + 1 && dk.e2e[1] && dk.e2e[2] === 'next:cc:1', 'CC 86 on the Deck steps the program: ' + J(dk.e2e));
 
-  console.log('# double-tap the lowest key on the runner pages (remoteKey: the runner while stopped or the key unlit, the Trainer)');
+  console.log('# double-tap the lowest key on the runner pages (remoteKey: the runner while stopped or the key unlit; never on Chords)');
   const dt = await page.evaluate(async () => {
     const o = {};
     App.remote.setDoubleTap(true);
@@ -382,10 +384,12 @@ async function newPage(browser, seed) {
     o.free = { notes: __notes.filter(n => / 48$/.test(n)), ev: __ev.slice(), play: __txt('#fb-pr-play') };
     __ra('stop');
     App.emit('fb:set', { source: 'test', root: 9, scale: 'minorPent' }); await __wait(100);
-    App.switchTo('trainer'); await __wait(200);
-    __ev.length = 0; await __wait(300);
+    App.switchTo('chords'); await __wait(200);
+    __q('#ch-cc-start').click(); await __wait(30);
+    __ev.length = 0; __notes.length = 0; await __wait(300);
     __strike(48, 'li'); await __wait(80); __strike(48, 'li'); await __wait(80);
-    o.tr = [__ev.slice(), __txt('#tr-ear-msg')];
+    o.tr = [__ev.slice(), __notes.filter(n => / 48$/.test(n)).join('|'), __txt('#ch-cc-num')];
+    __q('#ch-cc-reset').click();
     App.remote.setDoubleTap(false);
     return o;
   });
@@ -394,7 +398,7 @@ async function newPage(browser, seed) {
   ok(dt.other.join('|') === 'on 50|off 50', 'other keys still reach the page');
   ok(dt.litKey === false && dt.lit.notes.join('|') === 'on 48|off 48|on 48|off 48' && !dt.lit.ev.length && /Pause/.test(dt.lit.play), 'running with the lowest key lit (C in A minor pentatonic): both strikes reach midi:note, no remote action, the run keeps going: ' + J(dt.lit));
   ok(dt.freeKey === true && !dt.free.notes.length && dt.free.ev.join() === 'next:dbltap:1' && /Play/.test(dt.free.play), 'running A major pentatonic (nothing on the lowest key): the key stays reserved, a double-tap pauses: ' + J(dt.free));
-  ok(dt.tr[0].join() === 'next:dbltap:1' && /Listen/.test(dt.tr[1]), 'Trainer: the double-tap plays an interval');
+  ok(!dt.tr[0].length && dt.tr[1] === 'on 48|off 48|on 48|off 48' && dt.tr[2] === '0', 'Chords, during a one-minute run: the lowest key still plays, a double-tap is no remote action: ' + J(dt.tr));
 
   console.log('# Songs: the lowest key is reserved only while the song does not light it');
   await page.evaluate(async (tab) => { App.remote.setDoubleTap(true); App.switchTo('songs'); await __wait(250); __q('#sg-paste').value = tab; __q('#sg-parse').click(); }, TAB);

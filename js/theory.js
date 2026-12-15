@@ -11,6 +11,7 @@
  *   Theory.TUNING_ORDER                     array of tuning ids
  *   Theory.QUALITIES                        { id: { name, intervals, symbol } }
  *   Theory.QUALITY_ORDER                    chord qualities worth showing in a picker
+ *   Theory.OPEN_CHORDS                      the 15 open chords of the one-minute change drill, by name
  *   Theory.PROGRESSIONS                     preset progressions (see below)
  *   Theory.pcName(pc, preferFlat)           pitch-class -> display name
  *   Theory.midiName(midi, preferFlat)       e.g. 64 -> 'E4'
@@ -107,6 +108,9 @@ window.Theory = (function () {
     augMaj7: { name: 'Aug-major 7',     intervals: [0, 4, 8, 11],  symbol: '+maj7' }
   };
   var QUALITY_ORDER = ['maj', 'min', '7', 'maj7', 'm7', 'sus2', 'sus4', 'dim', 'm7b5', 'dim7', 'aug'];
+  // the open chords of the classic one-minute change drill (Chords card 3; a
+  // random challenge on Learn > Plan names two of them)
+  var OPEN_CHORDS = ['C', 'A', 'G', 'E', 'D', 'F', 'Am', 'Em', 'Dm', 'B7', 'A7', 'D7', 'E7', 'G7', 'C7'];
 
   // ------- open chord shapes, keyed 'pc:quality'. Frets low-E-first, -1 = muted. -------
   var OPEN_SHAPES = {
@@ -580,6 +584,7 @@ window.Theory = (function () {
     TUNING_ORDER: TUNING_ORDER,
     QUALITIES: QUALITIES,
     QUALITY_ORDER: QUALITY_ORDER,
+    OPEN_CHORDS: OPEN_CHORDS,
     PROGRESSIONS: PROGRESSIONS,
     mod12: mod12,
     pcName: pcName,

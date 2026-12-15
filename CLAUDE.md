@@ -16,6 +16,30 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.3 (BETA ONLY, 2026-12-15, PR #142 into v2; sw CACHE v26): THE LUMI PRACTICE
+PAGE UNDER KEYS IS GONE from `v2`, with js/lumi-practice.js,
+js/practice-router.js and css/lumi-practice.css. Key lights on every page work
+as before; the one shared thing that page held, the picker for the LUMI display
+output, is handled in js/midi.js (pinnedDisplayId). Its two drills are Exercises
+levels that light the keys through App.midi.guide: "Find the note on the keys"
+and "Play the chord, any inversion". Read "The trim" below, step A2c.
+2.5.2 (BETA ONLY, 2026-12-15, PR #140 into v2; sw CACHE v25): THE SYNTH PAGE
+UNDER KEYS IS GONE from `v2` (the Synth TAB with Deck, Live and Hub is not
+touched). It was the Piano keyboard with a synth sound: the "Keyboard sound"
+picker on Piano (#pn-voice, labelled Voice before) does that job and
+App.keys.setVoice(id) sets it for other pages. Read "The trim" below, step A2b.
+2.5.1 (BETA ONLY, 2026-12-15, PR #139 into v2; sw CACHE v24): THE TRAINER PAGE
+IS GONE from `v2`. One-minute chord changes is the third card of Chords
+(js/chords.js, the Trainer's store keys) and the random practice prompts are
+the second card of Learn > Plan (js/practiceplan.js; the owner chose to keep
+them); the session log and the interval ear trainer are cut (twins: the
+practice session on Learn > Plan, Exercises > Intervals > Ear). Read "The trim"
+below, step A2a.
+2.5.0 (BETA ONLY, 2026-12-14, PR #137 into v2; sw CACHE v23): THE STUDIO IS
+GONE from `v2` - the Studio space (Timeline, Editor, Song, Ideas), the loop/song
+sequencer, the sampler and the plug-in API - together with a dead-code pass.
+Read "The trim" below before touching pages in js/app.js, js/daw/ or
+js/pads.js. `main` (live) keeps the Studio until the owner says go live.
 2.0.0 WENT LIVE (2026-11-11): `main` = v2 at that point (1.4.1 + scale dots,
 Keys > Charts, the controller remote), served at /GuitarPak/.
 2.1.0 WENT LIVE (2026-11-19, Matt's yes): PRs #107 weak-spot map (Exercises),
@@ -41,9 +65,9 @@ one phase per draft PR into `v2`; the owner merges. Beta + live share
 `localStorage` (same `guitarlab.*` keys, so progress carries over; prefix
 `soundlab2.*` comes in Phase A). Service-worker caches are named by scope
 (`sl2-live-*` / `sl2-next-*`, sw.js) so live and beta never clear each other's.
-2.0 cuts the Studio/DAW, sampler and
-plug-in API and splits gear control into `gear.html` (soundLAB Gear) — see the
-roadmap before touching those areas.
+The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Splitting gear
+control into `gear.html` (soundLAB Gear) is on the roadmap, NOT started, and
+needs the owner's fresh yes.
 
 ## Layout
 
@@ -66,7 +90,11 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   platform 'web'|'ios'|'android'. Pitch bend is OFF by
                   default (midi.bendOn; Settings Pitch bend Off/±2/±12/±48):
                   dispatch drops 0xE0 unless on; setBendOn(false) emits
-                  midi:bend semis 0 on all 16 channels. + THE KEYBED (v0.74.0):
+                  midi:bend semis 0 on all 16 channels. 2.4.5 KEY BEND chip
+                  #cx-bend in the key menu's toggles (beside LUMI Display /
+                  Scale Lock) = setBendOn; 'midi:bendon' {on, range} repaints
+                  it + Settings; the Hub's Thru drops 0xE0 while off and
+                  re-centres channels it bent (suite keybend). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
                   ON shows the selected scale at every Help level and gives
@@ -129,7 +157,7 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   dropdown; its explicit ON prioritizes guides/reveals at any
                   Help level. The old lesson/Lights sheet chips are Guide
                   focus, not another illumination master. See NOTE-PALETTE.md
-                  and LUMI-PRACTICE.md under docs/ for protocol/ownership limits.
+                  under docs/ for the protocol limits.
                   v0.80.0: every practice page lights keys ONLY through
                   App.midi.guide - Songs (plGuide: the sounding step + the
                   next, cleared on pause/hide) and the Woodshed (lightsUpdate
@@ -190,7 +218,7 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   asked); songKey() = the part's key (s.live) else the start;
                   np.changes per song {t, shift}; a hand change holds it. Suite
                   keychange. Both files are Key Lights copies: change them there.
-                  KEYS LESSONS + LUMI PRACTICE (2.3.2, docs/SPOTIFY.md): a Keys
+                  KEYS LESSONS (2.3.2, docs/SPOTIFY.md): a Keys
                   lesson sends 'kl:run' {on} (on BEFORE its fb:set) - its key is
                   not a hand change (st.lesson {follow, scale}) and the end goes
                   back to the song key in the old scale family. API songKey(),
@@ -203,6 +231,18 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   html.chord-live/cp-<pc> CSS, #ac-chip by the key chip,
                   App.midi.chord(pcs) = keybed layer: chord bright, key 30 %).
                   Suite activechords; docs/SPOTIFY.md "Active chords".
+                  REAL HOME NOTE (2.4.4): np.modes switch (default ON);
+                  js/modefinder.js (SLModeFinder.find(base, chordList)) scores
+                  each of the key's 6 modal roots (+ Mixolydian of a major key /
+                  Dorian of a minor key = one note outside) from the chord list
+                  (dwell 0.65, resolutions 0.2, first chord), Spotify's root has a
+                  head start; a new answer must hold 3 looks (~6 s). nowplaying
+                  realKey() = the mode (A Mixolydian for "D major") -> fb:set,
+                  np:key, songKey() {.., spotify}; songKey() internal stays
+                  Spotify's key (key changes, chord tracker). Hand pick ('you')
+                  or a hand change = off. The chord listener runs for modes even
+                  with Active chords off (onChord gated). SongKey MODES gained
+                  lydian 'l' + phrygian 'p'. Suite modes.
 js/tonein.js      1/4"/audio-in TONE-IN: pitch-detects the selected audio
                   input (audio.inId; toggle audio.tonein in Settings) and
                   emits midi:note {silent:true} — instrument pages show the
@@ -290,9 +330,16 @@ js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
 js/metronome.js   ┐ feature modules; each registers (metronome = the corner
                   │  sheet, not a page — see OVERLAY SHEETS)
 js/fretboard.js   │ App.register(name, {init, onShow, onHide, onKey})
-js/chords.js      │ DOM ids/CSS prefixed met-/fb-/ch-/jam-/tun-/tr-
+js/chords.js      │ DOM ids/CSS prefixed met-/fb-/ch-/jam-/tun-
                   │ (chords: chord-explorer neck + theory panel + progression
-                  │  player; the neck follows the sounding chord live)
+                  │  player; the neck follows the sounding chord live; card 3
+                  │  #ch-cc-card = ONE-MINUTE CHORD CHANGES since 2.5.1: two of
+                  │  15 open chords, 60 s, +1 by button / Space / the remote's
+                  │  NEXT (STOP = Reset), best per pair; store keys are the old
+                  │  Trainer's tr.ccA / tr.ccB / tr.best.<A-B>; a run owns Space
+                  │  (the progression player gets it back after) and is
+                  │  cancelled by Reset or leaving the page; no remoteKey here.
+                  │  Suite tests/chordchanges.test.js)
                   │ (fretboard.js also registers the 'tab' and 'notation'
                   │  PAGES — thin panels over the same state + runner; the
                   │  runner keeps playing across the fb/tab/notation trio,
@@ -304,7 +351,12 @@ js/piano.js       │ (piano: keyboard twin of the fretboard — degree-colored
                   │  colors, labels, fingers, now/next rings + LEDs; pressed
                   │  keys flash data-dc (their degree color) at every level;
                   │  key-aware fingering cycleFingers/fingering, 1-2 octaves;
-                  │  App.keys = the API keylessons.js drives)
+                  │  App.keys = the API keylessons.js drives; SOUND (2.5.2):
+                  │  #pn-voice "Keyboard sound" = Grand piano or a
+                  │  DAW.SYNTH_PRESETS id (pn.voice; pn.synthPreset = the last
+                  │  synth sound; "Sound" alone is the runner's checkbox),
+                  │  applyVoice the one setter, App.keys.setVoice(id) / voice()
+                  │  for other modules; there is no Synth page any more)
 js/keylessons.js  │ SCALE LESSONS on the Keys page (mounted into #pn-lessons
                   │  by piano.js init): LESSONS (25, tiers start/build/
                   │  stretch) x STEPS (10 speed levels, quarters@60 ->
@@ -365,22 +417,6 @@ js/songs.js       │ (songs: user-imported ASCII tab / MIDI parsed on-device,
                   │  Practice (window.Woodshed.importMidi + addScore -> shed),
                   │  Open as tab (App.songs.fromMidi/load, text -> the paste
                   │  box). Suite tests/oneopen.test.js.
-js/lumi-practice.js LUMI note/triad practice under Keys (selectively recovered
-                  from b8ccb55; see docs/LUMI-PRACTICE.md). A key change made
-                  by Follow Spotify (App.nowPlaying.following()) re-targets
-                  and goes on (2.3.2); a hand change stops it. Session-only
-                  simulated answers by default; optional exact LUMI/MODX
-                  input and LUMI output through additive Web MIDI subscriptions.
-                  App.midi.leaseKeybedOutput pauses the shared LED painter
-                  on the same selected output during test/armed guidance;
-                  cleanup restores its current layout. Native independent
-                  routes unsupported. Tests: lumi-practice, midi-ports.
-js/practice-router.js Scale-locked external synth sound for LUMI practice:
-                  explicit synth input/sound output, separate display output;
-                  reuses App.scaleLock.contains, blocks out-of-scale notes,
-                  tracks paired notes/pedal by channel, and uses pinned
-                  output ownership. Requires manual Local Control OFF; never
-                  changes hardware settings. Test: practice-router.
 js/jam.js         │ (jam: auto-band — genre presets write an intro/A/B/ending
                   │  song of DEGREE tokens that re-harmonize live against the
                   │  context-bar key; section editor, energy/swing, per-
@@ -392,7 +428,6 @@ js/jam.js         │ (jam: auto-band — genre presets write an intro/A/B/endin
                   │  BANDS chips = kit+bass+comp combos, samples preload on
                   │  page show)
 js/tuner.js       │
-js/trainer.js     │
 js/theorytab.js   │ (theory: circle of fifths + key guide + degree ear quiz)
 js/settings.js    ┘ (settings: app-level prefs — theme dark/light/auto; MIDI
                      ports + bend; lighting moved to Lights & help)
@@ -417,12 +452,6 @@ js/lights.js      LIGHTS & HELP control center (sheet 'lights', header
                   #lights-btn): Help level + key lights (on/off, LUMI colors,
                   brightness, keyboard type, status/range, test) — the same
                   settings every page reads.
-js/studio.js      STUDIO workspace (DAW phase one): registers 'song' (sketch-
-                  book home) + 'ideas' (capture inbox) pages and the app-wide
-                  capture service behind #cx-rec (header ● on every page).
-                  Captures midi:note + note:input into ideas (notes tagged
-                  key/bpm/date, store ideas.list, song.name); 30s retro buffer
-                  ("keep what I just played"); playback via the studio synth.
 js/quiz.js        EXERCISES ('quiz', the practice HOME since v0.69.0): Musicca-
                   style course — COURSE topic > unit > mode (treble/bass/staff,
                   piano, neck, ear, theory) > levels of 10 questions, 8 = pass,
@@ -437,7 +466,8 @@ js/quiz.js        EXERCISES ('quiz', the practice HOME since v0.69.0): Musicca-
                   re-renders ONE card) / run (a fixed shell — #qz-runshell —
                   whose question area #qz-q is swapped with a fade; one footer
                   action #qz-act: Show answer -> Next) / done. onShow claims
-                  the transport (silences met/jam/loops).
+                  the transport (silences the metronome, Jam, a Keys lesson
+                  run and chart playback).
                   Stores qz.prog / qz.items (weak items picked more) /
                   qz.sound / qz.landed (one-time landing) / qz.home (home tab).
                   GAME LAYER (v0.71.0, Duolingo-style): home = stats strip
@@ -521,6 +551,12 @@ js/practiceplan.js PRACTICE PLAN ('practiceplan', Learn group pill "Plan",
                   pp.active / pp.sessions (90 days) / pp.history / pp.running
                   / pp.gaps. App.practicePlan test hook. Suite
                   tests/practiceplan.test.js.
+                  RANDOM PRACTICE PROMPTS (2.5.1, from the Trainer page): the
+                  second card, #pp-prompts (ids pp-pr-*): Random key / mode /
+                  chord / challenge (six kinds), the five before it under
+                  Previous. Session-only, nothing stored, no block, no pedal
+                  action. Go = fb:practice {root, scale?, bpm?}. Suite
+                  tests/prompts.test.js (Math.random fed from a queue).
 js/practicesession.js PRACTICE SESSION (v2 beta, prefix ps-, store ps.*; docs/
                   PRACTICE-SESSION.md): NOT a page - the first card of Learn >
                   Plan (#ps-card, mounted by practiceplan.js), a countdown chip
@@ -540,18 +576,10 @@ js/practicesession.js PRACTICE SESSION (v2 beta, prefix ps-, store ps.*; docs/
                   practiceplan.js.
 js/help.js        (?) button + guided page tours (TOURS per page id, spotlight
                   ring + card overlay, first-run welcome; help.seen/help.done)
-js/plugins.js     window.SoundLab plugin API v1: registerPage (App.addPage),
-                  registerFx (DAW.fxPlugins, checked first by buildFx — must
-                  work on OfflineAudioContext too), registerSynthPreset, bus +
-                  app/daw/theory access. Stored plugins (plugins.list, 100KB
-                  cap, per-plugin enable/error) run right after boot; loaded
-                  from Settings > Plugins. Docs PLUGINS.md; sample plugin
-                  plugins/sample-lofi.js (Lo-fi fx + Glass bell voice).
 js/helix.js       HELIX STADIUM page ('helix', Guitar group pill "Helix",
-                  0.82.0; prefix hx-, store hx.*; built in from the former
-                  plugin, plugins/helix-stadium.js is now a stub and
-                  js/plugins.js skips an old stored copy whose code sets
-                  window.SLHelix). NOTHING CONNECTS AT BOOT: init builds the
+                  0.82.0; prefix hx-, store hx.*; built in — it began as a
+                  plug-in, before 2.0 removed the plug-in API).
+                  NOTHING CONNECTS AT BOOT: init builds the
                   DOM only; Web MIDI on show only once midi.wanted is set
                   (the Hub's rule: no permission prompt by itself); the bridge only
                   after Connect bridge was pressed once (hx.bridgeAuto,
@@ -604,7 +632,7 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   Monitor ('midi:raw' + 'midi:out' rows, rAF-batched, 800
                   cap, clock/active-sensing filters, export), Learn (cheat
                   sheet + profile notes, export/import/reset). Keys played
-                  here emit note:input {src:'midihub'} (capture). Warns when
+                  here emit note:input {src:'midihub'}. Warns when
                   key lights are on for a non-LUMI output (a synth would
                   play the "lights"). Panic = 123/120/64/bend on 16 chans.
                   window.SLMidiHub = test hook (decode, applyRules,
@@ -737,52 +765,41 @@ js/synthlive.js   page 'liveset': Live sets in pages of 16 (presets or MODX
                   fold away, keep-awake, Lock = press-and-hold, Panic),
                   PROFILES (whole setups: library + sets + settings; export /
                   import JSON). SLSynthLive hook; suite tests/synthtab.test.js.
-js/pads.js        drum-pad controller page ('pads', PRACTICE Instrument group
-                  since v0.64.0; still records to st.tracks + studio-armed
-                  MIDI works): 8 velocity pads on the pad drum track's live
-                  channel; touch + ZXCV/ASDF + MIDI (pads.mode 'roli' =
-                  WHITE-KEY layout C..B->7 lanes + black=crash, any octave |
-                  'gm' drum map); auto-creates its drum track on open;
-                  Record quantizes hits to nearest 1/16 vs st:step heartbeat;
-                  LUMI lights the 8 mapped keys, flashes on every hit incl.
-                  loop playback. Drums-armed MIDI is handled HERE, not by
-                  studio.js liveRoute (which skips kind==='drums').
-js/arrange.js     Arrange page ('arrange', studio) — the STUDIO HOME (v0.61.0):
-                  lane timeline over song mode with per-lane ARM chips +
-                  RECORD-TO-CLIP (rec captures midi:note/note:input at
-                  DAW.engine.position(), commits a pattern clip; busy armed
-                  tracks spawn 'Take n' lanes; engine.freeRun keeps the
-                  transport rolling past songEnd while recording) — DOM clip divs, CSS-gradient grid, rAF-transform
-                  playhead + follow, per-channel analyser meters (only while
-                  playing), waveform peaks cached per buffer, ruler tap=seek /
-                  drag=loop region, snap/zoom stores st.zoomX/st.snap/st.loop/
-                  st.follow, Space/Delete via onKey. Perf pattern: never
-                  rebuild DOM per frame; drags mutate style only, commit on up.
-js/daw/engine.js  studio engine (OpenStudio ports): DrumKit (8-lane 808/909
-                  synth kit), Sampler (pitch-shifted one-sample instrument,
-                  buffers in DAW.samples — context-independent, raw bytes in
-                  IndexedDB 'guitarlab-daw'), FX (reverb/delay/drive wet-dry),
-                  WAV encode/download, and the LOOP ENGINE: DAW.engine —
-                  groovebox session loop (bars 1/2/4, st.tracks store) —
-                  scheduled per-16th in a ~150ms rolling window reading live
-                  track data, so edits/preset swaps land mid-cycle (v0.55.0;
-                  scheduleLoop whole-loop path kept for the offline render),
-                  st:step/st:state bus events, live-play
-                  channels (armed track st.armed), OfflineAudioContext render.
-                  SONG MODE (OpenStudio transport port): beat-domain origin
-                  rebase scheduler, t.clips [{start,len,src}] pattern/audio,
-                  loop region, position()/setPosition, songPlay/songStop
-                  ('st:tr' event), renderSong; stats.stalls counts scheduler
-                  catch-ups; per-channel analyser for meters. ONE engine —
-                  session loop + song share channels/mixer/FX.
-                  The 'tracks' page in studio.js is its UI (step grid, piano
-                  roll degree-colored via fb.colors, mixer rows, FX slot,
-                  idea→track, Export WAV).
-js/daw/synth.js   MPE poly synth ported from the OpenStudio DAW repo
-                  (Sampler-DAW src/audio/synth.ts): 2 osc + noise + filter/amp
-                  envelopes, unison, glide, LFO, per-channel bend/pressure/
-                  timbre. window.DAW.createSynth/defaultSynth/SYNTH_PRESETS.
-                  More of that engine lands here as the studio grows.
+js/pads.js        drum pads page ('pads', Keys group pill "Pads"; prefix pd-).
+                  PLAY-ONLY since 2.0 Phase A, until Phase C rebuilds it as
+                  rhythm practice: Record, Play loop, Click, Clear and the
+                  drum-track picker went with the Studio sequencer. 8 velocity
+                  pads on the default kit (drumKit() = DAW.createDrums(ctx)
+                  -> ctx.destination, built on the first hit: the Woodshed's
+                  wiring); touch + ZXCV/ASDF + MIDI while the page is open
+                  (pads.mode 'roli' = WHITE-KEY layout C..B->7 lanes +
+                  black=crash, any octave, from pads.base | 'gm' drum map;
+                  tone-in notes never drum), Remap (pads.map); the page
+                  claims the keybed (App.midi.claim 'pads'), a LUMI lights
+                  the 8 mapped keys and flashes them on every hit (pads.leds).
+                  Stores pads.mode / base / leds / map ONLY: never st.*,
+                  pads.track or app.click.
+js/daw/engine.js  SOUND LIBRARY: DRUM KIT (2.0 Phase A slimmed the 1.x studio
+                  engine to this; the sampler + its IndexedDB, FX slots, WAV
+                  export, the loop engine, song mode and DAW.engine are gone
+                  and live on main). DAW.DRUM_LANES (8 lanes: kick, snare,
+                  clap, hat, open hat, low tom, hi tom, crash) and
+                  DAW.createDrums(ctx, params?) = the synthesized 808/909 kit
+                  ported from OpenStudio (no params = default kit): output
+                  (GainNode), noteOn(lane, vel, time), allNotesOff, update,
+                  dispose. For Jam (its kits), the Woodshed and Pads. Needs
+                  only its ctx: no App, no store, no bus. The path and the
+                  global window.DAW stay until Phase C.
+js/daw/synth.js   SOUND LIBRARY: SYNTH VOICES. MPE poly synth ported from the
+                  OpenStudio DAW repo (Sampler-DAW src/audio/synth.ts): 2 osc
+                  + noise + filter/amp envelopes, unison, glide, LFO, per-
+                  channel bend/pressure/timbre. window.DAW.createSynth/
+                  defaultSynth/SYNTH_PRESETS (never reorder or remove a
+                  preset: the Woodshed and the guided performance player pick
+                  SYNTH_PRESETS[2] by index) + DAW.guardPitched (createSynth
+                  returns its instrument behind Scale Lock). The synth voice
+                  of Piano (pn.voice), the Woodshed and the guided
+                  performance player.
 samples/          MIT FluidR3 instrument MP3s (see samples/CREDITS.md)
 android/          APK project — build.ps1 (no Gradle: javac→d8→aapt→zipalign→
                   apksigner); keystore is gitignored, do NOT commit it.
@@ -819,6 +836,197 @@ tools/artifact_build.py  stages the multi-file claude.ai artifact (see below)
 version.json      auto-update feed (source of truth for latest version)
 ```
 
+## The trim: Studio removed (2.5.0, December 2026) — state on `v2`
+
+Step A1 of the roadmap's Phase A, redone on the December code (the November
+pull requests #99 to #106 were never merged). State per step:
+`docs/ROADMAP-2.0.md` "Phase A status". The November plan for all the steps is
+NOT on `v2`: branch `claude/verify-project-files-4bchk6-v2`,
+`docs/plans/phase-a/` (read it for the reasoning, re-check every line it
+names). A cut the owner can see or hear needs his yes first and is a normal
+versioned beta release (`APP_VERSION`, `version.json` web + notes, sw `CACHE`).
+Before asking, list every control the cut removes: load the two builds side by
+side and compare every page (2.5.0 also took Play loop / Record off Pads, and
+the first card to the owner left that out). Today's look, no new components.
+
+A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
+
+- ONE PAGE SET (js/app.js): `PAGES` = the one flat page list, `HOME =
+  PAGES[0]` ('quiz'), `GROUPS` = a plain array of the six tab groups, the last
+  page is stored in `app.tab` (`TAB_KEY`). Gone: SPACES, App.space,
+  App.setSpace, the `space` event, #space-btn, #wipe, <html data-space>,
+  #cx-rec, the pages 'arrange' / 'tracks' / 'song' / 'ideas', js/studio.js,
+  js/arrange.js. SPACE_LABELS keeps its name (page labels).
+- MOVED + resolvePage(name) (js/app.js; the first step of App.switchTo and of
+  the boot start tab): an id that is not a page of this app (an old link, a
+  stored tab) goes to `MOVED[id].to`, else HOME, and `MOVED[id].say` is shown
+  with App.toast — never a blank panel, never saved as the last tab. A page
+  that leaves the app gets its MOVED row in the same commit (the four Studio
+  ids are in).
+- A PAGE IS THREE THINGS changed in ONE commit: its id in PAGES (+ GROUPS),
+  its `<section class="panel" id="panel-…">` and its `<script>` tag in
+  index.html (boot writes `Module "<id>" failed to load` into a panel that
+  has no module). A deleted file leaves sw.js ASSETS in the same commit:
+  install is cache.addAll, one missing file fails the whole install.
+- SOUND LIBRARY: window.DAW is only js/daw/synth.js (createSynth,
+  defaultSynth, SYNTH_PRESETS, guardPitched) + js/daw/engine.js (DRUM_LANES,
+  createDrums), for Piano, Jam, the Woodshed, the guided performance player
+  and Pads. No DAW.engine, sampler, FX, WAV export, loop or song mode.
+- PADS IS PLAY-ONLY until Phase C rebuilds it as rhythm practice: eight pads
+  by touch, Z X C V / A S D F and MIDI, both MIDI maps, Remap, key lights. No
+  Record, Play loop, Click, Clear or drum-track picker (see js/pads.js above).
+  The Woodshed lost "+ From Studio track" and the run-into-Ideas capture;
+  `Woodshed.importTrack` stays (tests/remote-shed.test.js).
+- #cx-met drives ONLY the metronome (`met:toggle`); transport owners are met,
+  jam, keys, quiz, chart.
+- REMOVED-FEATURE DATA IS NEVER WRITTEN OR DELETED (the live app shares the
+  origin and still uses it until the trim goes live): st.*, ideas.list,
+  song.name, sd.*, plugins.list,
+  app.space, app.tabStudio, app.click, pads.track have no reader and no
+  writer; the IndexedDB 'guitarlab-daw' is never opened. Settings › Backup
+  import skips those keys (`DEAD` in js/settings.js), writes string values
+  only and says how many it skipped; the export is unchanged.
+- NO PLUG-IN API: js/plugins.js, plugins/, PLUGINS.md and the Settings card
+  are gone, nothing runs stored code. `App.addPage(id, label, sp, mod)` stays
+  as an INTERNAL test hook (tests/remote.test.js; `sp` is ignored).
+- sw.js: the fetch handler looks ONLY in its own cache (`caches.open(CACHE)`
+  then `match(req, {ignoreSearch: true})`), never the global `caches.match`:
+  another cache on the same origin can hold older copies of the same URLs
+  (read from the code, not measured). `CACHE` numbers only have to rise: a
+  change takes the next one after whatever `v2` holds when it is merged.
+- Suites added to the one list in tests/run.sh: `trim` (browser: what is gone
+  stays gone, stored Studio data is byte-identical after a visit to every
+  page, a stale stored space/tab boots to Exercises and App.switchTo('arrange')
+  lands there with the toast, the kept sounds play, the Backup skip) and
+  `assets` (pure Node: index.html scripts + stylesheets <-> disk <-> sw.js
+  ASSETS).
+- NEVER DELETE BY PREFIX: `st-` ids and classes are also the Synth tab's
+  (js/synthtab.js, js/synthlive.js); "Studio" in Jam is a drum kit id
+  (jam2.kit = 'studio'); `addPage` in js/synthdeck.js is the Deck's own.
+
+A2a (2.5.1: the Trainer page removed; the first of A2's three folds, each one
+its own yes from the owner):
+
+- WHY IT IS NOT THE NOVEMBER FOLD: the November plan moved three Trainer cards
+  into a "Free practice" section on Plan. Since then the practice session card
+  (js/practicesession.js, 2.3.0) times practice and logs it, and its Friday
+  guitar block "One-minute changes" already opened Chords. So the tool with no
+  twin moved to the page that block opens, and the owner kept one more: the
+  random prompts (asked "remove the Trainer?", he answered "yes, but keep the
+  random prompts"). They are ONE card on Plan, not a section.
+- GONE: page 'trainer', js/trainer.js, its panel, pill, help tour and the ids
+  tr-sess-*, tr-pr-*, tr-ear-*, tr-cc-*. Train = Woodshed | Voice | Tuner.
+  `MOVED.trainer` sends an old link to Chords and says where things went (a
+  MOVED row may carry `ms`, the toast time); goGroup says it once when a tab
+  group remembered a member that left.
+- KEPT ON CHORDS: card 3 (see js/chords.js above). A practice-session block
+  may name `at` (a selector): launch() scrolls that part of the page into view
+  instead of the top (the Friday block uses '#ch-cc-card').
+- KEPT ON PLAN: the random prompts, card 2 (see js/practiceplan.js above), the
+  same four buttons and the same six challenges. The 15 open chords are ONE
+  list now, Theory.OPEN_CHORDS (the Chords card and the "Switch between"
+  challenge read it). The Plan tour (js/help.js) names the card.
+- DATA: tr.ccA, tr.ccB and tr.best.* are read and written by the Chords card
+  (old best scores carry over). tr.sessions, tr.earBest and tr.earHarm have no
+  reader and no writer and are in the Backup skip (`DEAD`); nothing is deleted.
+- The Chords page has an onRemote now (only the run: NEXT = +1, STOP = Reset)
+  and no remoteKey: the page listens to the keys, so the lowest key is never
+  reserved there (on the Trainer a double-tap could count a change).
+- Suites: `chordchanges` and `prompts` (new, in tests/run.sh), `trim` (A2a
+  checks), `remote-runners` (the pedal on the chord-changes card), `nav`.
+
+A2b (2.5.2: the Synth page under Keys removed; the second of A2's folds):
+
+- WHAT IT WAS: page 'synth', registered by js/piano.js (v0.68.0). It BORROWED
+  the Keys page's DOM (children re-parented on show and hide), hid the scale
+  lessons card and forced pn.voice to the last synth preset, and left it
+  there, so Piano sounded like the synth afterwards too. One keyboard, two
+  buttons.
+- GONE: the page id, #panel-synth, the Synth button under Keys (Keys was Piano |
+  Charts | Pads | LUMI then), the re-parenting and '#panel-synth #pn-lessons'.
+  `MOVED.synth` sends an old link to Piano and says where the sound is picked.
+  The Synth TAB (group gsynth: deck, liveset, midihub) is another thing and is
+  not touched.
+- ONE SOUND SETTING: #pn-voice on Piano, labelled "Keyboard sound" (it was
+  "Voice"; not just "Sound": the runner strip on the same card has a Sound
+  checkbox, #pn-sound, the November plan missed that):
+  Grand piano + DAW.SYNTH_PRESETS. applyVoice(id) in js/piano.js is the one
+  setter (pn.voice; pn.synthPreset = the last synth sound). Other modules call
+  App.keys.setVoice(id) (false for an id that is no sound) and read
+  App.keys.voice(). Never add a second sound picker or a page that forces one.
+- LEARN: the Synth instrument's "Synth keyboard" entry (js/learn-instruments.js,
+  entry.voice 'synth') opens Piano with pn.synthPreset (Super saw when that
+  sound is gone) and, like "Keys scale lessons", emits 'learn:lesson' first, so
+  a scale lesson started there is credited to Synth. The Learn CATEGORY 'synth'
+  (IDS, credit, progress, plan) is not the page: it stays as it is.
+- WHAT THE OWNER SEES BESIDES THE BUTTON: with a synth sound the scale lessons
+  card is on the page (the Synth page hid it), so the lessons, their lowest-key
+  double-tap and the remote's NEXT work there as on Piano; the Piano help tour
+  has a Keyboard sound step.
+- DATA: pn.voice and pn.synthPreset are read and written as before; nothing is
+  deleted. A stored last page or Keys member 'synth' lands on Piano.
+- Suites: `trim` (A2b checks), `nav`, `smoke`, `context-global`; `remote-keys`
+  lost its Synth page block with the page.
+
+A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
+
+- WHAT IT WAS: page 'lumipractice' (js/lumi-practice.js, recovered in October
+  from b8ccb55), "follow the lit target" for single notes and major / minor
+  triads inside the app key. It opened in "Simulated - no device I/O" (on-screen
+  answer pads); a real keyboard needed its Hardware mode with the page's own
+  pickers for answer input, display output and sound output, a Test and an Arm
+  step, and for the synth sound route (js/practice-router.js) a manual Local
+  Control OFF. It lit the LUMI through its own lease on the output, not through
+  the keybed engine every other page uses. It stored nothing of its own, BUT its
+  "LUMI display OUTPUT" select was the one caller of App.midi.setDisplayOutput:
+  it wrote the SHARED display output (lights.outputId) that every page's key
+  lights use, and its "None" saved '' = no key lights on any page, with that
+  select as the only way back.
+- THE OWNER'S NOVEMBER DECISION (2.0 concept, 2026-11-09): "Merge it - one
+  lighting engine everywhere; the pill goes." The November plan's collapsed
+  section on Piano (D15) was not built: Exercises already has both drills on
+  the shared engine. js/quiz.js syncLumi() hands lumiTargets(q) to
+  App.midi.guide while a question is open - "Find the note on the keys"
+  (GEN.keyFind) lights the key, "Play the chord, any inversion" (GEN.chord,
+  task 'play') lights every key of the chord - and App.midi.reveal shows the
+  answer after. The Keys scale lessons light now / next as before.
+- GONE: the page id, #panel-lumipractice, the LUMI button under Keys (Keys =
+  Piano | Charts | Pads), the three files, App.practiceRouter and the
+  'practice:route' event, window.SLLumiPractice, the Hub's "pause Thru while
+  the practice route runs" check, "LUMI practice" in the Settings hands-free
+  list. `MOVED.lumipractice` sends an old link to Piano and says where the
+  drills are.
+- WHAT IS LOST (named on the owner's card): the wait-until-correct flow with no score
+  (Exercises grades each answer), targets limited to the app key and graded in
+  the exact octave (Exercises takes any octave and any inversion), and the
+  "play the MODX while the LUMI shows the target, sound through the app" route
+  (the Hub's Thru with Scale Lock is the app's one way to pass notes on).
+- THE DISPLAY OUTPUT WITHOUT THE PAGE (js/midi.js): lights.outputId is set only
+  by LUMI Display ON (it pins the LUMI that is the selected output) and is
+  followed by port name after that. A stored '' reads as not set
+  (pinnedDisplayId(); the value is never rewritten just for that, the live app
+  still reads it its way): the lights follow the output picked in Settings ›
+  MIDI keyboard › Key lights, and LUMI Display is the one on/off. The "no LUMI
+  set up" reason shown under the LUMI Display switch names that Settings place
+  (it named Keys > LUMI). Known limit: with two LUMIs connected at once nothing
+  in the app chooses between them any more.
+- NOT TOUCHED: the LUMI Display and Scale Lock switches in the key menu, the
+  rest of the keybed engine, the painter (js/lumi-blocks.js), Follow Spotify,
+  the Keys lessons' Song key tab.
+- LEFT IN PLACE WITHOUT AN APP USER (their suites still call them; a later
+  dead-code pass may take them out, with no version bump): in js/midi.js
+  App.midi.subscribeInput, leaseKeybedOutput (the lease frames, painter.frame)
+  and setDisplayOutput (suites pin their stand-in LUMI with it), App.remote.owns,
+  App.nowPlaying.following().
+- DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
+- Suites: `lumi-practice` and `practice-router` are deleted with their files
+  (82 suites in tests/run.sh); `trim` (A2c checks, incl. the two Exercises
+  levels handing their keys to App.midi.guide); `display-master` drives a
+  shared-engine lesson target instead of the page and covers the saved empty
+  display output and the reason text; `remote-plan` is the
+  Practice plan only; `songlessons` lost its LUMI practice step; `nav`,
+  `context-global`.
+
 ## Cross-module conventions
 
 - FLOW PASS (v2, tests/flow.test.js): the clef #ctx-btn is the KEY CHIP - it
@@ -830,11 +1038,10 @@ version.json      auto-update feed (source of truth for latest version)
   Theory.parentScale(id) is the ONE rule for pages that need chords from a 5/6
   note scale (minor third -> aeolian, else major): Chords and Jam use it.
   Chords plays at met.bpm ('tempo' source 'ch'; ch.bpm is retired); boot seeds
-  met.bpm 120 so every page starts on one tempo. The STUDIO BUTTON #space-btn
-  is hidden unless app.studio (Settings > Studio, App.setStudioShown) or you
-  are inside the Studio. Not changed: a Keys scale lesson still moves the app
-  key to the lesson's key and leaves it there - except while Follow Spotify
-  follows a song (2.3.2): then the app goes back to the song's key after it.
+  met.bpm 120 so every page starts on one tempo. Not changed: a Keys scale
+  lesson still moves the app key to the lesson's key and leaves it there -
+  except while Follow Spotify follows a song (2.3.2): then the app goes back to
+  the song's key after it.
 
 - FULL SCREEN + ONE METRONOME (2.3, tests/fullscreen.test.js): the Neck's
   (#fb-max) and the Keys' (#pn-max, new) full-screen views call
@@ -849,30 +1056,27 @@ version.json      auto-update feed (source of truth for latest version)
   switched on/off anywhere during a run ticks/unticks Click. The runner's own
   tick only sounds when the click cannot start (Jam owns the beat).
 
-- BACK TO BASICS (v0.68.0): the app ALWAYS boots into the practice space
-  (stored app.space is ignored at launch); the capture dot #cx-rec is CSS-
-  hidden outside the studio. 'synth' is a page registered by piano.js: it
-  BORROWS the Keys page's DOM (children reparented on show/hide) with the
-  voice forced to a synth preset (pn.synthPreset) — one keyboard, two pills.
-- WORKSPACES (app.js): two page sets over one app — SPACES.practice (the 12
-  original tabs) and SPACES.studio ('song', 'ideas' — the DAW side). #space-btn
-  in the header switches via a screen-wipe (#wipe overlay); App.setSpace/
-  App.switchTo cross spaces automatically; per-space last tab in app.tab /
-  app.tabStudio, current space in app.space, <html data-space>. The context
-  bar, clock, key and MIDI service are shared across both — that's the point.
+- ONE KEYBOARD, ONE SOUND PICKER (2.5.2; it was BACK TO BASICS v0.68.0, a
+  'synth' page that borrowed the Keys page's DOM): the synth sounds are the
+  Keyboard sound picker on Piano (#pn-voice, App.keys.setVoice). See "The
+  trim", A2b.
 - SECTION TAB BAR (v0.70.0; app.js GROUPS + populateNav): the main nav is a
-  tab bar of GROUPS (icon + label), not a drop-down — practice: Learn
-  (quiz=Exercises HOME/chords/theory), Guitar (fretboard/tab/notation/helix), Keys
-  (piano/synth/pads/lumipractice), SYNTH (1.3: deck/liveset/midihub), Play (songs/jam), Train (shed/trainer/tuner; 1.3: the Practice tab became Train, the space keeps the name);
-  studio: Studio (arrange=Timeline HOME / tracks=Editor), Sketch (song/ideas).
+  tab bar of GROUPS (icon + label), not a drop-down — Learn (quiz=Exercises
+  HOME/chords/theory/practiceplan), Guitar (fretboard/tab/notation/helix),
+  Keys (piano/chart/pads; 2.5.2: the Synth page left it, 2.5.3: the LUMI
+  practice page), SYNTH
+  (1.3: deck/liveset/midihub), Play (songs/jam), Train (shed/vocal/tuner; 1.3:
+  the Practice tab became Train; 2.5.1: the Trainer page left it).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed
   along the bottom (<= 900px) — #tabbar-m sits OUTSIDE <header> because the
   header's backdrop-filter / auto-hide transform would trap a fixed child.
   Tapping the open tab scrolls to top. Members show as the pill strip
   (#subnav, .subtab); single-page groups hide it; each group remembers its
   last member (app.gtab.<gid>). NAVIGATION ONLY — page ids unchanged, so
-  App.switchTo(pageId) and every bus cross-link still work, and
-  App.addPage wraps plugin pages in their own gpl-<id> group (icon 'plus').
+  App.switchTo(pageId) and every bus cross-link still work.
+  App.addPage(id, label, sp, mod) = an INTERNAL test hook (tests/remote.test.js
+  builds its test page with it; `sp` is ignored): the page gets its own
+  gpl-<id> group (icon 'plus').
 - HELP LEVEL (v0.74.0; app.js App.help {NAMES, level, set}, store
   help.level, falls back to v0.73 pn.assist; 'help:level' event): the one
   practice difficulty — Keys page colors/labels/rings, scale lessons,
@@ -890,15 +1094,16 @@ version.json      auto-update feed (source of truth for latest version)
 - QUIET CHROME (v0.69.1): the whole .topbar (nav + context bar + pill strip)
   auto-hides while the window scrolls DOWN and returns on any scroll up / at
   the top (app.js wireAutoHideBar; .bar-hidden; App.showBar() forces it back
-  — help tours call it). Pages in app.js NO_CTX (quiz, settings) hide the
-  context bar via html.noctx. Show a control only when it does something
+  — help tours call it). There is no NO_CTX list any more (1.0): the context
+  bar belongs to every page, Exercises and Settings included (paintChrome only
+  clears the old html.noctx class). Show a control only when it does something
   (e.g. Keys: +Bass/Strum only with Triads/7ths, arp rate/dir/oct/Hold only
   with Arp on — paintPerf toggles `hidden`, scoped `#pn-perf [hidden]`).
 - BACK (v0.72.0; app.js wireBack/backStep): Android Back (MainActivity
   goBack) and browser Back walk back through the app: help tour, sheet,
   settings, module.onBack() (return true when handled — quiz: run -> path,
-  node card, tab), the page stack (cleared on reaching the space's home),
-  the practice home. One {sl:'top'} history guard is re-pushed after each
+  node card, tab), the page stack (cleared on reaching the home page),
+  the home page (HOME). One {sl:'top'} history guard is re-pushed after each
   handled Back; at the very start it stays down, #back-hint says the next
   Back leaves, and any pointerdown re-arms it. Pages with sub-views should
   implement onBack.
@@ -908,29 +1113,33 @@ version.json      auto-update feed (source of truth for latest version)
   html.ctx-open shows it; a tap outside, the clef again, Esc, Back, a page
   switch or the bar auto-hiding tuck it away (app.js setCtx/closeCtx,
   App.ctx(on)); the button's title/aria-label names the key + BPM; the clef
-  is hidden on NO_CTX pages; a red dot on it = Studio capture running. Its
+  is on every page and only disabled while a sheet, a help tour or a modal
+  dialog is open (contextBlocked / syncContextAvailability). Its
   two toggles (v0.82.0): LED SCALE (#cx-led -> App.midi.setLedMode; midi.js
   ledMode() lights.led 'auto' = lights.on + Help level, 'scale' = the keybed
   always shows the selected scale (Display aid off, guides white on top),
   'off' = dark incl. a LUMI (night mode, no lumiNative); the Lights & help
   sheet's On/Off resets to 'auto') and SCALE LOCK (#cx-lock -> App.scaleLock
-  {on, active, set, allows(midi)}, store scale.lock, 'scale:lock' event):
-  out-of-scale note-ONs are dropped in midi.js dispatch, the Hub's thru, the
-  Keys page touch/QWERTY and fretboard taps (note-offs always pass); the Hub
-  checks it AFTER its rules; paused on LOCK_FREE pages (quiz, settings, pads,
-  shed, songs: they judge their own material) and while a Studio drum track
-  is armed; html.scale-locked dims the
-  unplayable on-screen keys. It reads the
+  {on, active, set, allows(midi), contains(midi)}, store scale.lock,
+  'scale:lock' event): GLOBAL since 1.0 — no page pauses it (there is no
+  LOCK_FREE list; active === on). Out-of-scale note-ONs never sound: midi.js
+  dispatch marks them blocked + mute:true (midi:note still fires, so graders
+  and visuals see the raw note); musical MIDI output, the Hub's thru, the Keys
+  page touch/QWERTY, fretboard taps, Jam and the synth voices
+  (DAW.guardPitched) drop them (note-offs always pass); the Hub checks it
+  AFTER its rules; drums, clicks and recorded/live audio are outside it; a
+  key or scale change while it is on, or switching it, emits 'scale:boundary'
+  (sounding voices stop); html.scale-locked dims the unplayable on-screen
+  keys. The bar reads the
   shared stores (fb.root/fb.scale/fb.mode, met.bpm, met.sig) and pushes changes
   over the bus; pages must NOT grow their own duplicate selects for these.
-  Also hosts #cx-met (transport) and #cx-rec (studio capture ●).
-- Settings is a SPACELESS overlay page: opened by #settings-btn (gear, header,
-  ever-present in both spaces), toggles back to the previous tab, never in the
-  nav select. App-level prefs live there: theme, accent (App.setAccent —
+  Also hosts #cx-met (the metronome's start/stop).
+- Settings is an OVERLAY page outside PAGES: opened by #settings-btn (gear,
+  header, on every page), toggles back to the previous tab, never in the
+  nav. App-level prefs live there: theme, accent (App.setAccent —
   inline --accent vars, amber default), master volume (App.setVolume — a
   master GainNode shadows ctx.destination so every module obeys), keep-awake
-  (app.keepAwake gates App.wake), studio prefs (sd.retroSecs, sd.playVoice —
-  'sd:prefs' bus event).
+  (app.keepAwake gates App.wake).
 - LATENCY RULES (v0.69.0): the master chain is masterGain -> 0.5 pre-gain ->
   WaveShaper soft clipper (oversample 'none' = zero delay) -> speakers; do NOT
   put a DynamicsCompressor on the master path (fixed ~6ms lookahead). Sample
@@ -952,33 +1161,30 @@ version.json      auto-update feed (source of truth for latest version)
   a toast element inside a page that may be hidden (the Hub's #mh-toast only
   shows on the Hub page; the Synth Deck routes its refusals here off it).
 - New bus events: `note:input` {on, midi, vel, src, dur?} — user played a note
-  on an on-screen instrument (piano QWERTY/touch emit it; capture listens
-  alongside midi:note), `space` {space} after a workspace switch.
+  on an on-screen instrument (piano QWERTY/touch emit it; the Keys lessons,
+  the Woodshed and the fretboard listen alongside midi:note).
 - TRANSPORT EXCLUSIVITY (v0.65.0): `transport:claim` {owner: 'met'|'jam'|
-  'loop'|'song'} — every transport emits it before starting and stops itself
-  on any foreign claim; #cx-met drives the space's transport (met in
-  practice; loop, or the song on arrange, in studio) and pulses on met:beat
-  + st:step. Studio/jam are 4/4-hardcoded (noted in Settings).
+  'keys'|'quiz'|'chart'} — every transport emits it before starting and stops
+  itself on any foreign claim (each listener compares only its own owner
+  name); #cx-met drives the metronome (`met:toggle`) and pulses on met:beat.
+  Jam is 4/4-hardcoded (noted in Settings).
 - Event bus: `App.on/emit`. New: `sig` {sig, source} (time signature changed —
   metronome and the bar mirror each other), `met:toggle` (request start/stop
   from anywhere), `met:state` {running}, `met:beat` {beat} (context-bar
   transport button + pulse). Events: `tempo` {bpm, source} (met.bpm is the ONE
   shared tempo — always guard against echo via `source`), `jam:chord`,
-  `jam:stopped`, `fb:practice` {root?, scale?, bpm?} (Trainer prompt "Go" —
-  fretboard applies it, switches tabs, starts the runner), `fb:scale`
+  `jam:stopped`, `fb:practice` {root?, scale?, bpm?} (Chords "Practice it", the Circle, Exercises, a practice block,
+  a random prompt on Plan — fretboard applies it, switches tabs, starts the runner), `fb:scale`
   {root, scale} (fretboard scale changed — chords page follows 7-note scales),
   `fb:set` {source, root?, scale?, mode?, pattern?, dir?} (Tab page pushes
   linked practice state; fretboard applies without switching tabs). The
   exercise engine (path/sequence math) lives in theory.js as
   Theory.exercisePath / Theory.exerciseSeq / Theory.pickDirs (pick strokes:
   alt | eco | down | up), shared by fretboard and tab.
-- Drag interactions are POINTER-EVENT based (no HTML5 dnd except the file
-  drop): piano roll draw/move/resize/right-erase, step-grid painting, track
-  row reorder (.st-drag handle), jam palette->section + chord reorder (ghost
-  chip, click suppressed after a real drag). Synthetic-event friendly: every
-  setPointerCapture is try/caught; hit-testing via elementFromPoint. Audio
-  file drop on #panel-tracks -> sampler (loadSampleFile shared with the
-  file input).
+- Drag interactions are POINTER-EVENT based (no HTML5 dnd): jam
+  palette->section + chord reorder (ghost chip, click suppressed after a real
+  drag). Synthetic-event friendly: every setPointerCapture is try/caught;
+  hit-testing via elementFromPoint.
 - Audio schedulers (metronome/practice/jam): 25 ms setInterval + lookahead on
   the AudioContext clock, with a catch-up guard (`if nextT < currentTime →
   jump forward`) so stalls never schedule past-dated (silent) notes. Keep this
@@ -1014,7 +1220,9 @@ version.json      auto-update feed (source of truth for latest version)
   LUMI via a stubbed requestMIDIAccess), keys, practice,
   game, quiz, nav, smoke, taps, update, midihub (a fake synth port: raw tap,
   rules on Thru / input filter, profiles + SysEx builders, clock), audioin
-  (fake media device), btmidi (a fake Android MidiBridge). Run them
+  (fake media device), btmidi (a fake Android MidiBridge), trim (what left
+  the app in 2.5.0 stays gone, older saved data untouched), assets (pure Node:
+  index.html scripts <-> disk <-> sw.js ASSETS). Run them
   before every release and add a suite or checks for new features.
   `SL_LOG_DIR` keeps concurrent baseline/feature test logs separate. The
   quiz-correction suite covers fresh corrections after a miss and held-note
@@ -1064,7 +1272,8 @@ When rebuilding a native wrapper, also complete the native release checklist:
    checkForUpdate reads `web` for web builds, `version` vs
    GuitarLabHost.shellVersion() inside the Android app).
 3. `android/AndroidManifest.xml` versionCode (+1) and versionName
-4. `sw.js` CACHE bump (guitarlab-vN+1); add any new files to ASSETS
+4. `sw.js`: bump the number in `CACHE`; add any new files to ASSETS (and take
+   deleted files out)
 5. Build APK: `android\build.ps1` (outputs to releases/; sets JAVA_HOME itself;
    toolchain lives in C:\Users\mrein\AndroidBuildTools)
 
@@ -1090,9 +1299,9 @@ font/icon/sample file at its real path. Build + publish from any session:
    A session that didn't create it must `action: "read"` the URL first.
 
 Inside the viewer: mic (tuner, tone-in, Woodshed audio), Web MIDI, file
-downloads (backup export, WAV export), offline/service worker and confirm()
-dialogs are refused by the frame — everything else runs. `tools/bundle.py`
-(old single-file build) is superseded.
+downloads (backup export), offline/service worker and confirm()
+dialogs are refused by the frame — everything else runs. The old single-file build
+(`tools/bundle.py`) was removed in the December 2026 streamlining pass.
 
 ## Cloud / mobile sessions (claude.ai/code, PC off)
 

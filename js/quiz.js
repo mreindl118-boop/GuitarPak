@@ -2810,14 +2810,7 @@
     '.qz-backlink{display:inline-flex;align-items:center;gap:6px;padding:6px 8px;margin-left:-8px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 14px var(--font-body);cursor:pointer}' +
     '.qz-backlink:hover,.qz-backlink:focus-visible{color:var(--text);background:var(--card2)}' +
     // home
-    '.qz-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:center}' +
-    '.qz-hero h2{margin:0 0 6px}' +
-    '.qz-sub{margin:0;color:var(--muted);font-size:14px;line-height:1.45}' +
-    '.qz-heroact{display:grid;justify-items:end;gap:6px}' +
     '.qz-go{padding:12px 26px;font-size:16px}' +
-    '.qz-nextup{font-size:12.5px;color:var(--muted);text-align:right}' +
-    '.qz-herofoot{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid var(--line-soft)}' +
-    '.qz-total{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}' +
     '.qz-sound{margin-left:auto}' +
     '.qz-sound button{padding:5px 12px;font-size:13px}' +
     '.qz-topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}' +
@@ -3000,9 +2993,6 @@
     '.qz-wday.frozen .qz-wdot{background:color-mix(in srgb,var(--blue) 30%,var(--card2));color:var(--text)}' +
     '.qz-wday.today .qz-wdot{box-shadow:inset 0 0 0 2px var(--accent)}' +
     '.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
-    '.qz-goals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;max-width:440px}' +
-    '.qz-goals button{flex-direction:column;gap:0;padding:6px 4px;line-height:1.2}' +
-    '.qz-goals small{color:var(--muted);font-weight:500;margin-left:0}' +
     '.qz-pcard .qz-sound{margin-left:0;justify-self:start}' +
     '.qz-xprules{margin:0}' +
     '.qz-chart{position:relative;min-width:0}' +
@@ -3056,7 +3046,6 @@
     '@media (max-width:640px){' +
       '.qz-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;padding:14px}.qz-lvstat{grid-column:1/-1}.qz-strip .qz-go{grid-column:1/-1;justify-self:stretch}' +
       '.qz-ndisc{width:62px;height:62px}.qz-nface{width:50px;height:50px}' +
-      '.qz-hero{grid-template-columns:minmax(0,1fr)}.qz-heroact{justify-items:stretch}.qz-nextup{text-align:left}' +
       '.qz-ubar{display:none}.qz-uhead{padding:14px 14px}.qz-ubody{padding:0 14px 14px}' +
       '.qz-lvltag{display:none}' +
       '.qz-stage{padding:18px 14px 14px}.qz-prompt{font-size:19px}' +
@@ -3071,16 +3060,6 @@
   function init(rootEl) {
     root = rootEl;
     App.injectCSS('quiz', CSS);
-    // playing on other pages: say so when it makes the day count / hits the goal
-    App.on('xp:practice', function (r) {
-      var t = r.dayDone ? (r.streak > 1 ? 'Today counts: 5 minutes played. ' + r.streak + '-day streak.' : 'Today counts: 5 minutes played.')
-        + (r.freezeEarned ? ' You earned a streak freeze.' : '') : 'Daily goal reached.';
-      var e = document.getElementById('xp-toast');
-      if (!e) { e = document.createElement('div'); e.id = 'xp-toast'; e.setAttribute('role', 'status'); document.body.appendChild(e); }
-      e.textContent = t;
-      clearTimeout(e._t);
-      e._t = setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 4000);
-    });
     root.addEventListener('click', onClick);
     App.on('learn:instrument', function () {
       if (cur && view === 'run') stopExercise();
@@ -3136,7 +3115,7 @@
     // new in 0.69: land here once so the course is the first thing seen
     if (!App.store.get('qz.landed', false)) {
       App.store.set('qz.landed', true);
-      setTimeout(function () { if (App.space === 'practice' && App.active !== 'quiz') App.switchTo('quiz'); }, 0);
+      setTimeout(function () { if (App.active !== 'quiz') App.switchTo('quiz'); }, 0);
     }
   }
 
@@ -3171,7 +3150,7 @@
   App.register('quiz', {
     init: init,
     onShow: function () {
-      // a focused space: silence the metronome / jam / loops while here
+      // a focused space: silence the metronome / jam / lesson and chart runs while here
       App.emit('transport:claim', { owner: 'quiz' });
       if (App.midi && App.midi.hideLayout) App.midi.hideLayout('quiz', view === 'run');
       if (view !== 'run') {

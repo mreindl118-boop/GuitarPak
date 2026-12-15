@@ -453,8 +453,14 @@
     return best;
   }
   function knownLumi(name) { return /lumi/i.test(name || '') && !/modx|montage|helix|stadium|seaboard|lightpad|virtual|loopback|loopmidi|thru|through/i.test(name || ''); }
+  // The saved LUMI display output (lights.outputId). '' was the LUMI practice
+  // page's "None - display output OFF" choice; that page was its only picker and
+  // left in 2.5.3, so '' counts as not set: the lights follow the output picked
+  // in Settings again, and LUMI Display is the one on/off. The stored value is
+  // never rewritten for that (the live app still reads it its way).
+  function pinnedDisplayId() { var id = App.store.get('lights.outputId', null); return id === '' ? null : id; }
   function configuredLumiRoute() {
-    var id = App.store.get('lights.outputId', null);
+    var id = pinnedDisplayId();
     if (id != null) {
       if (native) {
         var nr = selectedOutputRoute();
@@ -477,7 +483,7 @@
     return route && knownLumi(route.name) ? route : null;
   }
   function lightOutputRoute() {
-    return App.store.get('lights.outputId', null) != null ? configuredLumiRoute() : selectedOutputRoute();
+    return pinnedDisplayId() != null ? configuredLumiRoute() : selectedOutputRoute();
   }
   function hasLightOutput() { return !!lightOutputRoute(); }
   function displayEnabled() {
@@ -491,17 +497,17 @@
   }
   var displayCleanupOk = true;
   function displayState() {
-    var route = configuredLumiRoute(), saved = App.store.get('lights.outputId', null);
+    var route = configuredLumiRoute(), saved = pinnedDisplayId();
     var configured = saved != null && saved !== '' || !!route, enabled = displayEnabled();
     return { enabled: enabled, configured: configured, connected: !!route,
       outputId: saved != null ? saved : route ? route.id : '', name: route ? route.name : '', cleanupOk: displayCleanupOk,
-      reason: !configured ? 'Choose a LUMI display output in Keys → LUMI (MIDI must be connected).' :
+      reason: !configured ? 'No LUMI is set up for the lights. Connect it in Settings › MIDI keyboard and pick it under Key lights.' :
         !route ? 'The configured LUMI display is disconnected or unavailable; no fallback is used.' :
         !enabled ? 'LUMI Display is off.' : 'LUMI Display is on: ' + route.name + '.' };
   }
   function setDisplayEnabled(on) {
     var current = configuredLumiRoute();
-    if (on !== false && current && App.store.get('lights.outputId', null) == null) App.store.set('lights.outputId', String(current.id));
+    if (on !== false && current && pinnedDisplayId() == null) App.store.set('lights.outputId', String(current.id));
     App.store.set('lights.displayEnabled', on !== false);
     displayCleanupOk = true;
     if (on === false) {
@@ -1271,7 +1277,7 @@
     return native ? (portName(nativePorts.outputs, nativeOutId) || '') : (output ? (output.name || '') : '');
   }
   function isLumi() {
-    if (App.store.get('lights.outputId', null) != null) return !!configuredLumiRoute();
+    if (pinnedDisplayId() != null) return !!configuredLumiRoute();
     var m = App.store.get('midi.lumi', null);
     if (m === true || m === false) return m;
     if (/lumi/i.test(outName())) return true;
@@ -1450,10 +1456,13 @@
       App.store.set('midi.bendOn', !!on);
       // switching off lets go of any bend still applied, on every channel
       if (!on) for (var c = 0; c < 16; c++) App.emit('midi:bend', { chan: c, semis: 0 });
+      // the top-bar Key Bend chip, Settings and the MIDI Hub repaint / let go on this
+      App.emit('midi:bendon', { on: !!on, range: bendRange });
     },
     setBendRange: function (r) {
       bendRange = [2, 12, 48].indexOf(r) !== -1 ? r : 2;
       App.store.set('midi.bendRange', bendRange);
+      App.emit('midi:bendon', { on: bendOn(), range: bendRange });
     },
     enable: function () { App.store.set('midi.wanted', true); return enable(); },
     // raw access for the MIDI Hub page: send any bytes to the output (channel
