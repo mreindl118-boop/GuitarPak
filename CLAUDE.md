@@ -16,6 +16,13 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.3 (BETA ONLY, 2026-12-15, PR #142 into v2; sw CACHE v26): THE LUMI PRACTICE
+PAGE UNDER KEYS IS GONE from `v2`, with js/lumi-practice.js,
+js/practice-router.js and css/lumi-practice.css. Key lights on every page work
+as before; the one shared thing that page held, the picker for the LUMI display
+output, is handled in js/midi.js (pinnedDisplayId). Its two drills are Exercises
+levels that light the keys through App.midi.guide: "Find the note on the keys"
+and "Play the chord, any inversion". Read "The trim" below, step A2c.
 2.5.2 (BETA ONLY, 2026-12-15, PR #140 into v2; sw CACHE v25): THE SYNTH PAGE
 UNDER KEYS IS GONE from `v2` (the Synth TAB with Deck, Live and Hub is not
 touched). It was the Piano keyboard with a synth sound: the "Keyboard sound"
@@ -150,7 +157,7 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   dropdown; its explicit ON prioritizes guides/reveals at any
                   Help level. The old lesson/Lights sheet chips are Guide
                   focus, not another illumination master. See NOTE-PALETTE.md
-                  and LUMI-PRACTICE.md under docs/ for protocol/ownership limits.
+                  under docs/ for the protocol limits.
                   v0.80.0: every practice page lights keys ONLY through
                   App.midi.guide - Songs (plGuide: the sounding step + the
                   next, cleared on pause/hide) and the Woodshed (lightsUpdate
@@ -211,7 +218,7 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   asked); songKey() = the part's key (s.live) else the start;
                   np.changes per song {t, shift}; a hand change holds it. Suite
                   keychange. Both files are Key Lights copies: change them there.
-                  KEYS LESSONS + LUMI PRACTICE (2.3.2, docs/SPOTIFY.md): a Keys
+                  KEYS LESSONS (2.3.2, docs/SPOTIFY.md): a Keys
                   lesson sends 'kl:run' {on} (on BEFORE its fb:set) - its key is
                   not a hand change (st.lesson {follow, scale}) and the end goes
                   back to the song key in the old scale family. API songKey(),
@@ -410,22 +417,6 @@ js/songs.js       │ (songs: user-imported ASCII tab / MIDI parsed on-device,
                   │  Practice (window.Woodshed.importMidi + addScore -> shed),
                   │  Open as tab (App.songs.fromMidi/load, text -> the paste
                   │  box). Suite tests/oneopen.test.js.
-js/lumi-practice.js LUMI note/triad practice under Keys (selectively recovered
-                  from b8ccb55; see docs/LUMI-PRACTICE.md). A key change made
-                  by Follow Spotify (App.nowPlaying.following()) re-targets
-                  and goes on (2.3.2); a hand change stops it. Session-only
-                  simulated answers by default; optional exact LUMI/MODX
-                  input and LUMI output through additive Web MIDI subscriptions.
-                  App.midi.leaseKeybedOutput pauses the shared LED painter
-                  on the same selected output during test/armed guidance;
-                  cleanup restores its current layout. Native independent
-                  routes unsupported. Tests: lumi-practice, midi-ports.
-js/practice-router.js Scale-locked external synth sound for LUMI practice:
-                  explicit synth input/sound output, separate display output;
-                  reuses App.scaleLock.contains, blocks out-of-scale notes,
-                  tracks paired notes/pedal by channel, and uses pinned
-                  output ownership. Requires manual Local Control OFF; never
-                  changes hardware settings. Test: practice-router.
 js/jam.js         │ (jam: auto-band — genre presets write an intro/A/B/ending
                   │  song of DEGREE tokens that re-harmonize live against the
                   │  context-bar key; section editor, energy/swing, per-
@@ -951,8 +942,8 @@ A2b (2.5.2: the Synth page under Keys removed; the second of A2's folds):
   lessons card and forced pn.voice to the last synth preset, and left it
   there, so Piano sounded like the synth afterwards too. One keyboard, two
   buttons.
-- GONE: the page id, #panel-synth, the Synth button under Keys (Keys = Piano |
-  Charts | Pads | LUMI), the re-parenting and '#panel-synth #pn-lessons'.
+- GONE: the page id, #panel-synth, the Synth button under Keys (Keys was Piano |
+  Charts | Pads | LUMI then), the re-parenting and '#panel-synth #pn-lessons'.
   `MOVED.synth` sends an old link to Piano and says where the sound is picked.
   The Synth TAB (group gsynth: deck, liveset, midihub) is another thing and is
   not touched.
@@ -976,6 +967,65 @@ A2b (2.5.2: the Synth page under Keys removed; the second of A2's folds):
   deleted. A stored last page or Keys member 'synth' lands on Piano.
 - Suites: `trim` (A2b checks), `nav`, `smoke`, `context-global`; `remote-keys`
   lost its Synth page block with the page.
+
+A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
+
+- WHAT IT WAS: page 'lumipractice' (js/lumi-practice.js, recovered in October
+  from b8ccb55), "follow the lit target" for single notes and major / minor
+  triads inside the app key. It opened in "Simulated - no device I/O" (on-screen
+  answer pads); a real keyboard needed its Hardware mode with the page's own
+  pickers for answer input, display output and sound output, a Test and an Arm
+  step, and for the synth sound route (js/practice-router.js) a manual Local
+  Control OFF. It lit the LUMI through its own lease on the output, not through
+  the keybed engine every other page uses. It stored nothing of its own, BUT its
+  "LUMI display OUTPUT" select was the one caller of App.midi.setDisplayOutput:
+  it wrote the SHARED display output (lights.outputId) that every page's key
+  lights use, and its "None" saved '' = no key lights on any page, with that
+  select as the only way back.
+- THE OWNER'S NOVEMBER DECISION (2.0 concept, 2026-11-09): "Merge it - one
+  lighting engine everywhere; the pill goes." The November plan's collapsed
+  section on Piano (D15) was not built: Exercises already has both drills on
+  the shared engine. js/quiz.js syncLumi() hands lumiTargets(q) to
+  App.midi.guide while a question is open - "Find the note on the keys"
+  (GEN.keyFind) lights the key, "Play the chord, any inversion" (GEN.chord,
+  task 'play') lights every key of the chord - and App.midi.reveal shows the
+  answer after. The Keys scale lessons light now / next as before.
+- GONE: the page id, #panel-lumipractice, the LUMI button under Keys (Keys =
+  Piano | Charts | Pads), the three files, App.practiceRouter and the
+  'practice:route' event, window.SLLumiPractice, the Hub's "pause Thru while
+  the practice route runs" check, "LUMI practice" in the Settings hands-free
+  list. `MOVED.lumipractice` sends an old link to Piano and says where the
+  drills are.
+- WHAT IS LOST (named on the owner's card): the wait-until-correct flow with no score
+  (Exercises grades each answer), targets limited to the app key and graded in
+  the exact octave (Exercises takes any octave and any inversion), and the
+  "play the MODX while the LUMI shows the target, sound through the app" route
+  (the Hub's Thru with Scale Lock is the app's one way to pass notes on).
+- THE DISPLAY OUTPUT WITHOUT THE PAGE (js/midi.js): lights.outputId is set only
+  by LUMI Display ON (it pins the LUMI that is the selected output) and is
+  followed by port name after that. A stored '' reads as not set
+  (pinnedDisplayId(); the value is never rewritten just for that, the live app
+  still reads it its way): the lights follow the output picked in Settings ›
+  MIDI keyboard › Key lights, and LUMI Display is the one on/off. The "no LUMI
+  set up" reason shown under the LUMI Display switch names that Settings place
+  (it named Keys > LUMI). Known limit: with two LUMIs connected at once nothing
+  in the app chooses between them any more.
+- NOT TOUCHED: the LUMI Display and Scale Lock switches in the key menu, the
+  rest of the keybed engine, the painter (js/lumi-blocks.js), Follow Spotify,
+  the Keys lessons' Song key tab.
+- LEFT IN PLACE WITHOUT AN APP USER (their suites still call them; a later
+  dead-code pass may take them out, with no version bump): in js/midi.js
+  App.midi.subscribeInput, leaseKeybedOutput (the lease frames, painter.frame)
+  and setDisplayOutput (suites pin their stand-in LUMI with it), App.remote.owns,
+  App.nowPlaying.following().
+- DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
+- Suites: `lumi-practice` and `practice-router` are deleted with their files
+  (82 suites in tests/run.sh); `trim` (A2c checks, incl. the two Exercises
+  levels handing their keys to App.midi.guide); `display-master` drives a
+  shared-engine lesson target instead of the page and covers the saved empty
+  display output and the reason text; `remote-plan` is the
+  Practice plan only; `songlessons` lost its LUMI practice step; `nav`,
+  `context-global`.
 
 ## Cross-module conventions
 
@@ -1013,7 +1063,8 @@ A2b (2.5.2: the Synth page under Keys removed; the second of A2's folds):
 - SECTION TAB BAR (v0.70.0; app.js GROUPS + populateNav): the main nav is a
   tab bar of GROUPS (icon + label), not a drop-down — Learn (quiz=Exercises
   HOME/chords/theory/practiceplan), Guitar (fretboard/tab/notation/helix),
-  Keys (piano/chart/pads/lumipractice; 2.5.2: the Synth page left it), SYNTH
+  Keys (piano/chart/pads; 2.5.2: the Synth page left it, 2.5.3: the LUMI
+  practice page), SYNTH
   (1.3: deck/liveset/midihub), Play (songs/jam), Train (shed/vocal/tuner; 1.3:
   the Practice tab became Train; 2.5.1: the Trainer page left it).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed

@@ -37,7 +37,7 @@ Set it up in **Settings › Hands-free control**. The Lights & help sheet shows 
   - On pages that allow it (`remoteKey` in the module contract), that key is **reserved**: it doesn't
     play or count as an answer there. Two strikes within 350 ms count as Next.
   - When a LUMI is connected, only the LUMI's key is reserved.
-  - The Woodshed and LUMI practice release the key while you play.
+  - The Woodshed releases the key while you play.
   - The Keys page's scale lessons keep their own double-tap (`kl.dbltap`: start / stop) and are never
     claimed.
 
@@ -52,7 +52,6 @@ The active page decides, through its module hook `onRemote(action, info)`:
 | Keys lessons (Keys page) | Start · Next level / Again · next lesson after the top level | Retry the level just played · restart the run (a finished run is scored first) | Stop, like the Stop button (End run in ∞) · results → the lesson list |
 | Keys page runner (while it plays or guides) | Resume · skip a note (Guide) | Restart · one note back (Guide) | Pause |
 | Woodshed / Guided performance | Start · Again · Resume · in Phrases, the next phrase | Restart · in Phrases the phrase before | End the run (stays in the session) · with nothing running, back to the Library |
-| LUMI practice | Start · Check → next target · skip a target in guided flow | — | Stop |
 | Practice plan | Launch the next block not yet done | Relaunch the last block | — |
 | Fretboard / Tab / Notation runner, Songs | Play / pause | Restart | Stop |
 | Chords: one-minute chord changes (while a run goes) | Count a chord change | — | End the run |
