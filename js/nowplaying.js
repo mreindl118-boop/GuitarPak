@@ -920,6 +920,13 @@
       return k ? { pc: k.pc, mode: k.mode, name: SK.keyName(k), song: s.id, title: s.np.title, artist: s.np.artist,
         spotify: b && !SK.sameKey(b, k) ? { pc: b.pc, mode: b.mode, name: SK.keyName(b) } : null } : null;
     },
+    // the song's chord changes (heard now + remembered) for the song tutorial (js/songtutor.js):
+    // {id, title, artist, end (s), list [[t10, 'root:q']]} or null when no song
+    chordList: function () {
+      var s = st.song; if (!st.on || !s) return null;
+      var l = CF && CF.state().song === s.id ? CF.list() : ((chordMap()[s.id] || {}).l || []);
+      return { id: s.id, title: s.np.title, artist: s.np.artist, end: s.np.duration || 0, list: Array.isArray(l) ? l.slice() : [] };
+    },
     // the app key is the one Follow Spotify set for the song (not changed by hand, no lesson holding it)
     following: function () { var s = st.song; return !!(st.on && s && s.pushed && realKey() && !st.lesson && !handChanged()); },
     state: function () {

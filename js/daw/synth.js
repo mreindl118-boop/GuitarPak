@@ -11,8 +11,10 @@
  *
  * Exposed on window.DAW (js/daw/engine.js adds the drum kit):
  *   DAW.defaultSynth()                  -> params object
- *   DAW.SYNTH_PRESETS                   [{id, name, params}] — the order is
- *                                       fixed, consumers pick by index
+ *   DAW.SYNTH_PRESETS                   [{id, name, params}] — the synth sounds
+ *                                       of the Keyboard sound picker on Piano
+ *   DAW.synthPreset(id)                 -> that sound or null. Pick a sound by
+ *                                       its id, never by its place in the list
  *   DAW.createSynth(ctx, params)        -> instrument
  *   DAW.guardPitched(instrument)        -> the same instrument behind Scale Lock
  * Instrument surface: output (GainNode), noteOn(pitch, vel, time, chan?),
@@ -95,9 +97,11 @@
     return p;
   }
 
+  // 2.5.4: the 'saw' sound ("Super saw") left the app at the owner's wish and
+  // does not come back. A saved 'saw' is handled by its readers: the Keyboard
+  // sound picker falls back to Grand piano, the Learn page's Synth keyboard
+  // to Soft keys.
   var SYNTH_PRESETS = [
-    { id: 'saw', name: 'Super saw', params: preset({ unison: 3, unisonSpread: 18,
-      filter: { type: 'lowpass', cutoff: 6000, q: 1, envAmount: 1500 } }) },
     { id: 'pad', name: 'Warm pad', params: preset({
       osc1: { wave: 'sawtooth', octave: 0, detune: -5, level: 0.5 },
       osc2: { wave: 'triangle', octave: -1, detune: 5, level: 0.6 },
@@ -118,6 +122,13 @@
       filter: { type: 'lowpass', cutoff: 900, q: 1.1, envAmount: 1400 },
       glide: 0.03 }) }
   ];
+
+  // a sound by its id: 'keys' (Soft keys) is also the voice of the Woodshed
+  // and of the guided performance player, and the Learn page's first synth
+  function synthPreset(id) {
+    for (var i = 0; i < SYNTH_PRESETS.length; i++) if (SYNTH_PRESETS[i].id === id) return SYNTH_PRESETS[i];
+    return null;
+  }
 
   function createSynth(ctx, params) {
     var p = params || defaultSynth();
@@ -340,6 +351,7 @@
   window.DAW = window.DAW || {};
   DAW.defaultSynth = defaultSynth;
   DAW.SYNTH_PRESETS = SYNTH_PRESETS;
+  DAW.synthPreset = synthPreset;
   DAW.createSynth = createSynth;
   DAW.guardPitched = guardPitched;
 })();

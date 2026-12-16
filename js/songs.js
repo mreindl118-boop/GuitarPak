@@ -826,10 +826,13 @@
 
     renderLib();
     renderSong();
+    // the song tutorial (js/songtutor.js): the Spotify song as a chord chart, first on the page
+    if (App.songTutor) App.songTutor.mount(rootEl);
   }
 
   function onHide() {
     plPause();
+    if (App.songTutor) App.songTutor.hide();
   }
 
   // other pages (Score review, the MIDI Hub Player) hand music over as a
@@ -849,6 +852,7 @@
 
   App.register('songs', {
     init: init,
+    onShow: function () { if (App.songTutor) App.songTutor.paint(); },
     onHide: onHide,
     onRemote: plRemote,
     remoteKey: plRemoteKey
