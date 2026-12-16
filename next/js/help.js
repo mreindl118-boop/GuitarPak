@@ -42,7 +42,7 @@
     ],
     piano: [
       { t: 'Piano', x: 'The keyboard twin of the fretboard — same key, same note colors. Play it by touch, with your computer keyboard (A W S E D… Z/X shifts octave), or a MIDI keyboard like a ROLI.' },
-      { sel: '#pn-voice', t: 'Keyboard sound', x: 'What the keyboard sounds like: the grand piano, or a synth (Super saw, Warm pad, Soft keys, Round bass). It stays that way until you change it.' },
+      { sel: '#pn-voice', t: 'Keyboard sound', x: 'What the keyboard sounds like: the grand piano, or a synth (Warm pad, Soft keys, Round bass). It stays that way until you change it.' },
       { sel: '#pn-chseg', t: 'Perform', x: 'Triads or 7ths turn every in-scale key into its chord (+Bass and Strum appear then). Arp plays what you hold as an arpeggio — its speed, direction, range and Hold appear once it’s on.' },
       { sel: '#pn-play', t: 'Practice runner', x: 'Runs scale exercises on the keys with fingering numbers — pick right or left hand and it moves to where that hand plays.' },
       { sel: '#pn-guide', t: 'Guide mode', x: 'Instead of playing FOR you, Guide waits for you to play each lit note — on screen, or lit up on a LUMI’s own keys.' },
@@ -275,5 +275,5 @@
   // the shell boots synchronously after all scripts — run right after
   setTimeout(init, 0);
 
-  window.Help = { open: openTour, welcome: welcome, TOURS: TOURS, close: close, isOpen: function () { return !!ov; } };
+  window.Help = { open: openTour, TOURS: TOURS, close: close, isOpen: function () { return !!ov; } };
 })();

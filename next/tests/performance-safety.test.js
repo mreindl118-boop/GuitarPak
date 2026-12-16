@@ -48,7 +48,7 @@ const SCORE = { title: 'Original safety fixture', bpm: 120, len: 5,
     await page.goto(env.URL);
     await page.waitForFunction(() => window.PerformancePlayer && window.Woodshed);
     await page.evaluate(async score => {
-      await App.midi.enable(); App.midi.setDisplayOutput('lumi-out'); App.midi.setInput('other-in'); App.midi.setAppSound(false);
+      await App.midi.enable(); App.midi.setDisplayEnabled(true); App.midi.setInput('other-in'); App.midi.setAppSound(false);   // Display ON pins the connected LUMI
       window.__score = score;
       window.__change = (id, value) => { const e = document.getElementById(id); e.value = value; e.dispatchEvent(new Event('change')); };
       window.__open = (inputId = 'synth-in') => {

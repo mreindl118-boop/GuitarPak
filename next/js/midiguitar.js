@@ -194,7 +194,6 @@
   }
 
   App.midiGuitar = {
-    OPEN: OPEN.slice(),
     get port() { return port(); },
     get layout() { return layout(); },
     get oct() { return oct(); },
@@ -204,9 +203,7 @@
     get held() { var out = {}; Object.keys(held).forEach(function (k) { out[k] = { fret: held[k].fret, midi: held[k].midi }; }); return out; },
     setPort: function (name) { s('port', String(name || '')); held = {}; last = null; App.emit('guitar:port', { port: port() }); paint(); },
     setLayout: function (l) { s('layout', l === 'lo1' ? 'lo1' : 'hi1'); s('set', 'pluck'); paint(); },
-    setRing: function (sec) { s('ring', Number(sec) || 0); paint(); },
     setup: startSetup,
-    position: position,
     isGuitar: function (d) { return fromGuitar(d); },
     mount: mount, paint: paint
   };

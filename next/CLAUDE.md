@@ -16,6 +16,14 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.4 (BETA ONLY, 2026-12-16; sw CACHE v27): THE "SUPER SAW" SYNTH SOUND IS
+GONE from `v2` at the owner's wish ("kill the super saw sound with fire") and
+does not come back. The Keyboard sound picker on Piano has Grand piano, Warm
+pad, Soft keys and Round bass. A saved Super saw (pn.voice 'saw') plays the
+grand piano, and the Learn page's "Synth keyboard" opens Piano with Soft keys.
+A synth sound is picked by its id, DAW.synthPreset(id), never by its place in
+DAW.SYNTH_PRESETS (the Woodshed and the guided performance player ask for
+'keys'). Suite `trim`, block 2.5.4.
 2.5.3 (BETA ONLY, 2026-12-15, PR #142 into v2; sw CACHE v26): THE LUMI PRACTICE
 PAGE UNDER KEYS IS GONE from `v2`, with js/lumi-practice.js,
 js/practice-router.js and css/lumi-practice.css. Key lights on every page work
@@ -98,8 +106,8 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
                   ON shows the selected scale at every Help level and gives
-                  active practice targets priority. OFF releases owned notes
-                  and display leases. The archived default LittleFoot program
+                  active practice targets priority. OFF releases owned notes.
+                  The archived default LittleFoot program
                   uses colourLookup[velocity] inside its 24-key window
                   (0 off, 1-126 hue sweep, 127 white). js/note-palette.js owns
                   this shared profile: App.colors maps screen and LED pitch
@@ -685,8 +693,8 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   MIDI (tempo track + one track per part). OPEN AS TAB:
                   songToMidi (format 0 at the song's own tempo, notes
                   shifted as set) -> App.songs.fromMidi -> load -> the Songs
-                  page (js/songs.js: App.songs {fromMidi, load, toAscii,
-                  current} + an Export tab button). Suite
+                  page (js/songs.js: App.songs {fromMidi, load, current}
+                  + an Export tab button). Suite
                   tests/midihub-player.test.js; tests/review-to-synth.test.js
                   (on feat/review-to-synth) drives Score review -> all three.
 js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
@@ -794,9 +802,12 @@ js/daw/synth.js   SOUND LIBRARY: SYNTH VOICES. MPE poly synth ported from the
                   OpenStudio DAW repo (Sampler-DAW src/audio/synth.ts): 2 osc
                   + noise + filter/amp envelopes, unison, glide, LFO, per-
                   channel bend/pressure/timbre. window.DAW.createSynth/
-                  defaultSynth/SYNTH_PRESETS (never reorder or remove a
-                  preset: the Woodshed and the guided performance player pick
-                  SYNTH_PRESETS[2] by index) + DAW.guardPitched (createSynth
+                  defaultSynth/SYNTH_PRESETS (Warm pad 'pad', Soft keys
+                  'keys', Round bass 'bass'; 2.5.4 took Super saw 'saw' out
+                  for good)/synthPreset(id) (a sound by its id, null when
+                  there is none: never pick by place in the list; the
+                  Woodshed and the guided performance player ask for 'keys',
+                  so that one stays) + DAW.guardPitched (createSynth
                   returns its instrument behind Scale Lock). The synth voice
                   of Piano (pn.voice), the Woodshed and the guided
                   performance player.
@@ -955,10 +966,11 @@ A2b (2.5.2: the Synth page under Keys removed; the second of A2's folds):
   App.keys.setVoice(id) (false for an id that is no sound) and read
   App.keys.voice(). Never add a second sound picker or a page that forces one.
 - LEARN: the Synth instrument's "Synth keyboard" entry (js/learn-instruments.js,
-  entry.voice 'synth') opens Piano with pn.synthPreset (Super saw when that
-  sound is gone) and, like "Keys scale lessons", emits 'learn:lesson' first, so
-  a scale lesson started there is credited to Synth. The Learn CATEGORY 'synth'
-  (IDS, credit, progress, plan) is not the page: it stays as it is.
+  entry.voice 'synth') opens Piano with pn.synthPreset (Soft keys when there
+  is none, or when that sound left the app) and, like "Keys scale lessons",
+  emits 'learn:lesson' first, so a scale lesson started there is credited to
+  Synth. The Learn CATEGORY 'synth' (IDS, credit, progress, plan) is not the
+  page: it stays as it is.
 - WHAT THE OWNER SEES BESIDES THE BUTTON: with a synth sound the scale lessons
   card is on the page (the Synth page hid it), so the lessons, their lowest-key
   double-tap and the remote's NEXT work there as on Piano; the Piano help tour
@@ -1013,10 +1025,15 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
 - NOT TOUCHED: the LUMI Display and Scale Lock switches in the key menu, the
   rest of the keybed engine, the painter (js/lumi-blocks.js), Follow Spotify,
   the Keys lessons' Song key tab.
-- LEFT IN PLACE WITHOUT AN APP USER (their suites still call them; a later
-  dead-code pass may take them out, with no version bump): in js/midi.js
-  App.midi.subscribeInput, leaseKeybedOutput (the lease frames, painter.frame)
-  and setDisplayOutput (suites pin their stand-in LUMI with it), App.remote.owns,
+- TAKEN OUT AFTER THE CUT (the dead-code pass of December 2026, no version
+  bump, nothing an owner can see): in js/midi.js App.midi.subscribeInput,
+  sendToOutput, explicitPortsSupported, leaseKeybedOutput (the lease, its
+  frames, painter.frame) and setDisplayOutput; App.remote.owns. ONE way to
+  light keys is left: the keybed engine (guide / reveal / chord / claim + light).
+  ONE way to reach a chosen port: App.midi.sendTo(id, bytes) and
+  bindMusicalOutput(id). Suites give the app its stand-in LUMI the way a person
+  does: the LUMI is the selected output and LUMI Display ON pins it
+  (setDisplayEnabled). Still in place without an app user:
   App.nowPlaying.following().
 - DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
 - Suites: `lumi-practice` and `practice-router` are deleted with their files
