@@ -18,7 +18,7 @@ for (let r = 0; r < 12; r++) {
   hand = 'left'; const lh = fingering(path).join('');
   ok(rh === STD[NAMES[r]][0] && lh === STD[NAMES[r]][1], NAMES[r] + ' major RH ' + rh + ' LH ' + lh);
 }
-// 2.5.5 "Both": the page asks for each hand BY NAME (fingering(path, 'left')), whatever the switch
+// 2.5.6 "Both": the page asks for each hand BY NAME (fingering(path, 'left')), whatever the switch
 // says; asked about no hand, Both answers for its right hand (the runner's path is the right hand's)
 let named = 0;
 for (let r = 0; r < 12; r++) {

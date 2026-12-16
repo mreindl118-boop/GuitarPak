@@ -16,7 +16,7 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
-2.5.5 (BETA ONLY, 2026-12-16; sw CACHE v28): "BOTH" ON THE PIANO HAND SWITCH,
+2.5.6 (BETA ONLY, 2026-12-16; sw CACHE v29): "BOTH" ON THE PIANO HAND SWITCH,
 at the owner's wish ("or both"): #pn-handseg reads R hand | L hand | Both
 (pn.hand 'right' | 'left' | 'both'). Both = the two hands together, the left
 hand one octave below the right. It is the SAME switch and the same runner, not
@@ -108,7 +108,14 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   #cx-bend in the key menu's toggles (beside LUMI Display /
                   Scale Lock) = setBendOn; 'midi:bendon' {on, range} repaints
                   it + Settings; the Hub's Thru drops 0xE0 while off and
-                  re-centres channels it bent (suite keybend). + THE KEYBED (v0.74.0):
+                  re-centres channels it bent (suite keybend). 2.5.5: midi.bendRange 1-576 (default 48 = a LUMI's
+                  own +/-48; a stored 2 moved to 48 once, marker midi.bend48.v1); key menu
+                  #cx-bendamt slider = half steps per key slid x1..x12 (range = 48 x N),
+                  shown only while on; App.midi.bendColor(midi, semis) = gradient from the
+                  pitch's App.colors to the next; held+bent keys take it on the Keys page
+                  (.pn-bent) and on the LUMI painter (pressed keys keep their channel,
+                  painterBend per channel; unbent = white as before). A failed painter retries by
+                  itself 3 s / 10 s / 30 s later (painterAutoRetry; not for old-firmware). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
                   ON shows the selected scale at every Help level and gives
@@ -365,7 +372,7 @@ js/piano.js       │ (piano: keyboard twin of the fretboard — degree-colored
                   │  colors, labels, fingers, now/next rings + LEDs; pressed
                   │  keys flash data-dc (their degree color) at every level;
                   │  key-aware fingering cycleFingers/fingering, 1-2 octaves;
-                  │  BOTH HANDS (2.5.5): `hand` is 'right' | 'left' | 'both'
+                  │  BOTH HANDS (2.5.6): `hand` is 'right' | 'left' | 'both'
                   │  (handOf() cleans a stored or passed value). The runner's
                   │  path stays the RIGHT hand's octave; the left hand's notes
                   │  are that path minus 12: pair(midi) -> [left, right] with

@@ -84,7 +84,7 @@
   // which hand the practice is for (pn.hand): decides WHERE the practice
   // window sits (right hand above middle C, left hand an octave below —
   // where that hand actually plays) and which fingering numbers are shown.
-  // 'both' (2.5.5) = the two hands together, the left hand one octave below
+  // 'both' (2.5.6) = the two hands together, the left hand one octave below
   // the right: both octaves are the window, each shows its own hand's
   // fingering, and the runner sounds, rings and lights every note in both.
   // The functions below take the hand they are asked about; asked about none,
@@ -1342,7 +1342,30 @@
     var svg = document.getElementById('pn-svg');
     if (!svg) return;
     var k = svg.querySelector('.pn-key[data-midi="' + midi + '"]');
-    if (k) keyDown(k, down);
+    if (!k) return;
+    if (!down) unbendKey(k);
+    keyDown(k, down);
+  }
+
+  // KEY BEND on screen: a held key that is bent takes the color of the pitch it
+  // sounds now (a gradient from its own note's color toward the next one's) -
+  // the same rule the LUMI's lights follow (App.midi.bendColor)
+  var heldChan = {};                    // midi -> channel of a key held on a MIDI keyboard
+  function unbendKey(k) {
+    if (!k._bent) return;
+    k.style.fill = k._preBend; k.classList.remove('pn-bent'); k._bent = false;
+  }
+  function bendKeys(chan, semis) {
+    var svg = document.getElementById('pn-svg');
+    if (!svg || !App.midi || !App.midi.bendColor) return;
+    Object.keys(heldChan).forEach(function (m) {
+      if (heldChan[m] !== chan) return;
+      var k = svg.querySelector('.pn-key[data-midi="' + m + '"]');
+      if (!k) return;
+      if (Math.abs(semis) < 0.05) { unbendKey(k); return; }
+      if (!k._bent) { k._preBend = k.style.fill; k._bent = true; k.classList.add('pn-bent'); }
+      k.style.fill = App.midi.bendColor(+m, semis);
+    });
   }
 
   function renderQwPanel() {
@@ -1927,10 +1950,12 @@
       var padsOwn = App.active === 'pads'; // the pads page owns the keys there
       if (d.on) {
         if (!padsOwn && !d.silent && !d.mute) noteOn(d.midi, d.vel, d.chan);
+        heldChan[d.midi] = d.chan;
         pressKeyHold(d.midi, true);
         guideCheck(d.midi, d.port);
       } else {
         if (!padsOwn && !d.silent) noteOff(d.midi, d.chan); // releases survive mute/lock changes
+        delete heldChan[d.midi];
         pressKeyHold(d.midi, false);
       }
     }, true); // sound first, visuals after
@@ -1938,6 +1963,7 @@
     App.on('midi:state', clearPianoSound);
     App.on('performance:cleanup', clearPianoSound);
     App.on('midi:bend', function (d) { if (d) bendChan(d.chan, d.semis); }, true);
+    App.on('midi:bend', function (d) { if (d) bendKeys(d.chan, d.semis); });
     App.on('midi:pressure', function (d) { if (d) pressChan(d.chan, d.val); }, true);
 
     // shared context: follow key/scale/mode changes from the bar, theory page…

@@ -65,8 +65,18 @@
   var nativePorts = { inputs: [], outputs: [] };
   var nativeInId = null, nativeOutId = null;
   var held = {};                        // midi -> vel (currently held notes)
-  var bendRange = App.store.get('midi.bendRange', 2);
-  if ([2, 12, 48].indexOf(bendRange) === -1) bendRange = 2;
+  // bend range = half steps a full-scale bend message reaches. A LUMI sends its
+  // bends at +/-48, so 48 = slide one key, bend one half step; the key menu's
+  // Bend strength slider multiplies that (x1..x12: 576 = one key, one octave).
+  // The old default of 2 made a LUMI's bend 1/24 as big (it sounded like nothing).
+  function bendClamp(r) { r = Math.round(+r); return r >= 1 && r <= 576 ? r : 48; }
+  var bendRange = bendClamp(App.store.get('midi.bendRange', 48));
+  if (!App.store.get('midi.bend48.v1', false)) {
+    if (bendRange === 2) { bendRange = 48; App.store.set('midi.bendRange', 48); }
+    App.store.set('midi.bend48.v1', true);
+  }
+  var chanBend = {};                    // channel -> semitones the last bend reached
+  function bendSemis(d) { return lockEnabled() ? 0 : ((((d[2] << 7) | d[1]) - 8192) / 8192) * bendRange; }
   // pitch bend is OFF unless switched on in Settings (midi.bendOn): a LUMI's
   // key-wiggle bends every note out of tune while you practice
   function bendOn() { return App.store.get('midi.bendOn', false) === true; }
@@ -147,8 +157,7 @@
       delete held[d[1]];
       App.emit('midi:note', { on: false, midi: d[1], vel: 0, chan: chan, port: srcName, portId: srcId, mute: mute });
     } else if (st === 0xe0) {
-      var raw = ((d[2] << 7) | d[1]) - 8192;
-      if (bendOn()) App.emit('midi:bend', { chan: chan, semis: lockEnabled() ? 0 : (raw / 8192) * bendRange });
+      if (bendOn()) { var semis = bendSemis(d); chanBend[chan] = semis; App.emit('midi:bend', { chan: chan, semis: semis }); }
     } else if (st === 0xd0) {
       App.emit('midi:pressure', { chan: chan, val: d[1] });
     } else if (st === 0xa0) { // poly aftertouch -> pressure for that channel
@@ -945,7 +954,7 @@
           }
           painter.state = 'starting';
         } else if (st === 'ready' && why === 'unconfirmed') painterFail('no-reply', true);   // the program never answered: it may not run
-        else if (st === 'ready') { painter.state = 'on'; painter.why = ''; painterRender(true); }
+        else if (st === 'ready') { painter.state = 'on'; painter.why = ''; painterRetries = 0; painterRender(true); }
         else if (st === 'failed') painterFail(why || 'failed', false);
         else painter.state = 'starting';
         painterEmit();
@@ -976,11 +985,27 @@
     }
     if (had) painterEmit();
   }
+  // 2.5.5: a LUMI that did not take the light program the first time (busy
+  // waking up, another app let go a moment later) usually takes it on a second
+  // try (Matt's LUMI did, by hand): try again by itself 3 s, 10 s and 30 s later
+  // for the same port; it counts again after a run that worked or a new port.
+  var PAINTER_RETRY = [3000, 10000, 30000], painterRetries = 0, painterRetryT = null;
+  function painterAutoRetry(key) {
+    if (painterRetryT) { clearTimeout(painterRetryT); painterRetryT = null; }
+    if (painterRetries >= PAINTER_RETRY.length) return;
+    painterRetryT = setTimeout(function () {
+      painterRetryT = null;
+      if (painter.state !== 'failed' || painter.failedFor !== key) return;
+      painterRetries++;
+      painter.failedFor = ''; painter.state = 'none'; repaintAll(true);
+    }, PAINTER_RETRY[painterRetries]);
+  }
   function painterFail(why, tell) {
     var answered = painter.answered, route = painter.route;
     stopPainter(tell, 'keep');
     painter.state = 'failed'; painter.why = why; painter.failedFor = routeKey(route);
     painterEmit();
+    if (why !== 'old-firmware') painterAutoRetry(painter.failedFor);   // an old firmware will not take it on a second try either
     if (answered) paint(true);                           // the old way: note messages again (a claiming page's keys re-sent)
   }
   // the colors on the LUMI right now: what the keybed shows (lit), with keys
@@ -993,7 +1018,7 @@
     var src = dim ? {} : lit;
     var bright = brightness() / 100, g = !!s.info().gamma, m, c, out;
     for (m = 0; m < 128; m++) {
-      c = painter.pressed[m] ? 0xffffff : src[m] ? LUMI_TABLE[src[m]] || 0 : 0;
+      c = painter.pressed[m] ? pressedColor(m) : src[m] ? LUMI_TABLE[src[m]] || 0 : 0;
       out = c ? LB.led(c, bright * (!painter.pressed[m] && dimKeys[m] ? DIM : 1), g) : 0;
       if (force === true || painter.painted[m] !== out) { s.setNote(m, out); painter.painted[m] = out; }
     }
@@ -1032,10 +1057,27 @@
     paint();
   }
   // keys held on the LUMI light white while the painter runs (raw input = the physical key)
+  // KEY BEND on the LUMI: a held key that is bent shows the color of the pitch
+  // it sounds now - a gradient from its own note's color to the next note's
+  // (white while it is not bent, as before)
+  function hexInt(h) { return parseInt(String(h || '#ffffff').slice(1), 16) || 0; }
+  function bendColor(midi, semis) {
+    var lo = Math.floor(semis), f = semis - lo;
+    var a = hexInt(App.colors.forPitch(midi + lo)), b = hexInt(App.colors.forPitch(midi + lo + 1));
+    function ch(sh) { return Math.round(((a >> sh) & 255) * (1 - f) + ((b >> sh) & 255) * f) << sh; }
+    var c = ch(16) | ch(8) | ch(0);
+    return '#' + ('00000' + c.toString(16)).slice(-6);
+  }
+  var painterBend = {};                 // LUMI channel -> semitones (only while Key Bend is on)
+  function pressedColor(m) {
+    var s = bendOn() ? painterBend[painter.pressed[m] - 1] || 0 : 0;
+    return Math.abs(s) < 0.05 ? 0xffffff : hexInt(bendColor(m, s));
+  }
   function painterPressed(b) {
     if (!painterOwns() || !b || b.length < 3) return;
     var t = b[0] & 0xf0, n = b[1];
-    if (t === 0x90 && b[2] > 0) painter.pressed[n] = true;
+    if (t === 0xe0) { painterBend[b[0] & 15] = bendOn() ? bendSemis(b) : 0; painterRender(); return; }
+    if (t === 0x90 && b[2] > 0) painter.pressed[n] = (b[0] & 15) + 1;
     else if (t === 0x80 || t === 0x90) delete painter.pressed[n];
     else return;
     painterRender();
@@ -1313,16 +1355,18 @@
     get hasOutput() { return hasOutput(); },
     get held() { return Object.keys(held).map(Number); },
     get bendRange() { return bendRange; },
+    bendOf: function (chan) { return chanBend[chan] || 0; },
+    bendColor: bendColor,
     get bendOn() { return bendOn(); },
     setBendOn: function (on) {
       App.store.set('midi.bendOn', !!on);
       // switching off lets go of any bend still applied, on every channel
-      if (!on) for (var c = 0; c < 16; c++) App.emit('midi:bend', { chan: c, semis: 0 });
+      if (!on) { chanBend = {}; for (var c = 0; c < 16; c++) App.emit('midi:bend', { chan: c, semis: 0 }); painterRender(); }
       // the top-bar Key Bend chip, Settings and the MIDI Hub repaint / let go on this
       App.emit('midi:bendon', { on: !!on, range: bendRange });
     },
     setBendRange: function (r) {
-      bendRange = [2, 12, 48].indexOf(r) !== -1 ? r : 2;
+      bendRange = bendClamp(r);
       App.store.set('midi.bendRange', bendRange);
       App.emit('midi:bendon', { on: bendOn(), range: bendRange });
     },
@@ -1415,6 +1459,6 @@
     get sysexOk() { return sysexOk(); },
     // the BLOCKS painter (exact LUMI colors): {state none|starting|on|failed, why, line, exact, output}
     get painter() { return painterStatus(); },
-    retryPainter: function () { painter.failedFor = ''; if (painter.state === 'failed') painter.state = 'none'; repaintAll(true); return painterStatus(); }
+    retryPainter: function () { painterRetries = 0; painter.failedFor = ''; if (painter.state === 'failed') painter.state = 'none'; repaintAll(true); return painterStatus(); }
   };
 })();
