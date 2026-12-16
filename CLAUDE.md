@@ -16,6 +16,12 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.7 (BETA ONLY, 2026-12-16; sw CACHE v30): "BOTH" ON THE PIANO HAND SWITCH,
+at the owner's wish ("or both"): #pn-handseg reads R hand | L hand | Both
+(pn.hand 'right' | 'left' | 'both'). Both = the two hands together, the left
+hand one octave below the right. It is the SAME switch and the same runner, not
+a new section. Read the js/piano.js block in Layout ("BOTH HANDS") before
+touching the hand, the practice window, the rings or Guide. Suite `bothhands`.
 2.5.4 (BETA ONLY, 2026-12-16; sw CACHE v27): THE "SUPER SAW" SYNTH SOUND IS
 GONE from `v2` at the owner's wish ("kill the super saw sound with fire") and
 does not come back. The Keyboard sound picker on Piano has Grand piano, Warm
@@ -393,6 +399,29 @@ js/piano.js       │ (piano: keyboard twin of the fretboard — degree-colored
                   │  colors, labels, fingers, now/next rings + LEDs; pressed
                   │  keys flash data-dc (their degree color) at every level;
                   │  key-aware fingering cycleFingers/fingering, 1-2 octaves;
+                  │  BOTH HANDS (2.5.7): `hand` is 'right' | 'left' | 'both'
+                  │  (handOf() cleans a stored or passed value). The runner's
+                  │  path stays the RIGHT hand's octave; the left hand's notes
+                  │  are that path minus 12: pair(midi) -> [left, right] with
+                  │  Both, the bare midi otherwise, keysOf() reads either. So
+                  │  ppTick sounds, ppDraw presses, ppRing rings (#pn-now /
+                  │  #pn-nxt = right or only hand, #pn-now2 / #pn-nxt2 = left)
+                  │  and App.midi.guide lights BOTH keys. modeWindow / handBase
+                  │  / practicePath / fingering / fingerFor take an optional
+                  │  hand ('left' | 'right'; none = the chosen one, Both = its
+                  │  right); shownWindow = the two octaves drawn at full color.
+                  │  Finger numbers: each octave its own hand's (data-hand);
+                  │  the key both octaves share shows one number when the two
+                  │  fingers are the same, else L<n> R<n>. Guide (pp.want /
+                  │  pp.got) waits for both keys in any order; a key struck
+                  │  again is no mistake; played ON A LUMI (midi:note port), a
+                  │  key the LUMI does not have counts on its lit stand-in
+                  │  (lumiKey = App.midi.fold). A LUMI's octave buttons do not
+                  │  switch hands while Both is on. Scale lessons still set one
+                  │  hand (App.keys.setHand left / right). tests/fingering
+                  │  evals a slice of this file: fingering() and
+                  │  fingerGeneric() may use only `hand`, their parameters,
+                  │  Theory, cycleFingers and BLACK_PC. Suite bothhands;
                   │  App.keys = the API keylessons.js drives; SOUND (2.5.2):
                   │  #pn-voice "Keyboard sound" = Grand piano or a
                   │  DAW.SYNTH_PRESETS id (pn.voice; pn.synthPreset = the last
@@ -1273,8 +1302,15 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   rules on Thru / input filter, profiles + SysEx builders, clock), audioin
   (fake media device), btmidi (a fake Android MidiBridge), trim (what left
   the app in 2.5.0 stays gone, older saved data untouched), assets (pure Node:
-  index.html scripts <-> disk <-> sw.js ASSETS). Run them
+  index.html scripts <-> disk <-> sw.js ASSETS), bothhands (the Piano hand
+  switch's Both). Run them
   before every release and add a suite or checks for new features.
+  A TEST MUST PASS AT ANY TIME OF DAY: the suites run on every pull request
+  and again before the beta site is rebuilt, whenever a merge happens. A
+  simulated clock starts at a fixed time of day (noon UTC of today), never at
+  Date.now(): suite practice stepped eight minutes on from the real time and
+  failed the beta deploy of 2026-12-15 at 23:56 UTC (five engaged minutes
+  fell on two days).
   `SL_LOG_DIR` keeps concurrent baseline/feature test logs separate. The
   quiz-correction suite covers fresh corrections after a miss and held-note
   identity across input ports and layered channels.

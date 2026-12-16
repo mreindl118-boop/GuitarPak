@@ -18,6 +18,23 @@ for (let r = 0; r < 12; r++) {
   hand = 'left'; const lh = fingering(path).join('');
   ok(rh === STD[NAMES[r]][0] && lh === STD[NAMES[r]][1], NAMES[r] + ' major RH ' + rh + ' LH ' + lh);
 }
+// 2.5.7 "Both": the page asks for each hand BY NAME (fingering(path, 'left')), whatever the switch
+// says; asked about no hand, Both answers for its right hand (the runner's path is the right hand's)
+let named = 0;
+for (let r = 0; r < 12; r++) {
+  const path = [0, 2, 4, 5, 7, 9, 11, 12].map(s => ({ midi: 60 + r + s })), std = STD[NAMES[r]];
+  for (const h of ['both', 'left', 'right']) {
+    hand = h;
+    if (fingering(path, 'right').join('') !== std[0] || fingering(path, 'left').join('') !== std[1]) named++;
+  }
+  hand = 'both';
+  if (fingering(path).join('') !== std[0]) named++;
+}
+ok(named === 0, 'all 12 major keys: each hand asked by name gets its textbook fingering with the switch on Both, L hand or R hand; Both alone answers for the right hand (' + named + ' wrong)');
+hand = 'both';
+const penta = [0, 3, 5, 7, 10, 12].map(s => ({ midi: 57 + s }));
+ok(fingering(penta, 'left').join('') === fingering(penta, 'right').slice().reverse().join('') && fingering(penta).join('') === fingering(penta, 'right').join(''),
+  'a five-note scale: the left hand is the right hand mirrored, also by name: L ' + fingering(penta, 'left').join('') + ' R ' + fingering(penta, 'right').join(''));
 // two octaves keep cycling the same groups (C major: 123 1234 123 1234 5)
 hand = 'right';
 const two = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24].map(s => ({ midi: 60 + s }));

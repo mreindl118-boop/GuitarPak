@@ -54,8 +54,14 @@ const PLAY = async (right) => {
   ok(!/Today counts|Daily goal reached/.test(passive.toast),'background activity does not claim an earned streak day or daily goal');
 
   console.log('# deliberately started player owns measured time and raw note observations');
+  // The injected practice clock starts at NOON UTC of today, not at the real time of day. The runs
+  // below add eight minutes to it: started from the real time in the last minutes before midnight
+  // UTC they ran into the next day, the five engaged minutes fell on two days and "today" met no
+  // goal. That failed the beta deploy of 2026-12-15 (this check, at 23:56 UTC), on a tree whose
+  // pull request had passed half an hour earlier.
   const owned = await page.evaluate(() => {
-    window.__practiceClock=0;window.__practiceEpoch=Date.now();
+    const noon=new Date();noon.setUTCHours(12,0,0,0);
+    window.__practiceClock=0;window.__practiceEpoch=noon.getTime();
     window.__practiceWall=()=>__practiceEpoch+__practiceClock*1000;
     App.practiceProgress=new PracticeProgress({store:App.store,now:__practiceWall,timezone:()=> 'UTC'});
     App.practiceProgress.updateSettings({dailyMinutes:5,xpPerMinute:2,xpPerCorrectNote:0,decayEnabled:false});
