@@ -494,7 +494,7 @@
       return voices.drums;
     }
     if (!voices.synth) {
-      voices.synth = DAW.createSynth(ctx, DAW.SYNTH_PRESETS[2].params);
+      voices.synth = DAW.createSynth(ctx, DAW.synthPreset('keys').params); // Soft keys
       voices.synth.output.connect(ctx.destination);
     }
     return voices.synth;

@@ -1,6 +1,15 @@
-// The trim (soundLAB 2.5.0 to 2.5.3, December 2026): what left the app is gone,
+// The trim (soundLAB 2.5.0 to 2.5.4, December 2026): what left the app is gone,
 // what stays still works, and the data older versions saved on the same origin
 // is never touched. A later cut or fold adds its checks to this file.
+//
+// 2.5.4 = the "Super saw" synth sound is out (the owner asked for it):
+//   - the Keyboard sound picker on Piano lists the grand piano and three synth
+//     sounds; no sound is called Super saw
+//   - a saved Super saw plays the grand piano (the saved value is rewritten
+//     only by the next pick); Learn > Synth > "Synth keyboard" opens Piano
+//     with Soft keys
+//   - no code picks a synth sound by its place in the list: the Woodshed and
+//     the guided performance player ask for Soft keys by its id
 //
 // A2c = the LUMI practice page under Keys is out (2.5.3), with its own port
 // pickers, its simulated keyboard and the synth sound route (js/lumi-practice.js,
@@ -320,7 +329,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     };
     o.learn = await learn();
     o.learnKey = await key(64);
-    // a remembered sound that is no longer in the list: the first synth sound
+    // a remembered sound that is no longer in the list: Soft keys
     App.keys.setVoice('piano'); App.store.set('pn.synthPreset', 'nosuchsound');
     o.learnGone = await learn();
     // leave it as it was found: the grand piano, the Learn category
@@ -331,8 +340,8 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   });
   ok(a2b.pills === 'Piano|Charts|Pads' && !a2b.panel, 'Keys is Piano | Charts | Pads and there is no Synth panel: ' + J([a2b.pills, a2b.panel]));
   ok(/(^|\|)Synth(\||$)/.test(a2b.tabs), 'the Synth tab (Deck, Live, Hub) is still a tab: ' + a2b.tabs);
-  ok(a2b.label === 'Keyboard sound' && a2b.options.join('|') === 'Grand piano|Super saw|Warm pad|Soft keys|Round bass',
-    'the picker on Piano is called Keyboard sound and lists the grand piano and the four synth sounds: ' + J([a2b.label, a2b.options]));
+  ok(a2b.label === 'Keyboard sound' && a2b.options.join('|') === 'Grand piano|Warm pad|Soft keys|Round bass',
+    'the picker on Piano is called Keyboard sound and lists the grand piano and the three synth sounds: ' + J([a2b.label, a2b.options]));
   ok(a2b.sounds === 1, 'it is the only control on the page labelled with that name (the runner keeps its own Sound checkbox): ' + a2b.sounds);
   ok(a2b.lessons, 'the scale lessons card is on the Piano page');
   ok(a2b.api === true, 'App.keys.setVoice and App.keys.voice are there for other pages');
@@ -346,7 +355,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     ok(a2b.learn && a2b.learn.join() === 'piano,piano,true,keys,keys,true,synth',
       'Learn > Synth > "Synth keyboard" opens Piano with the last synth sound, the lessons in view and counted for Synth: ' + J(a2b.learn));
     ok(a2b.learnKey >= 1, 'and a key played there sounds the synth: ' + a2b.learnKey + ' synth note');
-    ok(a2b.learnGone && a2b.learnGone.join() === 'piano,piano,true,saw,saw,true,synth', 'a remembered sound that is no longer in the list opens Piano with Super saw: ' + J(a2b.learnGone));
+    ok(a2b.learnGone && a2b.learnGone.join() === 'piano,piano,true,keys,keys,true,synth', 'a remembered sound that is no longer in the list opens Piano with Soft keys: ' + J(a2b.learnGone));
     ok(a2b.creditAfter === 'piano', 'back on the old Learn category, the lessons count for Piano again: ' + a2b.creditAfter);
   }
 
@@ -512,6 +521,79 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     'the Keys tab remembered the Synth page: it opens Piano, says it once, and remembers Piano: ' + J([stale4.keys, stale4.toast, stale4.member]));
   ok(stale4.again[0] === 'piano' && stale4.again[1] === '', 'the next tap on Keys says nothing: ' + J(stale4.again));
   ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale Synth member)' + lines(errs.concat(logs)));
+  await ctx.close();
+
+  console.log('# 2.5.4 the Super saw sound is gone; a saved Super saw plays the grand piano');
+  {
+    const fs = require('fs'), path = require('path'), jsDir = path.join(__dirname, '..', 'js'), byPlace = [];
+    (function walk(dir) {
+      fs.readdirSync(dir, { withFileTypes: true }).forEach(e => {
+        const f = path.join(dir, e.name);
+        if (e.isDirectory()) walk(f);
+        else if (/\.js$/.test(e.name) && /SYNTH_PRESETS\s*\[\s*\d/.test(fs.readFileSync(f, 'utf8'))) byPlace.push(path.relative(jsDir, f));
+      });
+    })(jsDir);
+    ok(byPlace.length === 0, 'no app file picks a synth sound by its place in the list (SYNTH_PRESETS[n])' + lines(byPlace));
+  }
+  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'pn.voice': 'saw', 'pn.synthPreset': 'saw' }));
+  const saw = await page.evaluate(async () => {
+    const q = id => document.getElementById(id), o = {};
+    const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
+    const made = []; let notes = 0;
+    const mk = DAW.createSynth;
+    DAW.createSynth = function (ctx, params) { const s = mk.apply(this, arguments); made.push(params);
+      const on = s.noteOn; s.noteOn = function () { notes++; return on.apply(this, arguments); }; return s; };
+    const key = async midi => { App.emit('midi:note', { on: true, midi, vel: 100, chan: 0 }); await __wait(60); App.emit('midi:note', { on: false, midi, vel: 0, chan: 0 }); };
+    const soft = DAW.synthPreset && DAW.synthPreset('keys');
+    o.list = DAW.SYNTH_PRESETS.map(p => p.id + ':' + p.name).join('|');
+    o.byId = [DAW.synthPreset('saw'), soft && soft.name, DAW.synthPreset('nosuchsound')];
+    // Piano: the saved sound was Super saw
+    App.switchTo('piano'); await __wait(200);
+    const sel = q('pn-voice');
+    o.options = Array.from(sel.options).map(x => x.textContent.trim()).join('|');
+    o.boot = [sel.value, App.keys.voice(), read('pn.voice'), read('pn.synthPreset')];
+    await key(60);
+    o.bootKey = [made.length, notes];
+    o.setSaw = App.keys.setVoice('saw'); o.afterSaw = [sel.value, App.keys.voice(), read('pn.voice')];
+    // Learn > Synth > "Synth keyboard": the remembered synth sound was Super saw
+    const before = App.learnInstruments.get();
+    App.switchTo('quiz'); await __wait(150);
+    App.learnInstruments.set('synth'); await __wait(80);
+    const b = Array.from(document.querySelectorAll('#learn-instrument-links button')).find(x => /Synth keyboard/.test(x.textContent));
+    if (b) { b.click(); await __wait(250); }
+    o.learn = [App.active, sel.value, App.keys.voice(), read('pn.voice'), read('pn.synthPreset')];
+    await key(62);
+    o.learnKey = [made.length, notes, made[0] === soft.params];
+    App.keys.setVoice('piano'); App.learnInstruments.set(before); await __wait(80);
+    // the Woodshed's own voice (a right note in Wait mode sounds it)
+    Woodshed.addScore(Woodshed.importTrack({ name: 'Trim sound', notes: [60, 62, 64].map((m, i) => ({ m, t: i, d: 0.9, v: 96 })) }));
+    App.switchTo('shed'); await __wait(200);
+    const row = Array.from(document.querySelectorAll('#ws-lib [data-wsid]')).find(r => r.querySelector('b').textContent === 'Trim sound');
+    let n0 = made.length, k0 = notes;
+    if (row) { row.querySelector('[data-wsplay="wait"]').click(); await __wait(200); await key(60); }
+    o.shed = [!!row, made.length - n0, notes - k0, made[made.length - 1] === soft.params];
+    const back = q('ws-back') || q('ws-tolib'); if (back) back.click(); await __wait(80);
+    // the guided performance player's voice (a virtual key sounds it while the run goes on: two notes, the first one played)
+    n0 = made.length; k0 = notes; window.__t = 0;
+    Woodshed.performanceStart({ title: 'Trim two notes', bpm: 120, len: 2, notes: [{ m: 48, t: 0, d: 1, v: 90 }, { m: 50, t: 1, d: 1, v: 90 }] }, 'wait', { clock: () => window.__t });
+    const c = q('pf-countin'); if (c) { c.value = '0'; c.dispatchEvent(new Event('change', { bubbles: true })); }
+    const go = q('pf-start'); if (go) go.click(); await __wait(80);
+    PerformancePlayer.note({ midi: 48, on: true, velocity: 100, source: 'test' }); PerformancePlayer.note({ midi: 48, on: false, source: 'test' });
+    o.perf = [!!go, made.length - n0, notes - k0, made[made.length - 1] === soft.params];
+    PerformancePlayer.stop(); App.switchTo('quiz'); await __wait(150);
+    return o;
+  });
+  ok(saw.list === 'pad:Warm pad|keys:Soft keys|bass:Round bass' && saw.byId[0] === null && saw.byId[1] === 'Soft keys' && saw.byId[2] === null,
+    'the synth sounds are Warm pad, Soft keys and Round bass, found by id (DAW.synthPreset): ' + J([saw.list, saw.byId]));
+  ok(saw.options === 'Grand piano|Warm pad|Soft keys|Round bass', 'the Keyboard sound picker has no Super saw: ' + saw.options);
+  ok(saw.boot.join() === 'piano,piano,saw,saw', 'a saved Super saw opens Piano on Grand piano, and the saved values are not rewritten: ' + J(saw.boot));
+  ok(saw.bootKey.join() === '0,0', 'a key played then makes no synth and no synth note: ' + J(saw.bootKey));
+  ok(saw.setSaw === false && saw.afterSaw.join() === 'piano,piano,saw', 'App.keys.setVoice("saw") says false and changes nothing: ' + J([saw.setSaw, saw.afterSaw]));
+  ok(saw.learn.join() === 'piano,keys,keys,keys,keys', 'Learn > Synth > "Synth keyboard" opens Piano with Soft keys when the remembered sound was Super saw: ' + J(saw.learn));
+  ok(saw.learnKey[0] === 1 && saw.learnKey[1] >= 1 && saw.learnKey[2] === true, 'and a key there plays the Soft keys synth: ' + J(saw.learnKey));
+  ok(saw.shed[0] && saw.shed[1] === 1 && saw.shed[2] >= 1 && saw.shed[3] === true, 'the Woodshed sounds a right note with its own voice, Soft keys: ' + J(saw.shed));
+  ok(saw.perf[0] && saw.perf[1] === 1 && saw.perf[2] >= 1 && saw.perf[3] === true, 'the guided performance player sounds a virtual key with Soft keys: ' + J(saw.perf));
+  ok(errs.length === 0 && logs.length === 0, 'no page or console error (saved Super saw)' + lines(errs.concat(logs)));
   await ctx.close();
 
   console.log('# A2c a stored last page or a remembered Keys member that was the LUMI practice page');
