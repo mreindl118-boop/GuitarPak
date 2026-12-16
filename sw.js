@@ -5,7 +5,7 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v28';
+var CACHE = PREFIX + 'v29';
 var WAITS = PREFIX + 'waits'; // marker: the active worker understands 'skip-waiting'
 var ASSETS = [
   '.',
@@ -45,6 +45,8 @@ var ASSETS = [
   'js/songkey.js',
   'js/nowplaying.js',
   'js/songs.js',
+  'js/songtutor.js',
+  'js/chartsync.js',
   'js/jam.js',
   'js/tuner.js',
   'js/vocal.js',
