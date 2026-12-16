@@ -83,10 +83,20 @@
 
   // which hand the practice is for (pn.hand): decides WHERE the practice
   // window sits (right hand above middle C, left hand an octave below —
-  // where that hand actually plays) and which fingering numbers are shown
+  // where that hand actually plays) and which fingering numbers are shown.
+  // 'both' (2.5.5) = the two hands together, the left hand one octave below
+  // the right: both octaves are the window, each shows its own hand's
+  // fingering, and the runner sounds, rings and lights every note in both.
+  // The functions below take the hand they are asked about; asked about none,
+  // 'both' answers for its RIGHT hand: the runner's path is the right hand's
+  // and the left hand's notes are that path, 12 lower (pair()).
   var hand = 'right';
+  function handOf(h) { return h === 'left' || h === 'both' ? h : 'right'; }
+  function oneHand(h) { return h || (hand === 'both' ? 'right' : hand); }
+  function pair(midi) { return midi == null || midi === -1 || hand !== 'both' ? midi : [midi - 12, midi]; }
+  function keysOf(v) { return v == null || v === -1 ? [] : (Array.isArray(v) ? v : [v]); }
 
-  function handBase() { return hand === 'left' ? 36 : 48; }
+  function handBase(h) { return oneHand(h) === 'left' ? 36 : 48; }
   var OCT_SPLIT = 48; // a LUMI window starting below this = the left-hand view
 
   // HELP LEVEL (pn.assist): how much the keyboard tells you. 4 Full = degree
@@ -101,18 +111,30 @@
   // octave starting on the modal tonic, placed in the register the chosen
   // hand plays. Keys inside it draw at full color, in-scale keys outside
   // fade to half — and the practice runner plays exactly this window.
-  function modeWindow(info) {
+  function modeWindow(info, h) {
     if (!info || info.steps.length !== 7) return null;
-    var m0 = handBase() + Theory.mod12(curRoot() + info.steps[curMode() - 1]);
+    var m0 = handBase(h) + Theory.mod12(curRoot() + info.steps[curMode() - 1]);
     return [m0, m0 + 12];
+  }
+  // the window the page draws at full color and scrolls to: one hand's
+  // octave, or with 'both' the two octaves from the left hand's first note
+  // to the right hand's last
+  function shownWindow(info) {
+    if (hand !== 'both') return modeWindow(info);
+    var l = modeWindow(info, 'left');
+    return l ? [l[0], l[0] + 24] : null;
+  }
+  function shownLo(info) {
+    var w = shownWindow(info);
+    return w ? w[0] : handBase(hand === 'both' ? 'left' : null) + Theory.mod12(curRoot());
   }
 
   // practice path: the highlighted octave (modal window for 7-note scales,
   // root octave otherwise), tonic to tonic
-  function practicePath(octaves) {
+  function practicePath(octaves, h) {
     var info = Theory.scaleInfo(curRoot(), curScale(), preferFlat());
-    var mwin = modeWindow(info);
-    var lo = mwin ? mwin[0] : handBase() + Theory.mod12(curRoot());
+    var mwin = modeWindow(info, h);
+    var lo = mwin ? mwin[0] : handBase(h) + Theory.mod12(curRoot());
     var hi = lo + 12 * (octaves === 2 ? 2 : 1);
     var path = [];
     for (var m = lo; m <= hi && m <= HI; m++) {
@@ -145,11 +167,11 @@
     for (var i = 0; i < 7; i++) { var k = (i - best[0] + 7) % 7; f.push(k < best[1] ? k + 1 : k - best[1] + 1); }
     return f;
   }
-  function fingering(path) {
-    var n = path.length, j;
+  function fingering(path, h) { // h: 'left' | 'right'; none = the chosen hand ('both': the right)
+    var n = path.length, j, left = (h || hand) === 'left';
     if (n === 8 || n === 15) { // one or two octaves of a 7-note scale
       var pcs = [], out = [];
-      if (hand === 'left') {
+      if (left) {
         for (j = 0; j < 7; j++) pcs.push(Theory.mod12(path[n - 1 - j].midi));
         var g = cycleFingers(pcs);
         if (g) {
@@ -168,15 +190,15 @@
       }
     }
     var gen = [];
-    for (j = 0; j < n; j++) gen.push(fingerGeneric(j, n));
+    for (j = 0; j < n; j++) gen.push(fingerGeneric(j, n, h));
     return gen;
   }
-  function fingerFor(pathIdx, path) {
+  function fingerFor(pathIdx, path, h) {
     if (!path || pathIdx < 0 || pathIdx >= path.length) return 0;
-    return fingering(path)[pathIdx];
+    return fingering(path, h)[pathIdx];
   }
   // other scale sizes: right hand 1-2-3, 1-2-3-4 … 5 on top; left mirrored
-  function fingerGeneric(pathIdx, n) {
+  function fingerGeneric(pathIdx, n, h) {
     var rh;
     if (n === 8) rh = [1, 2, 3, 1, 2, 3, 4, 5];        // 7-note scales
     else if (n === 6) rh = [1, 2, 3, 1, 2, 5];          // pentatonics
@@ -185,7 +207,7 @@
       for (var i = 0; i < n; i++) rh.push(i === n - 1 ? 5 : (i % 3) + 1);
     }
     if (pathIdx < 0 || pathIdx >= n) return 0;
-    return hand === 'left' ? rh[n - 1 - pathIdx] : rh[pathIdx];
+    return (h || hand) === 'left' ? rh[n - 1 - pathIdx] : rh[pathIdx];
   }
 
   // ---------------- sampled piano voice — the TONE LIBRARY ----------------
@@ -611,18 +633,29 @@
     return Theory.pcName(pc, pf);
   }
 
+  // one fingering number (h = whose finger, only said with both hands)
+  function fingerText(isWhite, x, y, text, h, up) {
+    return '<text class="' + (isWhite ? 'pn-fing' : 'pn-fingb') + '"' + (h ? ' data-hand="' + h + '"' : '') + ' x="' + x +
+      '" y="' + y + '"' + up(x, y, 11) + ' text-anchor="middle">' + text + '</text>';
+  }
+
   function render() {
     var root = curRoot(), scaleId = curScale();
     var pf = preferFlat();
     var info = Theory.scaleInfo(root, scaleId, pf);
-    var mwin = modeWindow(info);
+    var mwin = shownWindow(info);
 
     // fingering notation for the practice window: each key in the window
-    // shows which finger plays it (for the chosen hand)
+    // shows which finger plays it (for the chosen hand). With both hands the
+    // left hand's numbers sit on its own octave, one lower (fingerMapL).
     var ppath = practicePath();
-    var fingerMap = {};
+    var fingerMap = {}, fingerMapL = {};
     var fset = fingering(ppath);
     ppath.forEach(function (n, i) { fingerMap[n.midi] = fset[i]; });
+    if (hand === 'both') {
+      var fsetL = fingering(ppath, 'left');
+      ppath.forEach(function (n, i) { fingerMapL[n.midi - 12] = fsetL[i]; });
+    }
 
     els.title.textContent = Theory.pcName(root, pf) + ' ' + Theory.SCALES[scaleId].name;
     updateOctLabel();
@@ -687,9 +720,17 @@
         }
       }
       // fingering numbers above the practice-window dots (1=thumb … 5=pinky)
-      if (fingerMap[midi] && assist >= 4) {
-        labels += '<text class="' + (isWhite ? 'pn-fing' : 'pn-fingb') + '" x="' + cx +
-          '" y="' + (cy - 17) + '"' + up(cx, cy - 17, 11) + ' text-anchor="middle">' + fingerMap[midi] + '</text>';
+      var fr = fingerMap[midi], fl = fingerMapL[midi];
+      if ((fr || fl) && assist >= 4) {
+        var fy = cy - 17;
+        if (fr && fl && fr !== fl) {
+          // both hands: the key the two octaves share, with a different finger
+          // per hand. Say which: one line on a white key, two on a black key
+          labels += isWhite ? fingerText(isWhite, cx, fy, 'L' + fl + ' R' + fr, 'both', up)
+            : fingerText(isWhite, cx, fy - 13, 'R' + fr, 'right', up) + fingerText(isWhite, cx, fy, 'L' + fl, 'left', up);
+        } else {
+          labels += fingerText(isWhite, cx, fy, fr || fl, hand !== 'both' ? '' : (fr && fl ? 'both' : (fl ? 'left' : 'right')), up);
+        }
       }
       if (inScale && state.look === 'dots' && assist >= 3) {
         // 2.0 DOTS (Matt, 2026-11-10): the keys stay ivory/ebony and ONE
@@ -751,9 +792,7 @@
   }
 
   function scrollToWindow(alignLeft) {
-    var info = Theory.scaleInfo(curRoot(), curScale(), preferFlat());
-    var mwin = modeWindow(info);
-    var lo = mwin ? mwin[0] : handBase() + Theory.mod12(curRoot());
+    var lo = shownLo(Theory.scaleInfo(curRoot(), curScale(), preferFlat()));
     var frac = (whiteIndex(lo) * W) / (whiteIndex(HI) * W + W);
     if (state.orient === 'h') {
       // lessons start the octave at the left edge so a phone shows all of it;
@@ -893,8 +932,8 @@
       var when = pp.nextT - pp.ctx.currentTime;
       var spn = 60 / pp.bpm / pp.rate;
       if (pp.sound) {
-        var dur = Math.max(0.5, Math.min(1.7, spn * 1.5));
-        play(node.midi, when, dur, pp.idx % (pp.rate > 1 ? pp.rate : 4) === 0 ? 0.55 : 0.42);
+        var dur = Math.max(0.5, Math.min(1.7, spn * 1.5)), acc = pp.idx % (pp.rate > 1 ? pp.rate : 4) === 0 ? 0.55 : 0.42;
+        keysOf(pair(node.midi)).forEach(function (m) { play(m, when, dur, acc); }); // both hands: the note in both octaves
       }
       if (ppOwnTick()) {
         var o = pp.ctx.createOscillator(), gn = pp.ctx.createGain();
@@ -915,6 +954,9 @@
     }
   }
 
+  // rings on the key to play NOW and on the NEXT one. midi / nextMidi: one key,
+  // or with both hands the pair [left, right] (pair()). The right hand's (or
+  // the only) key gets #pn-now / #pn-nxt, the left hand's #pn-now2 / #pn-nxt2.
   function ppRing(midi, nextMidi) {
     var svg = document.getElementById('pn-svg');
     if (!svg) return;
@@ -932,30 +974,37 @@
       }
       return r;
     };
+    var dotOf = function (m) { return m == null ? null : svg.querySelector('.pn-dotg[data-midi="' + m + '"]'); };
+    var now = keysOf(midi), nxt = keysOf(nextMidi);
     // NOW: solid accent ring. NEXT: dashed, dimmer, gently pulsing — "you
     // are here" vs "this one's coming" at a glance.
-    var ring = mk('pn-now');
-    ring.setAttribute('stroke', 'var(--accent)');
-    ring.setAttribute('stroke-width', '3.5');
-    var g = assist >= 2 && midi != null ? svg.querySelector('.pn-dotg[data-midi="' + midi + '"]') : null;
-    if (!g) ring.setAttribute('opacity', '0');
-    else {
-      ring.setAttribute('opacity', '1');
-      ring.setAttribute('cx', g.getAttribute('data-cx'));
-      ring.setAttribute('cy', g.getAttribute('data-cy'));
-    }
-    var nring = mk('pn-nxt', 'pn-nxtring');
-    nring.setAttribute('stroke', 'var(--accent)');
-    nring.setAttribute('stroke-width', '2.5');
-    nring.setAttribute('stroke-dasharray', '5 4');
-    var g2 = assist >= 3 && nextMidi != null && nextMidi !== midi
-      ? svg.querySelector('.pn-dotg[data-midi="' + nextMidi + '"]') : null;
-    if (!g2) { nring.style.display = 'none'; } // display, not opacity — the pulse animation owns opacity
-    else {
-      nring.style.display = '';
-      nring.setAttribute('cx', g2.getAttribute('data-cx'));
-      nring.setAttribute('cy', g2.getAttribute('data-cy'));
-    }
+    [['pn-now', now[now.length - 1]], ['pn-now2', now.length > 1 ? now[0] : null]].forEach(function (x) {
+      if (x[1] == null && x[0] !== 'pn-now' && !document.getElementById(x[0])) return; // no second hand, no second ring
+      var ring = mk(x[0]);
+      ring.setAttribute('stroke', 'var(--accent)');
+      ring.setAttribute('stroke-width', '3.5');
+      var g = assist >= 2 ? dotOf(x[1]) : null;
+      if (!g) ring.setAttribute('opacity', '0');
+      else {
+        ring.setAttribute('opacity', '1');
+        ring.setAttribute('cx', g.getAttribute('data-cx'));
+        ring.setAttribute('cy', g.getAttribute('data-cy'));
+      }
+    });
+    [['pn-nxt', nxt[nxt.length - 1]], ['pn-nxt2', nxt.length > 1 ? nxt[0] : null]].forEach(function (x) {
+      if (x[1] == null && x[0] !== 'pn-nxt' && !document.getElementById(x[0])) return;
+      var nring = mk(x[0], 'pn-nxtring');
+      nring.setAttribute('stroke', 'var(--accent)');
+      nring.setAttribute('stroke-width', '2.5');
+      nring.setAttribute('stroke-dasharray', '5 4');
+      var g2 = assist >= 3 && x[1] != null && now.indexOf(x[1]) === -1 ? dotOf(x[1]) : null;
+      if (!g2) { nring.style.display = 'none'; } // display, not opacity — the pulse animation owns opacity
+      else {
+        nring.style.display = '';
+        nring.setAttribute('cx', g2.getAttribute('data-cx'));
+        nring.setAttribute('cy', g2.getAttribute('data-cy'));
+      }
+    });
   }
 
   function ppDraw() {
@@ -965,9 +1014,9 @@
     while (pp.vis.length && pp.vis[0].t <= now) hit = pp.vis.shift();
     if (hit) {
       var spn = 60 / pp.bpm / pp.rate;
-      pressKey(hit.midi, Math.max(120, spn * 700));
-      ppRing(hit.midi, hit.next !== -1 ? hit.next : null);
-      ledGuide(hit.midi, hit.next);
+      keysOf(pair(hit.midi)).forEach(function (m) { pressKey(m, Math.max(120, spn * 700)); });
+      ppRing(pair(hit.midi), hit.next !== -1 ? pair(hit.next) : null);
+      ledGuide(pair(hit.midi), pair(hit.next));
       showFinger(pp.seq[hit.step % pp.seq.length]);
       ppStatus((hit.step % pp.seq.length) + 1 + ' / ' + pp.seq.length);
     }
@@ -1018,17 +1067,31 @@
     var pathIdx = pp.seq[pp.idx % pp.seq.length];
     var node = pp.path[pathIdx];
     var nxt = pp.path[pp.seq[(pp.idx + 1) % pp.seq.length]];
+    var both = hand === 'both';
     pp.target = node.midi;
-    ppRing(node.midi, nxt ? nxt.midi : null);
-    ledGuide(node.midi, nxt ? nxt.midi : -1);
+    pp.want = keysOf(pair(node.midi)); // the keys still to play for this note: one, or one per hand
+    pp.got = [];
+    ppRing(pair(node.midi), nxt ? pair(nxt.midi) : null);
+    ledGuide(pair(node.midi), nxt ? pair(nxt.midi) : -1);
     showFinger(pathIdx);
     var pf = preferFlat();
     var fing = fingerFor(pathIdx, pp.path);
-    ppStatus('play ' + Theory.midiName(node.midi, pf) +
-      (fing ? ' · finger ' + fing : '') + ' · ' +
+    ppStatus('play ' + (both ? Theory.midiName(node.midi - 12, pf) + ' + ' : '') + Theory.midiName(node.midi, pf) +
+      (fing ? (both ? ' · fingers L' + fingerFor(pathIdx, pp.path, 'left') + ' R' + fing : ' · finger ' + fing) : '') + ' · ' +
       ((pp.idx % pp.seq.length) + 1) + ' / ' + pp.seq.length +
-      (App.midi && App.midi.fold && App.midi.fold(node.midi) !== node.midi
+      (!both && App.midi && App.midi.fold && App.midi.fold(node.midi) !== node.midi
         ? ' · display shows pitch class; play the named octave on your synth' : ''));
+  }
+
+  // both hands on a LUMI: it has 24 keys and two hands an octave apart need
+  // 25, so a key it does not have is lit an octave away (the keybed folds it).
+  // A note played ON THE LUMI on that lit key is taken for it (guideCheck);
+  // the screen, the typing keyboard and any other keyboard play the real key.
+  function lumiKey(m) {
+    var md = App.midi;
+    if (hand !== 'both' || !md || !md.range || !md.fold) return m;
+    var r = md.range();
+    return r.lumi && (m < r.lo || m > r.hi) ? md.fold(m) : m;
   }
 
   // big fingering readout next to the strip while the exercise runs
@@ -1038,7 +1101,7 @@
     var f = pp.path && pp.path.length && assist >= 4 ? fingerFor(pathIdx, pp.path) : 0;
     if (!f) { el.style.display = 'none'; return; }
     el.style.display = '';
-    el.textContent = f;
+    el.textContent = hand === 'both' ? 'L' + fingerFor(pathIdx, pp.path, 'left') + ' R' + f : f;
   }
 
   function guideStart() {
@@ -1051,17 +1114,25 @@
     guideTarget();
   }
 
-  function guideCheck(midi) {
+  function guideCheck(midi, port) { // port: the MIDI input's name, when the note came from one
     if (!pp.guiding) return;
-    if (midi === pp.target) {
+    var want = pp.want && pp.want.length ? pp.want : [pp.target];
+    var onLumi = !!port && /lumi/i.test(port);
+    var rest = want.filter(function (t) { return t !== midi && !(onLumi && lumiKey(t) === midi); });
+    var pf = preferFlat();
+    if (rest.length < want.length) { // a key of this note (both hands: either one, in any order)
       pressKey(midi, 160);
       flashKey(midi, 'ok');
-      pp.idx++;
-      guideTarget();
+      pp.want = rest;
+      (pp.got || (pp.got = [])).push(midi);
+      if (!rest.length) { pp.idx++; guideTarget(); }
+      else ppStatus((rest[0] === pp.target ? 'Right' : 'Left') + ' hand too: play ' + Theory.midiName(rest[0], pf));
+    } else if (pp.got && pp.got.indexOf(midi) !== -1) {
+      pressKey(midi, 160); // struck again while the other hand is still due: not a mistake
     } else {
       flashKey(midi, 'bad');
       ppStatus((Theory.mod12(midi) === Theory.mod12(pp.target) ? 'Wrong octave' : 'Wrong note') +
-        ' · play ' + Theory.midiName(pp.target, preferFlat()));
+        ' · play ' + want.map(function (t) { return Theory.midiName(t, pf); }).join(' + '));
     }
   }
 
@@ -1091,7 +1162,7 @@
     }
     pp.running = true;
     var first = pp.path[pp.seq[pp.idx % pp.seq.length]], next = pp.path[pp.seq[(pp.idx + 1) % pp.seq.length]];
-    ledGuide(first.midi, next ? next.midi : -1);
+    ledGuide(pair(first.midi), next ? pair(next.midi) : -1);
     App.wake.acquire('pn-run');
     pp.timer = setInterval(ppTick, 25);
     ppTick();
@@ -1117,8 +1188,10 @@
     ppHeld = false;
     pp.idx = 0;
     pp.pausedAtIdx = -1;
-    var ring = document.getElementById('pn-now');
-    if (ring) ring.setAttribute('opacity', '0');
+    ['pn-now', 'pn-now2'].forEach(function (id) {
+      var ring = document.getElementById(id);
+      if (ring) ring.setAttribute('opacity', '0');
+    });
     var fing = document.getElementById('pn-finger');
     if (fing) fing.style.display = 'none';
     ppStatus('');
@@ -1172,7 +1245,7 @@
       pp.vis.length = 0; // no queued instruction from the previous key/pattern
       if (!pp.seq.length) { ppPause(); ppStatus('no notes'); return; }
       pp.nextT = pp.ctx.currentTime + 0.15;
-      ledGuide(pp.path[pp.seq[0]].midi, pp.path[pp.seq[1 % pp.seq.length]].midi);
+      ledGuide(pair(pp.path[pp.seq[0]].midi), pair(pp.path[pp.seq[1 % pp.seq.length]].midi));
     }
     if (pp.guiding) { pp.path = practicePath(); pp.seq = ppSeq(pp.path, pp.pattern, pp.dir); guideTarget(); }
   }
@@ -1477,11 +1550,12 @@
             '<button type="button" data-pndir="down" title="Descending" aria-label="Descending">' + App.icon('down', 15) + '</button>' +
             '<button type="button" data-pndir="updown" title="Up, then back down" aria-label="Up, then back down">' + App.icon('updown', 15) + '</button>' +
           '</div>' +
-          '<div class="seg" id="pn-handseg" title="Which hand you&#39;re practicing — sets where the practice octave sits (right above middle C, left an octave below) and the fingering numbers on the keys">' +
+          '<div class="seg" id="pn-handseg" title="Which hand you&#39;re practicing — sets where the practice octave sits (right above middle C, left an octave below) and the fingering numbers on the keys. Both = the two hands together, the left one octave below the right">' +
             '<button type="button" data-pnhand="right">R hand</button>' +
             '<button type="button" data-pnhand="left">L hand</button>' +
+            '<button type="button" data-pnhand="both">Both</button>' +
           '</div>' +
-          '<span class="fb-stroke" id="pn-finger" style="display:none" title="Finger for the sounding note (1=thumb … 5=pinky)"></span>' +
+          '<span class="fb-stroke" id="pn-finger" style="display:none" title="Finger for the sounding note (1=thumb … 5=pinky; with both hands L = left, R = right)"></span>' +
           '<input type="number" id="pn-bpm" min="30" max="280" step="1" title="Tempo (BPM) — linked to the metronome" style="width:70px">' +
           '<select id="pn-rate" title="Notes per beat">' +
             '<option value="1">1 / beat</option>' +
@@ -1801,7 +1875,7 @@
     document.getElementById('pn-reset').addEventListener('click', ppStop);
 
     // hand selection: practice register + fingering
-    hand = App.store.get('pn.hand', 'right') === 'left' ? 'left' : 'right';
+    hand = handOf(App.store.get('pn.hand', 'right'));
     var handSeg = document.getElementById('pn-handseg');
     function paintHand() {
       handSeg.querySelectorAll('button').forEach(function (b) {
@@ -1812,7 +1886,7 @@
     handSeg.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-pnhand]');
       if (!b) return;
-      hand = b.getAttribute('data-pnhand') === 'left' ? 'left' : 'right';
+      hand = handOf(b.getAttribute('data-pnhand'));
       App.store.set('pn.hand', hand);
       paintHand();
       ppRebuild();
@@ -1854,7 +1928,7 @@
       if (d.on) {
         if (!padsOwn && !d.silent && !d.mute) noteOn(d.midi, d.vel, d.chan);
         pressKeyHold(d.midi, true);
-        guideCheck(d.midi);
+        guideCheck(d.midi, d.port);
       } else {
         if (!padsOwn && !d.silent) noteOff(d.midi, d.chan); // releases survive mute/lock changes
         pressKeyHold(d.midi, false);
@@ -1873,8 +1947,9 @@
     App.on('jam:chord', function (ev) { jamLast = ev; jamPaint(ev); });
     App.on('midi:range', function (r) {
       // LUMI octave buttons pick the hand (lights.octHand, on by default):
-      // its 24 keys below C3 = the left-hand view, C3 and up = the right hand
-      if (r && r.lumi && r.prev != null && App.store.get('lights.octHand', true) !== false) {
+      // its 24 keys below C3 = the left-hand view, C3 and up = the right hand.
+      // Not with both hands: there the buttons only move the LUMI's octave.
+      if (hand !== 'both' && r && r.lumi && r.prev != null && App.store.get('lights.octHand', true) !== false) {
         setHand(r.lo < OCT_SPLIT ? 'left' : 'right');
       }
       render();
@@ -1920,8 +1995,8 @@
     if (pp.guiding) guideTarget();
   });
 
-  function setHand(h) {
-    h = h === 'left' ? 'left' : 'right';
+  function setHand(h) { // 'right' | 'left' | 'both'
+    h = handOf(h);
     if (h === hand) return;
     hand = h;
     App.store.set('pn.hand', hand);
@@ -1972,8 +2047,8 @@
     ASSIST_NAMES: ASSIST_NAMES,
     setHand: setHand,
     hand: function () { return hand; },
-    path: function (octaves) { return practicePath(octaves); },
-    fingering: function (path) { return fingering(path); },
+    path: function (octaves, h) { return practicePath(octaves, h); },   // h: 'left' | 'right'; none = the chosen hand ('both': the right)
+    fingering: function (path, h) { return fingering(path, h); },
     ring: function (midi, next) { ppRing(midi, next); ledGuide(midi == null ? -1 : midi, next == null ? -1 : next); },
     clearRing: function () { ppRing(null, null); ledClear(); },
     flash: flashKey,
