@@ -954,7 +954,7 @@
           }
           painter.state = 'starting';
         } else if (st === 'ready' && why === 'unconfirmed') painterFail('no-reply', true);   // the program never answered: it may not run
-        else if (st === 'ready') { painter.state = 'on'; painter.why = ''; painterRender(true); }
+        else if (st === 'ready') { painter.state = 'on'; painter.why = ''; painterRetries = 0; painterRender(true); }
         else if (st === 'failed') painterFail(why || 'failed', false);
         else painter.state = 'starting';
         painterEmit();
@@ -985,11 +985,27 @@
     }
     if (had) painterEmit();
   }
+  // 2.5.5: a LUMI that did not take the light program the first time (busy
+  // waking up, another app let go a moment later) usually takes it on a second
+  // try (Matt's LUMI did, by hand): try again by itself 3 s, 10 s and 30 s later
+  // for the same port; it counts again after a run that worked or a new port.
+  var PAINTER_RETRY = [3000, 10000, 30000], painterRetries = 0, painterRetryT = null;
+  function painterAutoRetry(key) {
+    if (painterRetryT) { clearTimeout(painterRetryT); painterRetryT = null; }
+    if (painterRetries >= PAINTER_RETRY.length) return;
+    painterRetryT = setTimeout(function () {
+      painterRetryT = null;
+      if (painter.state !== 'failed' || painter.failedFor !== key) return;
+      painterRetries++;
+      painter.failedFor = ''; painter.state = 'none'; repaintAll(true);
+    }, PAINTER_RETRY[painterRetries]);
+  }
   function painterFail(why, tell) {
     var answered = painter.answered, route = painter.route;
     stopPainter(tell, 'keep');
     painter.state = 'failed'; painter.why = why; painter.failedFor = routeKey(route);
     painterEmit();
+    if (why !== 'old-firmware') painterAutoRetry(painter.failedFor);   // an old firmware will not take it on a second try either
     if (answered) paint(true);                           // the old way: note messages again (a claiming page's keys re-sent)
   }
   // the colors on the LUMI right now: what the keybed shows (lit), with keys
@@ -1443,6 +1459,6 @@
     get sysexOk() { return sysexOk(); },
     // the BLOCKS painter (exact LUMI colors): {state none|starting|on|failed, why, line, exact, output}
     get painter() { return painterStatus(); },
-    retryPainter: function () { painter.failedFor = ''; if (painter.state === 'failed') painter.state = 'none'; repaintAll(true); return painterStatus(); }
+    retryPainter: function () { painterRetries = 0; painter.failedFor = ''; if (painter.state === 'failed') painter.state = 'none'; repaintAll(true); return painterStatus(); }
   };
 })();

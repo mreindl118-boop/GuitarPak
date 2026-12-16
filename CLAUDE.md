@@ -100,7 +100,8 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   shown only while on; App.midi.bendColor(midi, semis) = gradient from the
                   pitch's App.colors to the next; held+bent keys take it on the Keys page
                   (.pn-bent) and on the LUMI painter (pressed keys keep their channel,
-                  painterBend per channel; unbent = white as before). + THE KEYBED (v0.74.0):
+                  painterBend per channel; unbent = white as before). A failed painter retries by
+                  itself 3 s / 10 s / 30 s later (painterAutoRetry; not for old-firmware). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
                   ON shows the selected scale at every Help level and gives
