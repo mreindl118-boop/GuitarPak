@@ -195,6 +195,9 @@
     '#sgt-card .sgt-cn{font-family:var(--font-condensed);font-weight:700;font-size:28px;line-height:1.1}' +
     '#sgt-card .sgt-rn{color:var(--muted);font-weight:600;font-size:13px;letter-spacing:.5px;min-height:1.2em}' +
     '#sgt-card .sgt-c svg{display:block;margin:2px auto 0}' +
+    '#sgt-card .sgt-f{font:700 8.5px var(--font-body);fill:#1a1206;cursor:pointer;paint-order:stroke;stroke:rgba(255,255,255,.55);stroke-width:1.6px}' +
+    '#sgt-card .sgt-c svg[height="68"] .sgt-f{font-size:10px;fill:var(--text);stroke:none}' +
+    '@media (hover:hover){#sgt-card .sgt-f:hover{fill:var(--accent-ink)}}' +
     '#sgt-card .sgt-c.now,#sgt-card .sgt-c.loop{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 8px 26px var(--accent-soft)}' +
     '#sgt-card .sgt-c.now .sgt-cn,#sgt-card .sgt-c.loop .sgt-cn{color:var(--accent-ink)}' +
     '#sgt-card .sgt-c.next{border:2px dashed var(--accent-line)}' +
@@ -222,38 +225,99 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function tonesMidi(c) { return QUAL[c.q].map(function (i) { return 48 + c.root + i; }); }
 
+  // ---- fingering: worked out for every chord picture, on by default (sgt.showf), and a tap on
+  // a finger number changes it (1-5 on keys, 1-4 on guitar and bass); a change is kept per
+  // song + instrument + chord in sgt.fing {song: {inst: {code: [fingers]}}} (synced with charts)
+  function showFingers() { return App.store.get('sgt.showf', true) !== false; }
+  function fingMap() { var m = App.store.get('sgt.fing', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+  function songId() { return cur && cur.cl ? cur.cl.id : ''; }
+  // the automatic fingering: keys = right hand 1-3-5 (root position); fretted = in order of
+  // fret then string, one finger each, a barre's lowest fret all finger 1
+  function autoFingers(kind, c, frets) {
+    if (kind === 'keys') return [1, 3, 5];
+    var idx = [], out = frets.map(function () { return 0; }), barre = false;
+    frets.forEach(function (f, i) { if (f > 0) idx.push(i); });
+    if (!idx.length) return out;
+    var lo = Math.min.apply(null, idx.map(function (i) { return frets[i]; }));
+    if (kind === 'guitar') {
+      var atLo = idx.filter(function (i) { return frets[i] === lo; });
+      barre = atLo.length >= 2 && frets.filter(function (f) { return f === 0; }).length === 0 && atLo[0] <= 1;
+    }
+    idx.sort(function (x, y) { return frets[x] - frets[y] || x - y; });
+    var nf = 1;
+    if (barre) {
+      // the index finger lies across the lowest fret; the rest go by how far up they are
+      // (one fret up = 2, two up = 3), moved down when a fret has more notes than fingers left
+      idx.forEach(function (i) { if (frets[i] === lo) out[i] = 1; });
+      var ups = {};
+      idx.forEach(function (i) { if (frets[i] > lo) (ups[frets[i]] = ups[frets[i]] || []).push(i); });
+      Object.keys(ups).sort(function (x, y) { return x - y; }).forEach(function (fr) {
+        var g = ups[fr], last = Math.min(4, Math.max(nf + g.length - 1, Math.min(4, fr - lo + 1) + g.length - 1)), first = Math.max(nf, last - g.length + 1);
+        g.forEach(function (i, k) { out[i] = Math.min(4, first + k); });
+        nf = Math.min(4, first + g.length);
+      });
+      return out;
+    }
+    if (kind === 'bass') { idx.forEach(function (i) { out[i] = Math.min(4, frets[i] - lo + 1); }); var used = {}; idx.forEach(function (i) { while (used[out[i]] && out[i] < 4) out[i]++; used[out[i]] = 1; }); return out; }
+    idx.forEach(function (i) { if (!out[i]) out[i] = Math.min(4, nf++); });
+    return out;
+  }
+  function fingersFor(kind, c, frets) {
+    var auto = autoFingers(kind, c, frets || []), m = fingMap(), own = m[songId()] && m[songId()][kind] && m[songId()][kind][c.code];
+    return Array.isArray(own) && own.length === auto.length ? own.slice() : auto;
+  }
+  function changeFinger(kind, c, frets, i) {
+    var f = fingersFor(kind, c, frets), top = kind === 'keys' ? 5 : 4;
+    if (!(i >= 0 && i < f.length) || !f[i]) return;
+    f[i] = f[i] % top + 1;
+    var m = fingMap(), id = songId(); if (!id) return;
+    m[id] = m[id] || {}; m[id][kind] = m[id][kind] || {}; m[id][kind][c.code] = f;
+    App.store.set('sgt.fing', m);
+    sig = ''; paint();
+  }
+  function resetFingers() { var m = fingMap(); delete m[songId()]; App.store.set('sgt.fing', m); sig = ''; paint(); }
+  function ownFingers() { var m = fingMap()[songId()]; return !!(m && Object.keys(m).some(function (k) { return Object.keys(m[k] || {}).length; })); }
+  function fnum(x, y, f, i) {
+    return '<text class="sgt-f" data-fi="' + i + '" x="' + x + '" y="' + y + '" text-anchor="middle" dominant-baseline="central">' + f + '</text>';
+  }
+
   // ---- the three chord pictures
   function keysSvg(c) {
-    var W = 8.4, s = '<svg width="118" height="54" viewBox="0 0 118 54" aria-hidden="true">', on = {};
-    QUAL[c.q].forEach(function (i) { on[c.root + i] = true; });
-    var wk = [0, 2, 4, 5, 7, 9, 11], bx = { 1: 0.68, 3: 1.68, 6: 3.68, 8: 4.68, 10: 5.68 };
+    var W = 8.4, sf = showFingers(), H = sf ? 68 : 54, s = '<svg width="118" height="' + H + '" viewBox="0 0 118 ' + H + '">', on = {}, ord = [];
+    QUAL[c.q].forEach(function (iv, k) { on[c.root + iv] = k; });
+    var fg = fingersFor('keys', c), wk = [0, 2, 4, 5, 7, 9, 11], bx = { 1: 0.68, 3: 1.68, 6: 3.68, 8: 4.68, 10: 5.68 };
     for (var o = 0; o < 2; o++) wk.forEach(function (p, i) {
       var x = (o * 7 + i) * W, n = p + 12 * o;
       s += '<rect x="' + x + '" y="0" width="' + (W - 0.8) + '" height="52" rx="1.5" fill="#ece5db"/>';
-      if (on[n]) s += '<circle cx="' + (x + W / 2 - 0.4) + '" cy="42" r="3.6" fill="' + color(48 + n) + '" stroke="#fff" stroke-width="1"/>';
+      if (on[n] != null) { s += '<circle cx="' + (x + W / 2 - 0.4) + '" cy="42" r="3.6" fill="' + color(48 + n) + '" stroke="#fff" stroke-width="1"/>'; ord.push([x + W / 2 - 0.4, on[n]]); }
     });
     for (o = 0; o < 2; o++) [1, 3, 6, 8, 10].forEach(function (p) {
       var x = (o * 7 + bx[p]) * W + W * 0.1, n = p + 12 * o;
       s += '<rect x="' + x + '" y="0" width="' + (W * 0.66) + '" height="31" rx="1" fill="#1b171c"/>';
-      if (on[n]) s += '<circle cx="' + (x + W * 0.33) + '" cy="24" r="3" fill="' + color(48 + n) + '" stroke="#fff" stroke-width="1"/>';
+      if (on[n] != null) { s += '<circle cx="' + (x + W * 0.33) + '" cy="24" r="3" fill="' + color(48 + n) + '" stroke="#fff" stroke-width="1"/>'; ord.push([x + W * 0.33, on[n]]); }
     });
+    if (sf) ord.sort(function (x, y) { return x[0] - y[0]; }).forEach(function (d) { s += fnum(d[0], 61, fg[d[1]], d[1]); });
     return s + '</svg>';
   }
-  // a fret box: frets[] per string (low first; -1 muted, 0 open), midis[] for the colors
-  function boxSvg(frets, midis) {
-    var n = frets.length, played = frets.filter(function (f) { return f > 0; });
+  // a fret box: frets[] per string (low first; -1 muted, 0 open), midis[] for the colors, fingers[]
+  function boxSvg(frets, midis, fingers) {
+    var n = frets.length, played = frets.filter(function (f) { return f > 0; }), sf = showFingers() && fingers;
     var hi = played.length ? Math.max.apply(null, played) : 0, lo = played.length ? Math.min.apply(null, played) : 1;
-    var start = hi <= 4 ? 1 : lo, FR = 4, gap = 15, sx = 22, top = 13, fh = 11;
-    var w = sx * 2 + gap * (n - 1), s = '<svg width="' + w + '" height="66" viewBox="0 0 ' + w + ' 66" aria-hidden="true">';
+    var start = hi <= 4 ? 1 : lo, FR = 4, gap = 15, sx = 22, top = 13, fh = 12;
+    var w = sx * 2 + gap * (n - 1), s = '<svg width="' + w + '" height="66" viewBox="0 0 ' + w + ' 66">';
     for (var f = 0; f <= FR; f++) s += '<line x1="' + sx + '" x2="' + (sx + gap * (n - 1)) + '" y1="' + (top + f * fh) + '" y2="' + (top + f * fh) + '" stroke="var(--muted)" stroke-width="' + (f === 0 && start === 1 ? 3 : 1) + '"/>';
     for (var i = 0; i < n; i++) {
       var x = sx + gap * i;
       s += '<line x1="' + x + '" x2="' + x + '" y1="' + top + '" y2="' + (top + FR * fh) + '" stroke="var(--muted)" stroke-width="1"/>';
       if (frets[i] < 0) s += '<text x="' + x + '" y="10" font-size="12" font-weight="700" text-anchor="middle" fill="var(--muted)">×</text>';
       else if (frets[i] === 0) s += '<circle cx="' + x + '" cy="6" r="3" fill="none" stroke="' + color(midis[i]) + '" stroke-width="1.5"/>';
-      else s += '<circle cx="' + x + '" cy="' + (top + (frets[i] - start + 0.5) * fh) + '" r="4.6" fill="' + color(midis[i]) + '" stroke="#fff" stroke-width="1"/>';
+      else {
+        var cy = top + (frets[i] - start + 0.5) * fh;
+        s += '<circle cx="' + x + '" cy="' + cy + '" r="5.6" fill="' + color(midis[i]) + '" stroke="#fff" stroke-width="1"/>';
+        if (sf && fingers[i]) s += fnum(x, cy + 0.5, fingers[i], i);
+      }
     }
-    if (start > 1) s += '<text x="' + (sx - 6) + '" y="' + (top + fh * 0.5 + 3) + '" font-size="9" text-anchor="end" fill="var(--muted)">' + start + 'fr</text>';
+    if (start > 1) s += '<text x="' + (sx - 7) + '" y="' + (top + fh * 0.5 + 3) + '" font-size="9" text-anchor="end" fill="var(--muted)">' + start + 'fr</text>';
     return s + '</svg>';
   }
   var GTR = [40, 45, 50, 55, 59, 64], BASS = [28, 33, 38, 43];
@@ -264,7 +328,7 @@
   function guitarSvg(c) {
     var fr = guitarShape(c);
     if (!fr) return keysSvg(c);
-    return boxSvg(fr, fr.map(function (f, i) { return GTR[i] + Math.max(0, f); }));
+    return boxSvg(fr, fr.map(function (f, i) { return GTR[i] + Math.max(0, f); }), fingersFor('guitar', c, fr));
   }
   // bass: the root on the E or A string (the lower fret), the fifth and the octave above it
   function bassFrets(c) {
@@ -274,7 +338,8 @@
     if (f0 === 0) { fr[s0 + 1] = five; }
     return fr;
   }
-  function bassSvg(c) { var fr = bassFrets(c); return boxSvg(fr, fr.map(function (f, i) { return BASS[i] + Math.max(0, f); })); }
+  function bassSvg(c) { var fr = bassFrets(c); return boxSvg(fr, fr.map(function (f, i) { return BASS[i] + Math.max(0, f); }), fingersFor('bass', c, fr)); }
+  function framesFor(kind, c) { return kind === 'guitar' ? guitarShape(c) : kind === 'bass' ? bassFrets(c) : null; }
   function pic(c) { var k = inst(); return k === 'guitar' ? guitarSvg(c) : k === 'bass' ? bassSvg(c) : keysSvg(c); }
 
   // ---- what to show
@@ -315,7 +380,7 @@
     if (!ui) return;
     var d = data(); cur = d;
     var k = d.key, cl = d.cl;
-    var s = [d.why, cl ? cl.id + '|' + cl.list.length + '|' + (cl.list.length ? cl.list[cl.list.length - 1].join(':') : '') : '', k ? k.name : '', inst(), d.chords ? 1 : 0, loopSt ? loopSt.part : -1].join('/');
+    var s = [d.why, cl ? cl.id + '|' + cl.list.length + '|' + (cl.list.length ? cl.list[cl.list.length - 1].join(':') : '') : '', k ? k.name : '', inst(), d.chords ? 1 : 0, loopSt ? loopSt.part : -1, showFingers() ? 1 : 0].join('/');
     if (s === sig) { paintLive(); return; }
     sig = s;
     ui.song.textContent = cl ? cl.title : 'The song on Spotify, as a chord chart';
@@ -341,7 +406,9 @@
     [['keys', 'Keys'], ['guitar', 'Guitar'], ['bass', 'Bass']].forEach(function (x) {
       h += '<button type="button" data-sgt="inst" data-v="' + x[0] + '" aria-pressed="' + (inst() === x[0]) + '"' + (inst() === x[0] ? ' class="active"' : '') + '>' + x[1] + '</button>';
     });
-    h += '</div></div>';
+    h += '</div><button type="button" class="chip" data-sgt="showf" aria-pressed="' + showFingers() + '">Fingers ' + (showFingers() ? 'on' : 'off') + '</button>' +
+      (showFingers() ? '<span class="sgt-sub">Tap a finger number to change it.</span>' : '') +
+      (ownFingers() ? '<button type="button" class="btn sm" data-sgt="resetf">Reset my fingers</button>' : '') + '</div>';
     a.parts.forEach(function (p, pi) {
       var looping = loopSt && loopSt.part === pi;
       h += '<div class="sgt-part" data-part="' + pi + '"><div class="sgt-ph"><span class="sgt-pn">' + (p.name.length === 1 ? 'Part <i>' + p.name + '</i>' : '<i>' + p.name + '</i>') + '</span>' +
@@ -410,9 +477,17 @@
   }
 
   function onClick(e) {
+    var fi = e.target.closest('[data-fi]'), box = fi && fi.closest('.sgt-c');
+    if (fi && box && cur && cur.a) {
+      var ch = (cur.a.parts[+box.getAttribute('data-p')] || { chords: [] }).chords[+box.getAttribute('data-c')];
+      if (ch) changeFinger(inst(), ch, framesFor(inst(), ch), +fi.getAttribute('data-fi'));
+      return;
+    }
     var b = e.target.closest('[data-sgt]'); if (!b) return;
     var what = b.getAttribute('data-sgt'), pi = +b.getAttribute('data-part');
     if (what === 'inst') setInst(b.getAttribute('data-v'));
+    else if (what === 'showf') { App.store.set('sgt.showf', !showFingers()); sig = ''; paint(); }
+    else if (what === 'resetf') resetFingers();
     else if (what === 'follow') { App.nowPlaying.setOn(true); paint(); }
     else if (what === 'chords') { App.nowPlaying.setChords(true); sig = ''; paint(); }
     else if (what === 'loop') { if (loopSt && loopSt.part === pi) stop(); else loop(pi); }
@@ -480,9 +555,9 @@
     var title = (cur.cl.title || 'Song') + ' – ' + (p.name.length === 1 ? 'Part ' + p.name : p.name);
     var chart = { v: 1, id: 'sgt' + Date.now().toString(36), title: title, lo: 48, oct: 2,
       cards: p.chords.map(function (c, i) {
-        var ms = tonesMidi(c);
+        var ms = tonesMidi(c), fg = fingersFor('keys', c);
         return { id: 'c' + i + Math.random().toString(36).slice(2, 7), name: cname(c, cur.key), hand: 'R', kind: 'chord', text: c.roman || '',
-          notes: ms.map(function (m, j) { return { m: m, f: [1, 3, 5][j] }; }) };
+          notes: ms.map(function (m, j) { return { m: m, f: fg[j] || 0 }; }) };
       }) };
     if (window.SLChart && SLChart.clean) chart = SLChart.clean(chart) || chart;
     var all = App.store.get('cc.charts', []);
@@ -494,7 +569,7 @@
   }
 
   App.songTutor = {
-    mount: mount, hide: stop, stop: stop, loop: loop, save: save, setInst: setInst, paint: function () { sig = ''; paint(); },
+    mount: mount, hide: stop, autoFingers: autoFingers, stop: stop, loop: loop, save: save, setInst: setInst, paint: function () { sig = ''; paint(); },
     state: function () { return { data: cur, loop: loopSt ? { part: loopSt.part, i: loopSt.i } : null, inst: inst(), live: live }; }
   };
   window.SLSongTutor = { analyze: analyze, events: events, roman: roman, api: App.songTutor };

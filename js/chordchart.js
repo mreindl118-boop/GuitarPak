@@ -270,6 +270,8 @@
     if (root) { paintTools(); lightLumi(); }
   }
   App.on('transport:claim', function (d) { if (d && d.owner !== 'chart') stopPlay(); });
+  // charts synced from GitHub (js/chartsync.js): read them again
+  App.on('charts:synced', function () { if (!all) return; load(); if (visible) paint(); });
 
   // ---------- editing ----------
   function applyTool(ci, m) {

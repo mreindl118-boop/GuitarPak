@@ -46,6 +46,7 @@ var ASSETS = [
   'js/nowplaying.js',
   'js/songs.js',
   'js/songtutor.js',
+  'js/chartsync.js',
   'js/jam.js',
   'js/tuner.js',
   'js/vocal.js',

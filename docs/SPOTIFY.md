@@ -218,3 +218,13 @@ as Active chords and the real home note) into a chord chart. It adds no listener
 States: Follow Spotify off (button turns it on), no song, an older Spotify Link (named), not
 listening (button turns Active chords on), fewer than 3 chords ("Listening..."), the chart.
 Suite `songtutor` (pure analysis + the card on the fake Spotify Link in `tests/fake-link.js`).
+
+### Fingers and Charts on GitHub (2.5.5)
+
+- Every chord picture shows finger numbers, on by default (Fingers chip on the card).
+  Keys 1-3-5; guitar and bass by fret then string, a barre takes finger 1. Tap a
+  number to change it; changes are kept per song (sgt.fing). Reset my fingers goes back.
+- Settings > Backup > Charts on GitHub: paste a fine-grained token for your own private
+  repo (Contents: read and write). soundLAB keeps soundlab-charts.json there with the
+  song chord maps, your charts and your finger changes, merged across devices. The
+  token stays on the device (soundlab.gh.token), never in the Backup file.

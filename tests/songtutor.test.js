@@ -85,11 +85,24 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   await page.click('#sgt-card [data-sgt="inst"][data-v="guitar"]');
   const gtr = await page.evaluate(() => { const s = document.querySelector('#sgt-card .sgt-c svg'); return { strings: [...s.querySelectorAll('line')].filter(l => l.getAttribute('x1') === l.getAttribute('x2')).length, pressed: document.querySelector('[data-sgt="inst"][data-v="guitar"]').getAttribute('aria-pressed') }; });
   ok(gtr.strings === 6 && gtr.pressed === 'true', 'Guitar: a six-string chord box ' + JSON.stringify(gtr));
+  const gf = await page.evaluate(() => [...document.querySelector('#sgt-card .sgt-c svg').querySelectorAll('.sgt-f')].map(t => t.textContent).join(''));
+  ok(gf === '134111', 'Guitar fingering on by default: Gm barre at fret 3 = 1 3 4 1 1 1 (' + gf + ')');
   await page.click('#sgt-card [data-sgt="inst"][data-v="bass"]');
   const bass = await page.evaluate(() => [...document.querySelector('#sgt-card .sgt-c svg').querySelectorAll('line')].filter(l => l.getAttribute('x1') === l.getAttribute('x2')).length);
   ok(bass === 4, 'Bass: a four-string box');
   ok(await page.evaluate(() => App.store.get('sgt.inst') === 'bass'), 'the instrument pick is remembered');
   await page.click('#sgt-card [data-sgt="inst"][data-v="keys"]');
+  // fingering: automatic and on by default, a tap changes a finger, Reset brings the automatic one back
+  const kf = await page.evaluate(() => [...document.querySelector('#sgt-card .sgt-c svg').querySelectorAll('.sgt-f')].map(t => t.textContent).join(''));
+  ok(kf === '135' && await page.evaluate(() => document.querySelector('[data-sgt="showf"]').getAttribute('aria-pressed') === 'true'), 'Keys fingering on by default: Gm = 1 3 5 (' + kf + ')');
+  await page.evaluate(() => { const t = document.querySelector('#sgt-card .sgt-c svg .sgt-f'); t.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  const kf2 = await page.evaluate(() => [...document.querySelector('#sgt-card .sgt-c svg').querySelectorAll('.sgt-f')].map(t => t.textContent).join(''));
+  ok(kf2 === '235', 'a tap on a finger number changes it (1 -> 2): ' + kf2);
+  ok(await page.evaluate(() => { const m = App.store.get('sgt.fing') || {}, k = Object.keys(m)[0]; return k && m[k].keys && m[k].keys['7:min'].join() === '2,3,5'; }), 'the change is kept for this song + chord');
+  ok(await page.evaluate(() => [...document.querySelectorAll('#sgt-card .sgt-c')].filter(c => c.querySelector('.sgt-cn').textContent === 'Gm').every(c => [...c.querySelectorAll('.sgt-f')].map(t => t.textContent).join('') === '235')), 'every Gm box shows the changed fingering');
+  await page.click('#sgt-card [data-sgt="showf"]');
+  ok(await page.evaluate(() => !document.querySelector('#sgt-card .sgt-f') && App.store.get('sgt.showf') === false), 'Fingers off hides the numbers');
+  await page.click('#sgt-card [data-sgt="showf"]');
 
   // the chord playing now, with Active chords (shown from memory as the song plays)
   ok(await page.evaluate(() => /Turn on Active chords/.test(document.querySelector('#sgt-card .sgt-note').textContent)), 'Active chords off: the note offers to turn it on');
@@ -127,6 +140,10 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   const ch = await page.evaluate(() => { const a = App.store.get('cc.charts') || []; return { title: a[0] && a[0].title, names: a[0] ? a[0].cards.map(c => c.name) : [], notes: a[0] ? a[0].cards[0].notes.map(n => n.m) : [], active: App.store.get('cc.active') === (a[0] && a[0].id) }; });
   ok(ch.title === 'Chord Song – Part A' && ch.names.join(' ') === 'Gm Eb Bb F D' && ch.active, 'Save as chart: a new chart in Keys > Charts ' + JSON.stringify(ch));
   ok(ch.notes.join() === '55,58,62', 'Gm as G Bb D');
+  ok(await page.evaluate(() => (App.store.get('cc.charts') || [])[0].cards[0].notes.map(n => n.f).join() === '2,3,5'), 'the saved chart has the changed fingering');
+  await page.evaluate(() => App.switchTo('songs')); await page.waitForTimeout(200);
+  await page.click('#sgt-card [data-sgt="resetf"]');
+  ok(await page.evaluate(() => [...document.querySelector('#sgt-card .sgt-c svg').querySelectorAll('.sgt-f')].map(t => t.textContent).join('') === '135' && !document.querySelector('[data-sgt="resetf"]')), 'Reset my fingers: back to the automatic fingering');
   await page.evaluate(() => App.switchTo('chart')); await page.waitForTimeout(300);
   ok(await page.evaluate(() => SLChart.chart().title === 'Chord Song – Part A'), 'Keys > Charts opens on it');
   ok(errs.length === 0, 'no page errors: ' + errs.join(' | '));
