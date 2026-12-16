@@ -1,4 +1,4 @@
-// Piano: the R hand | L hand | Both switch (soundLAB 2.5.6). "Both" = the two
+// Piano: the R hand | L hand | Both switch (soundLAB 2.5.7). "Both" = the two
 // hands together, the left hand one octave below the right:
 //   - the switch has three choices and remembers Both
 //   - the practice window is both octaves, each with its own hand's finger

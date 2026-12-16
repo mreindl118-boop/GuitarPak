@@ -19,7 +19,7 @@
   var App = window.App, Theory = window.Theory;
   if (!App || !Theory) return;
   var QUAL = { maj: [0, 4, 7], min: [0, 3, 7], dim: [0, 3, 6] };
-  var cur = null, nxt = null, why = 'none', chips = [];
+  var cur = null, nxt = null, why = 'none', at = null, chips = [];
 
   function mod12(n) { return ((n % 12) + 12) % 12; }
   function tones(c) { return c ? QUAL[c.q].map(function (i) { return (c.root + i) % 12; }) : []; }
@@ -106,11 +106,12 @@
     cur = now && QUAL[now.q] ? { root: mod12(now.root), q: now.q } : null;
     nxt = next && QUAL[next.q] ? { root: mod12(next.root), q: next.q } : null;
     why = (info && info.why) || (cur ? 'heard' : 'none');
+    at = cur && info && typeof info.t === 'number' ? info.t : null;   // song time (s) the chord began, for the song tutorial
     paint();
     App.emit('chord:active', state());
   }
   function clear() { set(null, null, { why: 'off' }); }
-  function state() { return { now: cur, next: nxt, name: name(cur), nextName: name(nxt), pcs: tones(cur), why: why }; }
+  function state() { return { now: cur, next: nxt, name: name(cur), nextName: name(nxt), pcs: tones(cur), why: why, t: at }; }
 
   function wire() {
     App.injectCSS ? App.injectCSS('activechords', CSS) : (function () { var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); })();

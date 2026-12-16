@@ -84,7 +84,7 @@
   // which hand the practice is for (pn.hand): decides WHERE the practice
   // window sits (right hand above middle C, left hand an octave below —
   // where that hand actually plays) and which fingering numbers are shown.
-  // 'both' (2.5.6) = the two hands together, the left hand one octave below
+  // 'both' (2.5.7) = the two hands together, the left hand one octave below
   // the right: both octaves are the window, each shows its own hand's
   // fingering, and the runner sounds, rings and lights every note in both.
   // The functions below take the hand they are asked about; asked about none,
