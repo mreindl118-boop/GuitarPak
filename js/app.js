@@ -87,7 +87,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.5.3';
+  var APP_VERSION = '2.5.8';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -248,6 +248,8 @@ window.App = (function () {
   // clef is an original G-clef stroke on the same grid.
   var ICONS = {
     clef: '<path d="M13.2 2.5c2.5 2.4 1.5 4.7-.7 6.9l-3.3 3.1c-3.2 3-2.5 7.3 1.2 8.2 4.7 1.1 7.7-3.3 5.7-6.7-1.8-3.1-6.7-2.2-6.7.7 0 1.5 1.2 2.3 2.5 2.3"/><path d="M12 3.8c-.9 2.7-.7 4.7.1 7.3l2.2 8.1c.8 2.9-.8 4.3-2.6 3.8-1.3-.4-1.7-1.6-1.3-2.5"/>',
+    thumbsup: '<path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"/><path d="M7 10v12"/>',
+    thumbsdown: '<path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"/><path d="M17 14V2"/>',
     play: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" fill="currentColor"/>',
     pause: '<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/>',
     stop: '<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
@@ -1197,14 +1199,12 @@ window.App = (function () {
   var notePalette = window.SLNotePalette;
   function pitchSample(note) { return notePalette.sample(note, store.get('fb.root', 9), colMode(), degCols(), noteCols(), scaleSteps()); }
   var colors = {
-    DEGREE_DEFAULTS: notePalette.mapped(DEGREE_DEFAULTS),
     NOTE_DEFAULTS: notePalette.notes(NOTE_DEFAULTS),
     mode: colMode,
     degrees: function () { return notePalette.mapped(degCols()); },
     notes: function () { return notePalette.notes(noteCols()); },
     sourceNotes: function () { return noteCols().slice(); },
     sourceDegrees: function () { return degCols().slice(); },
-    chromatic: function () { return colMode() === 'note' ? notePalette.notes(noteCols()) : notePalette.scaleIntervals(degCols(), scaleSteps()); },
     // Chromatic pitch identity is independent of scale membership. The old
     // step argument remains accepted for call-site compatibility; interval
     // color now means one of all twelve semitones above the selected root.
@@ -1505,7 +1505,8 @@ window.App = (function () {
 
     // the dropdown's two toggles: the keyboard's LEDs show the scale, and
     // scale lock (only in-key notes play)
-    var ledB = document.getElementById('cx-led'), lockB = document.getElementById('cx-lock'), bendB = document.getElementById('cx-bend'), tnote = document.getElementById('cx-tnote');
+    var ledB = document.getElementById('cx-led'), lockB = document.getElementById('cx-lock'), bendB = document.getElementById('cx-bend'), bendAmt = document.getElementById('cx-bendamt'),
+      bendAmtIn = document.getElementById('cx-bendamt-in'), bendAmtV = document.getElementById('cx-bendamt-v'), tnote = document.getElementById('cx-tnote');
     var colorOptions = document.createElement('div');
     colorOptions.className = 'seg cx-colors'; colorOptions.setAttribute('role', 'group');
     colorOptions.setAttribute('aria-label', 'LUMI and screen pitch colors');
@@ -1529,11 +1530,18 @@ window.App = (function () {
       if (lockB) { lockB.classList.toggle('active', lk); lockB.setAttribute('aria-pressed', String(lk)); }
       var bd = !!(m && m.bendOn);
       if (bendB) { bendB.classList.toggle('active', bd); bendB.setAttribute('aria-pressed', String(bd)); }
+      if (bendAmt) {
+        bendAmt.hidden = !bd;
+        var per = Math.max(1, Math.min(12, Math.round((m ? m.bendRange : 48) / 48)));
+        if (document.activeElement !== bendAmtIn) bendAmtIn.value = String(per);
+        bendAmtV.textContent = per === 12 ? '1 octave' : per + (per === 1 ? ' half step' : ' half steps');
+      }
       if (!tnote) return;
       var sc = Theory.SCALES[curScale()], name = Theory.pcName(curRoot(), Theory.FLAT_KEYS.has(curRoot())) + ' ' + (sc ? sc.name.replace(/\s*\(.*\)$/, '') : '');
       var msg = [];
       if (led && m && m.displayState) msg.push(m.displayState.reason);
-      if (bd) msg.push('Key Bend on: slide or wiggle a key to bend its pitch (up to ' + m.bendRange + ' semitones; change it in Settings).');
+      if (bd && lk) msg.push('Scale Lock is on, so bends stay in tune. Turn Scale Lock off to bend.');
+      else if (bd) msg.push('Key Bend on: slide or wiggle a key to bend its pitch. Bend strength = how far one key of sliding goes (up to an octave). A bent key changes color toward the note it reaches.');
       if (lk) msg.push('Only ' + name + ' pitched notes play across tools, playback and MIDI. Drums and recorded/live audio keep their own sound.');
       tnote.textContent = msg.join(' ');
       tnote.hidden = !msg.length;
@@ -1550,6 +1558,9 @@ window.App = (function () {
       bendB.innerHTML = icon('spline', 15) + ' Key Bend';
       bendB.addEventListener('click', function () { if (App.midi && App.midi.setBendOn) App.midi.setBendOn(!App.midi.bendOn); paintToggles(); });
     }
+    if (bendAmtIn) bendAmtIn.addEventListener('input', function () {
+      if (App.midi && App.midi.setBendRange) App.midi.setBendRange(48 * parseInt(bendAmtIn.value, 10));
+    });
     ['fb:set', 'lights:led', 'lights:display-enabled', 'help:level', 'midi:state', 'scale:lock', 'midi:bendon'].forEach(function (ev) { on(ev, paintToggles); });
     if (cbtn) cbtn.addEventListener('click', paintToggles);
     paintToggles();
@@ -1811,7 +1822,6 @@ window.App = (function () {
     pluckSynth: pluckSynth,
     setPluckTone: setPluckTone,
     get pluckTone() { return pluckTonePref(); },
-    get pluckSampled() { return pluckReadyN.steel + pluckReadyN.electric + pluckReadyN.nylon > 0; },
     store: store,
     on: on,
     emit: emit,

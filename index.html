@@ -53,6 +53,7 @@
       <button type="button" class="chip" id="cx-led" aria-pressed="false" title="Show the selected scale and practice targets on the configured LUMI; independent of Scale Lock"></button>
       <button type="button" class="chip" id="cx-lock" aria-pressed="false" title="Block out-of-scale pitched notes across instruments, playback and musical MIDI output; drums and recorded/live audio are separate"></button>
       <button type="button" class="chip" id="cx-bend" aria-pressed="false" title="Key Bend: on = sliding or wiggling a LUMI key bends its pitch (soundLAB's sound and the MIDI Hub's synth); off = every note stays in tune"></button>
+      <label class="cx-bendamt" id="cx-bendamt" hidden title="How far a bend goes when you slide one key on the LUMI: 1 half step up to a whole octave">Bend strength<input type="range" id="cx-bendamt-in" min="1" max="12" step="1" aria-label="Bend strength: half steps per key slid"><output id="cx-bendamt-v">1 half step</output></label>
       <span class="cx-tnote" id="cx-tnote" role="status" hidden></span>
     </div>
   </div>
@@ -124,6 +125,8 @@
 <script src="js/keylessons.js"></script>
 <script src="js/chordchart.js"></script>
 <script src="js/songs.js"></script>
+<script src="js/songtutor.js"></script>
+<script src="js/chartsync.js"></script>
 <script src="js/jam.js"></script>
 <script src="js/tuner.js"></script>
 <script src="js/vocal.js"></script>

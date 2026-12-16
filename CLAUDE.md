@@ -16,6 +16,20 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.7 (BETA ONLY, 2026-12-16; sw CACHE v30): "BOTH" ON THE PIANO HAND SWITCH,
+at the owner's wish ("or both"): #pn-handseg reads R hand | L hand | Both
+(pn.hand 'right' | 'left' | 'both'). Both = the two hands together, the left
+hand one octave below the right. It is the SAME switch and the same runner, not
+a new section. Read the js/piano.js block in Layout ("BOTH HANDS") before
+touching the hand, the practice window, the rings or Guide. Suite `bothhands`.
+2.5.4 (BETA ONLY, 2026-12-16; sw CACHE v27): THE "SUPER SAW" SYNTH SOUND IS
+GONE from `v2` at the owner's wish ("kill the super saw sound with fire") and
+does not come back. The Keyboard sound picker on Piano has Grand piano, Warm
+pad, Soft keys and Round bass. A saved Super saw (pn.voice 'saw') plays the
+grand piano, and the Learn page's "Synth keyboard" opens Piano with Soft keys.
+A synth sound is picked by its id, DAW.synthPreset(id), never by its place in
+DAW.SYNTH_PRESETS (the Woodshed and the guided performance player ask for
+'keys'). Suite `trim`, block 2.5.4.
 2.5.3 (BETA ONLY, 2026-12-15, PR #142 into v2; sw CACHE v26): THE LUMI PRACTICE
 PAGE UNDER KEYS IS GONE from `v2`, with js/lumi-practice.js,
 js/practice-router.js and css/lumi-practice.css. Key lights on every page work
@@ -94,12 +108,19 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   #cx-bend in the key menu's toggles (beside LUMI Display /
                   Scale Lock) = setBendOn; 'midi:bendon' {on, range} repaints
                   it + Settings; the Hub's Thru drops 0xE0 while off and
-                  re-centres channels it bent (suite keybend). + THE KEYBED (v0.74.0):
+                  re-centres channels it bent (suite keybend). 2.5.5: midi.bendRange 1-576 (default 48 = a LUMI's
+                  own +/-48; a stored 2 moved to 48 once, marker midi.bend48.v1); key menu
+                  #cx-bendamt slider = half steps per key slid x1..x12 (range = 48 x N),
+                  shown only while on; App.midi.bendColor(midi, semis) = gradient from the
+                  pitch's App.colors to the next; held+bent keys take it on the Keys page
+                  (.pn-bent) and on the LUMI painter (pressed keys keep their channel,
+                  painterBend per channel; unbent = white as before). A failed painter retries by
+                  itself 3 s / 10 s / 30 s later (painterAutoRetry; not for old-firmware). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
                   ON shows the selected scale at every Help level and gives
-                  active practice targets priority. OFF releases owned notes
-                  and display leases. The archived default LittleFoot program
+                  active practice targets priority. OFF releases owned notes.
+                  The archived default LittleFoot program
                   uses colourLookup[velocity] inside its 24-key window
                   (0 off, 1-126 hue sweep, 127 white). js/note-palette.js owns
                   this shared profile: App.colors maps screen and LED pitch
@@ -231,6 +252,33 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   html.chord-live/cp-<pc> CSS, #ac-chip by the key chip,
                   App.midi.chord(pcs) = keybed layer: chord bright, key 30 %).
                   Suite activechords; docs/SPOTIFY.md "Active chords".
+                  SONG TUTORIAL (2.5.6): js/songtutor.js (App.songTutor, prefix sgt-,
+                  store sgt.inst) = the FIRST CARD of Play > Songs (#sgt-card, mounted by
+                  songs.js init; not a page, no second listener): reads
+                  App.nowPlaying.chordList() (the chord follower's list / np.chordmap),
+                  SLSongTutor.analyze -> parts (loops of 2-8 chords back to back
+                  first, then runs that come back, Intro / Ending / Short link for
+                  one-offs), song order, roman places from songKey(); Keys / Guitar
+                  (Theory.chordShapes[0]) / Bass pictures in App.colors.forPitch;
+                  now / next boxes from App.activeChords.state().t; Loop this part
+                  (transport owner 'songs-tutor', App.keys.play / App.pluck at the
+                  song's chord lengths, App.midi.guide); Save as chart -> cc.charts.
+                  Spotify Link has no seek, so a part cannot jump the song. Suite
+                  songtutor (tests/fake-link.js = the fake Spotify Link).
+                  FINGERS (Matt: automatic, default on, editable): sgt.showf (default
+                  true) shows numbers on every picture; autoFingers = keys 1-3-5,
+                  guitar/bass by fret then string (barre = 1 on the lowest fret); a
+                  tap on a number cycles it, kept per song in sgt.fing {song:{inst:
+                  {code:[..]}}}; Reset my fingers; Save as chart carries them.
+                  CHARTS ON GITHUB (2.5.6): js/chartsync.js (App.chartSync), UI in
+                  Settings > Backup (#set-sync): the owner's private repo + a
+                  fine-grained token (localStorage soundlab.gh.token, OUTSIDE
+                  guitarlab.* so Backup export never holds it). One file
+                  soundlab-charts.json {chordmap, charts, fing} = np.chordmap,
+                  cc.charts, sgt.fing; three-way merge per item (base prints in
+                  soundlab.gh.base), PUT retried once on 409/422; sync 8 s after a
+                  change, every 3 min while shown, on show/hide; 'charts:synced'
+                  repaints Charts. Suite chartsync (fake api.github.com).
                   REAL HOME NOTE (2.4.4): np.modes switch (default ON);
                   js/modefinder.js (SLModeFinder.find(base, chordList)) scores
                   each of the key's 6 modal roots (+ Mixolydian of a major key /
@@ -243,6 +291,17 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   or a hand change = off. The chord listener runs for modes even
                   with Active chords off (onChord gated). SongKey MODES gained
                   lydian 'l' + phrygian 'p'. Suite modes.
+                  RIGHT OR WRONG (2.5.8): thumbs beside the key (.np-vote,
+                  data-npvote up|down; same thumb again = take back), np.votes
+                  per song (cap 200; a 'down' keeps shown/spotify/confidence/
+                  mode scores; a later chooseKey writes .right). 5 unsent downs
+                  = #np-report "Send for a fix" -> window.open GitHub issues/new
+                  ?labels=key-feedback (title + body = reportText), marks .sent.
+                  AUTOMATIC: chooseKey of another key (auto 'pick') or a hand
+                  change while following (new root, or another 7-note mode;
+                  auto 'hand'; not a lesson, not pent/blues of the same key)
+                  = a down by itself; a thumbs up undoes it.
+                  A weekly Claude check reads key-feedback issues. Suite modes.
 js/tonein.js      1/4"/audio-in TONE-IN: pitch-detects the selected audio
                   input (audio.inId; toggle audio.tonein in Settings) and
                   emits midi:note {silent:true} — instrument pages show the
@@ -351,6 +410,29 @@ js/piano.js       │ (piano: keyboard twin of the fretboard — degree-colored
                   │  colors, labels, fingers, now/next rings + LEDs; pressed
                   │  keys flash data-dc (their degree color) at every level;
                   │  key-aware fingering cycleFingers/fingering, 1-2 octaves;
+                  │  BOTH HANDS (2.5.7): `hand` is 'right' | 'left' | 'both'
+                  │  (handOf() cleans a stored or passed value). The runner's
+                  │  path stays the RIGHT hand's octave; the left hand's notes
+                  │  are that path minus 12: pair(midi) -> [left, right] with
+                  │  Both, the bare midi otherwise, keysOf() reads either. So
+                  │  ppTick sounds, ppDraw presses, ppRing rings (#pn-now /
+                  │  #pn-nxt = right or only hand, #pn-now2 / #pn-nxt2 = left)
+                  │  and App.midi.guide lights BOTH keys. modeWindow / handBase
+                  │  / practicePath / fingering / fingerFor take an optional
+                  │  hand ('left' | 'right'; none = the chosen one, Both = its
+                  │  right); shownWindow = the two octaves drawn at full color.
+                  │  Finger numbers: each octave its own hand's (data-hand);
+                  │  the key both octaves share shows one number when the two
+                  │  fingers are the same, else L<n> R<n>. Guide (pp.want /
+                  │  pp.got) waits for both keys in any order; a key struck
+                  │  again is no mistake; played ON A LUMI (midi:note port), a
+                  │  key the LUMI does not have counts on its lit stand-in
+                  │  (lumiKey = App.midi.fold). A LUMI's octave buttons do not
+                  │  switch hands while Both is on. Scale lessons still set one
+                  │  hand (App.keys.setHand left / right). tests/fingering
+                  │  evals a slice of this file: fingering() and
+                  │  fingerGeneric() may use only `hand`, their parameters,
+                  │  Theory, cycleFingers and BLACK_PC. Suite bothhands;
                   │  App.keys = the API keylessons.js drives; SOUND (2.5.2):
                   │  #pn-voice "Keyboard sound" = Grand piano or a
                   │  DAW.SYNTH_PRESETS id (pn.voice; pn.synthPreset = the last
@@ -685,8 +767,8 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   MIDI (tempo track + one track per part). OPEN AS TAB:
                   songToMidi (format 0 at the song's own tempo, notes
                   shifted as set) -> App.songs.fromMidi -> load -> the Songs
-                  page (js/songs.js: App.songs {fromMidi, load, toAscii,
-                  current} + an Export tab button). Suite
+                  page (js/songs.js: App.songs {fromMidi, load, current}
+                  + an Export tab button). Suite
                   tests/midihub-player.test.js; tests/review-to-synth.test.js
                   (on feat/review-to-synth) drives Score review -> all three.
 js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
@@ -794,9 +876,12 @@ js/daw/synth.js   SOUND LIBRARY: SYNTH VOICES. MPE poly synth ported from the
                   OpenStudio DAW repo (Sampler-DAW src/audio/synth.ts): 2 osc
                   + noise + filter/amp envelopes, unison, glide, LFO, per-
                   channel bend/pressure/timbre. window.DAW.createSynth/
-                  defaultSynth/SYNTH_PRESETS (never reorder or remove a
-                  preset: the Woodshed and the guided performance player pick
-                  SYNTH_PRESETS[2] by index) + DAW.guardPitched (createSynth
+                  defaultSynth/SYNTH_PRESETS (Warm pad 'pad', Soft keys
+                  'keys', Round bass 'bass'; 2.5.4 took Super saw 'saw' out
+                  for good)/synthPreset(id) (a sound by its id, null when
+                  there is none: never pick by place in the list; the
+                  Woodshed and the guided performance player ask for 'keys',
+                  so that one stays) + DAW.guardPitched (createSynth
                   returns its instrument behind Scale Lock). The synth voice
                   of Piano (pn.voice), the Woodshed and the guided
                   performance player.
@@ -955,10 +1040,11 @@ A2b (2.5.2: the Synth page under Keys removed; the second of A2's folds):
   App.keys.setVoice(id) (false for an id that is no sound) and read
   App.keys.voice(). Never add a second sound picker or a page that forces one.
 - LEARN: the Synth instrument's "Synth keyboard" entry (js/learn-instruments.js,
-  entry.voice 'synth') opens Piano with pn.synthPreset (Super saw when that
-  sound is gone) and, like "Keys scale lessons", emits 'learn:lesson' first, so
-  a scale lesson started there is credited to Synth. The Learn CATEGORY 'synth'
-  (IDS, credit, progress, plan) is not the page: it stays as it is.
+  entry.voice 'synth') opens Piano with pn.synthPreset (Soft keys when there
+  is none, or when that sound left the app) and, like "Keys scale lessons",
+  emits 'learn:lesson' first, so a scale lesson started there is credited to
+  Synth. The Learn CATEGORY 'synth' (IDS, credit, progress, plan) is not the
+  page: it stays as it is.
 - WHAT THE OWNER SEES BESIDES THE BUTTON: with a synth sound the scale lessons
   card is on the page (the Synth page hid it), so the lessons, their lowest-key
   double-tap and the remote's NEXT work there as on Piano; the Piano help tour
@@ -1013,10 +1099,15 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
 - NOT TOUCHED: the LUMI Display and Scale Lock switches in the key menu, the
   rest of the keybed engine, the painter (js/lumi-blocks.js), Follow Spotify,
   the Keys lessons' Song key tab.
-- LEFT IN PLACE WITHOUT AN APP USER (their suites still call them; a later
-  dead-code pass may take them out, with no version bump): in js/midi.js
-  App.midi.subscribeInput, leaseKeybedOutput (the lease frames, painter.frame)
-  and setDisplayOutput (suites pin their stand-in LUMI with it), App.remote.owns,
+- TAKEN OUT AFTER THE CUT (the dead-code pass of December 2026, no version
+  bump, nothing an owner can see): in js/midi.js App.midi.subscribeInput,
+  sendToOutput, explicitPortsSupported, leaseKeybedOutput (the lease, its
+  frames, painter.frame) and setDisplayOutput; App.remote.owns. ONE way to
+  light keys is left: the keybed engine (guide / reveal / chord / claim + light).
+  ONE way to reach a chosen port: App.midi.sendTo(id, bytes) and
+  bindMusicalOutput(id). Suites give the app its stand-in LUMI the way a person
+  does: the LUMI is the selected output and LUMI Display ON pins it
+  (setDisplayEnabled). Still in place without an app user:
   App.nowPlaying.following().
 - DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
 - Suites: `lumi-practice` and `practice-router` are deleted with their files
@@ -1222,8 +1313,15 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   rules on Thru / input filter, profiles + SysEx builders, clock), audioin
   (fake media device), btmidi (a fake Android MidiBridge), trim (what left
   the app in 2.5.0 stays gone, older saved data untouched), assets (pure Node:
-  index.html scripts <-> disk <-> sw.js ASSETS). Run them
+  index.html scripts <-> disk <-> sw.js ASSETS), bothhands (the Piano hand
+  switch's Both). Run them
   before every release and add a suite or checks for new features.
+  A TEST MUST PASS AT ANY TIME OF DAY: the suites run on every pull request
+  and again before the beta site is rebuilt, whenever a merge happens. A
+  simulated clock starts at a fixed time of day (noon UTC of today), never at
+  Date.now(): suite practice stepped eight minutes on from the real time and
+  failed the beta deploy of 2026-12-15 at 23:56 UTC (five engaged minutes
+  fell on two days).
   `SL_LOG_DIR` keeps concurrent baseline/feature test logs separate. The
   quiz-correction suite covers fresh corrections after a miss and held-note
   identity across input ports and layered channels.

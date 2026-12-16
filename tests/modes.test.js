@@ -121,6 +121,47 @@ const look = page => page.evaluate(() => {
   ok(v.key === 'D major' && v.root === 2 && v.scale === 'major' && v.notes === '', 'plain D major stays D major');
   ok(/agree/.test(v.mc), 'the row says the chords agree: ' + v.mc);
   ok(await page.evaluate(() => !document.documentElement.classList.contains('chord-live')), 'Active chords stays off: no chord lit by the mode finder');
+
+  // RIGHT OR WRONG (2.5.3): thumbs beside the key; 5 songs down = a bar that opens a filled-in GitHub issue
+  await page.evaluate(() => {
+    const v = {}; for (let i = 1; i <= 3; i++) v['band x|old ' + i] = { v: 'down', t: Date.now() - i * 1000, title: 'Old ' + i, artist: 'Band X', shown: 'E minor', spotify: 'E minor', confidence: 'guess', why: '' };
+    v['band x|liked'] = { v: 'up', t: Date.now(), title: 'Liked', artist: 'Band X', shown: 'C major' };
+    App.store.set('np.votes', v); window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; };
+  });
+  ok(await page.evaluate(() => !document.querySelector('.np-vote').hidden && document.querySelectorAll('[data-npvote]').length === 2), 'thumbs up / down beside the key');
+  await page.evaluate(() => document.querySelector('[data-npvote="up"]').click());
+  ok(await page.evaluate(() => document.querySelector('[data-npvote="up"]').getAttribute('aria-pressed') === 'true' && App.store.get('np.votes')['band p|plain song'].v === 'up'), 'thumbs up: pressed and saved for the song');
+  await page.evaluate(() => document.querySelector('[data-npvote="up"]').click());
+  ok(await page.evaluate(() => !App.store.get('np.votes')['band p|plain song']), 'the same thumb again takes it back');
+  await page.evaluate(() => document.querySelector('[data-npvote="down"]').click());
+  let rv = await page.evaluate(() => ({ n: SLNowPlaying.pending().length, bar: !document.getElementById('np-report').hidden, rec: App.store.get('np.votes')['band p|plain song'] }));
+  ok(rv.n === 4 && !rv.bar && rv.rec.shown === 'D major' && rv.rec.mode && rv.rec.mode.changes > 0, '4 songs down: no bar yet, the record keeps what was shown ' + JSON.stringify(rv.rec.mode));
+  await page.evaluate(() => SLNowPlaying.chooseKey({ pc: 11, mode: 'minor' }));
+  ok(await page.evaluate(() => App.store.get('np.votes')['band p|plain song'].right === 'B minor'), 'a key picked after the thumbs down is kept as the right one');
+  h.title = 'Modal Song'; h.artist = 'Band M';
+  ok(await until(page, () => { const s = SLNowPlaying.state().song; return s && s.key === 'A Mixolydian'; }, null, 8000), 'next song');
+  await page.evaluate(() => document.querySelector('[data-npvote="down"]').click());
+  rv = await page.evaluate(() => ({ n: SLNowPlaying.pending().length, bar: !document.getElementById('np-report').hidden, txt: document.getElementById('np-reporttext').textContent }));
+  ok(rv.n === 5 && rv.bar && /^5 songs marked wrong/.test(rv.txt), '5 songs down, none up: the Send for a fix bar shows');
+  const body = await page.evaluate(() => SLNowPlaying.reportText());
+  ok(/Modal Song - Band M/.test(body) && /soundLAB showed: \*\*A Mixolydian\*\* \(Spotify \/ song database: D major\)/.test(body) && /Right key \(picked by hand\): \*\*B minor\*\*/.test(body) && !/Liked/.test(body), 'the report names each song, what was shown and the hand pick, not the liked song');
+  await page.evaluate(() => document.querySelector('[data-npsend]').click());
+  rv = await page.evaluate(() => ({ url: window.__opened[0] || '', n: SLNowPlaying.pending().length, bar: !document.getElementById('np-report').hidden }));
+  ok(rv.url.indexOf('https://github.com/mreindl118-boop/GuitarPak/issues/new?labels=key-feedback&title=') === 0 && rv.url.length < 8000, 'Send opens a filled-in GitHub issue (' + rv.url.length + ' chars)');
+  ok(rv.n === 0 && !rv.bar, 'sent songs leave the count; the bar goes');
+  // AUTOMATIC: another key picked, or the key changed by hand while the song plays
+  await page.evaluate(() => App.store.set('np.votes', {}));
+  await page.evaluate(() => SLNowPlaying.chooseKey({ pc: 2, mode: 'major' }));
+  rv = await page.evaluate(() => App.store.get('np.votes')['band m|modal song']);
+  ok(rv && rv.v === 'down' && rv.auto === 'pick' && rv.right === 'D major' && rv.shown === 'A Mixolydian', 'picking another key marks the shown one wrong by itself: ' + JSON.stringify(rv && { v: rv.v, auto: rv.auto, right: rv.right, shown: rv.shown }));
+  await page.evaluate(() => document.querySelector('[data-npvote="up"]').click());
+  ok(await page.evaluate(() => App.store.get('np.votes')['band m|modal song'].v === 'up'), 'a thumbs up undoes it');
+  await page.evaluate(() => { SLNowPlaying.clearPick(); App.store.set('np.votes', {}); });
+  await page.evaluate(() => { App.store.set('fb.scale', 'majorPent'); App.emit('fb:set', { source: 'user', scale: 'majorPent' }); });
+  ok(await page.evaluate(() => !App.store.get('np.votes')['band m|modal song']), 'same home note, pentatonic: practice, not marked');
+  await page.evaluate(() => { App.store.set('fb.root', 4); App.store.set('fb.scale', 'aeolian'); App.emit('fb:set', { source: 'user', root: 4, scale: 'aeolian' }); });
+  rv = await page.evaluate(() => App.store.get('np.votes')['band m|modal song']);
+  ok(rv && rv.v === 'down' && rv.auto === 'hand' && /^E minor/.test(rv.right), 'a new home note by hand marks it wrong by itself: ' + JSON.stringify(rv && rv.right));
   ok(errs.length === 0, 'no page errors: ' + errs.join(' | '));
   await ctx.close(); await b.close();
   console.log(fails ? fails + ' FAILED' : 'all passed');

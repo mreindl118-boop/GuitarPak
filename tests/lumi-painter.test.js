@@ -244,21 +244,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(r.live, 'the Live set page shows the same zones');
   ok(r.off, 'split removed: the normal lights again');
 
-  console.log('# a lease (LUMI practice) frame');
-  r = await page.evaluate(async () => {
-    const lease = App.midi.leaseKeybedOutput('out1', 'painter-test');
-    const sent = lease && lease.frame({ target: [60, 64], channel: 0 });
-    await new Promise(res => setTimeout(res, 150));
-    const k = __keys();
-    const o = { sent, frame: k[12] === __led(App.colors.forPitch(60)) && k[16] === __led(App.colors.forPitch(64)) && k.filter(Boolean).length === 2 };
-    lease();
-    await new Promise(res => setTimeout(res, 150));
-    o.back = same(__keys(), __want(48, __cmaj));
-    return o;
-  });
-  ok(r.sent && r.frame, 'a practice lease shows its frame (2 target keys) in exact colors through the painter');
-  ok(r.back, 'releasing the lease restores the keybed');
-
   console.log('# LED scale off = dark; lights off / Display off = the LUMI\'s own program');
   r = await page.evaluate(async () => {
     App.midi.setLedMode('off');
@@ -338,6 +323,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(r.why === 'no-answer' && r.lit === 14, 'no answer: failed:no-answer, the note-on lights stay');
   ok(/nearest colors/.test(r.line) && r.retry, 'the sheet says so and offers Try exact colors again: ' + r.line);
   ok(r.again === 0 && r.gLit > 0, 'a failed LUMI is not asked again on every repaint; key changes still light the old way');
+  await wait(3300);
+  r = await page.evaluate(() => App.midi.painter.state);
+  ok(r === 'starting', '2.5.5: about 3 s after a failure it tries again by itself: ' + r);
+  await page.waitForFunction(() => App.midi.painter.state === 'failed', null, { timeout: 12000 });
   r = await page.evaluate(async () => { App.midi.retryPainter(); await new Promise(res => setTimeout(res, 100)); return App.midi.painter.state; });
   ok(r === 'starting', 'Try again starts the painter once more');
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

@@ -16,7 +16,7 @@
   function live() { return !!(engine && root && document.body.contains(root) && App.active === 'shed'); }
   function active(s) { return s && (s.status === 'running' || s.status === 'countin'); }
   function audio() {
-    if (!voice) { var ctx = App.getAudio(); voice = DAW.createSynth(ctx, DAW.SYNTH_PRESETS[2].params); voice.output.connect(ctx.destination); }
+    if (!voice) { var ctx = App.getAudio(); voice = DAW.createSynth(ctx, DAW.synthPreset('keys').params); voice.output.connect(ctx.destination); }
     return voice;
   }
   function cleanup(keepAudio) {
