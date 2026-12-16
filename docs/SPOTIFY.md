@@ -186,3 +186,35 @@ full screen); a tap opens the key menu.
   `lumi-painter`. Not yet seen on the PC with real music or the real LUMI's dim level.
 - Next: a backup chord list for songs the ear cannot read (Chordonomicon, CC BY-NC 4.0,
   tagged with Spotify IDs; needs a download on the PC).
+
+## Song tutorial (2.5.5)
+
+The first card of **Play > Songs** (`js/songtutor.js`, `App.songTutor`) turns the chords soundLAB
+already hears and remembers for the Spotify song (`App.nowPlaying.chordList()`, the same list
+as Active chords and the real home note) into a chord chart. It adds no listener of its own.
+
+1. Chord changes become chords with a length; anything under 0.5 s is a flicker and goes.
+2. Loops come first: 2 to 8 chords played back to back two or more times, the one that covers
+   the most chords first (on a tie the shorter). Then runs that come back apart from each other,
+   then every part found is looked for again in what is left. What nothing repeats stays as
+   one-off phrases: the first = Intro, the last = Ending, one or two chords in the middle =
+   Short link. Other parts are Part A, B, C in the order they first play. It cannot tell a verse
+   from a chorus, and the card says so.
+3. Each chord: its name (spelled for the key), a picture for Keys (2-octave keyboard),
+   Guitar (`Theory.chordShapes(root, q)[0]`, a fret box) or Bass (root on the E or A string,
+   fifth and octave), colored by `App.colors.forPitch`, and its place from the song's home note
+   (I, ♭VII, iv...). The pick is `sgt.inst`.
+4. With Active chords on, the box of the chord playing now is bright (`App.activeChords.state().t`
+   = the song time it began), the next one dashed, its part says "playing now", and its chip in
+   the song order lights. Off: the note offers a button that turns Active chords on.
+5. **Loop this part** plays the part's chords at the song's own chord lengths (Keys: piano
+   chord + bass note; Guitar: the shape strummed; Bass: the root), lights the keybed through
+   `App.midi.guide(now, next)`, claims the transport as `songs-tutor` and stops on any other
+   claim, on leaving the page or the app hiding. **Save as chart** adds a chart
+   "<song> – Part A" (root-position triads from C3, fingers 1-3-5, the place as its note) at the
+   top of `cc.charts` and makes it the open one in Keys > Charts.
+6. Spotify Link has no seek, so tapping a part does not move the song.
+
+States: Follow Spotify off (button turns it on), no song, an older Spotify Link (named), not
+listening (button turns Active chords on), fewer than 3 chords ("Listening..."), the chart.
+Suite `songtutor` (pure analysis + the card on the fake Spotify Link in `tests/fake-link.js`).

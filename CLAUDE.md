@@ -231,6 +231,19 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   html.chord-live/cp-<pc> CSS, #ac-chip by the key chip,
                   App.midi.chord(pcs) = keybed layer: chord bright, key 30 %).
                   Suite activechords; docs/SPOTIFY.md "Active chords".
+                  SONG TUTORIAL (2.5.5): js/songtutor.js (App.songTutor, prefix sgt-,
+                  store sgt.inst) = the FIRST CARD of Play > Songs (#sgt-card, mounted by
+                  songs.js init; not a page, no second listener): reads
+                  App.nowPlaying.chordList() (the chord follower's list / np.chordmap),
+                  SLSongTutor.analyze -> parts (loops of 2-8 chords back to back
+                  first, then runs that come back, Intro / Ending / Short link for
+                  one-offs), song order, roman places from songKey(); Keys / Guitar
+                  (Theory.chordShapes[0]) / Bass pictures in App.colors.forPitch;
+                  now / next boxes from App.activeChords.state().t; Loop this part
+                  (transport owner 'songs-tutor', App.keys.play / App.pluck at the
+                  song's chord lengths, App.midi.guide); Save as chart -> cc.charts.
+                  Spotify Link has no seek, so a part cannot jump the song. Suite
+                  songtutor (tests/fake-link.js = the fake Spotify Link).
                   REAL HOME NOTE (2.4.4): np.modes switch (default ON);
                   js/modefinder.js (SLModeFinder.find(base, chordList)) scores
                   each of the key's 6 modal roots (+ Mixolydian of a major key /
