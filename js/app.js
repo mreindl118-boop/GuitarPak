@@ -87,7 +87,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.5.4';
+  var APP_VERSION = '2.5.5';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -1503,7 +1503,8 @@ window.App = (function () {
 
     // the dropdown's two toggles: the keyboard's LEDs show the scale, and
     // scale lock (only in-key notes play)
-    var ledB = document.getElementById('cx-led'), lockB = document.getElementById('cx-lock'), bendB = document.getElementById('cx-bend'), tnote = document.getElementById('cx-tnote');
+    var ledB = document.getElementById('cx-led'), lockB = document.getElementById('cx-lock'), bendB = document.getElementById('cx-bend'), bendAmt = document.getElementById('cx-bendamt'),
+      bendAmtIn = document.getElementById('cx-bendamt-in'), bendAmtV = document.getElementById('cx-bendamt-v'), tnote = document.getElementById('cx-tnote');
     var colorOptions = document.createElement('div');
     colorOptions.className = 'seg cx-colors'; colorOptions.setAttribute('role', 'group');
     colorOptions.setAttribute('aria-label', 'LUMI and screen pitch colors');
@@ -1527,11 +1528,18 @@ window.App = (function () {
       if (lockB) { lockB.classList.toggle('active', lk); lockB.setAttribute('aria-pressed', String(lk)); }
       var bd = !!(m && m.bendOn);
       if (bendB) { bendB.classList.toggle('active', bd); bendB.setAttribute('aria-pressed', String(bd)); }
+      if (bendAmt) {
+        bendAmt.hidden = !bd;
+        var per = Math.max(1, Math.min(12, Math.round((m ? m.bendRange : 48) / 48)));
+        if (document.activeElement !== bendAmtIn) bendAmtIn.value = String(per);
+        bendAmtV.textContent = per === 12 ? '1 octave' : per + (per === 1 ? ' half step' : ' half steps');
+      }
       if (!tnote) return;
       var sc = Theory.SCALES[curScale()], name = Theory.pcName(curRoot(), Theory.FLAT_KEYS.has(curRoot())) + ' ' + (sc ? sc.name.replace(/\s*\(.*\)$/, '') : '');
       var msg = [];
       if (led && m && m.displayState) msg.push(m.displayState.reason);
-      if (bd) msg.push('Key Bend on: slide or wiggle a key to bend its pitch (up to ' + m.bendRange + ' semitones; change it in Settings).');
+      if (bd && lk) msg.push('Scale Lock is on, so bends stay in tune. Turn Scale Lock off to bend.');
+      else if (bd) msg.push('Key Bend on: slide or wiggle a key to bend its pitch. Bend strength = how far one key of sliding goes (up to an octave). A bent key changes color toward the note it reaches.');
       if (lk) msg.push('Only ' + name + ' pitched notes play across tools, playback and MIDI. Drums and recorded/live audio keep their own sound.');
       tnote.textContent = msg.join(' ');
       tnote.hidden = !msg.length;
@@ -1548,6 +1556,9 @@ window.App = (function () {
       bendB.innerHTML = icon('spline', 15) + ' Key Bend';
       bendB.addEventListener('click', function () { if (App.midi && App.midi.setBendOn) App.midi.setBendOn(!App.midi.bendOn); paintToggles(); });
     }
+    if (bendAmtIn) bendAmtIn.addEventListener('input', function () {
+      if (App.midi && App.midi.setBendRange) App.midi.setBendRange(48 * parseInt(bendAmtIn.value, 10));
+    });
     ['fb:set', 'lights:led', 'lights:display-enabled', 'help:level', 'midi:state', 'scale:lock', 'midi:bendon'].forEach(function (ev) { on(ev, paintToggles); });
     if (cbtn) cbtn.addEventListener('click', paintToggles);
     paintToggles();

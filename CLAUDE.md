@@ -102,7 +102,14 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   #cx-bend in the key menu's toggles (beside LUMI Display /
                   Scale Lock) = setBendOn; 'midi:bendon' {on, range} repaints
                   it + Settings; the Hub's Thru drops 0xE0 while off and
-                  re-centres channels it bent (suite keybend). + THE KEYBED (v0.74.0):
+                  re-centres channels it bent (suite keybend). 2.5.5: midi.bendRange 1-576 (default 48 = a LUMI's
+                  own +/-48; a stored 2 moved to 48 once, marker midi.bend48.v1); key menu
+                  #cx-bendamt slider = half steps per key slid x1..x12 (range = 48 x N),
+                  shown only while on; App.midi.bendColor(midi, semis) = gradient from the
+                  pitch's App.colors to the next; held+bent keys take it on the Keys page
+                  (.pn-bent) and on the LUMI painter (pressed keys keep their channel,
+                  painterBend per channel; unbent = white as before). A failed painter retries by
+                  itself 3 s / 10 s / 30 s later (painterAutoRetry; not for old-firmware). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
                   ON shows the selected scale at every Help level and gives

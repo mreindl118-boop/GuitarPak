@@ -1,4 +1,4 @@
-// Key Bend chip in the top-bar key menu (2.4.5): one switch for pitch bend from
+// Key Bend chip in the top-bar key menu (2.4.5; 2.5.4 strength slider, LUMI-sized default, bend colors): one switch for pitch bend from
 // a LUMI (or any keyboard). Off = notes stay in tune in soundLAB AND on the
 // MIDI Hub's synth; on = bends pass. Actual Hub + MIDI service, fake ports.
 const { chromium } = require('playwright');
@@ -69,7 +69,7 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
     ok(on.heard === 1, 'on: soundLAB\'s sound bends');
     ok(on.sent.length === 1 && on.sent[0].join() === '225,0,100', 'on: the bend reaches the synth unchanged');
     ok(/Key Bend on/.test(on.note), 'a one-line note under the chips says it is on');
-    ok(on.settings === '2', 'Settings > Pitch bend shows the same choice (range ±2)');
+    ok(on.settings === '48', 'Settings > Pitch bend shows the same choice (±48 = the LUMI by default)');
 
     console.log('# tap again: off, synth back in tune');
     const back = await page.evaluate(() => {
@@ -90,6 +90,52 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       return { pressed: document.getElementById('cx-bend').getAttribute('aria-pressed'), range: App.midi.bendRange };
     });
     ok(fromSettings.pressed === 'true' && fromSettings.range === 48, 'picking ±48 in Settings lights the chip');
+
+    console.log('# bend strength slider (shown only while Key Bend is on)');
+    const amt = await page.evaluate(() => {
+      App.ctx(true);
+      const box = document.getElementById('cx-bendamt'), inp = document.getElementById('cx-bendamt-in');
+      const shown = !box.hidden && box.getBoundingClientRect().width > 0, first = document.getElementById('cx-bendamt-v').textContent;
+      inp.value = '12'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+      const heard = []; App.on('midi:bend', e => heard.push(e));
+      __receive([0xe1, 0x2b, 0x41]); // raw 8192 + 171 = one key of LUMI slide at +/-48
+      const label = document.getElementById('cx-bendamt-v').textContent;
+      App.midi.setBendOn(false);
+      const hiddenOff = box.hidden;
+      App.midi.setBendOn(true);
+      return { shown, first, label, range: App.midi.bendRange, semis: heard.length ? heard[0].semis : null, hiddenOff };
+    });
+    ok(amt.shown && amt.first === '1 half step', 'slider shows while on, starts at 1 half step per key');
+    ok(amt.range === 576 && amt.label === '1 octave', 'slider all the way = one key of slide bends an octave');
+    ok(amt.semis > 11 && amt.semis < 13, 'a one-key LUMI slide then bends about 12 half steps (' + amt.semis + ')');
+    ok(amt.hiddenOff, 'slider hides when Key Bend is off');
+
+    console.log('# a bent key changes color toward the note it reaches');
+    const color = await page.evaluate(() => {
+      App.midi.setBendRange(48);
+      App.store.set('fb.root', 0); App.store.set('fb.scale', 'major'); App.emit('fb:set', { source: 't', root: 0, scale: 'major', mode: 1 });
+      const own = App.colors.forPitch(60), next = App.colors.forPitch(61);
+      const half = App.midi.bendColor(60, 0.5), whole = App.midi.bendColor(60, 1), none = App.midi.bendColor(60, 0);
+      App.switchTo('piano');
+      __receive([0x91, 60, 100]);
+      __receive([0xe1, 0x2b, 0x41]);
+      const key = document.querySelector('#pn-svg .pn-key[data-midi="60"]');
+      const bent = key && key.classList.contains('pn-bent'), fill = key && key.style.fill;
+      __receive([0x81, 60, 0]);
+      const after = key && !key.classList.contains('pn-bent');
+      return { own, next, half, whole, none, bent, fill, after };
+    });
+    ok(color.none === color.own && color.whole === color.next, 'no bend = the key\'s own color; a full half step = the next note\'s color');
+    ok(color.half !== color.own && color.half !== color.next, 'half way = a blend between the two (' + color.half + ')');
+    ok(color.bent && !!color.fill, 'the held key on the Keys page takes the bent color');
+    ok(color.after, 'letting go puts the key back');
+
+    console.log('# Scale Lock keeps bends in tune and says so');
+    const lock = await page.evaluate(() => {
+      App.scaleLock.set(true); App.ctx(true);
+      const note = document.getElementById('cx-tnote').textContent; App.scaleLock.set(false); return note;
+    });
+    ok(/Scale Lock is on, so bends stay in tune/.test(lock), 'the note under the switches explains it');
     ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
     console.log(checks + ' checks PASS');
   } catch (e) { console.error('FAIL', e.message); process.exitCode = 1; }
