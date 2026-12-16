@@ -117,6 +117,7 @@
           '<label class="btn sm" style="cursor:pointer">Import settings<input type="file" id="set-backup-in" accept=".json" style="display:none"></label>' +
           '<span class="muted small" id="set-backup-msg"></span>' +
         '</div>' +
+        '<div id="set-sync" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)"></div>' +
       '</div>' +
       '<div class="card">' +
         '<h2>Screen &amp; battery</h2>' +
@@ -891,6 +892,7 @@
 
     paintMidi();
     if (App.remote) App.remote.mount(document.getElementById('set-remote'));
+    if (App.chartSync) App.chartSync.mount(document.getElementById('set-sync'));
     if (App.midiGuitar) App.midiGuitar.mount(document.getElementById('set-guitar'));
   }
 

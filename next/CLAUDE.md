@@ -246,6 +246,33 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   html.chord-live/cp-<pc> CSS, #ac-chip by the key chip,
                   App.midi.chord(pcs) = keybed layer: chord bright, key 30 %).
                   Suite activechords; docs/SPOTIFY.md "Active chords".
+                  SONG TUTORIAL (2.5.6): js/songtutor.js (App.songTutor, prefix sgt-,
+                  store sgt.inst) = the FIRST CARD of Play > Songs (#sgt-card, mounted by
+                  songs.js init; not a page, no second listener): reads
+                  App.nowPlaying.chordList() (the chord follower's list / np.chordmap),
+                  SLSongTutor.analyze -> parts (loops of 2-8 chords back to back
+                  first, then runs that come back, Intro / Ending / Short link for
+                  one-offs), song order, roman places from songKey(); Keys / Guitar
+                  (Theory.chordShapes[0]) / Bass pictures in App.colors.forPitch;
+                  now / next boxes from App.activeChords.state().t; Loop this part
+                  (transport owner 'songs-tutor', App.keys.play / App.pluck at the
+                  song's chord lengths, App.midi.guide); Save as chart -> cc.charts.
+                  Spotify Link has no seek, so a part cannot jump the song. Suite
+                  songtutor (tests/fake-link.js = the fake Spotify Link).
+                  FINGERS (Matt: automatic, default on, editable): sgt.showf (default
+                  true) shows numbers on every picture; autoFingers = keys 1-3-5,
+                  guitar/bass by fret then string (barre = 1 on the lowest fret); a
+                  tap on a number cycles it, kept per song in sgt.fing {song:{inst:
+                  {code:[..]}}}; Reset my fingers; Save as chart carries them.
+                  CHARTS ON GITHUB (2.5.6): js/chartsync.js (App.chartSync), UI in
+                  Settings > Backup (#set-sync): the owner's private repo + a
+                  fine-grained token (localStorage soundlab.gh.token, OUTSIDE
+                  guitarlab.* so Backup export never holds it). One file
+                  soundlab-charts.json {chordmap, charts, fing} = np.chordmap,
+                  cc.charts, sgt.fing; three-way merge per item (base prints in
+                  soundlab.gh.base), PUT retried once on 409/422; sync 8 s after a
+                  change, every 3 min while shown, on show/hide; 'charts:synced'
+                  repaints Charts. Suite chartsync (fake api.github.com).
                   REAL HOME NOTE (2.4.4): np.modes switch (default ON);
                   js/modefinder.js (SLModeFinder.find(base, chordList)) scores
                   each of the key's 6 modal roots (+ Mixolydian of a major key /
