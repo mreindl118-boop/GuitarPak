@@ -102,7 +102,14 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   #cx-bend in the key menu's toggles (beside LUMI Display /
                   Scale Lock) = setBendOn; 'midi:bendon' {on, range} repaints
                   it + Settings; the Hub's Thru drops 0xE0 while off and
-                  re-centres channels it bent (suite keybend). + THE KEYBED (v0.74.0):
+                  re-centres channels it bent (suite keybend). 2.5.5: midi.bendRange 1-576 (default 48 = a LUMI's
+                  own +/-48; a stored 2 moved to 48 once, marker midi.bend48.v1); key menu
+                  #cx-bendamt slider = half steps per key slid x1..x12 (range = 48 x N),
+                  shown only while on; App.midi.bendColor(midi, semis) = gradient from the
+                  pitch's App.colors to the next; held+bent keys take it on the Keys page
+                  (.pn-bent) and on the LUMI painter (pressed keys keep their channel,
+                  painterBend per channel; unbent = white as before). A failed painter retries by
+                  itself 3 s / 10 s / 30 s later (painterAutoRetry; not for old-firmware). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
                   ON shows the selected scale at every Help level and gives
@@ -239,7 +246,7 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   html.chord-live/cp-<pc> CSS, #ac-chip by the key chip,
                   App.midi.chord(pcs) = keybed layer: chord bright, key 30 %).
                   Suite activechords; docs/SPOTIFY.md "Active chords".
-                  SONG TUTORIAL (2.5.5): js/songtutor.js (App.songTutor, prefix sgt-,
+                  SONG TUTORIAL (2.5.6): js/songtutor.js (App.songTutor, prefix sgt-,
                   store sgt.inst) = the FIRST CARD of Play > Songs (#sgt-card, mounted by
                   songs.js init; not a page, no second listener): reads
                   App.nowPlaying.chordList() (the chord follower's list / np.chordmap),
@@ -257,7 +264,7 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   guitar/bass by fret then string (barre = 1 on the lowest fret); a
                   tap on a number cycles it, kept per song in sgt.fing {song:{inst:
                   {code:[..]}}}; Reset my fingers; Save as chart carries them.
-                  CHARTS ON GITHUB (2.5.5): js/chartsync.js (App.chartSync), UI in
+                  CHARTS ON GITHUB (2.5.6): js/chartsync.js (App.chartSync), UI in
                   Settings > Backup (#set-sync): the owner's private repo + a
                   fine-grained token (localStorage soundlab.gh.token, OUTSIDE
                   guitarlab.* so Backup export never holds it). One file

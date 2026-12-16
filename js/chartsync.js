@@ -1,4 +1,4 @@
-/* soundLAB - CHARTS ON GITHUB (2.5.5): the song chords soundLAB remembers (np.chordmap), the
+/* soundLAB - CHARTS ON GITHUB (2.5.6): the song chords soundLAB remembers (np.chordmap), the
  * fingerings changed in the song tutorial (sgt.fing) and the Keys charts (cc.charts) are kept in
  * ONE file, soundlab-charts.json, in the owner's PRIVATE GitHub repo, so every device that has
  * the key shows the same charts. Not a page: a part of Settings > Backup (#set-sync).

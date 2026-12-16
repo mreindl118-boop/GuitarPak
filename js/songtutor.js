@@ -1,4 +1,4 @@
-/* soundLAB - SONG TUTORIAL (2.5.5): the song playing on Spotify as a chord chart, at the top
+/* soundLAB - SONG TUTORIAL (2.5.6): the song playing on Spotify as a chord chart, at the top
  * of Play > Songs. Not a page and not a second listener: it reads the chords Follow Spotify
  * already hears and remembers for the song (App.nowPlaying.chordList(), the list Active chords
  * and the real-home-note finder fill, np.chordmap), so the chart fills in on the first play and

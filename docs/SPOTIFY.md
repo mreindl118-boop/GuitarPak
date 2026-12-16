@@ -187,7 +187,7 @@ full screen); a tap opens the key menu.
 - Next: a backup chord list for songs the ear cannot read (Chordonomicon, CC BY-NC 4.0,
   tagged with Spotify IDs; needs a download on the PC).
 
-## Song tutorial (2.5.5)
+## Song tutorial (2.5.6)
 
 The first card of **Play > Songs** (`js/songtutor.js`, `App.songTutor`) turns the chords soundLAB
 already hears and remembers for the Spotify song (`App.nowPlaying.chordList()`, the same list
@@ -219,7 +219,7 @@ States: Follow Spotify off (button turns it on), no song, an older Spotify Link 
 listening (button turns Active chords on), fewer than 3 chords ("Listening..."), the chart.
 Suite `songtutor` (pure analysis + the card on the fake Spotify Link in `tests/fake-link.js`).
 
-### Fingers and Charts on GitHub (2.5.5)
+### Fingers and Charts on GitHub (2.5.6)
 
 - Every chord picture shows finger numbers, on by default (Fingers chip on the card).
   Keys 1-3-5; guitar and bass by fret then string, a barre takes finger 1. Tap a
