@@ -279,8 +279,7 @@
     try { ctx = App.getAudio(); } catch (e) { return null; }
     if (pnSyn && pnSynFor === pnVoice) return pnSyn;
     if (pnSyn) { try { pnSyn.allNotesOff(); pnSyn.output.disconnect(); } catch (e) { /* ok */ } }
-    var preset = null;
-    (DAW.SYNTH_PRESETS || []).forEach(function (p) { if (p.id === pnVoice) preset = p; });
+    var preset = DAW.synthPreset ? DAW.synthPreset(pnVoice) : null;
     if (!preset) { pnSyn = null; return null; }
     pnSyn = DAW.createSynth(ctx, preset.params);
     var trim = ctx.createGain();
@@ -300,7 +299,9 @@
     });
     sel.innerHTML = h;
     sel.value = pnVoice;
-    if (sel.value !== pnVoice) { sel.value = 'piano'; pnVoice = 'piano'; } // preset gone
+    // a saved sound that left the app (Super saw, 2.5.4) plays the grand piano.
+    // The saved value is rewritten only by the next pick.
+    if (sel.value !== pnVoice) { sel.value = 'piano'; pnVoice = 'piano'; }
   }
 
   // the ONE sound setting of this keyboard (the Keyboard sound picker, App.keys.setVoice).
@@ -314,7 +315,7 @@
     heldSynth = {};
   }
   function setVoice(id) { // 'piano' or a DAW.SYNTH_PRESETS id; false = no such sound
-    var ok = id === 'piano' || ((window.DAW && DAW.SYNTH_PRESETS) || []).some(function (p) { return p.id === id; });
+    var ok = id === 'piano' || !!(window.DAW && DAW.synthPreset && DAW.synthPreset(id));
     if (!ok) return false;
     applyVoice(id);
     paintVoiceSel();

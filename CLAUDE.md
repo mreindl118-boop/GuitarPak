@@ -16,6 +16,14 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.4 (BETA ONLY, 2026-12-16; sw CACHE v27): THE "SUPER SAW" SYNTH SOUND IS
+GONE from `v2` at the owner's wish ("kill the super saw sound with fire") and
+does not come back. The Keyboard sound picker on Piano has Grand piano, Warm
+pad, Soft keys and Round bass. A saved Super saw (pn.voice 'saw') plays the
+grand piano, and the Learn page's "Synth keyboard" opens Piano with Soft keys.
+A synth sound is picked by its id, DAW.synthPreset(id), never by its place in
+DAW.SYNTH_PRESETS (the Woodshed and the guided performance player ask for
+'keys'). Suite `trim`, block 2.5.4.
 2.5.3 (BETA ONLY, 2026-12-15, PR #142 into v2; sw CACHE v26): THE LUMI PRACTICE
 PAGE UNDER KEYS IS GONE from `v2`, with js/lumi-practice.js,
 js/practice-router.js and css/lumi-practice.css. Key lights on every page work
@@ -821,9 +829,12 @@ js/daw/synth.js   SOUND LIBRARY: SYNTH VOICES. MPE poly synth ported from the
                   OpenStudio DAW repo (Sampler-DAW src/audio/synth.ts): 2 osc
                   + noise + filter/amp envelopes, unison, glide, LFO, per-
                   channel bend/pressure/timbre. window.DAW.createSynth/
-                  defaultSynth/SYNTH_PRESETS (never reorder or remove a
-                  preset: the Woodshed and the guided performance player pick
-                  SYNTH_PRESETS[2] by index) + DAW.guardPitched (createSynth
+                  defaultSynth/SYNTH_PRESETS (Warm pad 'pad', Soft keys
+                  'keys', Round bass 'bass'; 2.5.4 took Super saw 'saw' out
+                  for good)/synthPreset(id) (a sound by its id, null when
+                  there is none: never pick by place in the list; the
+                  Woodshed and the guided performance player ask for 'keys',
+                  so that one stays) + DAW.guardPitched (createSynth
                   returns its instrument behind Scale Lock). The synth voice
                   of Piano (pn.voice), the Woodshed and the guided
                   performance player.
@@ -982,10 +993,11 @@ A2b (2.5.2: the Synth page under Keys removed; the second of A2's folds):
   App.keys.setVoice(id) (false for an id that is no sound) and read
   App.keys.voice(). Never add a second sound picker or a page that forces one.
 - LEARN: the Synth instrument's "Synth keyboard" entry (js/learn-instruments.js,
-  entry.voice 'synth') opens Piano with pn.synthPreset (Super saw when that
-  sound is gone) and, like "Keys scale lessons", emits 'learn:lesson' first, so
-  a scale lesson started there is credited to Synth. The Learn CATEGORY 'synth'
-  (IDS, credit, progress, plan) is not the page: it stays as it is.
+  entry.voice 'synth') opens Piano with pn.synthPreset (Soft keys when there
+  is none, or when that sound left the app) and, like "Keys scale lessons",
+  emits 'learn:lesson' first, so a scale lesson started there is credited to
+  Synth. The Learn CATEGORY 'synth' (IDS, credit, progress, plan) is not the
+  page: it stays as it is.
 - WHAT THE OWNER SEES BESIDES THE BUTTON: with a synth sound the scale lessons
   card is on the page (the Synth page hid it), so the lessons, their lowest-key
   double-tap and the remote's NEXT work there as on Piano; the Piano help tour
