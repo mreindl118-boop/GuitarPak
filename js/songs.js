@@ -826,15 +826,18 @@
 
     renderLib();
     renderSong();
+    // the song tutorial (js/songtutor.js): the Spotify song as a chord chart, first on the page
+    if (App.songTutor) App.songTutor.mount(rootEl);
   }
 
   function onHide() {
     plPause();
+    if (App.songTutor) App.songTutor.hide();
   }
 
   // other pages (Score review, the MIDI Hub Player) hand music over as a
   // MIDI file: fromMidi -> a song {name, steps, bars} with playable guitar
-  // positions (standard tuning), load() shows it here, toAscii() = the tab
+  // positions (standard tuning), load() shows it here
   App.songs = {
     fromMidi: function (bytes, name) { var s = parseMidiFile(bytes); if (!s) return null; s.name = String(name || 'From MIDI').slice(0, 120); return s; },
     load: function (song) {
@@ -844,12 +847,12 @@
       if (els.addmsg) els.addmsg.textContent = song.steps.length + ' steps, ' + song.bars + ' bar' + (song.bars === 1 ? '' : 's') + (song.from ? ' \u00b7 ' + song.from : '');
       return true;
     },
-    toAscii: toAscii,
     get current() { return cur; }
   };
 
   App.register('songs', {
     init: init,
+    onShow: function () { if (App.songTutor) App.songTutor.paint(); },
     onHide: onHide,
     onRemote: plRemote,
     remoteKey: plRemoteKey

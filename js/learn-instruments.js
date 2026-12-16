@@ -63,8 +63,9 @@
       // an entry that opens the Keys page says whose lessons they are: the scale lessons are on that page
       if (entry.target === 'pn-lessons' || entry.voice === 'synth') App.emit('learn:lesson', { instrument: selected, kind: 'keys' });
       App.switchTo(entry.page);
-      // "Synth keyboard" = the Keys page with the last synth sound (2.5.2: there is no Synth page)
-      if (entry.voice === 'synth' && App.keys && App.keys.setVoice && !App.keys.setVoice(App.store.get('pn.synthPreset', 'saw'))) App.keys.setVoice('saw');
+      // "Synth keyboard" = the Keys page with the last synth sound (2.5.2: there is no Synth page);
+      // Soft keys when there is none, or when it left the app (Super saw, 2.5.4)
+      if (entry.voice === 'synth' && App.keys && App.keys.setVoice && !App.keys.setVoice(App.store.get('pn.synthPreset', 'keys'))) App.keys.setVoice('keys');
       if (entry.level && window.SLQuiz) SLQuiz.start(entry.level);
       if (entry.target) { var target = document.getElementById(entry.target); if (target) target.scrollIntoView({ block: 'start' }); }
     });
