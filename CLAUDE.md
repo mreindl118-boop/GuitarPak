@@ -28,7 +28,8 @@ back from the same spot: setSpace(sp) opens the last page shown there
 page) and switchTo crosses by itself for a page of the other space (a link,
 Back, a stored tab: a reload on a Live set stays in Gear). One window, one
 clock, key, MIDI service and top bar. A crossing slides the page and the tab bar
-in from that space's side (html.space-in-r / -l, 260 ms; reduced motion: none).
+in from that space's side (html.space-in-r / -l, 260 ms; reduced motion: none;
+main clips sideways overflow while it runs, so a phone never scrolls sideways).
 A remembered Guitar pill 'helix' says once "Helix is in Gear now". The Studio's
 keys (app.space, app.tabStudio), #space-btn, #wipe and <html data-space> are
 NOT used and stay dead. Suite `gear`.
