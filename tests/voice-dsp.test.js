@@ -185,5 +185,16 @@ console.log('# auto-tune: a take');
   ok(sh.latency() / sr < 0.03, 'live delay at A3: ' + (sh.latency() / sr * 1000).toFixed(1) + ' ms');
 }
 
+console.log('# a take with a key change: tuned in the key of each moment (2.6.3)');
+{
+  const Dm = T.allowed(2, [0, 2, 4, 5, 7, 9, 11]), Eb = T.allowed(3, [0, 2, 4, 5, 7, 9, 11]);
+  const fr = []; for (let i = 0; i < 200; i++) fr.push({ t: i * 0.01, midi: 66.1 });   // F#4 +10 c for 2 s
+  const one = T.plan(fr, { mask: Dm, speed: 0 }), two = T.plan(fr, { mask: Dm, keys: [{ t: 0, mask: Dm }, { t: 1, mask: Eb }], speed: 0 });
+  ok(one.every(p => p.target === 66), 'one key (D major): F#4 all the way');
+  const a = two.filter(p => p.t < 1), b = two.filter(p => p.t >= 1.02);
+  ok(a.every(p => p.target === 66) && b.every(p => p.target === 65 || p.target === 67) && b.every(p => p.target === b[0].target), 'D major, then E-flat major from 1 s: F#4, then ' + (b[0] && b[0].target === 65 ? 'F4' : 'G4'));
+  ok(T.plan(fr, { mask: Dm, keys: [{ t: 0, mask: Eb }], speed: 0 }).every(p => p.target !== 66), 'keys wins over mask');
+}
+
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');
 process.exit(fails ? 1 : 0);
