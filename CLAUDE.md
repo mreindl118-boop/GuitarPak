@@ -16,6 +16,44 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.6 (BETA ONLY, 2026-12-18; sw CACHE v39; ONE release with Ctrl+Z below): THE LUMI
+PLAYS THE SYNTH (the owner: "make the synth tab treat the LUMI keys as a controller
+for the MODX and the octave buttons slide me up and down the keys there with an
+indicator on the keyboard section"). js/midihub.js onRaw: while a Synth page shows
+(LUMI_PAGES deck, liveset, midihub) a message from a LUMI-named input goes to the
+Hub's output by lumiMsg() ONLY (never twice with Thru): note on/off on CHANNEL 1
+(MODX Multi mode: channel 1 plays every Part with Keyboard Control on = its layers
+and splits; MPE member channels fold onto it), CC 64, pitch bend only while Key Bend
+is on; slide (CC 74 = the MODX's cutoff), channel / poly pressure and every other
+message never go. forward() = the old Thru send (Rules incl. a key split, rulePort,
+the pedal copy), shared by both paths. A LUMI key still sounding on the synth is
+released from any page (lumiHolds). Store midihub.lumiPlays (default ON);
+HUB_API.lumiPlays(on?) and 'midihub:lumiplays' {on}; switches: #dx-lumibtn "LUMI
+plays: On/Off" in the Deck's Keyboard map head (shown while a LUMI is among
+App.midi.inputsHeard) and the Hub's #mh-lumiplays box beside Thru. The band
+#dx-lumiband over the map = App.midi.range() (24 keys, only when range().lumi),
+named in MODX names ("LUMI C2–B3"), slides on 'midi:range' (the painter's octave
+event at once; without the painter the first note outside moves it). The LUMI's own
+octave buttons transpose what it sends; the app never sets them. Suite lumiplays.
+2.6.6, the same release: CTRL+Z ON THE SYNTH CONTROLS (the
+owner: "give me ctrl Z in the synth controls"). ONE history for the Gear > Synth
+pages (Deck, Live, Hub) in js/synthdeck.js: App.synthDeck.undo (= .perform.undo)
+{remember(key, label, change | [changes]), forget(why, idPrefix?), undo, redo,
+size, steps}. Ctrl+Z / Cmd+Z undo, Ctrl+Shift+Z / Ctrl+Y redo (capture-phase
+keydown, only while a Synth page shows; never in a text box, a sheet, a help
+tour, a dialog or MIDI Learn). A change = {id, from, to, set(v) -> sent?,
+text(v, redo)}: set() SENDS the old value through the same funnel, and a refused
+send (no output, a LUMI) keeps the step. A drag or a quick run on one control
+(900 ms, or while a pointer is down) is one step; Reset knobs and a pad stroke
+are one step each. Recorded: Hub knobs (turn) + CCs sliders + Reset knobs, Deck
+knob pages, Buttons/chips (toggle, radio incl. Scenes), the MODX view's Sound
+and Parts edits (doEdit; S.sent = the last value sent per Part + field), pads,
+Mute, Note Shift. Any Program Change sent or received, load(), or a new
+Performance name in the MODX read clears it ("Nothing to undo since the sound
+changed"); the MODX view's "Undo my changes" clears only its own 'modx:' steps.
+The Hub's onKey ignores Ctrl / Cmd / Alt (KeyZ there is octave down). New
+controls that change the synth call remember(); never a second history. Suite
+synthundo.
 2.6.5 (BETA ONLY, 2026-12-18; sw CACHE v38): HELIX PLAY FACE + HELIX LINK OVER USB
 (Matt: "simple yet comprehensive control", in the Gear section's Helix tab). js/helix.js
 view 'deck' (button Play, first; prefix hxd-, one-time marker hx.play1 opens it):
@@ -859,6 +897,8 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   / CCs (ids unchanged). The MIDI Hub is the 'Hub' pill of
                   the SYNTH group (app.js GROUPS gsynth: deck, liveset,
                   midihub; in the Gear space since 2.6.2), no longer under Keys.
+                  2.6.6 LUMI PLAYS THE SYNTH on those pages (channel 1, see
+                  2.6.6 at the top; suite lumiplays).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/
@@ -922,7 +962,9 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   them, Reset Hub keeps decklib + names. hubKnobs(profile)
                   lets the map redefine the Hub card's own knobs (null =
                   built-ins). Docs docs/SYNTH-DECK.md; suites synthdeck +
-                  synthdeck-scope.
+                  synthdeck-scope. UNDO (2.6.6): the one Ctrl+Z history of
+                  the Synth pages lives here (see 2.6.6 at the top; suite
+                  synthundo).
 js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.md,
                   hook window.SLDeckModx): real Performance name/tags from the
                   edit-buffer dump, Scenes card with Part dots, Sound (coach line,
