@@ -216,23 +216,41 @@
 
   // ---------------- library (localStorage) ----------------
 
+  // Every entry has an id (Charts on GitHub, js/chartsync.js, syncs sg.lib by id). A tab entry is
+  // {id, name, steps, bars, srcType}; a SCORE entry (a MIDI file, a MusicXML score as MIDI, or sheet
+  // music read by js/sheetlab.js) is {id, name, kind: 'score', mid: base64 MIDI, from, bars?} and opens
+  // in "Open a score" again with its three routes.
+  function newId() { return 'sg-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7); }
   function libGet() {
     var l = App.store.get('sg.lib', []);
-    return Array.isArray(l) ? l : [];
+    if (!Array.isArray(l)) return [];
+    var missing = false;
+    l.forEach(function (it, i) {
+      if (it && typeof it.id !== 'string') {   // saved before ids: one from its content, the same on every device
+        var t = JSON.stringify([it.name, it.bars, (it.steps || []).length]), h = 0x811c9dc5;
+        for (var k = 0; k < t.length; k++) { h ^= t.charCodeAt(k); h = Math.imul(h, 16777619) >>> 0; }
+        it.id = 'sg-old-' + h.toString(36) + '-' + i; missing = true;
+      }
+    });
+    if (missing) { try { App.store.set('sg.lib', l); } catch (e) { /* full: ids again next time */ } }
+    return l.filter(function (it) { return it && typeof it.name === 'string'; });
   }
 
   function libSave(list) { App.store.set('sg.lib', list); }
+  function b64(u8) { var out = ''; for (var i = 0; i < u8.length; i += 0x8000) out += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(out); }
+  function unb64(s) { var bin = atob(String(s || '')), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
 
   function renderLib() {
     var list = libGet();
     if (!list.length) {
-      els.lib.innerHTML = '<span class="muted small">Nothing saved yet — parse a song and hit Save.</span>';
+      els.lib.innerHTML = '<span class="muted small">Nothing saved yet. Parse a song and hit Save, or open a score above and tap Keep in my library.</span>';
       return;
     }
     var h = '';
     list.forEach(function (it, i) {
-      h += '<span class="chip sg-libchip" data-sgload="' + i + '" title="Load">' + escapeHtml(it.name) +
-        ' <span class="muted">&middot; ' + it.bars + ' bars</span></span>' +
+      var what = it.kind === 'score' ? (it.from === 'sheet' ? 'sheet music' : 'score') : it.bars + ' bars';
+      h += '<span class="chip sg-libchip" data-sgload="' + i + '" title="Open">' + escapeHtml(it.name) +
+        ' <span class="muted">&middot; ' + what + '</span></span>' +
         '<button type="button" class="btn sm danger" data-sgdel="' + i + '" title="Delete" aria-label="Delete ' +
         escapeHtml(it.name) + '">' + App.icon('close', 12) + '</button>';
     });
@@ -524,19 +542,30 @@
       '.sg-strip label{color:var(--label)}' +
       '.sg-tabout > .muted:only-child{white-space:normal;font-family:var(--font-body);font-size:14px}' +
       '#sg-file{display:none}' +
-      '.sg-open .sg-openbtn{min-height:40px}.sg-opendest .btn{min-height:40px}'
+      '.sg-open .sg-openbtn{min-height:40px}.sg-opendest .btn{min-height:40px}' +
+      '.sg-open [hidden]{display:none!important}#sg-scanrow{margin-top:8px}#sg-scanrow .btn{min-height:40px}' +
+      '.sg-scanbar{flex:1 1 160px;height:8px;border-radius:4px;background:var(--accent-soft);overflow:hidden}' +
+      '.sg-scanbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}'
     );
 
     rootEl.innerHTML =
       '<div class="card sg-open" id="sg-open">' +
         '<h2>Open a score</h2>' +
-        '<div class="muted small" style="margin-bottom:8px">A MIDI file, a MusicXML score (.musicxml, .xml or .mxl from MuseScore, Sibelius, Dorico, Finale) or a text tab &mdash; then choose where it goes. Everything is read on your device.</div>' +
-        '<div class="row tight"><label class="btn sm primary sg-openbtn">Choose a file<input type="file" id="sg-openfile" accept=".mid,.midi,.musicxml,.xml,.mxl,.txt,audio/midi" hidden></label>' +
+        '<div class="muted small" style="margin-bottom:8px">A MIDI file, a MusicXML score (.musicxml, .xml or .mxl from MuseScore, Sibelius, Dorico, Finale), a text tab, or SHEET MUSIC: a PDF or a photo of printed music, turned into notes &mdash; then choose where it goes. Everything is read on your device.</div>' +
+        '<div class="row tight"><label class="btn sm primary sg-openbtn">Choose a file<input type="file" id="sg-openfile" accept=".mid,.midi,.musicxml,.xml,.mxl,.txt,audio/midi,.pdf,application/pdf,image/*" multiple hidden></label>' +
           '<span class="muted small" id="sg-openmsg" role="status">Nothing open yet.</span></div>' +
+        '<div class="row tight" id="sg-scanrow" hidden>' +
+          '<div class="sg-scanbar" id="sg-scanbar" hidden><i></i></div>' +
+          '<button type="button" class="btn sm primary" id="sg-scanget" hidden>Download the reader</button>' +
+          '<button type="button" class="btn sm" id="sg-scanstop" hidden>Stop</button>' +
+        '</div>' +
         '<div class="row tight sg-opendest" id="sg-opendest" hidden>' +
           '<button type="button" class="btn sm primary" id="sg-opensynth" title="Play it on your synth from the MIDI Hub Player (tempo, key shifter, loop)">Play on synth</button>' +
           '<button type="button" class="btn sm" id="sg-openpractice" title="Practice it in the Woodshed (Wait for me / Play at tempo)">Practice</button>' +
           '<button type="button" class="btn sm" id="sg-opentab" title="Show it as guitar tab on this page">Open as tab</button>' +
+          '<button type="button" class="btn sm" id="sg-openkeep" title="Keep it in My library (below), to open again any time">Keep in my library</button>' +
+          '<button type="button" class="btn sm" id="sg-openmid" hidden title="Download the MIDI file">.mid</button>' +
+          '<button type="button" class="btn sm" id="sg-openxml" hidden title="Download the MusicXML score (opens in MuseScore and other notation apps)">.musicxml</button>' +
         '</div>' +
       '</div>' +
       '<div class="card">' +
@@ -553,7 +582,8 @@
           '<button type="button" class="btn sm" id="sg-exporttab" disabled title="Download this tab as a text file">Export tab</button>' +
           '<span class="muted small" id="sg-addmsg"></span>' +
         '</div>' +
-        '<div class="row tight" id="sg-lib" style="margin-top:12px"></div>' +
+        '<div class="ctl-label" style="margin-top:12px">My library</div>' +
+        '<div class="row tight" id="sg-lib"></div>' +
       '</div>' +
       '<div class="card">' +
         '<div class="row tight spread">' +
@@ -678,16 +708,97 @@
     var openMsg = document.getElementById('sg-openmsg'), openDest = document.getElementById('sg-opendest');
     function openKind(name) { return /\.(mid|midi)$/i.test(name) ? 'midi' : /\.(musicxml|xml|mxl)$/i.test(name) ? 'xml' : 'tab'; }
     function openSay(m) { openMsg.textContent = m; }
+    var scanRow = document.getElementById('sg-scanrow'), scanBar = document.getElementById('sg-scanbar'),
+      scanGet = document.getElementById('sg-scanget'), scanStop = document.getElementById('sg-scanstop'),
+      openMid = document.getElementById('sg-openmid'), openXml = document.getElementById('sg-openxml');
+    var scanFiles = null;
+    function stem(n) { return String(n || '').replace(/\.[a-z0-9]+$/i, '') || 'Score'; }
+    function showOpened(o, msg) {
+      opened = o; openSay(msg); openDest.hidden = false;
+      openMid.hidden = openXml.hidden = !o.scan; if (o.scan) openXml.hidden = !o.xml;
+    }
+    function scanUi(bar, get, stop) {
+      scanRow.hidden = !(bar || get || stop); scanBar.hidden = !bar; scanGet.hidden = !get; scanStop.hidden = !stop;
+    }
+    function scanProgress(t, f) { openSay(t); scanBar.firstChild.style.width = Math.round(Math.max(0, Math.min(1, f || 0)) * 100) + '%'; }
+    // SHEET MUSIC: js/sheetlab.js reads it into MIDI; the first time it asks before the reader downloads
+    function scan(files) {
+      var SL = App.sheetLab; if (!SL) { openSay('The sheet music reader is not in this build.'); return; }
+      opened = null; openDest.hidden = true; scanFiles = files;
+      var b = SL.blocked(); if (b) { openSay(b); scanUi(false, false, false); return; }
+      openSay('Checking the sheet music reader…'); scanUi(false, false, false);
+      SL.check().then(function (st) {
+        if (scanFiles !== files) return;
+        if (st.state === 'ready') return scanRun(files);
+        if (st.state === 'needed') {
+          scanGet.textContent = 'Download the reader (' + Math.max(1, Math.round(st.bytes / 1e6)) + ' MB, once)';
+          openSay('Reading sheet music needs a one-time download. After that it works offline, and your files never leave this device.');
+          scanUi(false, true, false); return;
+        }
+        openSay(st.note || 'The sheet music reader cannot run here.');
+      });
+    }
+    function scanRun(files) {
+      scanUi(true, false, true); scanProgress('Starting…', 0);
+      App.sheetLab.read(files, scanProgress).then(function (r) {
+        scanUi(false, false, false);
+        var title = (r.title || stem(r.source)).slice(0, 120);
+        var sm = r.summary || {};
+        showOpened({ name: title + '.mid', kind: 'midi', buf: r.midi.buffer.slice(r.midi.byteOffset, r.midi.byteOffset + r.midi.byteLength), xml: r.musicxml, scan: true, from: 'sheet' },
+          title + ' · read from sheet music' + (sm.totalMeasures ? ' (' + sm.totalMeasures + ' bars, ' + sm.totalNotes + ' notes)' : '') + '. Check it by ear before you rely on it. Where to?');
+      }, function (e) {
+        scanUi(false, false, false);
+        openSay(e && e.name === 'AbortError' ? 'Stopped. Nothing was kept.' : (e && e.message) || 'The score could not be read.');
+      });
+    }
+    scanGet.addEventListener('click', function () {
+      var files = scanFiles; if (!files) return;
+      scanUi(true, false, true); scanProgress('Downloading the reader…', 0);
+      App.sheetLab.download(scanProgress).then(function () { if (scanFiles === files) scanRun(files); }, function (e) {
+        scanUi(false, true, false);
+        openSay(e && e.name === 'AbortError' ? 'Download stopped. The parts that finished are kept.' : 'The download did not finish (' + ((e && e.message) || 'no connection?') + '). Tap Download to try again.');
+      });
+    });
+    scanStop.addEventListener('click', function () { App.sheetLab && App.sheetLab.stop(); });
     document.getElementById('sg-openfile').addEventListener('change', function () {
-      var file = this.files && this.files[0], self = this; if (!file) return;
+      var list = Array.prototype.slice.call(this.files || []), self = this; if (!list.length) return;
+      self.value = '';
+      if (App.sheetLab && App.sheetLab.kindOf(list[0])) { scan(list); return; }
+      var file = list[0];
+      if (App.sheetLab && App.sheetLab.busy()) App.sheetLab.stop();
+      scanFiles = null; scanUi(false, false, false);
       var kind = openKind(file.name), rd = new FileReader();
       rd.onload = function () {
-        opened = { name: file.name, kind: kind, buf: kind === 'tab' ? null : rd.result, text: kind === 'tab' ? rd.result : null };
-        openSay(file.name + ' · ' + (kind === 'midi' ? 'MIDI' : kind === 'xml' ? 'MusicXML' : 'text tab') + ' — where to?');
-        openDest.hidden = false;
-        self.value = '';
+        showOpened({ name: file.name, kind: kind, buf: kind === 'tab' ? null : rd.result, text: kind === 'tab' ? rd.result : null },
+          file.name + ' · ' + (kind === 'midi' ? 'MIDI' : kind === 'xml' ? 'MusicXML' : 'text tab') + ' — where to?');
       };
       if (kind === 'tab') rd.readAsText(file); else rd.readAsArrayBuffer(file);
+    });
+    // a score kept in My library opens here again, with the same routes
+    function openFromLib(it) {
+      var u = unb64(it.mid);
+      showOpened({ name: it.name + '.mid', kind: 'midi', buf: u.buffer, lib: it.id, from: it.from }, it.name + ' · from My library — where to?');
+      try { document.getElementById('sg-open').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* old browser */ }
+    }
+    function saveBlob(name, data, type) {
+      var url = URL.createObjectURL(new Blob([data], { type: type })), a = document.createElement('a');
+      a.href = url; a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+    function safeName(n) { return String(n).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'score'; }
+    openMid.addEventListener('click', function () { if (opened && opened.scan) saveBlob(safeName(stem(opened.name)) + '.mid', opened.buf, 'audio/midi'); });
+    openXml.addEventListener('click', function () { if (opened && opened.xml) saveBlob(safeName(stem(opened.name)) + '.musicxml', opened.xml, 'application/vnd.recordare.musicxml+xml'); });
+    document.getElementById('sg-openkeep').addEventListener('click', function () {
+      if (!opened) return;
+      if (opened.lib) { openSay('Already in My library.'); return; }
+      if (opened.kind === 'tab') { els.paste.value = opened.text; document.getElementById('sg-parse').click(); els.name.value = stem(opened.name); els.save.click(); return; }
+      var o = opened;
+      openedAsMidiBytes().then(function (bytes) {
+        if (!bytes) { openSay('Could not read that file as notes.'); return; }
+        var list = libGet(), it = { id: newId(), name: stem(o.name).slice(0, 120), kind: 'score', mid: b64(bytes), from: o.from || o.kind };
+        list.push(it);
+        try { libSave(list); o.lib = it.id; openSay('Kept in My library: ' + it.name + '.'); } catch (e) { openSay('Could not keep it (storage full?).'); }
+        renderLib();
+      }).catch(function (e) { openSay(e && e.message ? e.message : 'Could not keep that file.'); });
     });
     // the Hub Player reads MIDI and MusicXML; a tab becomes a score at the shared tempo
     function openedAsPlayer() {
@@ -757,7 +868,7 @@
       var list = libGet();
       var name = els.name.value.trim() || cur.name || 'Song';
       cur.name = name;
-      list.push({ name: name, steps: cur.steps, bars: cur.bars, srcType: cur.srcType });
+      list.push({ id: newId(), name: name, steps: cur.steps, bars: cur.bars, srcType: cur.srcType });
       try {
         libSave(list);
         els.addmsg.textContent = 'Saved "' + name + '".';
@@ -780,6 +891,7 @@
       var chip = e.target.closest('[data-sgload]');
       if (chip) {
         var it = libGet()[parseInt(chip.getAttribute('data-sgload'), 10)];
+        if (it && it.kind === 'score') { openFromLib(it); return; }
         if (it) {
           els.save.disabled = true;
           loadSong({ name: it.name, steps: it.steps, bars: it.bars, srcType: it.srcType });
@@ -838,6 +950,8 @@
   // other pages (Score review, the MIDI Hub Player) hand music over as a
   // MIDI file: fromMidi -> a song {name, steps, bars} with playable guitar
   // positions (standard tuning), load() shows it here
+  try { libGet(); } catch (e) { /* no storage */ }   // ids for older entries before Charts on GitHub syncs sg.lib
+
   App.songs = {
     fromMidi: function (bytes, name) { var s = parseMidiFile(bytes); if (!s) return null; s.name = String(name || 'From MIDI').slice(0, 120); return s; },
     load: function (song) {
