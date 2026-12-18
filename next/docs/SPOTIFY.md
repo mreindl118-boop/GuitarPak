@@ -225,6 +225,12 @@ as Active chords and the real home note) into a chord chart. It adds no listener
 
 States: Follow Spotify off (button turns it on), no song, an older Spotify Link (named), not
 listening (button turns Active chords on), fewer than 3 chords ("Listening..."), the chart.
+**2.6.9, fewer parts:** the chords are put on the song's bar grid (half-bar slots from the song's
+tempo, `chordList().bpm`) and cut into blocks of 3 to 8 chords that are grouped by how alike they
+are, with room for a short link or a leftover at the start / end. A 4-part song heard with the
+listener's lag, wrong chords and passing bits comes out as about 4 parts (it was about 7). Loop
+this part plays in time on that grid, struck every bar, at 50 / 75 / 100 % (`sgt.speed`).
+
 Suite `songtutor` (pure analysis + the card on the fake Spotify Link in `tests/fake-link.js`).
 
 ### Fingers and Charts on GitHub (2.5.6)

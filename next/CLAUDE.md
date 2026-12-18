@@ -16,6 +16,19 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.9 (BETA ONLY, 2026-12-18; sw CACHE v42): THE SONG CHART HAS FEWER PARTS + LOOP SPEED
+(the owner: "still a massive amount of parts even by the end of the song", "slow down playback
+loops and they need to match the song better"). js/songtutor.js analyze(list, {end, key, bpm,
+names}) puts the heard chords on a BAR GRID: slot = half a bar (from bpm, App.nowPlaying.
+chordList().bpm = songBpm; a saved song file keeps `bpm`), phase = best offset, then BLOCKS of 3-8
+chords (4 preferred; 8 only with fewer parts, same fit, no more leftovers) clustered by slot
+distance (JOIN .34, a once-heard block joins at .625, at most MAX_SECTIONS 5); a DP re-cut lets a
+half block (a short link) or a start / end leftover re-align the bars after it. A block that is
+the same half twice is that half (times x2; order.times vs order.n = phrases). Part chords carry
+{o, d} on the grid, parts {len}; locate() is by TIME (phrase t + chord o, modulo len). Loop this
+part plays d at the song tempo, re-strikes every bar, / sgt.speed (1 | .75 | .5; the Loop speed
+seg in the card's tools). Guitar / Bass boxes draw the neck's inlay dots (.sgt-inlay, 3 5 7 9, two
+at 12; white 22 %) behind the fingers. Suite songtutor (a noisy 4-part song: <= 5 parts, ~4.1; the old way ~7).
 2.6.8 (BETA ONLY, 2026-12-18; sw CACHE v41): THE HELIX PLAY SCREEN LOOKS LIKE
 THE HELIX (Matt: "not labeled well or dynamic ... idk what i can see without
 staring at the Helix"). js/helix.js view 'deck' draws the pedal's own screen
