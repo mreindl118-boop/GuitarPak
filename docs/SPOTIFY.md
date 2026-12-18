@@ -229,7 +229,7 @@ Suite `songtutor` (pure analysis + the card on the fake Spotify Link in `tests/f
   song chord maps, your charts and your finger changes, merged across devices. The
   token stays on the device (soundlab.gh.token), never in the Backup file.
 
-### Tidy song charts, song files and Voice (2.6.2)
+### Tidy song charts, song files and Voice (2.6.4)
 
 - Parts that are nearly the same (one chord swapped, added or dropped, or the same loop started on
   another chord) are one part; one-off 1-2 chord links are left out. Parts are named Verse,

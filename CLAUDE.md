@@ -16,6 +16,23 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35): GEAR IS A SECOND SPACE OF THE SAME
+APP (the owner: "build sound lab gear as a separate tab of soundlab? like studio
+used to be"; this replaces the November two-app plan, PRs #101 / #102: there is
+no gear.html). js/app.js SPACES: Practice = Learn | Guitar | Keys | Play | Train,
+Gear = Synth (Deck, Live, Hub) | Helix (its own tab now, no longer a Guitar
+pill). GROUPS stay one flat array; a group's `space` (none = practice) says where
+it shows. The tab bar's LAST button (.tabbar-space, data-space) crosses over and
+back from the same spot: setSpace(sp) opens the last page shown there
+(app.lastTab.<space>; the first time, Gear opens the Synth tab's remembered
+page) and switchTo crosses by itself for a page of the other space (a link,
+Back, a stored tab: a reload on a Live set stays in Gear). One window, one
+clock, key, MIDI service and top bar. A crossing slides the page and the tab bar
+in from that space's side (html.space-in-r / -l, 260 ms; reduced motion: none;
+main clips sideways overflow while it runs, so a phone never scrolls sideways).
+A remembered Guitar pill 'helix' says once "Helix is in Gear now". The Studio's
+keys (app.space, app.tabStudio), #space-btn, #wipe and <html data-space> are
+NOT used and stay dead. Suite `gear`.
 2.6.1 (BETA ONLY, 2026-12-18; sw CACHE v34): SHEET MUSIC + MY LIBRARY, brought back from
 PR #90 at the owner's wish, inside Play > Songs' Open a score card (no new pages). Read
 js/sheetlab.js in Layout and docs/SHEETLAB.md before touching js/omr, sg.lib or chartsync.
@@ -96,9 +113,9 @@ one phase per draft PR into `v2`; the owner merges. Beta + live share
 `localStorage` (same `guitarlab.*` keys, so progress carries over; prefix
 `soundlab2.*` comes in Phase A). Service-worker caches are named by scope
 (`sl2-live-*` / `sl2-next-*`, sw.js) so live and beta never clear each other's.
-The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Splitting gear
-control into `gear.html` (soundLAB Gear) is on the roadmap, NOT started, and
-needs the owner's fresh yes.
+The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Gear control
+(the Synth tab + Helix) is the Gear space of the same app since 2.6.2, not a
+separate gear.html (the owner's choice).
 
 ## Layout
 
@@ -287,13 +304,13 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   guitar/bass by fret then string (barre = 1 on the lowest fret); a
                   tap on a number cycles it, kept per song in sgt.fing {song:{inst:
                   {code:[..]}}}; Reset my fingers; the song chart carries them.
-                  TIDY + SONG FILES + VOICE (2.6.2, Matt 2026-12-18): analyze folds near
+                  TIDY + SONG FILES + VOICE (2.6.4, Matt 2026-12-18): analyze folds near
                   parts (fold/near: 1 chord swapped/added/dropped, or the same loop rotated),
                   drops 1-2 chord one-off links, names sections (sections(): first repeated =
                   Verse, most played other = Chorus, always-before-Chorus = Pre-chorus, late
                   1-2 time part = Bridge; own names sgt.names win via a <select> on the part).
                   Pictures x1.6 (BIG). "Save this song" tick (sgt.keep) at the top: track()
-                  every 2 s on any page reads chordList().pos (nowplaying 2.6.2 adds pos +
+                  every 2 s on any page reads chordList().pos (nowplaying 2.6.4 adds pos +
                   playing); a full play of a ticked song -> commit(): vote() into the ONE
                   file sgt.songs[id] (per-second votes, winners = list, match % vs the file)
                   + chartFor() = ONE cc.charts entry {id 'song-<hash>', song: id} (chordchart
@@ -718,8 +735,8 @@ js/practicesession.js PRACTICE SESSION (v2 beta, prefix ps-, store ps.*; docs/
                   practiceplan.js.
 js/help.js        (?) button + guided page tours (TOURS per page id, spotlight
                   ring + card overlay, first-run welcome; help.seen/help.done)
-js/helix.js       HELIX STADIUM page ('helix', Guitar group pill "Helix",
-                  0.82.0; prefix hx-, store hx.*; built in — it began as a
+js/helix.js       HELIX STADIUM page ('helix', the Helix tab of the Gear space
+                  since 2.6.2, a Guitar pill before; 0.82.0; prefix hx-, store hx.*; built in — it began as a
                   plug-in, before 2.0 removed the plug-in API).
                   NOTHING CONNECTS AT BOOT: init builds the
                   DOM only; Web MIDI on show only once midi.wanted is set
@@ -803,7 +820,7 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   forwards to a LUMI-named output; views renamed Deck / Keys
                   / CCs (ids unchanged). The MIDI Hub is the 'Hub' pill of
                   the SYNTH group (app.js GROUPS gsynth: deck, liveset,
-                  midihub), no longer under Keys.
+                  midihub; in the Gear space since 2.6.2), no longer under Keys.
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/
@@ -997,9 +1014,10 @@ the first card to the owner left that out). Today's look, no new components.
 A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
 
 - ONE PAGE SET (js/app.js): `PAGES` = the one flat page list, `HOME =
-  PAGES[0]` ('quiz'), `GROUPS` = a plain array of the six tab groups, the last
-  page is stored in `app.tab` (`TAB_KEY`). Gone: SPACES, App.space,
-  App.setSpace, the `space` event, #space-btn, #wipe, <html data-space>,
+  PAGES[0]` ('quiz'), `GROUPS` = a plain array of the tab groups, the last
+  page is stored in `app.tab` (`TAB_KEY`). Gone: the Studio space (2.6.2 brought
+  SPACES, App.space and App.setSpace back for Gear, with new store keys), the
+  `space` event, #space-btn, #wipe, <html data-space>,
   #cx-rec, the pages 'arrange' / 'tracks' / 'song' / 'ideas', js/studio.js,
   js/arrange.js. SPACE_LABELS keeps its name (page labels).
 - MOVED + resolvePage(name) (js/app.js; the first step of App.switchTo and of
@@ -1212,12 +1230,14 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   Keyboard sound picker on Piano (#pn-voice, App.keys.setVoice). See "The
   trim", A2b.
 - SECTION TAB BAR (v0.70.0; app.js GROUPS + populateNav): the main nav is a
-  tab bar of GROUPS (icon + label), not a drop-down — Learn (quiz=Exercises
-  HOME/chords/theory/practiceplan), Guitar (fretboard/tab/notation/helix),
-  Keys (piano/chart/pads; 2.5.2: the Synth page left it, 2.5.3: the LUMI
-  practice page), SYNTH
-  (1.3: deck/liveset/midihub), Play (songs/jam), Train (shed/vocal/tuner; 1.3:
-  the Practice tab became Train; 2.5.1: the Trainer page left it).
+  tab bar of GROUPS (icon + label), not a drop-down. PRACTICE space: Learn
+  (quiz=Exercises HOME/chords/theory/practiceplan), Guitar (fretboard/tab/
+  notation; 2.6.2: Helix went to Gear), Keys (piano/chart/pads; 2.5.2: the
+  Synth page left it, 2.5.3: the LUMI practice page), Play (songs/jam), Train
+  (shed/vocal/tuner; 1.3: the Practice tab became Train; 2.5.1: the Trainer
+  page left it). GEAR space (2.6.2): SYNTH (1.3: deck/liveset/midihub), Helix
+  (helix). Only the current space's tabs show; the last button crosses (see
+  2.6.2 at the top).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed
   along the bottom (<= 900px) — #tabbar-m sits OUTSIDE <header> because the
   header's backdrop-filter / auto-hide transform would trap a fixed child.
@@ -1227,7 +1247,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   App.switchTo(pageId) and every bus cross-link still work.
   App.addPage(id, label, sp, mod) = an INTERNAL test hook (tests/remote.test.js
   builds its test page with it; `sp` is ignored): the page gets its own
-  gpl-<id> group (icon 'plus').
+  gpl-<id> group (icon 'plus') in the Practice space.
 - HELP LEVEL (v0.74.0; app.js App.help {NAMES, level, set}, store
   help.level, falls back to v0.73 pn.assist; 'help:level' event): the one
   practice difficulty — Keys page colors/labels/rings, scale lessons,
@@ -1374,7 +1394,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   (fake media device), btmidi (a fake Android MidiBridge), trim (what left
   the app in 2.5.0 stays gone, older saved data untouched), assets (pure Node:
   index.html scripts <-> disk <-> sw.js ASSETS), bothhands (the Piano hand
-  switch's Both). Run them
+  switch's Both), gear (the Practice and Gear spaces). Run them
   before every release and add a suite or checks for new features.
   A TEST MUST PASS AT ANY TIME OF DAY: the suites run on every pull request
   and again before the beta site is rebuilt, whenever a merge happens. A

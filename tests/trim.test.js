@@ -169,7 +169,9 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     return {
       tours: tours.filter(id => window.Help && Help.TOURS && Help.TOURS[id]),
       gone: { SoundLab: typeof window.SoundLab, 'DAW.engine': typeof D.engine, 'DAW.createSampler': typeof D.createSampler, 'DAW.samples': typeof D.samples,
-        'DAW.buildFx': typeof D.buildFx, 'DAW.fxPlugins': typeof D.fxPlugins, 'App.space': typeof App.space, 'App.setSpace': typeof App.setSpace },
+        'DAW.buildFx': typeof D.buildFx, 'DAW.fxPlugins': typeof D.fxPlugins },
+      // 2.6.2 brought one other space back, Gear (the Synth tab + Helix); a Studio space never comes back
+      space: App.space, studio: (App.setSpace('studio'), App.space),
       kept: { 'DAW.createSynth': typeof D.createSynth, 'DAW.guardPitched': typeof D.guardPitched, 'DAW.createDrums': typeof D.createDrums,
         'DAW.SYNTH_PRESETS': Array.isArray(D.SYNTH_PRESETS) && D.SYNTH_PRESETS.length > 0 ? 'list' : typeof D.SYNTH_PRESETS,
         'DAW.DRUM_LANES': Array.isArray(D.DRUM_LANES) && D.DRUM_LANES.length === 8 ? 'list' : typeof D.DRUM_LANES, 'App.addPage': typeof App.addPage },
@@ -178,6 +180,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   }, GONE_TOURS);
   const stillThere = Object.keys(win.gone).filter(k => win.gone[k] !== 'undefined');
   ok(stillThere.length === 0, 'gone from the window: ' + Object.keys(win.gone).join(', ') + (stillThere.length ? '\n    still there: ' + stillThere.join(', ') : ''));
+  ok(win.space === 'practice' && win.studio === 'practice', 'no Studio workspace: a stored app.space = studio boots in Practice, and setSpace("studio") goes nowhere: ' + J([win.space, win.studio]));
   ok(win.tours.length === 0, 'no help tour is left for a removed page (' + GONE_TOURS.join(', ') + ')' + lines(win.tours));
   const keptWant = { 'DAW.createSynth': 'function', 'DAW.guardPitched': 'function', 'DAW.createDrums': 'function', 'DAW.SYNTH_PRESETS': 'list', 'DAW.DRUM_LANES': 'list', 'App.addPage': 'function' };
   const lostKept = Object.keys(keptWant).filter(k => win.kept[k] !== keptWant[k]);
@@ -335,11 +338,14 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     // leave it as it was found: the grand piano, the Learn category
     App.keys.setVoice('piano'); App.learnInstruments.set(before); await __wait(80);
     o.creditAfter = ((q('pn-lessons').textContent || '').match(/Credit: (\w+)/) || [])[1];
+    App.switchTo('deck'); await __wait(200); // 2.6.2: the Synth tab lives in Gear
+    o.gearTabs = Array.from(document.querySelectorAll('#tabbar .tabbar-btn')).map(b => b.textContent.trim()).join('|');
+    o.gearPills = Array.from(document.querySelectorAll('#subnav .subtab')).map(b => b.textContent.trim()).join('|');
     App.switchTo('quiz'); await __wait(150);
     return o;
   });
   ok(a2b.pills === 'Piano|Charts|Pads' && !a2b.panel, 'Keys is Piano | Charts | Pads and there is no Synth panel: ' + J([a2b.pills, a2b.panel]));
-  ok(/(^|\|)Synth(\||$)/.test(a2b.tabs), 'the Synth tab (Deck, Live, Hub) is still a tab: ' + a2b.tabs);
+  ok(/(^|\|)Gear$/.test(a2b.tabs) && a2b.gearTabs === 'Synth|Helix|Practice' && a2b.gearPills === 'Deck|Live|Hub', 'the Synth tab (Deck, Live, Hub) is still a tab, in Gear since 2.6.2: ' + J([a2b.tabs, a2b.gearTabs, a2b.gearPills]));
   ok(a2b.label === 'Keyboard sound' && a2b.options.join('|') === 'Grand piano|Warm pad|Soft keys|Round bass',
     'the picker on Piano is called Keyboard sound and lists the grand piano and the three synth sounds: ' + J([a2b.label, a2b.options]));
   ok(a2b.sounds === 1, 'it is the only control on the page labelled with that name (the runner keeps its own Sound checkbox): ' + a2b.sounds);
