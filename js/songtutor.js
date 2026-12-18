@@ -612,6 +612,13 @@
     var start = hi <= 4 ? 1 : lo, FR = 4, gap = 15, sx = 22, top = 13, fh = 12;
     var w = sx * 2 + gap * (n - 1), s = '<svg class="sgt-fb" width="' + Math.round(w * BIG) + '" height="' + Math.round(66 * BIG) + '" viewBox="0 0 ' + w + ' 66">';
     for (var f = 0; f <= FR; f++) s += '<line x1="' + sx + '" x2="' + (sx + gap * (n - 1)) + '" y1="' + (top + f * fh) + '" y2="' + (top + f * fh) + '" stroke="var(--muted)" stroke-width="' + (f === 0 && start === 1 ? 3 : 1) + '"/>';
+    // the neck's own inlay dots (3 5 7 9, two at 12, again from 15), faint white behind the fingers
+    var mid = sx + gap * (n - 1) / 2;
+    for (var r = 0; r < FR; r++) {
+      var af = start + r, rel = af % 12, iy = top + (r + 0.5) * fh, ink = '<circle r="3.2" fill="#fff" fill-opacity=".22" class="sgt-inlay" cy="' + iy + '" cx="';
+      if (rel === 3 || rel === 5 || rel === 7 || rel === 9) s += ink + mid + '"/>';
+      else if (rel === 0 && af > 0) s += ink + (mid - gap) + '"/>' + ink + (mid + gap) + '"/>';
+    }
     for (var i = 0; i < n; i++) {
       var x = sx + gap * i;
       s += '<line x1="' + x + '" x2="' + x + '" y1="' + top + '" y2="' + (top + FR * fh) + '" stroke="var(--muted)" stroke-width="1"/>';

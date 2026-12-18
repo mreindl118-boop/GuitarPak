@@ -161,6 +161,9 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   await page.click('#sgt-card [data-sgt="inst"][data-v="guitar"]');
   const gtr = await page.evaluate(() => { const s = document.querySelector('#sgt-card .sgt-c svg'); return { strings: [...s.querySelectorAll('line')].filter(l => l.getAttribute('x1') === l.getAttribute('x2')).length, pressed: document.querySelector('[data-sgt="inst"][data-v="guitar"]').getAttribute('aria-pressed') }; });
   ok(gtr.strings === 6 && gtr.pressed === 'true', 'Guitar: a six-string chord box ' + JSON.stringify(gtr));
+  const inl = await page.evaluate(() => { const s = document.querySelector('#sgt-card .sgt-c svg'), all = [...s.children], d = [...s.querySelectorAll('.sgt-inlay')];
+    return { n: d.length, behind: d.every(e => all.indexOf(e) < all.findIndex(x => x.tagName === 'circle' && !x.classList.contains('sgt-inlay'))), faint: d.every(e => e.getAttribute('fill') === '#fff' && +e.getAttribute('fill-opacity') < 0.5) }; });
+  ok(inl.n === 2 && inl.behind && inl.faint, 'Guitar: the neck inlay dots (frets 3 and 5 of the Gm barre box), faint white, behind the fingers ' + JSON.stringify(inl));
   const gf = await page.evaluate(() => [...document.querySelector('#sgt-card .sgt-c svg').querySelectorAll('.sgt-f')].map(t => t.textContent).join(''));
   ok(gf === '134111', 'Guitar fingering on by default: Gm barre at fret 3 = 1 3 4 1 1 1 (' + gf + ')');
   const fc = await page.evaluate(() => [...document.querySelectorAll('#sgt-card .sgt-fb .sgt-f')].every(t => { const c = t.previousElementSibling; return c.tagName === 'circle' && t.getAttribute('x') === c.getAttribute('cx') && t.getAttribute('y') === c.getAttribute('cy') && t.getAttribute('dy') === '.35em' && !t.hasAttribute('dominant-baseline'); }));
