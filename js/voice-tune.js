@@ -57,10 +57,18 @@
     return best;
   }
 
+  // a key timeline [{t, mask}] in time order (a take with a key change inside it)
+  function cleanKeys(keys) {
+    if (!Array.isArray(keys)) return null;
+    var out = keys.filter(function (k) { return k && isFinite(k.t) && Array.isArray(k.mask) && k.mask.length === 12 && k.mask.some(Boolean); });
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out.length ? out : null;
+  }
   function clampOpts(o) {
     o = o || {};
     return {
       mask: o.mask || allowed(0, null),
+      keys: cleanKeys(o.keys),                                    // plan() only: the key at each time
       speed: Math.max(0, Math.min(1000, +o.speed || 0)),         // ms
       amount: o.amount == null ? 1 : Math.max(0, Math.min(1, +o.amount)),
       keepVibrato: o.keepVibrato !== false,
@@ -107,9 +115,11 @@
 
   /* plan(frames, opts) -> [{t, corr, target}] for a whole take (no lag: the
    * vibrato centre is a centred average, which only a recording allows).
-   * frames: [{t (s), midi (float | NaN)}] in time order. */
+   * frames: [{t (s), midi (float | NaN)}] in time order.
+   * opts.keys = [{t, mask}]: a take with a key change inside it is tuned to
+   * the key of each moment (the first one holds from the start); else opts.mask. */
   function plan(frames, opts) {
-    var o = clampOpts(opts), ts = [], xs = [], i;
+    var o = clampOpts(opts), ts = [], xs = [], i, ki = 0, mask = o.keys ? o.keys[0].mask : o.mask;
     frames = (frames || []).filter(function (f) { return f && isFinite(f.t); });
     for (i = 0; i < frames.length; i++) { ts.push(frames[i].t); xs.push(isFinite(frames[i].midi) ? frames[i].midi : NaN); }
     var cen = centred(ts, xs, 0.22), out = [], corr = 0, target = null, lastT = ts.length ? ts[0] : 0;
@@ -122,7 +132,12 @@
         out.push({ t: ts[i], corr: corr, target: NaN });
         continue;
       }
-      target = snap(m, o.mask, target);
+      if (o.keys) {
+        var was = ki;
+        while (ki + 1 < o.keys.length && o.keys[ki + 1].t <= ts[i]) ki++;
+        if (ki !== was) { mask = o.keys[ki].mask; target = null; }   // a key change: pick the new key's note
+      }
+      target = snap(m, mask, target);
       var c = cen[i], base = o.keepVibrato && isFinite(c) && Math.abs(c - m) <= VIB_JUMP && Math.abs(c - target) < 0.5 ? c : m;
       var want = (target - base) * o.amount;
       if (o.speed <= 0) corr = want;
