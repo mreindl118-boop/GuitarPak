@@ -16,7 +16,7 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
-2.6.8 (BETA ONLY, 2026-12-18; sw CACHE v41): THE SONG CHART HAS FEWER PARTS + LOOP SPEED
+2.6.9 (BETA ONLY, 2026-12-18; sw CACHE v42): THE SONG CHART HAS FEWER PARTS + LOOP SPEED
 (the owner: "still a massive amount of parts even by the end of the song", "slow down playback
 loops and they need to match the song better"). js/songtutor.js analyze(list, {end, key, bpm,
 names}) puts the heard chords on a BAR GRID: slot = half a bar (from bpm, App.nowPlaying.
@@ -27,7 +27,23 @@ half block (a short link) or a start / end leftover re-align the bars after it. 
 the same half twice is that half (times x2; order.times vs order.n = phrases). Part chords carry
 {o, d} on the grid, parts {len}; locate() is by TIME (phrase t + chord o, modulo len). Loop this
 part plays d at the song tempo, re-strikes every bar, / sgt.speed (1 | .75 | .5; the Loop speed
-seg in the card's tools). Suite songtutor (a noisy 4-part song: <= 5 parts, ~4.1; the old way ~7).
+seg in the card's tools). Guitar / Bass boxes draw the neck's inlay dots (.sgt-inlay, 3 5 7 9, two
+at 12; white 22 %) behind the fingers. Suite songtutor (a noisy 4-part song: <= 5 parts, ~4.1; the old way ~7).
+2.6.8 (BETA ONLY, 2026-12-18; sw CACHE v41): THE HELIX PLAY SCREEN LOOKS LIKE
+THE HELIX (Matt: "not labeled well or dynamic ... idk what i can see without
+staring at the Helix"). js/helix.js view 'deck' draws the pedal's own screen
+from the edit buffer: top bar (slot, name, snapshot camera in its LED color,
+BPM), lanes 1A/1B/2A/2B (14 places per lane: 0 input, 1-12 columns, 13 output;
+lane B = slots 14-27; an empty lane hides), tiles in the Helix category colors
+(HX_CAT), the value strip = 8 settings of the selected block (camera = the
+param's snap flag), and the 12 footswitches (fsModel): labels + colors from
+pm__ preset.floorboard.stomp.a|b.N.label/.color, switches from cg__.entt srcs
+(ctxt 1 = Stomp A, 2 = Stomp B, locl = 24 + FS) -> ctrl (trig = source id,
+tid_) -> trgs (eID_ = the block's id__, enty 2 on/off | 3 value with min_/max_).
+Without a preset source, Matt's global Combo layout: FS2-5 snapshots 1-4, FS1/7
+preset down/up, FS6 MODE, FS12 TAP. Presses go through gate() (setEnabled /
+userParam). Any other /set|add|move... stream message re-reads the edit buffer.
+Suite helix-deck (42 checks).
 2.6.7 (BETA ONLY, 2026-12-18; sw CACHE v40): AMBER TEXT HAS ITS OWN TOKEN
 (old PR #106's contrast fixes, redone on today's tokens): --sl-accent is the
 FILL, --sl-accent-text is amber as text or an icon on a card, --sl-accent-ink

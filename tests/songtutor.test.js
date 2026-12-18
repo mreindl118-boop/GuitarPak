@@ -37,7 +37,7 @@ const names = a => a.parts.map(p => p.name + ':' + p.chords.map(c => c.code).joi
   const V = ['9:min', '5:maj', '0:maj', '7:maj'], Ch = ['5:maj', '0:maj', '7:maj', '9:min'];
   s = []; [V, V, Ch, Ch, V, V, Ch, Ch, ['2:min', '5:maj'], Ch, Ch].forEach(p => p.forEach(c => s.push([c, 2])));
   ({ L, t } = build(s)); a = T.analyze(L, { end: t, key: { pc: 0 } });
-  // 2.6.8: on the song's bar grid a chorus that starts on another chord of the verse loop is its own
+  // 2.6.9: on the song's bar grid a chorus that starts on another chord of the verse loop is its own
   // part (it is played as one); the two-chord link in the middle no longer shifts what comes after it
   ok(a.parts.length === 2 && a.parts[0].name === 'Verse' && a.parts[0].times === 4 && a.parts[1].name === 'Chorus' && a.parts[1].times === 6 && a.parts[1].chords.map(c => c.code).join(' ') === Ch.join(' '),
     'verse loop and chorus loop on the bar grid: Verse x4, Chorus x6 (the link does not shift the bars after it): ' + names(a).join(', '));
@@ -77,7 +77,7 @@ const names = a => a.parts.map(p => p.name + ':' + p.chords.map(c => c.code).joi
   const td = T.tidy([ch('s1', 'Zed', [60], 'z'), ch('a', 'Mine', [60]), ch('b', 'Mine', [60]), ch('sgtx', 'Song A – Part A', [62]), ch('s2', 'Abc', [64], 'q'), ch('c', 'Other', [65])], { q: { title: 'Song A' } });
   ok(td.map(c => c.id).join(' ') === 'a c s2 s1', 'doubles go, old part charts of a saved song go, my charts first, then songs A-Z: ' + td.map(c => c.id).join(' '));
 
-  // FEWER PARTS (2.6.8, Matt: "still a massive amount of parts"): a 4-part song heard the way the
+  // FEWER PARTS (2.6.9, Matt: "still a massive amount of parts"): a 4-part song heard the way the
   // chord listener hears it (late, sometimes the wrong chord, passing bits) comes out as at most 5
   // parts, on average close to 4; the song's tempo puts the chords on its bars
   (function () {
@@ -215,7 +215,7 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   await page.waitForTimeout(300);
   await page.click('#sgt-card [data-sgt="loop"][data-part="0"]');
   ok(await page.evaluate(() => !App.songTutor.state().loop), 'Stop ends it');
-  // LOOP SPEED (2.6.8): 50 % plays every chord twice as long; the pick is kept
+  // LOOP SPEED (2.6.9): 50 % plays every chord twice as long; the pick is kept
   ok(await page.evaluate(() => [...document.querySelectorAll('#sgt-card [data-sgt="speed"]')].map(b => b.textContent).join('|') === '50 %|75 %|100 %' && document.querySelector('#sgt-card [data-sgt="speed"][data-v="1"]').getAttribute('aria-pressed') === 'true'), 'Loop speed 50 / 75 / 100 %, 100 % first');
   await page.click('#sgt-card [data-sgt="speed"][data-v="0.5"]');
   ok(await page.evaluate(() => App.store.get('sgt.speed') === 0.5 && document.querySelector('#sgt-card [data-sgt="speed"][data-v="0.5"]').getAttribute('aria-pressed') === 'true'), 'the 50 % pick is kept');

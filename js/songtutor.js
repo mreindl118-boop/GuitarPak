@@ -24,7 +24,7 @@
  *   8. VOICE (inst 'voice'): the chord's three notes to sing; Sing uses SLVocal.listen (the Voice
  *      page's own input + pitch engine) and grades each clear frame against the chord playing now.
  *
- * Pure part: SLSongTutor.analyze(list, {end, key, bpm, names}) on the song's bar grid (2.6.8) (Node: module.exports). Hook window.SLSongTutor;
+ * Pure part: SLSongTutor.analyze(list, {end, key, bpm, names}) on the song's bar grid (2.6.9) (Node: module.exports). Hook window.SLSongTutor;
  * App.songTutor {mount, hide, state, loop, stop, save}. Store sgt.inst, sgt.speed (loop speed). Suite songtutor.
  */
 (function () {
@@ -77,7 +77,7 @@
     }
     return out;
   }
-  // ---- THE BAR GRID (2.6.8, Matt 2026-12-18: "still a massive amount of parts even by the end of
+  // ---- THE BAR GRID (2.6.9, Matt 2026-12-18: "still a massive amount of parts even by the end of
   // the song", "loops need to match the song better"). The listener hears chords a little late,
   // now and then a wrong one, and passing notes as chords of their own; reading runs of chords
   // straight from that split one verse into many parts. So the song is laid on a grid first:
@@ -514,7 +514,7 @@
 
   var INSTS = ['keys', 'guitar', 'bass', 'voice'];
   function inst() { var v = App.store.get('sgt.inst', 'keys'); return INSTS.indexOf(v) > 0 ? v : 'keys'; }
-  // LOOP SPEED (2.6.8, Matt: "slow down playback loops"): sgt.speed 1 | 0.75 | 0.5 of the song's tempo
+  // LOOP SPEED (2.6.9, Matt: "slow down playback loops"): sgt.speed 1 | 0.75 | 0.5 of the song's tempo
   var SPEEDS = [1, 0.75, 0.5];
   function speed() { var v = +App.store.get('sgt.speed', 1); return SPEEDS.indexOf(v) >= 0 ? v : 1; }
   function setSpeed(v) { App.store.set('sgt.speed', SPEEDS.indexOf(+v) >= 0 ? +v : 1); sig = ''; paint(); }
@@ -785,7 +785,7 @@
     return h;
   }
 
-  // which part + chord a song time is, by TIME (2.6.8): the phrase that holds t, then the chord of
+  // which part + chord a song time is, by TIME (2.6.9): the phrase that holds t, then the chord of
   // its part that starts at or before t's place in it (a part's chords are the winners of all its
   // plays, so they line up with the bar grid, not with this play's own events). Next = the part's
   // next chord, or the first chord of the next phrase's part.
