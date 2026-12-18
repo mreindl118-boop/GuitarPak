@@ -177,7 +177,8 @@ https://mreindl118-boop.github.io/GuitarPak/next/ by
 `.github/workflows/pages-next.yml` (full suite first; replaces only `next/` on
 gh-pages; `pages.yml` carries `next/` over on live deploys); a later live release
 = a PR v2 -> main. Plan: `docs/ROADMAP-2.0.md` (decisions + phases; Phase A and
-later not started at the flip). Look: `docs/DESIGN-SYSTEM.md` ("E · Stage"),
+later not started at the flip; what each instrument has and the Phase C tasks:
+`docs/INSTRUMENT-MATRIX.md`). Look: `docs/DESIGN-SYSTEM.md` ("E · Stage"),
 tokens in `css/tokens.css` (every new 2.0 component uses only `--sl-*`). Work =
 one phase per draft PR into `v2`; the owner merges. Beta + live share
 `localStorage` (same `guitarlab.*` keys, so progress carries over; prefix
