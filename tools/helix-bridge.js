@@ -177,9 +177,11 @@ function decodeBlob(buf) {
   var head8 = buf.slice(0, 8);
   try {
     if (head8.equals(MAGIC_EB) || head8.equals(MAGIC_STORED)) return { magic: head8.equals(MAGIC_EB) ? 'editbuffer' : 'stored', body: mpDecode(buf, 8)[0] };
+    // a text magic of 4 letters + "pgsm" (e.g. "lavppgsm" = a property value on
+    // fw 1.4): its first byte must not be read as a msgpack fixint ('l' = 108)
+    if (buf.length > 8 && /^[a-z_]{4}pgsm$/.test(head8.toString('latin1'))) return { magic: head8.toString('latin1'), body: mpDecode(buf, 8)[0] };
     if (buf.length >= 4 && buf.readUInt32BE(0) === buf.length - 4) return mpDecode(buf, 4)[0];
-    var r = mpDecode(buf, 0);
-    return r[1] === buf.length ? r[0] : r[0];
+    return mpDecode(buf, 0)[0];
   } catch (e) {
     // some blobs carry a text magic of their own (e.g. "lavppgsm" + msgpack)
     try { if (/^[a-z_]{8}$/.test(head8.toString('latin1'))) return { magic: head8.toString('latin1'), body: mpDecode(buf, 8)[0] }; } catch (e2) { /* fall through */ }

@@ -356,6 +356,9 @@
   function argsText(args) {
     return JSON.stringify((args || []).map(function (a) { return a && a.b64 !== undefined ? (a.dec && a.dec.magic ? '<' + a.dec.magic + ' ' + a.size + ' B>' : (a.dec != null ? a.dec : '<blob ' + a.size + ' B>')) : (typeof a === 'number' && !Number.isInteger(a) ? +a.toFixed(4) : a); }));
   }
+  // fw 1.4 wraps some answers in a text magic ("lavppgsm" ...): the bridge hands
+  // those over as {magic, body}; the edit buffer and stored presets keep theirs
+  function unwrap(d) { return d && typeof d === 'object' && typeof d.magic === 'string' && d.magic !== 'editbuffer' && d.magic !== 'stored' && 'body' in d ? d.body : d; }
   function blobOf(args) { for (var i = 0; i < (args || []).length; i++) if (args[i] && args[i].b64 !== undefined) return args[i].dec; return null; }
   var streamT = {};
   function later(key, fn, ms) { clearTimeout(streamT[key]); streamT[key] = setTimeout(fn, ms || 250); }
@@ -383,21 +386,34 @@
   function devRefresh() {
     if (!devOnline()) return;
     readInfo(); readActive(); readEditBuffer(); readSnapshot();
-    if (view === 'presets' && !dev.setlists.length) loadSetlists();
+    // the preset's NAME comes from the lists (fw 1.1+ answer GetContentRef with
+    // {} for the loaded preset): read User and every setlist once, then again
+    listContainer(-2).catch(function () {}).then(loadSetlists).then(function () {
+      return Promise.all(dev.setlists.map(function (sl) { return listContainer(sl.cid_).catch(function () {}); }));
+    }).then(function () { if (!dev.active || /^edit buffer #/.test(dev.active.name)) readActive(); });
   }
   function readInfo() {
     rpc('/ProductInfoGet').then(function (m) {
-      var d = blobOf(m.args) || {}, h = d.host || d, v = h.vers || {};
+      var d = unwrap(blobOf(m.args)) || {}, h = d.host || d, v = h.vers || {};
       dev.info = { name: h.name || 'Helix Stadium', serial: h.snum, fw: v.majo != null ? v.majo + '.' + v.mino + '.' + v.patc : '', build: v.buld, raw: d };
       paintStatus();
     }).catch(function (e) { logRow('net', 'in', 'ProductInfoGet: ' + e.message); });
   }
+  // a property value: a bare number, {val_}, or (fw 1.4, "lavppgsm" blob) {magic, body}
+  function propNum(d) {
+    if (typeof d === 'number') return d;
+    if (!d || typeof d !== 'object') return null;
+    if (typeof d.val_ === 'number') return d.val_;
+    if (d.magic && d.body !== undefined) return propNum(d.body);
+    var ks = Object.keys(d); if (ks.length === 1) return propNum(d[ks[0]]);
+    return null;
+  }
   function readActive() {
     return rpc('/PropertyValueGet', [['s', 'server.active.preset.id']]).then(function (m) {
-      var d = blobOf(m.args), cid = typeof d === 'number' ? d : d && (d.val_ !== undefined ? d.val_ : d.body && d.body.val_);
+      var d = blobOf(m.args), cid = propNum(d);
       if (typeof cid !== 'number') { dev.active = null; paintStatus(); return; }
       return rpc('/GetContentRef', [['i', cid]]).then(function (r) {
-        var ref = blobOf(r.args) || {};
+        var ref = unwrap(blobOf(r.args)) || {};
         if (!ref.name) { // fw 1.1 answers {} for the loaded buffer's own id: look it up in what we listed
           Object.keys(dev.lists).forEach(function (k) { dev.lists[k].forEach(function (it) { if (it.cid_ === cid || it.rcid === cid) ref = it; }); });
         }
@@ -536,7 +552,7 @@
     if (dev.lists[cid]) return Promise.resolve(dev.lists[cid]);
     return rpc('/GetContainerContents', [['i', cid]], { collect: true, timeout: 8000 }).then(function (frames) {
       var items = [];
-      frames.forEach(function (m) { (m.args || []).forEach(function (a) { if (a && Array.isArray(a.dec)) a.dec.forEach(function (x) { if (x && typeof x === 'object' && (x.cid_ !== undefined || x.name)) items.push(x); }); }); });
+      frames.forEach(function (m) { (m.args || []).forEach(function (a) { var arr = a && unwrap(a.dec); if (Array.isArray(arr)) arr.forEach(function (x) { if (x && typeof x === 'object' && (x.cid_ !== undefined || x.name)) items.push(x); }); }); });
       items.sort(function (x, y) { return (x.posi || 0) - (y.posi || 0); });
       dev.lists[cid] = items;
       return items;

@@ -44,7 +44,7 @@ async function newPage(browser, o) {
         const id = m.args[0][1], a = m.addr, blob = (dec) => ({ b64: '', dec, size: 1 }), msg = (addr, args) => this._push({ op: 'msg', port: 2002, addr, tags: '', args });
         if (a === '/ProductInfoGet') return msg('/getProductInfo', [id, blob({ host: { name: 'stadium', vers: { majo: 1, mino: 4, patc: 1, buld: 1500 } } })]);
         if (a === '/ActiveSnapshotIndexGet') return msg('/getActiveSnapshotIndex', [id, 0]);
-        if (a === '/PropertyValueGet') return msg('/getPropertyValue', [id, 'x', blob(window.__active), 0]);
+        if (a === '/PropertyValueGet') return msg('/getPropertyValue', [id, 'x', blob({ magic: 'lavppgsm', body: window.__active }), 0]); // fw 1.4 shape
         if (a === '/GetContentRef') { const it = USER.filter(u => u.cid_ === m.args[1][1])[0]; return msg('/GetContentRef', [id, blob(it || {}), 0]); }
         if (a === '/EditBufferStateGet') return msg('/getEditBufferState', [id, 1, blob({ magic: 'editbuffer', body: EB })]);
         if (a === '/GetContainerContents') return msg('/GetContainerContents', [id, blob(m.args[1][1] === -2 ? USER : []), 0]);
@@ -72,6 +72,10 @@ const rpcs = (page, addr) => page.evaluate(a => window.__net.filter(m => m.op ==
   ok(pick.pickIp(['192.168.86.37', '169.254.10.2']) === '169.254.10.2' && pick.pickIp(['192.168.86.37']) === '192.168.86.37' && pick.pickIp([]) === null, 'USB link-local address wins over Wi-Fi, Wi-Fi when alone');
   ok(pick.routeOf('169.254.1.1') === 'usb' && pick.routeOf('192.168.86.37') === 'network', 'status names the route');
   ok(/ORIGIN_OK/.test(src) && /mreindl118-boop\\\\?\.github\\\\?\.io/.test(src), 'the Link only takes soundLAB pages (origin allow-list)');
+
+  const blobs = new Function('Buffer', src.slice(src.indexOf('function fourcc'), src.indexOf('// ---- OSC')) + '; return { decodeBlob, msgpack };')(Buffer);
+  const prop = blobs.decodeBlob(Buffer.concat([Buffer.from('lavppgsm'), blobs.msgpack(797)]));
+  ok(J(prop) === J({ magic: 'lavppgsm', body: 797 }), 'fw 1.4 property blob "lavppgsm" + msgpack decodes to the active preset id (not 108): ' + J(prop));
 
   const browser = await chromium.launch({ executablePath: env.CHROMIUM });
 
