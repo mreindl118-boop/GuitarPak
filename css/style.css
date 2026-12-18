@@ -1050,6 +1050,16 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-n.good { border-bottom-color: var(--sl-ok); }
 .vx-n.ok { border-bottom-color: var(--warn); }
 .vx-n.bad { border-bottom-color: var(--sl-bad); }
+/* 2.6.1: a key change on the strip, the flag under the header, the live score */
+.vx-n.kc { flex-direction: row; justify-content: center; align-self: stretch; min-width: 0; padding: 3px 10px; background: var(--sl-accent-soft); border-bottom-color: var(--sl-accent); color: var(--sl-ink); font-size: 13px; font-weight: 600; }
+.vx-kc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 var(--sl-space-3); padding: 8px 12px; border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-accent-line); background: var(--sl-accent-soft); color: var(--sl-ink); font-size: 15px; line-height: 1.3; }
+.vx-kc[hidden] { display: none; }
+.vx-kc > b:first-child { color: var(--sl-accent); }
+.vx-kc .vx-kcw { color: var(--sl-ink-muted); font-size: 13px; }
+.vx-kc.next { background: transparent; }
+.vx-kc.soon { animation: vx-kc-pulse 1s ease-in-out infinite; }
+@keyframes vx-kc-pulse { 50% { background: var(--sl-accent-line); } }
+.vx-cardh.live::before { content: ''; display: inline-block; width: 10px; height: 10px; margin: 0 8px 3px 0; border-radius: 50%; background: var(--sl-bad); vertical-align: middle; animation: vx-pulse 1.4s ease-in-out infinite; }
 .vx-fb .row, .vx-at .row { margin-top: var(--sl-space-2); }
 .vx-fb, .vx-at { margin-bottom: var(--sl-space-3); }
 .vx-at input[type=range] { width: 140px; }
@@ -1070,7 +1080,7 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-grade { font-family: var(--sl-font-display); font-size: 54px; line-height: 1; min-width: 76px; height: 76px; display: grid; place-items: center;
   border-radius: 50%; border: 3px solid var(--sl-line-strong); color: var(--sl-ink); }
 .vx-grade[data-band=good] { border-color: var(--sl-ok); color: var(--sl-ok); }
-.vx-grade[data-band=ok] { border-color: var(--sl-accent); color: var(--sl-accent-ink); }
+.vx-grade[data-band=ok] { border-color: var(--sl-accent); color: var(--sl-accent); }
 .vx-grade[data-band=bad] { border-color: var(--sl-bad); color: var(--sl-bad); }
 .vx-tip { margin: 0; font-size: 15px; line-height: var(--sl-leading); color: var(--sl-ink); }
 .vx-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

@@ -114,7 +114,8 @@ Chrome is asking; if Chrome blocked it, numbered steps explain how to allow it.
 
 ## Key changes too (2.3.2, Spotify Link 1.4.0+)
 
-A second switch under Tempo too, **Key changes too** (`np.keys`, default on).
+A second switch under Tempo too, **Key changes too** (`np.keys`, default OFF since
+2.6.2 at the owner's ask: "make key changes not a default"; a saved On stays On).
 When the song changes key and stays there, the app key moves (the same
 `fb:set` path, source `spotify`, so every page and the LUMI follow) with a
 toast "Key change: D major", and the row says "Key change at 2:31 (heard just
@@ -124,6 +125,13 @@ on time, before it can be heard; going back in the song goes back to that
 part's key; a remembered change the music does not confirm on a later play is
 forgotten. A key changed by hand stops it for the song, like the song key
 ("Follow the song again" brings both back).
+
+For other pages (2.6.2, the Voice page): `App.nowPlaying.songKey().part` =
+`{t, why}` when the key now is a later part of the song (a change inside it), and
+`App.nowPlaying.keyParts()` = `{song, pos, playing, parts: [{t, key, name, root,
+scale}]}` (the start key + every remembered change, as the app key each one sets),
+or null unless following a song with Key changes too on (not held, no hand change,
+no lesson). The Voice page flags the change and counts in to the next one.
 
 Pieces, shared with Key Lights (copies of its files): `js/keytrack.js`
 (KLKeyTrack: the tracker, careful about borrowed chords and short bridges) and

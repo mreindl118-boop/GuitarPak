@@ -221,6 +221,122 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(await page.evaluate(() => !SLVocal.liveTune().on && SLVocal.sidetone()), 'Off takes the tuner out, Hear myself stays on');
   await page.click('#vx-st [data-v="off"]');
 
+  console.log('# 2.6.2: key changes on the Voice page');
+  const KC = await page.evaluate(async () => {
+    const tick = () => new Promise(r => setTimeout(r, 40));
+    const np = App.nowPlaying, real = { songKey: np.songKey, keyParts: np.keyParts };
+    const setKey = (root, scale, source) => { App.store.set('fb.root', root); App.store.set('fb.scale', scale); App.emit('fb:set', { source, root, scale }); };
+    let song = { song: 'sp:1', part: null };
+    np.songKey = () => song; np.keyParts = () => null;
+    setKey(2, 'major', 'spotify'); await tick();
+    const n0 = SLVocal.keyLog().length;
+    // a change inside the same song (heard): flagged, logged once, a divider on the strip
+    song = { song: 'sp:1', part: { t: 61, why: 'heard' } };
+    setKey(3, 'major', 'spotify'); App.emit('fb:scale', { root: 3, scale: 'major' }); await tick();
+    const flag = SLVocal.kc(), log = SLVocal.keyLog(), strip = SLVocal.strip();
+    // a new song is no key change
+    song = { song: 'sp:2', part: null };
+    setKey(7, 'major', 'spotify'); await tick();
+    const flag2 = SLVocal.kc();
+    // the count-in from the song's known parts (Key changes too)
+    const parts = pos => ({ song: 'sp:2', pos, playing: true, parts: [{ t: 0, root: 7, scale: 'major', name: 'G major' }, { t: 52, root: 9, scale: 'major', name: 'A major' }] });
+    np.keyParts = () => parts(40); const cd1 = SLVocal.kc();
+    np.keyParts = () => parts(49.4); const cd2 = SLVocal.kc();
+    np.keyParts = () => parts(10); const cd3 = SLVocal.kc();
+    np.keyParts = () => Object.assign(parts(40), { playing: false }); const cd4 = SLVocal.kc();
+    np.songKey = real.songKey; np.keyParts = real.keyParts;
+    SLVocal.draw();
+    return { n0, flag, last: log[log.length - 1], nlog: log.length, strip: strip[strip.length - 1], flag2, cd1, cd2, cd3, cd4 };
+  });
+  ok(!KC.flag.hidden && KC.flag.text === 'Key change D major → E♭ major up a half step' && /now/.test(KC.flag.cls), 'a key change inside the song is flagged: ' + KC.flag.text);
+  ok(KC.nlog === KC.n0 + 1 && KC.last.root === 3 && KC.last.scale === 'major', 'one move = one entry in the key log (fb:set + fb:scale): ' + JSON.stringify(KC.last));
+  ok(KC.strip && KC.strip.kc && KC.strip.name === 'E♭ major', 'the note strip gets a divider: → ' + (KC.strip && KC.strip.name));
+  ok(KC.flag2.hidden, 'a new song is no key change: no flag');
+  ok(!KC.cd1.hidden && KC.cd1.text === 'Key change in 0:12 → A major up a whole step' && /next/.test(KC.cd1.cls), 'the count-in from 30 s ahead: ' + KC.cd1.text);
+  ok(KC.cd2.text === 'Key change in 3 → A major up a whole step' && /soon/.test(KC.cd2.cls), 'the last 5 s count down: ' + KC.cd2.text);
+  ok(KC.cd3.hidden && KC.cd4.hidden, 'nothing further than 30 s ahead, nothing while paused');
+
+  console.log('# 2.6.2: a take across a key change');
+  const setKeyNow = (root, scale) => page.evaluate(async ([root, scale]) => {
+    App.store.set('fb.root', root); App.store.set('fb.scale', scale); App.emit('fb:set', { source: 'user', root, scale });
+    await new Promise(r => setTimeout(r, 40));
+  }, [root, scale]);
+  const sing = (midi, back, n) => page.evaluate(([midi, back, n]) => {
+    const t0 = App.getAudio().currentTime - back, fr = [];
+    // as loud as a voice on the mic (the fake device's own beeps set the loudness gate)
+    for (let i = 0; i < n; i++) fr.push({ t: t0 + i * 0.01, midi: midi + 0.03 * Math.sin(i / 3), clarity: 0.97, rms: 0.3, peak: 0.5 });
+    fr.push({ t: t0 + n * 0.01 + 0.15, midi: NaN, clarity: 0, rms: 0.0005, peak: 0 });
+    SLVocal.feed(fr);
+  }, [midi, back, n]);
+  // the fake device beeps into the input: hold its blocks while the test sings, so the
+  // frames below are the only ones in their time range (the take has started by then)
+  const pauseInput = () => page.evaluate(() => { const p = SLVocal.graph.proc; window.__vxBlock = p.onaudioprocess; p.onaudioprocess = null; });
+  const resumeInput = () => page.evaluate(() => { const p = SLVocal.graph && SLVocal.graph.proc; if (p && window.__vxBlock) p.onaudioprocess = window.__vxBlock; });
+  await setKeyNow(2, 'major');
+  await page.click('#vx-mode [data-v="free"]');
+  await page.click('#vx-rec');
+  await wait(400);
+  await pauseInput();
+  await wait(700);
+  await sing(66.05, 0.6, 40);      // F#4 in D major
+  await setKeyNow(3, 'major');     // E-flat major
+  await wait(700);
+  await sing(66.05, 0.6, 40);      // F#4 again: off the key now
+  await page.click('#vx-rec');
+  await resumeInput();
+  await wait(150);
+  const XT = await page.evaluate(() => {
+    const tk = SLVocal.takes[0], c = tk.card, tn = SLVocal.tuned(tk.id);
+    const notes = c.perNote.filter(n => n.sungMidi === 66);
+    const tgt = t => { let v = null; tk.frames.forEach((f, i) => { if (v === null && f.t >= t && Math.abs(f.midi - 66.05) < 0.1) v = tn.plan[i].target; }); return v; };
+    return { keys: tk.keys, key: c.key, offKey: c.offKey, notes: notes.map(n => n.inKey), t1: notes[0] ? tgt(notes[0].t + 0.1) : null, t2: notes[1] ? tgt(notes[1].t + 0.1) : null,
+      strip: [...document.querySelectorAll('#vx-strip .vx-n')].map(n => n.textContent), head: document.getElementById('vx-cardh').textContent };
+  });
+  ok(XT.keys.length === 2 && XT.keys[0].root === 2 && XT.keys[1].root === 3 && XT.keys[1].t > 0.5, 'the take keeps the key of each moment: D, then E♭ from ' + (XT.keys[1] ? XT.keys[1].t.toFixed(2) : '?') + ' s');
+  ok(XT.key && XT.notes.length === 2 && XT.notes[0] === true && XT.notes[1] === false && XT.offKey >= 1, 'scored in the key of each moment: F♯ in D major, off the key in E♭ major (' + XT.notes.join(', ') + ')');
+  ok(XT.t1 === 66 && (XT.t2 === 65 || XT.t2 === 67), 'tuned in the key of each moment: F♯ stays F♯, then goes to ' + XT.t2);
+  ok(XT.strip.includes('→ E♭ major') && XT.strip.some(t => /off key/.test(t)), 'the strip: a divider + "off key": ' + XT.strip.join(' | '));
+  ok(XT.head === 'Your take', 'after the take, the card shows the take: ' + XT.head);
+
+  console.log('# 2.6.2: the score card updates live, measured against the key');
+  await page.click('#vx-graph');   // back to live
+  await setKeyNow(2, 'major');
+  await pauseInput();
+  await wait(2600);                // the notes below are sung after the key change (their times are 2.4 s back)
+  const LV = await page.evaluate(() => {
+    const t0 = App.getAudio().currentTime - 2.4, fr = [];
+    const hold = (m, a, n) => { for (let i = 0; i < n; i++) fr.push({ t: t0 + a + i * 0.01, midi: m + 0.02 * Math.sin(i / 3), clarity: 0.97, rms: 0.3, peak: 0.5 }); };
+    const gap = a => fr.push({ t: t0 + a, midi: NaN, clarity: 0, rms: 0.0005, peak: 0 });
+    hold(62.02, 0, 50); gap(0.62); hold(66.02, 0.8, 50); gap(1.42); hold(60.2, 1.6, 76);   // D4, F#4, then C4 +20 c (off the key), still held
+    SLVocal.feed(fr);
+    SLVocal.paintNow();
+    const read = { cents: document.getElementById('vx-cents').textContent, hint: document.getElementById('vx-hint').textContent };
+    const c = SLVocal.live(), v = SLVocal.view(), h = document.getElementById('vx-cardh');
+    const rows = [...document.querySelectorAll('#vx-card .vx-stat')];
+    return { read, head: h.textContent, live: v.live, cls: h.className, key: c && c.key, offKey: c && c.offKey,
+      notes: c ? c.perNote.filter(n => [62, 66, 60].includes(n.sungMidi)).map(n => n.sungMidi + ':' + n.inKey).slice(-3) : [],
+      rows: rows.length, notesRow: (rows.find(r => /^Notes/.test(r.textContent)) || {}).textContent || '' };
+  });
+  ok(/^-80 ¢ from C♯4$/.test(LV.read.cents) && /Not in the key: go to C♯4/.test(LV.read.hint), 'the readout: C4 +20 ¢ in D major = ' + LV.read.cents + ' · ' + LV.read.hint);
+  ok(LV.live && LV.head === 'Live: last 30 seconds' && /live/.test(LV.cls) && LV.rows >= 10, 'listening: the card is live (' + LV.head + ', ' + LV.rows + ' rows)');
+  ok(LV.key && LV.notes.join() === '62:true,66:true,60:false' && LV.offKey >= 1 && /off the key/.test(LV.notesRow), 'measured against D major: ' + LV.notes.join(' ') + ' · ' + LV.notesRow);
+  const LV2 = await page.evaluate(() => {
+    document.querySelector('#vx-against [data-v="any"]').click();
+    const c = SLVocal.live();
+    const r = { stored: App.store.get('vx.against'), key: c && c.key, offKey: c && c.offKey, takeKey: SLVocal.takes[0].card.key };
+    document.querySelector('#vx-against [data-v="key"]').click();
+    r.back = SLVocal.takes[0].card.key;
+    return r;
+  });
+  ok(LV2.stored === 'any' && LV2.key === false && LV2.offKey === 0 && LV2.takeKey === false && LV2.back === true, 'Measure against: Any note = no key in the live card, and the takes are scored again');
+  await resumeInput();
+  await page.click('#vx-rec');
+  await wait(900);
+  await sing(64.03, 0.6, 40);
+  const RV2 = await page.evaluate(() => { const c = SLVocal.live(); return { head: document.getElementById('vx-cardh').textContent, notes: c && c.notes, rows: document.querySelectorAll('#vx-card .vx-stat').length }; });
+  await page.click('#vx-rec');
+  ok(RV2.head === 'Live: this take so far' && RV2.notes >= 1 && RV2.rows >= 10, 'recording: the card is the take so far (' + RV2.head + ', ' + RV2.notes + ' note)');
+
   console.log('# leaving releases everything');
   await page.click('#vx-st [data-v="on"]');
   await page.evaluate(() => App.switchTo('tuner'));

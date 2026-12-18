@@ -91,5 +91,28 @@ console.log('# the "in tune" window (Voice page feedback options) + tone');
   ok(c.tone === null || c.tone === undefined, 'frames with no tone: no tone reading (never invented)');
 }
 
+console.log('# measured against the key (2.6.2: no targets, opts.keys)');
+{
+  const MAJ = [0, 2, 4, 5, 7, 9, 11], mask = r => { const m = Array(12).fill(false); MAJ.forEach(x => { m[(r + x) % 12] = true; }); return m; };
+  const D = mask(2), Eb = mask(3);
+  // D4, F#4, then C4 (+20 c: not in D major), F#4 again
+  const fr = silence(0, 0.2).concat(note(0.2, 0.5, 62, () => 3)).concat(silence(0.7, 0.2)).concat(note(0.9, 0.5, 66, () => -4))
+    .concat(silence(1.4, 0.2)).concat(note(1.6, 0.5, 60, () => 20)).concat(silence(2.1, 0.2)).concat(note(2.3, 0.5, 66, () => 4)).concat(silence(2.8, 0.2));
+  const any = A.score(fr), key = A.score(fr, [], { keys: [{ t: 0, mask: D }] });
+  ok(any.key === false && any.offKey === 0 && any.notes === 4 && any.inTune > 0.95, 'no key: every note against its nearest semitone (C4 +20 c is in tune)');
+  const c = key.perNote[2];
+  ok(key.key === true && key.notes === 4 && c.midi === 61 && c.sungMidi === 60 && c.inKey === false && Math.round(c.offset) === -80, 'D major: C4 +20 c is measured against C#4 (-80 c), off the key');
+  ok(key.offKey === 1 && key.inTune > 0.7 && key.inTune < 0.8, 'one note off the key: in tune ' + Math.round(key.inTune * 100) + '% (3 of 4 notes)');
+  ok(Math.abs(key.offset) < 3, 'sharp / flat is read from the notes on the key only (average ' + key.offset.toFixed(1) + ' c, not pulled by the wrong note)');
+  // a key change at 2.2 s: the last F#4 is off the key of E-flat major
+  const ch = A.score(fr, [], { keys: [{ t: 0, mask: D }, { t: 2.2, mask: Eb }] });
+  ok(ch.perNote[1].inKey === true && ch.perNote[3].inKey === false && [65, 67].includes(ch.perNote[3].midi) && ch.offKey === 2, 'a key change inside the take: F#4 in D major, off the key in E-flat major');
+  ok(/outside the key/.test(ch.tip), 'two notes off the key: the key tip: ' + ch.tip);
+  ok(A.score(fr, [], { keys: [{ t: 0, mask: Array(12).fill(false) }] }).key === false && A.score(fr, [], { keys: 'x' }).key === false, 'a key with no notes, or no list: ignored');
+  ok(A.keyNote(60.2, D) === 61 && A.keyNote(59.8, D) === 59 && A.keyNote(62.4, null) === 62 && A.maskAt([{ t: 0, mask: D }, { t: 2, mask: Eb }], 2.5) === Eb, 'keyNote + maskAt');
+  const tg = A.score(fr, [{ t: 1.6, d: 0.5, midi: 60 }], { keys: [{ t: 0, mask: D }] });
+  ok(tg.key === false && tg.perNote[0].inTune > 0.95, 'with target notes the target is the reference, not the key');
+}
+
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');
 process.exit(fails ? 1 : 0);
