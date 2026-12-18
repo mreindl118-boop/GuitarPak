@@ -60,14 +60,22 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       const b = document.getElementById('cx-bend'), note = document.getElementById('cx-tnote');
       const heard = []; App.on('midi:bend', e => heard.push(e));
       __sent.length = 0; __receive([0xe1, 0, 100]);
+      const sent = __bends(), heardN = heard.filter(e => e.chan === 1 && e.semis > 0).length;
+      // 2.6.5: on the Synth pages a LUMI plays the synth on channel 1 (its notes and their bends);
+      // with LUMI plays off, the Hub's Thru passes the bend exactly as played
+      SLMidiHub.api.lumiPlays(false);
+      __sent.length = 0; __receive([0xe1, 0, 100]);
+      const thruSent = __bends();
+      SLMidiHub.api.lumiPlays(true);
       const set = document.querySelector('#set-midi-bend button.active');
       return { pressed: b.getAttribute('aria-pressed'), active: b.classList.contains('active'), stored: App.store.get('midi.bendOn'),
-        heard: heard.filter(e => e.chan === 1 && e.semis > 0).length, sent: __bends(), note: note.hidden ? '' : note.textContent,
+        heard: heardN, sent, thruSent, note: note.hidden ? '' : note.textContent,
         settings: set && set.getAttribute('data-bend') };
     });
     ok(on.pressed === 'true' && on.active && on.stored === true, 'tap turns it on, lit, and remembered');
     ok(on.heard === 1, 'on: soundLAB\'s sound bends');
-    ok(on.sent.length === 1 && on.sent[0].join() === '225,0,100', 'on: the bend reaches the synth unchanged');
+    ok(on.sent.length === 1 && on.sent[0].join() === '224,0,100', 'on: the LUMI\u2019s bend reaches the synth with its notes, on channel 1 (LUMI plays): ' + JSON.stringify(on.sent));
+    ok(on.thruSent.length === 1 && on.thruSent[0].join() === '225,0,100', 'on, LUMI plays off: Thru passes the bend unchanged: ' + JSON.stringify(on.thruSent));
     ok(/Key Bend on/.test(on.note), 'a one-line note under the chips says it is on');
     ok(on.settings === '48', 'Settings > Pitch bend shows the same choice (±48 = the LUMI by default)');
 
@@ -80,7 +88,7 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       return { pressed: document.getElementById('cx-bend').getAttribute('aria-pressed'), center: sent, after: __bends().length, settings: set && set.getAttribute('data-bend') };
     });
     ok(back.pressed === 'false', 'second tap turns it off');
-    ok(back.center.length === 1 && back.center[0].join() === '225,0,64', 'switching off puts the bent synth channel back in tune');
+    ok(back.center.map(b => b.join()).sort().join('|') === '224,0,64|225,0,64', 'switching off puts both bent synth channels back in tune (channel 1 from LUMI plays, channel 2 from Thru): ' + JSON.stringify(back.center));
     ok(back.after === 0, 'later bends are dropped again');
     ok(back.settings === '0', 'Settings follows (Off)');
 
