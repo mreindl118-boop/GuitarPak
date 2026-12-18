@@ -50,7 +50,7 @@
   ];
 
   var S = {
-    perf: null, readAt: 0, readFail: '', reading: false, scene: 0, original: {}, checks: {},
+    perf: null, readAt: 0, readFail: '', reading: false, scene: 0, original: {}, checks: {}, sent: {},
     target: 0, held: {}, vel: 0, lastNote: null, bend: 0, mod: 0, lastCC: null, clock: [], clockBpm: 0
   };
   var collector = null, pending = {}, ctl = {}, autoT = 0, root = null, els = {}, dragging = false;
@@ -166,7 +166,10 @@
         if (!perf && tries < 2 && why !== 'refused') { setTimeout(once, 400); return; }
         S.reading = false;
         if (perf) {
+          // another Performance: the old edits (and the Ctrl+Z steps) belonged to the old sound
+          if (S.perf && S.perf.name !== perf.name) undoForget('the sound changed');
           if (!S.perf || S.perf.name !== perf.name) { S.original = {}; S.checks = {}; }
+          S.sent = {};                                   // what the MODX says now is the truth
           S.perf = perf; S.readAt = Date.now(); S.readFail = ''; S.stale = false;
           if (perf.sceneSelect) S.scene = perf.sceneSelect;
           App.emit('deck:modx', { name: perf.name, parts: perf.parts.length });
@@ -271,9 +274,10 @@
 
   // ------------------------------------------------------------------ edits
   function partOf(n) { return S.perf && S.perf.parts.filter(function (p) { return p.part === n; })[0]; }
+  // fromPad = the touch pad's step key (one stroke = one Ctrl+Z step for every Part it moved)
   function queueEdit(part, field, value, final, fromPad) {
     var key = part + '.' + field, c = ctl[key] || (ctl[key] = { timer: 0, last: 0, value: null, sent: null, check: 0 });
-    c.value = value; c.pad = !!fromPad;
+    c.value = value; c.pad = !!fromPad; c.step = fromPad || null;
     function go() { c.timer = 0; c.last = Date.now(); if (c.value !== c.sent) { c.sent = c.value; doEdit(part, field, c.value); } }
     if (!c.timer) { var w = Math.max(0, SEND_EVERY_MS - (Date.now() - c.last)); if (w === 0) go(); else c.timer = setTimeout(go, w); }
     if (final) { clearTimeout(c.check); c.check = setTimeout(function () { checkEdit(part, field); }, 260); }
@@ -285,13 +289,55 @@
     var t; try { t = tweak(part, field, value); } catch (e) { setCheck(part, 'bad', e.message); return; }
     var okey = part + '.' + field;
     if (!(okey in S.original)) S.original[okey] = obj[field];
+    // the value on the synth before this send: the last one sent (a slider or the pad
+    // writes obj ahead of a throttled send), else what the MODX read says
+    var was = okey in S.sent ? S.sent[okey] : obj[field];
     var lastC = ctl[okey] && ctl[okey].coachV != null ? ctl[okey].coachV : obj[field]; if (ctl[okey]) ctl[okey].coachV = value;
     if ((value !== lastC || field === 'mute') && !(ctl[okey] && ctl[okey].pad)) coach(part, field, value, lastC);
     if (!p.sysex(t.message)) { setCheck(part, 'bad', 'Not sent'); return; }
     obj[field] = field === 'mute' ? !!value : value;
+    S.sent[okey] = obj[field];
+    undoRemember(part, field, was, obj[field], ctl[okey] && ctl[okey].step);
     setCheck(part, 'busy', 'Sending…');
     if (field === 'mute' || field === 'noteShift') { paintMap(); paintParts(); }
     paintUndo();
+  }
+  // ---- Ctrl+Z (the history is js/synthdeck.js's, App.synthDeck.undo) ----
+  var FIELD = { volume: 'Volume', pan: 'Pan', mute: 'Mute', noteShift: 'Octave', tempo: 'Tempo' };
+  SHAPE.forEach(function (x) { FIELD[x[0]] = x[1]; });
+  function U() { return App.synthDeck && App.synthDeck.undo; }
+  function undoForget(why, prefix) { var u = U(); if (u) u.forget(why, prefix); }
+  function fieldText(part, field, v, redo) {
+    var who = part === 0 ? (field === 'volume' ? 'Performance volume' : FIELD[field] || field) : 'Part ' + part + ' ' + (FIELD[field] || field);
+    if (field === 'mute') return 'Part ' + part + (v ? ' muted' : ' unmuted');
+    var shown = field === 'pan' ? (v === 0 ? 'center' : v < 0 ? 'L' + (-v) : 'R' + v) : field === 'noteShift' ? (v > 0 ? '+' : '') + v + ' semitones' : String(v);
+    return who + (redo ? ' to ' : ' back to ') + shown;
+  }
+  function undoRemember(part, field, was, now, padKey) {
+    var u = U(); if (!u || was === now) return;
+    var step = { id: 'modx:' + part + '.' + field, from: was, to: now, set: function (v) { return applyEdit(part, field, v); }, text: function (v, redo) { return fieldText(part, field, v, redo); } };
+    if (field === 'mute') { u.remember(step.id, fieldText(part, field, now, true), [step]); return; } // each Mute tap is its own step
+    u.remember(padKey || step.id, padKey ? padLabel(padKey) : FIELD[field] || field, step);
+  }
+  function padLabel(key) { var b = key.split(':'), f = PADS[b[2]] || []; return (FIELD[f[0]] || '') + ' and ' + (FIELD[f[1]] || '') + (b[3] === 'all' ? ' on all Parts' : ' on Part ' + b[3]); }
+  // one value back on the MODX (undo / redo); true = sent. Keeps "Undo my changes" honest:
+  // a value back where the MODX had it is no change any more
+  function applyEdit(part, field, v) {
+    var lib = L(), p = P(), obj = part === 0 ? S.perf : partOf(part);
+    if (!lib || !p || !obj) return false;
+    var t; try { t = tweak(part, field, v); } catch (e) { return false; }
+    if (!p.sysex(t.message)) { setCheck(part, 'bad', 'Not sent'); return false; }
+    var okey = part + '.' + field;
+    if (!(okey in S.original)) S.original[okey] = obj[field];
+    obj[field] = field === 'mute' ? !!v : v; S.sent[okey] = obj[field];
+    if (ctl[okey]) { ctl[okey].sent = obj[field]; ctl[okey].coachV = obj[field]; }
+    if (S.original[okey] === obj[field]) delete S.original[okey];
+    setCheck(part, 'busy', 'Sending…');
+    var c = ctl[okey] || (ctl[okey] = { timer: 0, last: 0, value: null, sent: obj[field], check: 0 });
+    clearTimeout(c.check); c.check = setTimeout(function () { checkEdit(part, field); }, 260);
+    if (field === 'mute' || field === 'noteShift') paintMap();
+    paintParts(); paintPads();
+    return true;
   }
   function checkEdit(part, field) {
     var obj = part === 0 ? S.perf : partOf(part); if (!obj) return;
@@ -312,9 +358,10 @@
     keys.forEach(function (k) {
       var bits = k.split('.'), part = +bits[0], field = bits[1], obj = part === 0 ? S.perf : partOf(part);
       if (!obj) return;
-      try { var t = tweak(part, field, back[k]); if (P().sysex(t.message)) obj[field] = field === 'mute' ? !!back[k] : back[k]; } catch (e) { /* skip */ }
+      try { var t = tweak(part, field, back[k]); if (P().sysex(t.message)) { obj[field] = field === 'mute' ? !!back[k] : back[k]; S.sent[k] = obj[field]; } } catch (e) { /* skip */ }
     });
     S.original = {}; S.checks = {};
+    undoForget('', 'modx:');                             // its Ctrl+Z steps are put back too
     paintAll();
     if (App.toast) App.toast('Put back the values the MODX had');
   }
@@ -736,8 +783,9 @@
         text: parts.map(function (q) { return LESSON[q[0]][q[1] ? 0 : 1]; }).join(' ') };
       paintCoach();
     }
+    var stepKey = 'modx:pad:' + (f[0] === 'attack' ? 'wave' : 'spec') + ':' + (S.target || 'all');
     targets().forEach(function (p) {
-      queueEdit(p.part, f[0], x, final, true); queueEdit(p.part, f[1], y, final, true);
+      queueEdit(p.part, f[0], x, final, stepKey); queueEdit(p.part, f[1], y, final, stepKey);
       p[f[0]] = x; p[f[1]] = y; syncSlider(p.part, f[0], x); syncSlider(p.part, f[1], y);
     });
     paintPads();

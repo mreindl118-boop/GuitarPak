@@ -16,6 +16,25 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.4 (BETA ONLY, 2026-12-18; sw CACHE v37): CTRL+Z ON THE SYNTH CONTROLS (the
+owner: "give me ctrl Z in the synth controls"). ONE history for the Gear > Synth
+pages (Deck, Live, Hub) in js/synthdeck.js: App.synthDeck.undo (= .perform.undo)
+{remember(key, label, change | [changes]), forget(why, idPrefix?), undo, redo,
+size, steps}. Ctrl+Z / Cmd+Z undo, Ctrl+Shift+Z / Ctrl+Y redo (capture-phase
+keydown, only while a Synth page shows; never in a text box, a sheet, a help
+tour, a dialog or MIDI Learn). A change = {id, from, to, set(v) -> sent?,
+text(v, redo)}: set() SENDS the old value through the same funnel, and a refused
+send (no output, a LUMI) keeps the step. A drag or a quick run on one control
+(900 ms, or while a pointer is down) is one step; Reset knobs and a pad stroke
+are one step each. Recorded: Hub knobs (turn) + CCs sliders + Reset knobs, Deck
+knob pages, Buttons/chips (toggle, radio incl. Scenes), the MODX view's Sound
+and Parts edits (doEdit; S.sent = the last value sent per Part + field), pads,
+Mute, Note Shift. Any Program Change sent or received, load(), or a new
+Performance name in the MODX read clears it ("Nothing to undo since the sound
+changed"); the MODX view's "Undo my changes" clears only its own 'modx:' steps.
+The Hub's onKey ignores Ctrl / Cmd / Alt (KeyZ there is octave down). New
+controls that change the synth call remember(); never a second history. Suite
+synthundo.
 2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35): GEAR IS A SECOND SPACE OF THE SAME
 APP (the owner: "build sound lab gear as a separate tab of soundlab? like studio
 used to be"; this replaces the November two-app plan, PRs #101 / #102: there is
@@ -867,7 +886,9 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   them, Reset Hub keeps decklib + names. hubKnobs(profile)
                   lets the map redefine the Hub card's own knobs (null =
                   built-ins). Docs docs/SYNTH-DECK.md; suites synthdeck +
-                  synthdeck-scope.
+                  synthdeck-scope. UNDO (2.6.4): the one Ctrl+Z history of
+                  the Synth pages lives here (see 2.6.4 at the top; suite
+                  synthundo).
 js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.md,
                   hook window.SLDeckModx): real Performance name/tags from the
                   edit-buffer dump, Scenes card with Part dots, Sound (coach line,

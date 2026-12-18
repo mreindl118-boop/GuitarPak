@@ -378,11 +378,27 @@
   }
   function turn(n, v, quiet) {
     v = clamp(Math.round(v), 0, 127);
-    if (v === kv(n)) return;
+    var was = kv(n);
+    if (v === was) return;
     setKv(n, v);
     paintKnob(n);
-    if (!quiet) cc(n, v);
+    if (!quiet) { cc(n, v); remember(knobStep(ch(), n, was, v)); }
   }
+  // ---- Ctrl+Z (the history lives in js/synthdeck.js, App.synthDeck.undo):
+  // a knob step puts the value back on the Part it was turned on, which may
+  // not be the one selected now; true = sent
+  function turnOn(part, n, v) {
+    v = clamp(Math.round(v), 0, 127);
+    setKv(n, v, part);
+    if (part === ch()) paintKnob(n);
+    return send([0xB0 | part, n & 127, v]);
+  }
+  function knobName(n) { var k = allKnobs().filter(function (x) { return x.cc === n; })[0]; return (k && k.name) || ccName(n) || 'CC ' + n; }
+  function knobStep(part, n, was, v) {
+    var name = knobName(n);
+    return { id: 'cc:' + part + ':' + n, from: was, to: v, set: function (x) { return turnOn(part, n, x); }, text: function (x, redo) { return name + (redo ? ' to ' : ' back to ') + x; } };
+  }
+  function remember(step, label, key) { var u = App.synthDeck && App.synthDeck.undo; if (u) u.remember(key || step.id, label || '', step); }
   function partLabel() { return profile() === PROFILES.yamaha ? 'Part' : 'Ch'; }
   function renderControl() {
     if (!els.knobs) return;
@@ -992,7 +1008,12 @@
     els.cvprev.addEventListener('click', function () { sendProgram(progNum() - 1); });
     els.cvnext.addEventListener('click', function () { sendProgram(progNum() + 1); });
     els.cvsend.addEventListener('click', function () { allKnobs().forEach(function (k) { cc(k.cc, kv(k.cc)); }); toast('Sent ' + allKnobs().length + ' knobs on ' + partLabel() + ' ' + (ch() + 1)); });
-    els.cvreset.addEventListener('click', function () { allKnobs().forEach(function (k) { setKv(k.cc, k.def); cc(k.cc, k.def); }); renderControl(); });
+    els.cvreset.addEventListener('click', function () {
+      var c = ch(), steps = allKnobs().map(function (k) { return knobStep(c, k.cc, kv(k.cc), k.def); });
+      allKnobs().forEach(function (k) { setKv(k.cc, k.def); cc(k.cc, k.def); });
+      remember(steps, 'Reset knobs', 'reset');
+      renderControl();
+    });
     els.profile.addEventListener('change', function () {
       set('profile', this.value); var p = profile();
       els.bankhint.textContent = p.bankHint; els.msb.value = p.bankMsb; set('msb', p.bankMsb);
@@ -1125,11 +1146,22 @@
       el.innerHTML = '<div class="mh-ctl-top"><b>' + esc(c.name || ('CC ' + c.cc)) + '</b><span class="muted small">CC ' + c.cc + '</span><span class="mh-mono mh-val">' + (c.val || 0) + '</span><button type="button" class="btn sm" title="remove">' + App.icon('close', 12) + '</button></div>' +
         '<input type="range" min="0" max="127" value="' + (c.val || 0) + '">';
       var r = el.querySelector('input');
-      r.addEventListener('input', function () { c.val = parseInt(r.value, 10); el.querySelector('.mh-val').textContent = c.val; cc(c.cc, c.val); set('ccs', l); });
+      r.addEventListener('input', function () { var was = c.val || 0; c.val = parseInt(r.value, 10); el.querySelector('.mh-val').textContent = c.val; cc(c.cc, c.val); set('ccs', l); remember(ccsStep(ch(), c.cc, c.name, was, c.val)); });
       r.addEventListener('dblclick', function () { r.value = 0; r.dispatchEvent(new Event('input')); });
       el.querySelector('button').addEventListener('click', function () { l.splice(i, 1); set('ccs', l); renderCcs(); });
       els.ccgrid.appendChild(el);
     });
+  }
+  // a CC slider step (Ctrl+Z): the slider list is one for every Part, the
+  // message goes to the Part it was sent on
+  function ccsStep(part, n, name, was, v) {
+    var label = name || ccName(n) || 'CC ' + n;
+    return { id: 'ccs:' + part + ':' + n, from: was, to: v, text: function (x, redo) { return label + (redo ? ' to ' : ' back to ') + x; },
+      set: function (x) {
+        var l = ccs() || DEFAULT_CCS.map(function (d) { return { cc: d.cc, name: d.name, val: 0 }; }), row = l.filter(function (d) { return d.cc === n; })[0];
+        if (row) { row.val = x; set('ccs', l); if (els.ccgrid) renderCcs(); }
+        return send([0xB0 | part, n & 127, clamp(x, 0, 127)]);
+      } };
   }
   function renderSwitches() {
     els.switches.innerHTML = '';
@@ -1796,7 +1828,7 @@
   // ---- the API the Synth Deck (js/synthdeck.js) drives; also SLMidiHub.api ----
   var HUB_API = {
     g: g, set: set, ch: ch, pickPart: pickPart, profile: profile, profileKey: profileKey, PROFILES: PROFILES, partLabel: partLabel,
-    kv: kv, kvGet: kvGet, setKv: setKv, kvFlush: kvFlush, allKnobs: allKnobs, knobDef: knobDef, turn: turn, paintKnob: paintKnob, paintKnobEl: paintKnobEl,
+    kv: kv, kvGet: kvGet, setKv: setKv, kvFlush: kvFlush, allKnobs: allKnobs, knobDef: knobDef, turn: turn, turnOn: turnOn, knobName: knobName, paintKnob: paintKnob, paintKnobEl: paintKnobEl,
     knobHTML: knobHTML, arcPath: arcPath, wireKnobs: wireKnobs, renderControl: renderControl,
     cc: cc, sendCh: sendCh, send: send, sendProgram: sendProgram, progNum: progNum, paintProg: paintProg,
     hubOutId: hubOutId, hubOutName: hubOutName, hasOut: hasOut, midi: midi, get sysexOk() { var m = midi(); return !!(m && m.sysexOk); },
@@ -1812,7 +1844,7 @@
     onHide: function () { plPause(); if (App.synthDeck && App.synthDeck.stop) App.synthDeck.stop(); releaseAll(); if (sustain) setSustain(false); flushHub('MIDI Hub left'); kvFlush(); if (midi() && midi().mute) midi().mute('midihub', false); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(false); },
     onBack: function () { return !!(App.synthDeck && App.synthDeck.onBack && App.synthDeck.onBack()); },
     onKey: function (e) {
-      if (e.repeat) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+Z is undo (js/synthdeck.js), never octave down
       if (e.code in KB_KEYS) { press(base() + KB_KEYS[e.code]); e.preventDefault(); }
       else if (e.code === 'KeyZ') shiftOct(-1);
       else if (e.code === 'KeyX') shiftOct(1);
