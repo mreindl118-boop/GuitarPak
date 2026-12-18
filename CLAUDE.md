@@ -54,6 +54,20 @@ changed"); the MODX view's "Undo my changes" clears only its own 'modx:' steps.
 The Hub's onKey ignores Ctrl / Cmd / Alt (KeyZ there is octave down). New
 controls that change the synth call remember(); never a second history. Suite
 synthundo.
+2.6.5 (BETA ONLY, 2026-12-18; sw CACHE v38): HELIX PLAY FACE + HELIX LINK OVER USB
+(Matt: "simple yet comprehensive control", in the Gear section's Helix tab). js/helix.js
+view 'deck' (button Play, first; prefix hxd-, one-time marker hx.play1 opens it):
+route pill (status.route usb|network), preset name + Prev/Next (CC9 12/13 over
+MIDI, else the list neighbour over the Link), 8 named snapshots, the chain as
+stomp tiles in Matt's LED colors (CAT_COLOR), main knobs per category in plain
+words (MAIN, PLAIN, deckFmt = the pedal's units), Undo + Ctrl+Z (one step per
+drag, userParam/noteUndo; the Blocks view records too), Tap, Tuner, Save. All
+writes reuse gate()/writeParam/setEnabled. tools/helix-bridge.js 0.2.0: no
+address = mDNS on EVERY interface, USB link-local 169.254.x first, Wi-Fi next,
+re-check for USB every 15 s; WebSocket ORIGIN allow-list (github.io pages,
+localhost, file://; --any-origin). tools/Start Helix Link.cmd = Matt's launcher
+(Desktop\Music\Helix\Helix Link with a portable node\). Pedal fw 1.4.2; USB not
+yet seen by Windows on 12-18 (Wi-Fi works). Suite helix-deck.
 2.6.3 (BETA ONLY, 2026-12-18; sw CACHE v36; numbers by merge order):
 KEY CHANGES ON THE VOICE PAGE + A LIVE SCORE, at the owner's ask ("key changes
 need to be shown in the vocal trainer", "the trainer stats should update live",
