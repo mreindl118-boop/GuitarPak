@@ -16,6 +16,18 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.8 (BETA ONLY, 2026-12-18; sw CACHE v41): THE SONG CHART HAS FEWER PARTS + LOOP SPEED
+(the owner: "still a massive amount of parts even by the end of the song", "slow down playback
+loops and they need to match the song better"). js/songtutor.js analyze(list, {end, key, bpm,
+names}) puts the heard chords on a BAR GRID: slot = half a bar (from bpm, App.nowPlaying.
+chordList().bpm = songBpm; a saved song file keeps `bpm`), phase = best offset, then BLOCKS of 3-8
+chords (4 preferred; 8 only with fewer parts, same fit, no more leftovers) clustered by slot
+distance (JOIN .34, a once-heard block joins at .625, at most MAX_SECTIONS 5); a DP re-cut lets a
+half block (a short link) or a start / end leftover re-align the bars after it. A block that is
+the same half twice is that half (times x2; order.times vs order.n = phrases). Part chords carry
+{o, d} on the grid, parts {len}; locate() is by TIME (phrase t + chord o, modulo len). Loop this
+part plays d at the song tempo, re-strikes every bar, / sgt.speed (1 | .75 | .5; the Loop speed
+seg in the card's tools). Suite songtutor (a noisy 4-part song: <= 5 parts, ~4.1; the old way ~7).
 2.6.7 (BETA ONLY, 2026-12-18; sw CACHE v40): AMBER TEXT HAS ITS OWN TOKEN
 (old PR #106's contrast fixes, redone on today's tokens): --sl-accent is the
 FILL, --sl-accent-text is amber as text or an icon on a card, --sl-accent-ink
