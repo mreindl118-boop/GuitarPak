@@ -122,6 +122,8 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   ok(gtr.strings === 6 && gtr.pressed === 'true', 'Guitar: a six-string chord box ' + JSON.stringify(gtr));
   const gf = await page.evaluate(() => [...document.querySelector('#sgt-card .sgt-c svg').querySelectorAll('.sgt-f')].map(t => t.textContent).join(''));
   ok(gf === '134111', 'Guitar fingering on by default: Gm barre at fret 3 = 1 3 4 1 1 1 (' + gf + ')');
+  const fc = await page.evaluate(() => [...document.querySelectorAll('#sgt-card .sgt-fb .sgt-f')].every(t => { const c = t.previousElementSibling; return c.tagName === 'circle' && t.getAttribute('x') === c.getAttribute('cx') && t.getAttribute('y') === c.getAttribute('cy') && t.getAttribute('dy') === '.35em' && !t.hasAttribute('dominant-baseline'); }));
+  ok(fc, 'Finger numbers sit in the middle of their dots (same x/y as the dot, .35em down for the digit)');
   await page.click('#sgt-card [data-sgt="inst"][data-v="bass"]');
   const bass = await page.evaluate(() => [...document.querySelector('#sgt-card .sgt-c svg').querySelectorAll('line')].filter(l => l.getAttribute('x1') === l.getAttribute('x2')).length);
   ok(bass === 4, 'Bass: a four-string box');

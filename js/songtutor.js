@@ -470,7 +470,7 @@
   function resetFingers() { var m = fingMap(); delete m[songId()]; App.store.set('sgt.fing', m); sig = ''; paint(); }
   function ownFingers() { var m = fingMap()[songId()]; return !!(m && Object.keys(m).some(function (k) { return Object.keys(m[k] || {}).length; })); }
   function fnum(x, y, f, i) {
-    return '<text class="sgt-f" data-fi="' + i + '" x="' + x + '" y="' + y + '" text-anchor="middle" dominant-baseline="central">' + f + '</text>';
+    return '<text class="sgt-f" data-fi="' + i + '" x="' + x + '" y="' + y + '" text-anchor="middle" dy=".35em">' + f + '</text>';
   }
 
   // ---- the three chord pictures
@@ -506,7 +506,7 @@
       else {
         var cy = top + (frets[i] - start + 0.5) * fh;
         s += '<circle cx="' + x + '" cy="' + cy + '" r="5.6" fill="' + color(midis[i]) + '" stroke="#fff" stroke-width="1"/>';
-        if (sf && fingers[i]) s += fnum(x, cy + 0.5, fingers[i], i);
+        if (sf && fingers[i]) s += fnum(x, cy, fingers[i], i);
       }
     }
     if (start > 1) s += '<text x="' + (sx - 7) + '" y="' + (top + fh * 0.5 + 3) + '" font-size="9" text-anchor="end" fill="var(--muted)">' + start + 'fr</text>';
