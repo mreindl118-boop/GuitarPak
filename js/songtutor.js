@@ -1,4 +1,4 @@
-/* soundLAB - SONG TUTORIAL (2.5.6; tidy + song files + Voice 2.6.3): the song playing on Spotify as a chord chart, at the top
+/* soundLAB - SONG TUTORIAL (2.5.6; tidy + song files + Voice 2.6.2): the song playing on Spotify as a chord chart, at the top
  * of Play > Songs. Not a page and not a second listener: it reads the chords Follow Spotify
  * already hears and remembers for the song (App.nowPlaying.chordList(), the list Active chords
  * and the real-home-note finder fill, np.chordmap), so the chart fills in on the first play and
@@ -13,7 +13,7 @@
  *      (root and fifth), in the shared key colors, and its place in the key (I, IV, V, bVII...).
  *   4. With Active chords on, the chord playing now is the bright box and the next one is dashed.
  *   5. Loop this part plays the part's chords at the song's own timing (lit on the LUMI).
- *   6. TIDY (2.6.3): near-same parts / the same loop started elsewhere join; 1-2 chord one-offs
+ *   6. TIDY (2.6.2): near-same parts / the same loop started elsewhere join; 1-2 chord one-offs
  *      (links) are left out; parts get section names (Verse, Pre-chorus, Chorus, Bridge: a guess,
  *      a tap on the name changes it, sgt.names); pictures BIG x bigger.
  *   7. SAVE THIS SONG (the tick at the top, sgt.keep): a full play (began in the first 20 s, no

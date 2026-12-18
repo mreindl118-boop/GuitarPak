@@ -16,6 +16,9 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.1 (BETA ONLY, 2026-12-18; sw CACHE v34): SHEET MUSIC + MY LIBRARY, brought back from
+PR #90 at the owner's wish, inside Play > Songs' Open a score card (no new pages). Read
+js/sheetlab.js in Layout and docs/SHEETLAB.md before touching js/omr, sg.lib or chartsync.
 2.6.0 (BETA ONLY, 2026-12-18; sw CACHE v33):
 THE VOICE PAGE LISTENS BETTER AND TUNES, at the owner's ask ("mic input tone
 detection and note pitch detection ... note feedback options, note readouts, key
@@ -284,13 +287,13 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   guitar/bass by fret then string (barre = 1 on the lowest fret); a
                   tap on a number cycles it, kept per song in sgt.fing {song:{inst:
                   {code:[..]}}}; Reset my fingers; the song chart carries them.
-                  TIDY + SONG FILES + VOICE (2.6.3, Matt 2026-12-18): analyze folds near
+                  TIDY + SONG FILES + VOICE (2.6.2, Matt 2026-12-18): analyze folds near
                   parts (fold/near: 1 chord swapped/added/dropped, or the same loop rotated),
                   drops 1-2 chord one-off links, names sections (sections(): first repeated =
                   Verse, most played other = Chorus, always-before-Chorus = Pre-chorus, late
                   1-2 time part = Bridge; own names sgt.names win via a <select> on the part).
                   Pictures x1.6 (BIG). "Save this song" tick (sgt.keep) at the top: track()
-                  every 2 s on any page reads chordList().pos (nowplaying 2.6.3 adds pos +
+                  every 2 s on any page reads chordList().pos (nowplaying 2.6.2 adds pos +
                   playing); a full play of a ticked song -> commit(): vote() into the ONE
                   file sgt.songs[id] (per-second votes, winners = list, match % vs the file)
                   + chartFor() = ONE cc.charts entry {id 'song-<hash>', song: id} (chordchart
@@ -543,6 +546,19 @@ js/songs.js       │ (songs: user-imported ASCII tab / MIDI parsed on-device,
                   │  Practice (window.Woodshed.importMidi + addScore -> shed),
                   │  Open as tab (App.songs.fromMidi/load, text -> the paste
                   │  box). Suite tests/oneopen.test.js.
+js/sheetlab.js    │ SHEET MUSIC (2.6, docs/SHEETLAB.md; App.sheetLab {kindOf, blocked,
+                  │  check, download, read, stop, busy}): NOT a page - Songs' Open a
+                  │  score takes .pdf / image/* (several pictures = pages) and routes
+                  │  the MIDI like a MIDI file (+ .mid / .musicxml, Keep in my library).
+                  │  Drives js/omr/worker.js (homr port, AGPL-3.0 = the repo's LICENSE);
+                  │  asks before the one-time ~107 MB reader download (models/omr,
+                  │  runtime + pdf.js from jsDelivr, verified, own soundlab-omr-*
+                  │  caches; sw.js never precaches js/omr and skips models/omr).
+                  │  MY LIBRARY = sg.lib on Songs (tabs + kept scores {id, kind
+                  │  'score', mid b64, from}); synced by js/chartsync.js field
+                  │  'songs' (private repo). PR #90's Scan / Library pages, public
+                  │  library branch and Python tools were NOT brought back.
+                  │  Suites sheetlab, omr-np/-vocab/-xml/-runtime/-midi/-e2e.
 js/jam.js         │ (jam: auto-band — genre presets write an intro/A/B/ending
                   │  song of DEGREE tokens that re-harmonize live against the
                   │  context-bar key; section editor, energy/swing, per-
