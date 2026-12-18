@@ -54,7 +54,7 @@ own and next to FL Studio. The design system is `docs/DESIGN-SYSTEM.md`.
 | 0 | Set up | `v2` branch, beta workflow, design tokens, this roadmap | — |
 | A | Trim | remove the Studio space, sequencer, sampler, plug-in API; fold Trainer, Synth pill, LUMI pill; move Synth tab + Helix behind `gear.html`; storage prefix for 2.0 (`soundlab2.*`, one-time import of `guitarlab.*` at the flip) | 0 |
 | B | Design system + shell | components, key bar, new home, nav, sheets; every kept page re-skinned; light theme | A |
-| B0 | Instrument matrix | gap list per instrument × kit item; each gap becomes a Phase C task | A |
+| B0 | Instrument matrix | gap list per instrument × kit item; each gap becomes a Phase C task: `docs/INSTRUMENT-MATRIX.md` (redone on 2.6.2, December 2026) | A |
 | C | Education core | bass lessons, drum rudiments (Pads + Woodshed drums), Keys + Exercises upgrades, next-chord lights, slim Jam, degree colors default | B, B0 |
 | D | Consistency | Plan upgrade, streak/goal/review on home, calendar feed, Drive export | B |
 | E | LUMI | one lighting engine everywhere; now + next chord; scale from the key bar or FL | A, C |

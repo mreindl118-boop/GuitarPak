@@ -16,6 +16,15 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.7 (BETA ONLY, 2026-12-18; sw CACHE v40): AMBER TEXT HAS ITS OWN TOKEN
+(old PR #106's contrast fixes, redone on today's tokens): --sl-accent is the
+FILL, --sl-accent-text is amber as text or an icon on a card, --sl-accent-ink
+is the text ON an amber fill. The Voice page drew a kept take's star in
+--sl-accent-ink on a card (black on a dark card, white on a white one): it
+showed nothing (the 60-79 score too, until 2.6.3 drew it in --sl-accent). The
+light theme re-inks --sl-accent-ink (dark, as in dark), --sl-accent-text,
+--sl-ok, --sl-warn and --sl-bad so text and the Follow Spotify badges keep
+4.5:1. Suite `tokens` (pure Node).
 2.6.6 (BETA ONLY, 2026-12-18; sw CACHE v39; ONE release with Ctrl+Z below): THE LUMI
 PLAYS THE SYNTH (the owner: "make the synth tab treat the LUMI keys as a controller
 for the MODX and the octave buttons slide me up and down the keys there with an
@@ -168,7 +177,8 @@ https://mreindl118-boop.github.io/GuitarPak/next/ by
 `.github/workflows/pages-next.yml` (full suite first; replaces only `next/` on
 gh-pages; `pages.yml` carries `next/` over on live deploys); a later live release
 = a PR v2 -> main. Plan: `docs/ROADMAP-2.0.md` (decisions + phases; Phase A and
-later not started at the flip). Look: `docs/DESIGN-SYSTEM.md` ("E · Stage"),
+later not started at the flip; what each instrument has and the Phase C tasks:
+`docs/INSTRUMENT-MATRIX.md`). Look: `docs/DESIGN-SYSTEM.md` ("E · Stage"),
 tokens in `css/tokens.css` (every new 2.0 component uses only `--sl-*`). Work =
 one phase per draft PR into `v2`; the owner merges. Beta + live share
 `localStorage` (same `guitarlab.*` keys, so progress carries over; prefix
@@ -1449,7 +1459,9 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   in app.js ICONS — add new ones from lucide-static, never hand-draw (the
   one exception, the clef, is Tabler: MIT, icons/TABLER-LICENSE.txt).
   Tokens: --accent-soft / --accent-line (tints) and --accent-ink (accent as
-  TEXT, deepened in light) — never hardcode rgba(255,171,71,…); --h-ctl =
+  TEXT, deepened in light) — never hardcode rgba(255,171,71,…). The 2.0
+  tokens name it the other way round: --sl-accent-text = amber as text,
+  --sl-accent-ink = text ON amber (suite tokens). --h-ctl =
   the one toolbar control height; --warn; light theme re-inks the status
   colors. Casing: uppercase only for Bebas headings and small field labels
   (label.field, .cx-field, .ctl-label); everything else title/sentence case.

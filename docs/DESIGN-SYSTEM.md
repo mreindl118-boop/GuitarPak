@@ -28,7 +28,7 @@ live in `css/tokens.css` and load before everything else.
 |---|---|---|
 | Surfaces | `--sl-bg`, `--sl-bg-raised`, `--sl-surface`, `--sl-surface-2`, `--sl-line`, `--sl-overlay` | Dark stage `#0f0d10`; light theme is a token swap |
 | Ink | `--sl-ink`, `--sl-ink-muted`, `--sl-ink-faint` | muted ≥ 4.5:1 on bg; faint is decorative only |
-| Accent | `--sl-accent` (tube amber), `--sl-accent-ink`, `-soft`, `-line`, `-glow` | the ONLY accent; never a second hue for emphasis |
+| Accent | `--sl-accent` (tube amber, a FILL), `--sl-accent-text` (amber as text or an icon on a card, 2.6.3), `--sl-accent-ink` (text ON an amber fill), `-soft`, `-line`, `-glow` | the ONLY accent; never a second hue for emphasis. `tests/tokens.test.js` checks both themes |
 | Status | `--sl-ok`, `--sl-warn`, `--sl-bad`, `--sl-info` | re-inked in light |
 | Degrees | `--sl-deg-1` … `--sl-deg-7` | scale-degree colors; 1 is always the 1 color |
 | Type | `--sl-font-display` (Bebas, caps), `--sl-font-body` (Barlow), `--sl-font-cond`; `--sl-text-*`, `--sl-display-*` | one headline per page at `--sl-display-lg` |

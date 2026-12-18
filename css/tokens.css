@@ -6,6 +6,10 @@
  *   - every NEW 2.0 component uses ONLY --sl-* tokens, never a raw color;
  *   - both themes are defined here and both must pass WCAG AA contrast;
  *   - no token is read before this file loads (it is the first stylesheet).
+ * tests/tokens.test.js computes the contrast of the pairs it lists from the two
+ * blocks below (text 4.5:1), checks that every var(--sl-...) in the app is a
+ * token of this file, and that amber TEXT uses --sl-accent-text: --sl-accent
+ * is the fill, --sl-accent-ink the text ON that fill (2.6.3).
  */
 
 :root {
@@ -27,7 +31,8 @@
 
   /* ---- accent: tube amber ------------------------------------------ */
   --sl-accent: #ffab47;
-  --sl-accent-ink: #1a1206;     /* text ON the accent */
+  --sl-accent-ink: #1a1206;     /* text ON the accent; never amber text on a card */
+  --sl-accent-text: #ffab47;    /* amber as text or an icon on a card (2.6.3) */
   --sl-accent-soft: rgba(255, 171, 71, 0.14);
   --sl-accent-line: rgba(255, 171, 71, 0.6);
   --sl-accent-glow: 0 14px 40px rgba(255, 171, 71, 0.28);
@@ -106,7 +111,9 @@
   --sl-z-toast: 60;
 }
 
-/* Light theme: same tokens re-inked so every pairing keeps ≥ 4.5:1. */
+/* Light theme: same tokens re-inked so every text pairing keeps ≥ 4.5:1, a
+   status colour on its own 15 % tint included (2.6.3: amber text, the label
+   on an amber button and the status colours were below it). */
 :root[data-theme="light"] {
   color-scheme: light;
   --sl-bg: #f5f1ea;
@@ -120,13 +127,14 @@
   --sl-ink-muted: #6d646b;
   --sl-ink-faint: #a39aa0;
   --sl-accent: #c96f0a;         /* amber deepened for white cards */
-  --sl-accent-ink: #ffffff;
+  --sl-accent-ink: #1a1206;     /* dark text on the amber, as in dark */
+  --sl-accent-text: #8a4a00;
   --sl-accent-soft: rgba(201, 111, 10, 0.12);
   --sl-accent-line: rgba(201, 111, 10, 0.55);
   --sl-accent-glow: 0 10px 30px rgba(201, 111, 10, 0.22);
-  --sl-ok: #1f8a46;
-  --sl-warn: #9a5a0c;
-  --sl-bad: #c23434;
+  --sl-ok: #13612f;
+  --sl-warn: #804a08;
+  --sl-bad: #a12828;
   --sl-info: #2f68c8;
   --sl-key-white: #ffffff;
   --sl-key-black: #2a2429;
