@@ -16,7 +16,7 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
-2.6.1 (BETA ONLY, 2026-12-18; sw CACHE v34): GEAR IS A SECOND SPACE OF THE SAME
+2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35): GEAR IS A SECOND SPACE OF THE SAME
 APP (the owner: "build sound lab gear as a separate tab of soundlab? like studio
 used to be"; this replaces the November two-app plan, PRs #101 / #102: there is
 no gear.html). js/app.js SPACES: Practice = Learn | Guitar | Keys | Play | Train,
@@ -32,6 +32,13 @@ in from that space's side (html.space-in-r / -l, 260 ms; reduced motion: none).
 A remembered Guitar pill 'helix' says once "Helix is in Gear now". The Studio's
 keys (app.space, app.tabStudio), #space-btn, #wipe and <html data-space> are
 NOT used and stay dead. Suite `gear`.
+2.6.0 (BETA ONLY, 2026-12-18; sw CACHE v33):
+THE VOICE PAGE LISTENS BETTER AND TUNES, at the owner's ask ("mic input tone
+detection and note pitch detection ... note feedback options, note readouts, key
+signature, sidetone (headphones only), autotune ... locked to the key"). All of it
+is on Train > Voice, no new page. Read the js/vocal.js block in Layout ("2.6.0")
+and docs/VOCAL-TRAINER.md before touching pitch, tone or tuning. Suites voice-dsp,
+vocal, vocal-analysis.
 2.5.9 (BETA ONLY, 2026-12-18; sw CACHE v32): UP-AND-DOWN RUNS TURN ON A WHOLE
 GROUP (the owner's bug report of 2026-11-22; PR #114 into main was never merged):
 Theory.exerciseSeq 'updown' drops a WHOLE unit (one note, a group of k, an
@@ -103,7 +110,7 @@ one phase per draft PR into `v2`; the owner merges. Beta + live share
 `soundlab2.*` comes in Phase A). Service-worker caches are named by scope
 (`sl2-live-*` / `sl2-next-*`, sw.js) so live and beta never clear each other's.
 The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Gear control
-(the Synth tab + Helix) is the Gear space of the same app since 2.6.1, not a
+(the Synth tab + Helix) is the Gear space of the same app since 2.6.2, not a
 separate gear.html (the owner's choice).
 
 ## Layout
@@ -381,7 +388,20 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   (SLVocalAnalysis.score). FITS IN: takes = 'voice' sessions in
                   App.practiceProgress; scale/hold targets light via App.midi.guide;
                   Plan 'sing' lines -> page vocal (shared). Hook window.SLVocal. Suites vocal-
-                  analysis, vocal, vocal-sung (WAV as fake capture).
+                  analysis, vocal, vocal-sung (WAV as fake capture), voice-dsp.
+                  2.6.0 LISTENS + TUNES (docs/VOCAL-TRAINER.md "2.6.0"): frames =
+                  SLPitchDetector.candidates -> SLVoiceDSP.tracker (js/voice-dsp.js,
+                  pYIN-style fixed-lag Viterbi) + SLVoiceDSP.tone (CPP clear/breathy,
+                  H1-H2, 2-4 kHz ring, centroid); readouts (needle, arrows, degree,
+                  note strip, tone chips), feedback options vx.tol/names/hints, the
+                  key signature = App.staffSVG (js/quiz.js's engraver) on a
+                  data-keylink door, key lanes on the graph. Hear myself asks
+                  "Headphones on?" once per output (vx.hp) + a squeal guard.
+                  AUTO-TUNE = js/voice-tune.js (SLVoiceTune: snap/planner/plan/
+                  shifter/render; ONE engine for takes and live) + AudioWorklet
+                  js/voice-tune-worklet.js (addModule pitch-detector, voice-dsp,
+                  voice-tune, then itself: their UMD roots take globalThis when
+                  registerProcessor exists). vx.atScale/atSpeed/atAmt/atVib/atLive.
 js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
                   REMOTE.md): practice moves on from the instrument. Actions
                   next / back / stop, each bound in Settings › Hands-free
@@ -682,7 +702,7 @@ js/practicesession.js PRACTICE SESSION (v2 beta, prefix ps-, store ps.*; docs/
 js/help.js        (?) button + guided page tours (TOURS per page id, spotlight
                   ring + card overlay, first-run welcome; help.seen/help.done)
 js/helix.js       HELIX STADIUM page ('helix', the Helix tab of the Gear space
-                  since 2.6.1, a Guitar pill before; 0.82.0; prefix hx-, store hx.*; built in — it began as a
+                  since 2.6.2, a Guitar pill before; 0.82.0; prefix hx-, store hx.*; built in — it began as a
                   plug-in, before 2.0 removed the plug-in API).
                   NOTHING CONNECTS AT BOOT: init builds the
                   DOM only; Web MIDI on show only once midi.wanted is set
@@ -766,7 +786,7 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   forwards to a LUMI-named output; views renamed Deck / Keys
                   / CCs (ids unchanged). The MIDI Hub is the 'Hub' pill of
                   the SYNTH group (app.js GROUPS gsynth: deck, liveset,
-                  midihub; in the Gear space since 2.6.1), no longer under Keys.
+                  midihub; in the Gear space since 2.6.2), no longer under Keys.
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/
@@ -961,7 +981,7 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
 
 - ONE PAGE SET (js/app.js): `PAGES` = the one flat page list, `HOME =
   PAGES[0]` ('quiz'), `GROUPS` = a plain array of the tab groups, the last
-  page is stored in `app.tab` (`TAB_KEY`). Gone: the Studio space (2.6.1 brought
+  page is stored in `app.tab` (`TAB_KEY`). Gone: the Studio space (2.6.2 brought
   SPACES, App.space and App.setSpace back for Gear, with new store keys), the
   `space` event, #space-btn, #wipe, <html data-space>,
   #cx-rec, the pages 'arrange' / 'tracks' / 'song' / 'ideas', js/studio.js,
@@ -1178,12 +1198,12 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
 - SECTION TAB BAR (v0.70.0; app.js GROUPS + populateNav): the main nav is a
   tab bar of GROUPS (icon + label), not a drop-down. PRACTICE space: Learn
   (quiz=Exercises HOME/chords/theory/practiceplan), Guitar (fretboard/tab/
-  notation; 2.6.1: Helix went to Gear), Keys (piano/chart/pads; 2.5.2: the
+  notation; 2.6.2: Helix went to Gear), Keys (piano/chart/pads; 2.5.2: the
   Synth page left it, 2.5.3: the LUMI practice page), Play (songs/jam), Train
   (shed/vocal/tuner; 1.3: the Practice tab became Train; 2.5.1: the Trainer
-  page left it). GEAR space (2.6.1): SYNTH (1.3: deck/liveset/midihub), Helix
+  page left it). GEAR space (2.6.2): SYNTH (1.3: deck/liveset/midihub), Helix
   (helix). Only the current space's tabs show; the last button crosses (see
-  2.6.1 at the top).
+  2.6.2 at the top).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed
   along the bottom (<= 900px) — #tabbar-m sits OUTSIDE <header> because the
   header's backdrop-filter / auto-hide transform would trap a fixed child.

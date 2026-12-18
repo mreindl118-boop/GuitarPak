@@ -57,14 +57,14 @@ window.App = (function () {
   // A group sits in one SPACE (below); no space = Practice.
   var GROUPS = [
     { id: 'gtheory', label: 'Learn', icon: 'learn', pages: ['quiz', 'chords', 'theory', 'practiceplan'] }, // Exercises = the home
-    { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'tab', 'notation'] }, // 2.6.1: Helix went to Gear
+    { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'tab', 'notation'] }, // 2.6.2: Helix went to Gear
     { id: 'gkeys', label: 'Keys', icon: 'keys', pages: ['piano', 'chart', 'pads'] }, // 2.5.2: the Synth page is the Keyboard sound picker on Piano; 2.5.3: the LUMI practice page is gone
     { id: 'gplay', label: 'Play', icon: 'note', pages: ['songs', 'jam'] },
     { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'tuner'] }, // 1.3 (primer A1): the tab is called 'Train' // the game first
     { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'], space: 'gear' }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
     { id: 'ghelix', label: 'Helix', icon: 'guitar', pages: ['helix'], space: 'gear' } // Helix Stadium (js/helix.js)
   ];
-  // TWO SPACES (2.6.1; the owner: Gear "as a separate tab of soundlab, like
+  // TWO SPACES (2.6.2; the owner: Gear "as a separate tab of soundlab, like
   // studio used to be"): Practice = the practice tools, Gear = the Synth tab
   // and Helix. One app and one window: the clock, the key, the MIDI service
   // and the top bar are shared, only the tab bar's set changes. The last
@@ -106,7 +106,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.5.9';
+  var APP_VERSION = '2.6.2';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -283,7 +283,7 @@ window.App = (function () {
     expand: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
     close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     sliders: '<path d="M10 8h4"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M17 16h4"/><path d="M19 12V3"/><path d="M19 21v-5"/><path d="M3 14h4"/><path d="M5 10V3"/><path d="M5 21v-7"/>',
-    cable: '<path d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"/><path d="M17 21v-2"/><path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10"/><path d="M21 21v-2"/><path d="M3 5V3"/><path d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"/><path d="M7 5V3"/>', // Lucide cable: the Gear space (2.6.1)
+    cable: '<path d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"/><path d="M17 21v-2"/><path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10"/><path d="M21 21v-2"/><path d="M3 5V3"/><path d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"/><path d="M7 5V3"/>', // Lucide cable: the Gear space (2.6.2)
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     minus: '<path d="M5 12h14"/>',
     learn: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
@@ -1909,7 +1909,7 @@ window.App = (function () {
     checkForUpdate: checkForUpdate,
     get active() { return active; },
     switchTo: switchTo,
-    get space() { return space; }, // 'practice' | 'gear' (2.6.1)
+    get space() { return space; }, // 'practice' | 'gear' (2.6.2)
     setSpace: setSpace,
     addPage: addPage,
     setVolume: setVolume,

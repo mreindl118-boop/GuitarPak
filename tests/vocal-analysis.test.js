@@ -79,5 +79,17 @@ for (let i = 0; i < n; i++) {
 const d = D.detect(buf, sr, { minFrequency: 70, maxFrequency: 1100 });
 ok(d && Math.abs(d.midiFloat - 57) < 0.05 && d.clarity > 0.85, 'A3 detected: ' + (d && d.midiFloat.toFixed(2)) + ' clarity ' + (d && d.clarity.toFixed(2)));
 
+console.log('# the "in tune" window (Voice page feedback options) + tone');
+{
+  const fr = silence(0, 0.3).concat(note(0.3, 1.5, 57, () => 18)).concat(silence(1.8, 0.3));
+  const n25 = A.score(fr, [{ t: 0.3, d: 1.5, midi: 57 }]), n10 = A.score(fr, [{ t: 0.3, d: 1.5, midi: 57 }], { tol: 10 }), n50 = A.score(fr, [{ t: 0.3, d: 1.5, midi: 57 }], { tol: 50 });
+  ok(n25.inTune > 0.95 && n10.inTune < 0.05 && n50.inTune > 0.95 && n10.tol === 10 && n25.tol === 25, '+18 c is in tune at ±25 / ±50, not at ±10 (strict)');
+  const breathy = { cpp: 16, h1h2: 8, ring: -15, centroid: 900 };
+  const fb = silence(0, 0.3).concat(note(0.3, 1.5, 57, () => 2, { tone: breathy })).concat(silence(1.8, 0.3));
+  const cb = A.score(fb, [{ t: 0.3, d: 1.5, midi: 57 }]);
+  ok(cb.tone && Math.abs(cb.tone.cpp - 16) < 1e-9 && cb.toneWords.clear === 'Breathy' && /Hum on "ng"/.test(cb.tip), 'tone on the frames -> card.tone + words + the breath tip: ' + cb.tip);
+  ok(c.tone === null || c.tone === undefined, 'frames with no tone: no tone reading (never invented)');
+}
+
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');
 process.exit(fails ? 1 : 0);

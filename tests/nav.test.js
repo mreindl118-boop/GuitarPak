@@ -32,7 +32,7 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
     noSelect: !document.getElementById('nav-select'),
     metTab: [...document.querySelectorAll('.tabbar-btn, .subtab')].some(x => /metronome/i.test(x.textContent))
   }));
-  ok(d1.tabs.join('|') === 'Learn|Guitar|Keys|Play|Train|Gear' && d1.active === 'Learn', 'sections, then Gear (2.6.1: the Synth tab and Helix live in Gear, the last button): ' + d1.tabs.join('|') + ' (active ' + d1.active + ')');
+  ok(d1.tabs.join('|') === 'Learn|Guitar|Keys|Play|Train|Gear' && d1.active === 'Learn', 'sections, then Gear (2.6.2: the Synth tab and Helix live in Gear, the last button): ' + d1.tabs.join('|') + ' (active ' + d1.active + ')');
   ok(d1.topShown && !d1.botShown && d1.noSelect && !d1.metTab, 'top tab bar on desktop, no drop-down, no metronome tab: ' + JSON.stringify(d1));
   const clickTab = async (label, sel) => { await page.click((sel || '#tabbar') + ' .tabbar-btn:has-text("' + label + '")'); await page.waitForTimeout(120); return page.evaluate(() => App.active); };
   ok(await clickTab('Keys') === 'piano', 'Keys tab opens the piano');
@@ -42,7 +42,7 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
   ok(await clickTab('Practice') === 'piano', 'Practice goes back to the Keys page it came from'); // back from Gear to the Keys pills
   await page.click('#subnav .subtab:has-text("Charts")'); await page.waitForTimeout(150);
   ok(await clickTab('Guitar') === 'fretboard', 'Guitar tab opens the neck');
-  ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Neck|Tab|Notation', 'Guitar pills: Neck | Tab | Notation (2.6.1: Helix is in Gear)');
+  ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Neck|Tab|Notation', 'Guitar pills: Neck | Tab | Notation (2.6.2: Helix is in Gear)');
   ok(await clickTab('Keys') === 'chart', 'Keys remembers the last page (Charts)');
   ok(await clickTab('Train') === 'shed', 'Train opens the Woodshed');
   ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Woodshed|Voice|Tuner', 'Train pills: Woodshed | Voice | Tuner');

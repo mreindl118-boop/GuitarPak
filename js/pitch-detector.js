@@ -5,10 +5,13 @@
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.SLPitchDetector = api;
-})(typeof window !== 'undefined' ? window : null, function () {
+})(typeof window !== 'undefined' ? window : (typeof registerProcessor === 'function' ? globalThis : null), function () {
   'use strict';
   function finite(v, fallback) { return Number.isFinite(Number(v)) ? Number(v) : fallback; }
-  function detect(samples, sampleRate, options) {
+  // The NSDF core: every key maximum after the first zero crossing, with its
+  // parabolic lag and clarity. detect() picks one; candidates() hands the
+  // short list to a tracker (js/voice-dsp.js) that picks by continuity.
+  function analyse(samples, sampleRate, options) {
     options = options || {};
     var rate = finite(sampleRate, 0), length = samples && samples.length;
     if (!length || length < 128 || rate < 1000) return null;
@@ -58,6 +61,17 @@
         var p = peak(lag); peaks.push(p); best = Math.max(best, p.clarity);
       }
     }
+    return { peaks: peaks, best: best, rate: rate, rms: rms, minHz: minHz, maxHz: maxHz };
+  }
+  function toMidi(frequency, options) {
+    var reference = Math.max(400, Math.min(480, finite(options && options.referenceA4, 440)));
+    return 69 + 12 * Math.log(frequency / reference) / Math.LN2;
+  }
+  function detect(samples, sampleRate, options) {
+    options = options || {};
+    var a = analyse(samples, sampleRate, options);
+    if (!a) return null;
+    var peaks = a.peaks, best = a.best, rate = a.rate, rms = a.rms, minHz = a.minHz, maxHz = a.maxHz;
     if (!peaks.length || best < 0.5) return null;
     var chosen = peaks.filter(function (p) { return p.clarity >= best * 0.9; })[0];
     if (!chosen) return null;
@@ -68,11 +82,33 @@
     var ambiguous = peaks.some(function (p) {
       return Math.abs(p.lag / chosen.lag - 2) < 0.04 && p.clarity > chosen.clarity + 0.012;
     });
-    var reference = Math.max(400, Math.min(480, finite(options.referenceA4, 440)));
-    var midiFloat = 69 + 12 * Math.log(frequency / reference) / Math.LN2;
+    var midiFloat = toMidi(frequency, options);
     var midi = Math.round(midiFloat);
     return { frequency: frequency, freq: frequency, confidence: chosen.clarity, clarity: chosen.clarity,
       rms: rms, midiFloat: midiFloat, midi: midi, cents: (midiFloat - midi) * 100, ambiguous: ambiguous };
   }
-  return { detect: detect };
+  // candidates(samples, rate, options) -> {rms, best, list} | null (silence /
+  // no period). list = up to `max` (default 4) in-range periods, highest
+  // pitch first: {frequency, midiFloat, clarity, pick}; pick marks the one
+  // detect()'s own rule would choose (the first peak within 90 % of the
+  // best), so a tracker can prefer it over a sub-octave of equal strength.
+  function candidates(samples, sampleRate, options) {
+    options = options || {};
+    var a = analyse(samples, sampleRate, options);
+    if (!a) return null;
+    var list = [], picked = false;
+    a.peaks.forEach(function (p) {
+      var f = a.rate / p.lag, pick = false;
+      if (!picked && p.clarity >= a.best * 0.9) { picked = true; pick = true; }
+      if (f < a.minHz || f > a.maxHz || p.clarity < 0.3) return;
+      list.push({ frequency: f, midiFloat: toMidi(f, options), clarity: p.clarity, pick: pick });
+    });
+    var max = Math.max(1, options.max || 4);
+    if (list.length > max) {
+      var keep = list.slice().sort(function (x, y) { return (y.pick - x.pick) || (y.clarity - x.clarity); }).slice(0, max);
+      list = list.filter(function (c) { return keep.indexOf(c) >= 0; });
+    }
+    return { rms: a.rms, best: a.best, list: list };
+  }
+  return { detect: detect, candidates: candidates };
 });

@@ -1,4 +1,4 @@
-// GEAR (2.6.1, the owner's "like studio used to be"): one app, two spaces.
+// GEAR (2.6.2, the owner's "like studio used to be"): one app, two spaces.
 // Practice = Learn, Guitar, Keys, Play, Train; Gear = the Synth tab and
 // Helix. The tab bar's last button crosses over and back from the same spot;
 // a page of the other space (a link, Back, a stored tab) crosses by itself.
