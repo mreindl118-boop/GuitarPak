@@ -54,6 +54,15 @@ changed"); the MODX view's "Undo my changes" clears only its own 'modx:' steps.
 The Hub's onKey ignores Ctrl / Cmd / Alt (KeyZ there is octave down). New
 controls that change the synth call remember(); never a second history. Suite
 synthundo.
+2.6.3 (BETA ONLY, 2026-12-18; sw CACHE v36; numbers by merge order):
+KEY CHANGES ON THE VOICE PAGE + A LIVE SCORE, at the owner's ask ("key changes
+need to be shown in the vocal trainer", "the trainer stats should update live",
+"based on the key set", "make key changes not a default"). Train > Voice: the
+graph, strip, score and tuning follow the key of each moment (keyLog, take.keys),
+a flag #vx-kc names a change inside the Spotify song and counts in to a known one
+(App.nowPlaying.keyParts / songKey().part), the score card is live (last 30 s or
+the take so far), no target = measured against the key (vx.against). np.keys
+(Key changes too) is OFF by default now. docs/VOCAL-TRAINER.md "2.6.3".
 2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35): GEAR IS A SECOND SPACE OF THE SAME
 APP (the owner: "build sound lab gear as a separate tab of soundlab? like studio
 used to be"; this replaces the November two-app plan, PRs #101 / #102: there is
@@ -305,7 +314,9 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   cache, np.tempo -> met.bpm. html.np-follow = live dot on
                   #ctx-btn/#fs-key. Windows desktop Chrome only. js/songkey.js
                   (SLSongKey) + js/keyfinder.js (KLKeyFinder). Suite nowplaying.
-                  KEY CHANGES TOO (2.3.2): np.keys switch; js/keyfollow.js
+                  KEY CHANGES TOO (2.3.2; np.keys default OFF since 2.6.3 at the
+                  owner's ask; keyParts() + songKey().part feed the Voice page's
+                  flag and count-in): np.keys switch; js/keyfollow.js
                   (KLKeyFollow) feeds js/keytrack.js (KLKeyTrack) from Spotify
                   Link 1.4's /api/audio (ping listen:true; older = named, never
                   asked); songKey() = the part's key (s.live) else the start;
@@ -444,6 +455,19 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   js/voice-tune-worklet.js (addModule pitch-detector, voice-dsp,
                   voice-tune, then itself: their UMD roots take globalThis when
                   registerProcessor exists). vx.atScale/atSpeed/atAmt/atVib/atLive.
+                  2.6.3 KEY CHANGES + LIVE SCORE: keyMoved -> noteKey(src) logs a
+                  move while listening (keyLog, ctx time) and into the take (rec.keys
+                  -> take.keys, take time); keySegs() shades each part of the graph in
+                  its key + an accent line at the change; the strip's {kc} divider; a
+                  take is scored (scoreTake: SLVocalAnalysis opts.keys = maskOf per
+                  part) and tuned (takeTuneOpts: SLVoiceTune.plan opts.keys) in its own
+                  key(s). #vx-kc (paintKc, a 500 ms timer while shown): an in-song
+                  change (songKey().part heard/remembered, same song, source spotify)
+                  for 8 s, else the count-in from App.nowPlaying.keyParts() <= 30 s.
+                  cardView(): the take shown, else LIVE (liveScore every 0.5 s from
+                  readout: stats = last 30 s, or rec so far with started targets cut
+                  at now). vx.against 'key' | 'any' (refNote = SLVocalAnalysis.keyNote);
+                  vx.tol / vx.against changes rescore() the takes.
 js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
                   REMOTE.md): practice moves on from the instrument. Actions
                   next / back / stop, each bound in Settings › Hands-free

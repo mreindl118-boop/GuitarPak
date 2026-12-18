@@ -2,7 +2,8 @@
 // Spotify Link 1.4 (page.route on http://localhost:4590) plays a sine-chord song that
 // moves from C major to D major at about 0:44, six times faster than real time, and
 // answers /api/audio the way helper/listen.cs does (one channel, 16-bit, base64).
-// Checks: heard -> app key moves (fb:set source spotify) + toast + remembered;
+// Checks: Off by default (2.6.3), turned on; heard -> app key moves (fb:set source
+// spotify) + toast + remembered + the Voice page's flag and count-in (2.6.3);
 // replay -> on time; seek back; a key changed by hand stops it until "Follow the song
 // again"; the switch; an older Spotify Link (no listening) is named, never asked.
 const { chromium } = require('playwright');
@@ -71,15 +72,16 @@ function makeHelper(opts) {
   return h;
 }
 
-async function open(browser, helper) {
+async function open(browser, helper, keysOn) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, userAgent: WIN_UA });
-  await ctx.addInitScript(() => {
+  await ctx.addInitScript(keysOn => {
     window.SL_NP_CONFIG = { poll: 150, settle: 60, ask: 500, rbSpacing: 0 };
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
+    if (keysOn) localStorage.setItem('guitarlab.np.keys', 'true');   // Key changes too was turned on before
     localStorage.setItem('guitarlab.np.modes', 'false');   // the mode finder listens too (2.4.4): off, so the asks counted here are key changes only
     localStorage.setItem('guitarlab.help.seen', 'true'); localStorage.setItem('guitarlab.help.done', 'true'); localStorage.setItem('guitarlab.qz.landed', 'true');
-  });
+  }, !!keysOn);
   await ctx.route(BASE + '/**', helper.handler);
   const page = await ctx.newPage(); const errs = [];
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
@@ -102,7 +104,11 @@ const appKey = page => page.evaluate(() => ({ root: App.store.get('fb.root'), sc
   let k = await appKey(page);
   ok(k.root === 0, 'the app key is the song key (C): ' + JSON.stringify(k));
   ok(h.audioAsks === 0, 'nothing listened to while paused');
-  ok(await page.evaluate(() => document.getElementById('np-keys').getAttribute('aria-checked') === 'true'), 'Key changes too: on by default');
+  // 2.6.3 (the owner, 2026-12-18: "make key changes not a default"): Off until turned on
+  ok(await page.evaluate(() => document.getElementById('np-keys').getAttribute('aria-checked') === 'false' && App.store.get('np.keys', null) === null), 'Key changes too: OFF by default');
+  await page.click('#ctx-btn'); await page.click('#np-keys'); await page.click('#ctx-btn');
+  ok(await page.evaluate(() => document.getElementById('np-keys').getAttribute('aria-checked') === 'true' && App.store.get('np.keys') === true), 'turned on by hand: remembered');
+  await page.evaluate(() => App.switchTo('vocal'));   // the Voice page shows the key changes (2.6.3)
 
   h.play();
   ok(await until(page, () => /Listening/.test(document.getElementById('np-kc').textContent), null, 6000), 'it says it listens: ' + (await appKey(page)).kc);
@@ -116,10 +122,15 @@ const appKey = page => page.evaluate(() => ({ root: App.store.get('fb.root'), sc
   const mem = await page.evaluate(() => App.store.get('np.changes'));
   const list = mem && mem[s1.song.id];
   ok(list && list.length === 1 && list[0].shift === 2 && Math.abs(list[0].t - CHANGE_AT) < 4, 'remembered for the song: ' + JSON.stringify(mem));
+  let kc = await page.evaluate(() => SLVocal.kc());
+  ok(!kc.hidden && /^Key change\s*C major( pent)? → D major( pent)?\s*up a whole step$/.test(kc.text), 'the Voice page flags it: ' + kc.text);
 
-  // play it again from the start: C at once, then D on time
+  // play it again from the start: C at once, then D on time; the Voice page counts it in
   h.seek(0);
   ok(await until(page, () => App.store.get('fb.root') === 0, null, 4000), 'back at the start: C again');
+  ok(await until(page, () => /^Key change in (0:[0-3]\d|\d)\s*→ D major( pent)?\s*up a whole step$/.test(SLVocal.kc().text), null, 9000), 'the Voice page counts in to the remembered change: ' + (await page.evaluate(() => SLVocal.kc().text)));
+  const parts = await page.evaluate(() => App.nowPlaying.keyParts());
+  ok(parts && parts.parts.length === 2 && parts.parts[0].root === 0 && parts.parts[1].root === 2 && /^major/.test(parts.parts[1].scale) && parts.parts[1].scale === parts.parts[0].scale && parts.playing, 'keyParts: C from 0:00, D from ' + (parts && parts.parts[1] ? parts.parts[1].t.toFixed(1) : '?'));
   ok(await until(page, () => App.store.get('fb.root') === 2, null, 15000), 'the remembered change moves the key');
   const late = h.songSec() - list[0].t;
   ok(late >= -0.2 && late < 2.5, 'on time: ' + late.toFixed(2) + ' s');
@@ -154,7 +165,7 @@ const appKey = page => page.evaluate(() => ({ root: App.store.get('fb.root'), sc
 
   // an older Spotify Link (1.3, cannot listen): named in the row, /api/audio never asked
   const h2 = makeHelper({ old: true });
-  ({ ctx, page, errs } = await open(b, h2));
+  ({ ctx, page, errs } = await open(b, h2, true));
   await page.evaluate(() => SLNowPlaying.setOn(true));
   ok(await until(page, () => { const s = SLNowPlaying.state(); return s.song && !s.song.loading && s.listen === false; }, null, 15000), 'old Spotify Link: listen false');
   await page.evaluate(() => SLNowPlaying.chooseKey({ pc: 0, mode: 'major' }));
