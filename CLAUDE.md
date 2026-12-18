@@ -16,6 +16,21 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.8 (BETA ONLY, 2026-12-18; sw CACHE v41): THE HELIX PLAY SCREEN LOOKS LIKE
+THE HELIX (Matt: "not labeled well or dynamic ... idk what i can see without
+staring at the Helix"). js/helix.js view 'deck' draws the pedal's own screen
+from the edit buffer: top bar (slot, name, snapshot camera in its LED color,
+BPM), lanes 1A/1B/2A/2B (14 places per lane: 0 input, 1-12 columns, 13 output;
+lane B = slots 14-27; an empty lane hides), tiles in the Helix category colors
+(HX_CAT), the value strip = 8 settings of the selected block (camera = the
+param's snap flag), and the 12 footswitches (fsModel): labels + colors from
+pm__ preset.floorboard.stomp.a|b.N.label/.color, switches from cg__.entt srcs
+(ctxt 1 = Stomp A, 2 = Stomp B, locl = 24 + FS) -> ctrl (trig = source id,
+tid_) -> trgs (eID_ = the block's id__, enty 2 on/off | 3 value with min_/max_).
+Without a preset source, Matt's global Combo layout: FS2-5 snapshots 1-4, FS1/7
+preset down/up, FS6 MODE, FS12 TAP. Presses go through gate() (setEnabled /
+userParam). Any other /set|add|move... stream message re-reads the edit buffer.
+Suite helix-deck (42 checks).
 2.6.7 (BETA ONLY, 2026-12-18; sw CACHE v40): AMBER TEXT HAS ITS OWN TOKEN
 (old PR #106's contrast fixes, redone on today's tokens): --sl-accent is the
 FILL, --sl-accent-text is amber as text or an icon on a card, --sl-accent-ink
