@@ -16,6 +16,13 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.0 (BETA ONLY, 2026-12-18; sw CACHE v33):
+THE VOICE PAGE LISTENS BETTER AND TUNES, at the owner's ask ("mic input tone
+detection and note pitch detection ... note feedback options, note readouts, key
+signature, sidetone (headphones only), autotune ... locked to the key"). All of it
+is on Train > Voice, no new page. Read the js/vocal.js block in Layout ("2.6.0")
+and docs/VOCAL-TRAINER.md before touching pitch, tone or tuning. Suites voice-dsp,
+vocal, vocal-analysis.
 2.5.9 (BETA ONLY, 2026-12-18; sw CACHE v32): UP-AND-DOWN RUNS TURN ON A WHOLE
 GROUP (the owner's bug report of 2026-11-22; PR #114 into main was never merged):
 Theory.exerciseSeq 'updown' drops a WHOLE unit (one note, a group of k, an
@@ -365,7 +372,20 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   (SLVocalAnalysis.score). FITS IN: takes = 'voice' sessions in
                   App.practiceProgress; scale/hold targets light via App.midi.guide;
                   Plan 'sing' lines -> page vocal (shared). Hook window.SLVocal. Suites vocal-
-                  analysis, vocal, vocal-sung (WAV as fake capture).
+                  analysis, vocal, vocal-sung (WAV as fake capture), voice-dsp.
+                  2.6.0 LISTENS + TUNES (docs/VOCAL-TRAINER.md "2.6.0"): frames =
+                  SLPitchDetector.candidates -> SLVoiceDSP.tracker (js/voice-dsp.js,
+                  pYIN-style fixed-lag Viterbi) + SLVoiceDSP.tone (CPP clear/breathy,
+                  H1-H2, 2-4 kHz ring, centroid); readouts (needle, arrows, degree,
+                  note strip, tone chips), feedback options vx.tol/names/hints, the
+                  key signature = App.staffSVG (js/quiz.js's engraver) on a
+                  data-keylink door, key lanes on the graph. Hear myself asks
+                  "Headphones on?" once per output (vx.hp) + a squeal guard.
+                  AUTO-TUNE = js/voice-tune.js (SLVoiceTune: snap/planner/plan/
+                  shifter/render; ONE engine for takes and live) + AudioWorklet
+                  js/voice-tune-worklet.js (addModule pitch-detector, voice-dsp,
+                  voice-tune, then itself: their UMD roots take globalThis when
+                  registerProcessor exists). vx.atScale/atSpeed/atAmt/atVib/atLive.
 js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
                   REMOTE.md): practice moves on from the instrument. Actions
                   next / back / stop, each bound in Settings › Hands-free
