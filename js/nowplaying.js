@@ -12,7 +12,7 @@
  * stays blues). "Tempo too" (np.tempo, default on) sets met.bpm ('tempo', source
  * 'spotify'). Per-song picks in np.over, lookups cached in np.songs.
  *
- * KEY CHANGES TOO (np.keys, default on; needs Spotify Link 1.4+, ping listen:true):
+ * KEY CHANGES TOO (np.keys, default OFF since 2.6.3 at the owner's ask; needs Spotify Link 1.4+, ping listen:true):
  * js/keyfollow.js listens to the PC's sound through the helper (/api/audio, kept
  * in memory on the PC only) with js/keytrack.js, moves the app key when the song
  * changes key, and remembers it per song (np.changes) so the next play moves on
@@ -57,7 +57,7 @@
   var st = {
     on: store.get('np.on', false) === true,
     tempo: store.get('np.tempo', true) !== false,
-    keys: store.get('np.keys', true) !== false,   // key changes inside the song (keyfollow.js)
+    keys: store.get('np.keys', false) === true,   // key changes inside the song (keyfollow.js); OFF unless turned on (owner, 2026-12-18)
     chords: store.get('np.chords', false) === true, // ACTIVE CHORDS: the chord playing now (chordfollow.js)
     modes: store.get('np.modes', true) !== false,   // THE REAL HOME NOTE: the mode heard from the chords (modefinder.js)
     listen: null,         // Spotify Link can listen (1.4+): null = not asked yet
@@ -914,18 +914,36 @@
     tick: tick,
     supported: supported,
     client: CLIENT,
-    // the song's key (the part playing now when key changes are on), for other modules; null = none
+    // the song's key (the part playing now when key changes are on), for other modules; null = none.
+    // part (2.6.3): {t, why} when that key is a later part of the song (a key change inside it), else null
     songKey: function () {
-      var s = st.song, k = st.on && s ? realKey() : null, b = st.on && s ? songKey() : null;
+      var s = st.song, k = st.on && s ? realKey() : null, b = st.on && s ? songKey() : null, lv = s && s.live;
       return k ? { pc: k.pc, mode: k.mode, name: SK.keyName(k), song: s.id, title: s.np.title, artist: s.np.artist,
-        spotify: b && !SK.sameKey(b, k) ? { pc: b.pc, mode: b.mode, name: SK.keyName(b) } : null } : null;
+        spotify: b && !SK.sameKey(b, k) ? { pc: b.pc, mode: b.mode, name: SK.keyName(b) } : null,
+        part: st.keys && lv && lv.t > 0 && lv.why !== 'forgot' ? { t: lv.t, why: lv.why } : null } : null;
+    },
+    // the song's key parts for the Voice page's key-change countdown (2.6.3): the start key and
+    // every remembered change after it (np.changes), each as the app key it sets (the app's scale
+    // family), and where the song is now. null unless following a song with Key changes too on.
+    // {song, pos (s | null), playing, parts: [{t, key {pc, mode}, name, root, scale}]}
+    keyParts: function () {
+      var s = st.song; if (!st.on || !st.keys || !s || !FW || !window.KLKeyTrack || !window.KLKeyFollow) return null;
+      var f = FW.state(); if (f.song !== s.id || !f.start || f.held || handChanged() || st.lesson) return null;
+      var fam = appNow().scale, k = f.start, parts = [];
+      var add = function (t, key) { var a = SK.appScale(key, fam); parts.push({ t: t, key: { pc: key.pc, mode: key.mode }, name: SK.keyName(key), root: a.root, scale: a.scale }); };
+      add(0, k);
+      (f.changes || []).forEach(function (c) { k = window.KLKeyTrack.follow(k, c.shift); add(c.t, k); });
+      return { song: s.id, pos: window.KLKeyFollow.positionAt(st.now, Date.now()), playing: !!(st.now && st.now.status === 'Playing'), parts: parts };
     },
     // the song's chord changes (heard now + remembered) for the song tutorial (js/songtutor.js):
     // {id, title, artist, end (s), list [[t10, 'root:q']]} or null when no song
     chordList: function () {
       var s = st.song; if (!st.on || !s) return null;
       var l = CF && CF.state().song === s.id ? CF.list() : ((chordMap()[s.id] || {}).l || []);
-      return { id: s.id, title: s.np.title, artist: s.np.artist, end: s.np.duration || 0, list: Array.isArray(l) ? l.slice() : [] };
+      var KF = window.KLKeyFollow, n = st.now, pos = null;
+      if (KF && KF.positionAt && n && n.ok && n.title === s.np.title) pos = KF.positionAt(n, Date.now());
+      return { id: s.id, title: s.np.title, artist: s.np.artist, end: s.np.duration || 0, list: Array.isArray(l) ? l.slice() : [],
+        pos: pos, playing: !!(n && n.ok && n.status === 'Playing') };
     },
     // the app key is the one Follow Spotify set for the song (not changed by hand, no lesson holding it)
     following: function () { var s = st.song; return !!(st.on && s && s.pushed && realKey() && !st.lesson && !handChanged()); },

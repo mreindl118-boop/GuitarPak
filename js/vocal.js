@@ -8,21 +8,44 @@
  *   the voice; two little meters show which side moves. Nothing opens until
  *   Start listening is pressed (no permission prompt by itself); leaving the
  *   page, hiding the app or a foreign transport:claim stops everything.
- * PITCH: a ScriptProcessor (2048 in, stereo) feeds SLPitchDetector (NSDF)
- *   every 1024-sample hop on the chosen side -> frames {t, midi, clarity,
- *   rms, peak}. The live line scrolls on #vx-graph (last 8 s) over the
- *   target bars, green within 25 cents, yellow within 50, red past that.
+ * PITCH (2.6): a ScriptProcessor (2048 in, stereo) feeds the chosen side to
+ *   SLPitchDetector.candidates (NSDF, every 512-sample hop, 2048-sample
+ *   window) and SLVoiceDSP.tracker (js/voice-dsp.js: pYIN-style fixed-lag
+ *   Viterbi, 3 hops late, so octave slips and one-frame dropouts are smoothed
+ *   out) -> frames {t (window centre), midi, clarity, rms, peak, tone}. TONE
+ *   = SLVoiceDSP.tone on the frame's own 4096 samples (cepstral peak
+ *   prominence = clear vs breathy, H1-H2 = soft / pressed, 2-4 kHz ring,
+ *   brightness). The live line scrolls on #vx-graph (last 8 s) over the
+ *   target bars and the KEY'S LANES (in-key rows shaded, the tonic in accent,
+ *   labels as letters / degrees / Do-Re-Mi), green within the chosen
+ *   tolerance (vx.tol 10 / 25 / 50 cents), yellow within twice it, red past.
+ * READOUTS: the note (key-spelled), cents, a needle with the tolerance zone,
+ *   "sing higher / lower" arrows (vx.hints), Hz + scale degree, the target
+ *   during a take, tone chips (median of the last 0.8 s) and a strip of the
+ *   last 8 notes you held (live) or of the take's notes (review).
+ * KEY: the context bar's key, shown as a key-signature staff in the header
+ *   (App.staffSVG from js/quiz.js) on a key-link door (data-keylink: the one
+ *   key picker); bass clef for the Low / Mid octave, treble for High.
  * TARGETS (vx.mode): 'free' (the notes you held are found afterwards), 'hold'
  *   (one note, vx.note, 4 beats), 'scale' (degrees 1-2-3-4-5-4-3-2-1 of the
  *   context bar's key/scale from octave vx.oct, one beat each at met.bpm,
  *   clamped 50-140). Scale/hold takes start with a one-bar count-in; the
  *   reference notes play with you (vx.ref 'on') or only before you start
  *   ('first' = hear the first note in the count-in).
- * HEAR MYSELF (sidetone): the chosen side -> gain (vx.stGain) + a small
- *   generated room (vx.stVerb) -> the master. Always starts OFF on each visit
- *   (headphones only — a mic and speakers squeal). The page shows the delay
- *   soundLAB adds (input + base + output latency) and says the UR24C MIX knob
- *   is the zero-delay way.
+ * HEAR MYSELF (sidetone): the chosen side -> [live auto-tune] -> gain
+ *   (vx.stGain) + a small generated room (vx.stVerb) -> the master. Always
+ *   starts OFF on each visit. HEADPHONES ONLY: the first On for an output asks
+ *   "Headphones on?" (#vx-hp, no confirm(): the artifact frame refuses it) and
+ *   remembers the answer per output (vx.hp); a SQUEAL GUARD cuts it when the
+ *   input clips on a pure tone for ~0.25 s. The page shows the delay soundLAB
+ *   adds (input + base + output latency + the tuner's) and says the UR24C MIX
+ *   knob is the zero-delay way.
+ * AUTO-TUNE (js/voice-tune.js, one engine): notes = the key (vx.atScale 'key')
+ *   or all 12, speed (vx.atSpeed ms), amount (vx.atAmt %), keep vibrato
+ *   (vx.atVib). LIVE = "Tune what I hear" (vx.atLive) puts the AudioWorklet
+ *   'sl-voice-tune' (js/voice-tune-worklet.js) into Hear myself. TAKES =
+ *   Play tuned / Save tuned WAV render the selected take (SLVoiceTune.render)
+ *   and the graph draws the tuned line (dashed) over the sung one.
  * TAKES: Record = capture the chosen side as PCM (max 90 s) and its frames;
  *   Stop scores it with SLVocalAnalysis.score (js/vocal-analysis.js): in tune
  *   %, average off, landing time, steadiness, drift, vibrato, timing,
@@ -30,14 +53,34 @@
  *   Up to 8 takes in memory (kept ones stay); play a take alone or with the
  *   target notes, keep (★), save WAV, delete. Scores (not audio) go to
  *   vx.hist (cap 200) for the later Progress part.
+ * KEY CHANGES (2.6.3): the key can change while you sing (Follow Spotify's
+ *   "Key changes too", a lesson, a pick). Each change while listening goes into
+ *   keyLog (ctx time) and into the take (rec.keys, take time), so the graph
+ *   shades each part in its own key with an accent line + the new key's name at
+ *   the change, the note strip gets a "-> E major" divider, a take is scored and
+ *   tuned in the key of each moment (SLVocalAnalysis opts.keys, SLVoiceTune
+ *   plan opts.keys) and its lanes stay its own key after you change it. A change
+ *   INSIDE the song Follow Spotify plays (songKey().part) shows the flag #vx-kc
+ *   for 8 s ("Key change D major -> E major, up a whole step"); a change the
+ *   app already knows for the song (App.nowPlaying.keyParts()) is counted down
+ *   in the same flag from 30 s ahead. No new key picker: the key is the bar's.
+ * LIVE SCORE (2.6.3): the score card fills in while you sing, every 0.5 s:
+ *   your last 30 s while listening (stats, notes found as in Free), the take
+ *   so far while recording (targets that started, cut at now), the take once
+ *   it is done. With no target notes a note is MEASURED AGAINST THE KEY
+ *   (vx.against 'key', default; 'any' = the nearest of all 12): a note off the
+ *   key is counted against its nearest key note, named "off key" on the strip,
+ *   and the readout says "Not in the key: go to B". Changing "In tune within"
+ *   or "Measure against" scores the takes again (vx.hist keeps the first score).
  * Hook: window.SLVocal (state, frames, feed(frames) for tests, score, takes,
- *   targets(), stop()). Suites tests/vocal-analysis.test.js (pure) and
+ *   targets(), stop(), keySig(), tuned(id), liveTune(), hp(yes), keyLog(),
+ *   kc(), live()). Suites tests/vocal-analysis.test.js (pure) and
  *   tests/vocal.test.js (page, Chromium fake audio device).
  */
 (function () {
   'use strict';
 
-  var HOP = 1024, BUF = 2048, MAX_TAKE = 90, MAX_TAKES = 8, LIVE_SEC = 8;
+  var HOP = 512, BUF = 2048, TONE_N = 4096, MAX_TAKE = 90, MAX_TAKES = 8, LIVE_SEC = 8;
   var NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
   var A = function () { return window.SLVocalAnalysis; };
 
@@ -55,15 +98,126 @@
   var lastFrame = null;
   var guideTimer = 0, guideKey = '';
   var showTake = false;  // the graph shows the selected take (after a take / a pick) until you record or tap it
+  var tracker = null;    // SLVoiceDSP.tracker: decides each frame a few hops late
+  var pool = [], poolI = 0; // copies of the tone window for frames the tracker still holds
+  var toneLive = [];     // recent tone frames (live chips)
+  var strip = [], noteNow = null, stripKey = ''; // live note readouts
+  var toneAt = 0, toneHtml = '';
+  var squeal = 0;        // blocks in a row that look like feedback while Hear myself is on
+  var hpAsk = false, outName = '', tuneInfo = null, tuneFail = '';
+  var STATS_SEC = 30, KC_SHOW = 8000, KC_AHEAD = 30;
+  var stats = [];        // frames of the last STATS_SEC s (the live score card)
+  var liveCard = null, liveAt = 0, cardHtml = '';
+  var keyLog = [];       // the key while listening: [{t (ctx time), root, scale}], the first holds from the start
+  var keyCur = null;     // the key last seen {root, scale, song}
+  var kcFlag = null;     // a key change inside the song {at (ms), from, to}
+  var kcHtml = '', kcTimer = 0;
+  var DEG = ['1', '♭2', '2', '♭3', '3', '4', '♯4', '5', '♭6', '6', '♭7', '7'];
+  var SOL = ['Do', 'Ra', 'Re', 'Me', 'Mi', 'Fa', 'Fi', 'Sol', 'Le', 'La', 'Te', 'Ti'];
+  var MODE_OFF = { major: 0, dorian: 2, phrygian: 4, lydian: 5, mixolydian: 7, aeolian: 9, locrian: 11, harmonicMinor: 9, melodicMinor: 9 };
 
   function store(k, d) { return App.store.get('vx.' + k, d); }
-  function put(k, v) { App.store.set('vx.' + k, v); }
+  function put(k, v) { App.store.set('vx.' + k, v); forget(); }
+  // the graph and readouts repaint every frame: the key and the feedback
+  // settings are read once per quarter second (or right after a change)
+  var memo = {}, memoAt = 0;
+  function cached(k, fn) {
+    var now = Date.now();
+    if (now - memoAt > 250) { memo = {}; memoAt = now; }
+    if (!(k in memo)) memo[k] = fn();
+    return memo[k];
+  }
+  function forget() { memo = {}; }
   function chSide() { var v = store('ch', 'right'); return v === 'left' || v === 'both' ? v : 'right'; }
   function mode() { var v = store('mode', 'scale'); return v === 'free' || v === 'hold' ? v : 'scale'; }
   function oct() { var v = parseInt(store('oct', 3), 10); return v >= 2 && v <= 5 ? v : 3; }
   function holdNote() { var v = parseInt(store('note', 57), 10); return v >= 36 && v <= 84 ? v : 57; }
   function bpm() { var v = parseInt(App.store.get('met.bpm', 90), 10) || 90; return Math.max(50, Math.min(140, v)); }
-  function name(m) { m = Math.round(m); return NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+  function mod12(n) { return ((n % 12) + 12) % 12; }
+  // note names spelled for the context bar's key (flats in a flat key)
+  function pretty(s) { return String(s).replace(/^([A-G])#/, '$1♯').replace(/^([A-G])b/, '$1♭'); }
+  // k = {root, scale}: spelled / counted in that key (a take's, a part's), else the bar's key
+  function letter(m, k) {
+    m = Math.round(m);
+    var flat = k ? sigFor(k.root, k.scale) < 0 : keySig() < 0;
+    return Theory.pcName ? pretty(Theory.pcName(mod12(m), flat)) : NAMES[mod12(m)];
+  }
+  function name(m, k) { m = Math.round(m); return letter(m, k) + (Math.floor(m / 12) - 1); }
+  // a note as the readouts show it: letters (A3), degrees (5) or Do-Re-Mi
+  function label(m, k) {
+    m = Math.round(m);
+    var v = naming(), d = mod12(m - (k ? k.root : keyRoot()));
+    return v === 'degree' ? DEG[d] : v === 'solfege' ? SOL[d] : name(m, k);
+  }
+  function tol() { return cached('tol', function () { var v = parseInt(store('tol', 25), 10); return v === 10 || v === 50 ? v : 25; }); }
+  function naming() { return cached('names', function () { var v = store('names', 'note'); return v === 'degree' || v === 'solfege' ? v : 'note'; }); }
+  function hints() { return cached('hints', function () { return store('hints', 'on') !== 'off'; }); }
+  // with no target notes: in tune = near a note OF THE KEY ('key', default) or near any note ('any')
+  function against() { return cached('against', function () { return store('against', 'key') === 'any' ? 'any' : 'key'; }); }
+  // ---------- the key (the context bar's; never a picker of our own) ----------
+  function keyRoot() { return cached('root', function () { var r = App.store.get('fb.root', 9); return typeof r === 'number' && r >= 0 && r < 12 ? r : 9; }); }
+  function keyScale() { return cached('scale', function () { var sc = App.store.get('fb.scale', 'major'); return Theory.SCALES[sc] ? sc : 'major'; }); }
+  function stepsOf(id) { return (Theory.SCALES[id] || Theory.SCALES.major || { steps: [0, 2, 4, 5, 7, 9, 11] }).steps; }
+  function keySteps() { return stepsOf(keyScale()); }
+  function inKey(m) { return keySteps().indexOf(mod12(Math.round(m) - keyRoot())) >= 0; }
+  // the key's notes as 12 booleans by pitch class (the scoring and the tuner's mask)
+  function maskOf(r, id) {
+    var m = [false, false, false, false, false, false, false, false, false, false, false, false];
+    stepsOf(id).forEach(function (s) { m[mod12(r + s)] = true; });
+    return m;
+  }
+  function keyMask() { return cached('mask', function () { return maskOf(keyRoot(), keyScale()); }); }
+  // the note a sung pitch is measured against when there is no target
+  function refNote(midi, mask) { return against() === 'key' && mask && A() && A().keyNote ? A().keyNote(midi, mask) : Math.round(midi); }
+  // the key signature: + sharps / - flats of the key's parent major
+  function keySig() { return cached('sig', function () { return sigFor(keyRoot(), keyScale()); }); }
+  function sigFor(r, id) {
+    var off = MODE_OFF[id];
+    if (id === 'phrygDom') { r += 5; off = 9; } // 5th mode of harmonic minor: that minor key's signature
+    if (off == null) off = Theory.parentScale && Theory.parentScale(id) === 'aeolian' ? 9 : 0;
+    var maj = mod12(r - off);
+    var N = { 0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: Theory.FLAT_KEYS && Theory.FLAT_KEYS.has(6) ? -6 : 6, 5: -1, 10: -2, 3: -3, 8: -4, 1: -5 };
+    return N[maj];
+  }
+  function keyName() { return Theory.keyShort ? pretty(Theory.keyShort(keyRoot(), keyScale())) : ''; }
+  function nameOf(k) { return k && Theory.keyShort ? pretty(Theory.keyShort(k.root, k.scale)) : ''; }
+  // how a key change moves, in singer's words ('' when it is not a plain move)
+  function stepWords(a, b) {
+    if (!a || !b) return '';
+    var ma = maskOf(a.root, a.scale).join(), mb = maskOf(b.root, b.scale).join();
+    if (a.root === b.root) return a.scale === b.scale ? '' : 'same home note';
+    if (ma === mb) return 'same notes, new home note';
+    if (a.scale !== b.scale) return '';
+    var d = mod12(b.root - a.root); if (d > 6) d -= 12;
+    var n = Math.abs(d);
+    return (d > 0 ? 'up ' : 'down ') + (n === 1 ? 'a half step' : n === 2 ? 'a whole step' : n + ' half steps');
+  }
+  function clock(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); }
+  function sigText(n) { return n === 0 ? 'no sharps or flats' : Math.abs(n) + (n > 0 ? ' ♯' : ' ♭'); }
+  function keyStaff() {
+    if (typeof App.staffSVG !== 'function') return '';
+    try { return App.staffSVG({ clef: oct() >= 4 ? 'treble' : 'bass', ks: keySig(), cols: [], minW: 8, tight: true }); } catch (e) { return ''; }
+  }
+  // ---------- auto-tune settings (shared by the live tuner and the takes) ----------
+  function atSpeed() { var v = parseInt(store('atSpeed', 40), 10); return isFinite(v) ? Math.max(0, Math.min(400, v)) : 40; }
+  function atAmt() { var v = parseInt(store('atAmt', 100), 10); return isFinite(v) ? Math.max(0, Math.min(100, v)) : 100; }
+  function atScale() { return store('atScale', 'key') === 'chrom' ? 'chrom' : 'key'; }
+  function atVib() { return store('atVib', 'on') !== 'off'; }
+  function atLive() { return store('atLive', 'off') === 'on'; }
+  function tuneOpts() {
+    var T = window.SLVoiceTune;
+    return { mask: T ? T.allowed(keyRoot(), atScale() === 'key' ? keySteps() : null) : null, speed: atSpeed(), amount: atAmt() / 100, keepVibrato: atVib() };
+  }
+  // a take is tuned to the key(s) it was sung in (a key change inside it: each part its own key)
+  function takeTuneOpts(tk) {
+    var o = tuneOpts(), T = window.SLVoiceTune;
+    if (T && tk && tk.keys && tk.keys.length && atScale() === 'key') {
+      o.keys = tk.keys.map(function (k) { return { t: k.t, mask: T.allowed(k.root, stepsOf(k.scale)) }; });
+      o.mask = o.keys[0].mask;
+    }
+    return o;
+  }
+  function speedWord(ms) { return ms <= 5 ? 'robot' : ms <= 60 ? 'tight' : ms <= 160 ? 'natural' : 'gentle'; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function ctx() { return App.getAudio(); }
 
@@ -173,7 +327,9 @@
     x.side.connect(x.verb); x.verb.connect(x.wet);
     x.sideOn = false;
     g = x;
-    ring = new Float32Array(BUF); ringN = 0; sinceHop = 0;
+    ring = new Float32Array(TONE_N); ringN = 0; sinceHop = 0;
+    tracker = window.SLVoiceDSP ? window.SLVoiceDSP.tracker({ gate: 0.004 }) : null;
+    pool = []; poolI = 0; toneLive = []; noteNow = null;
     applySidetone();
   }
   function routeSide(x) {
@@ -188,7 +344,8 @@
   function teardown() {
     if (!g) return;
     try { g.proc.onaudioprocess = null; } catch (e) { /* gone */ }
-    ['proc', 'sink', 'side', 'wet', 'verb', 'chan', 'split', 'up'].forEach(function (k) { try { g[k].disconnect(); } catch (e) { /* ok */ } });
+    ['proc', 'sink', 'side', 'wet', 'verb', 'chan', 'split', 'up', 'tune'].forEach(function (k) { try { if (g[k]) g[k].disconnect(); } catch (e) { /* ok */ } });
+    tuneInfo = null;
     try { g.src.disconnect(g.up); } catch (e) { /* ok */ }
     g = null;
   }
@@ -203,6 +360,98 @@
     var dest = ctx().destination;
     if (on && !g.sideOn) { g.side.connect(dest); g.wet.connect(dest); g.sideOn = true; }
     if (!on && g.sideOn) { try { g.side.disconnect(dest); } catch (e) { /* ok */ } try { g.wet.disconnect(dest); } catch (e) { /* ok */ } g.sideOn = false; }
+    routeTune();
+  }
+
+  // ---------- headphones only + squeal guard ----------
+  var SPEAKER_RE = /speaker|monitor|display|hdmi|\btv\b|realtek|samsung|built-?in|internal|laptop/i;
+  function outKey() { var id = App.store.get('audio.outId', ''); return id ? String(id) : 'default'; }
+  function hpOk() { var h = store('hp', {}); return !!(h && typeof h === 'object' && h[outKey()]); }
+  function findOutName() {
+    var md = navigator.mediaDevices;
+    if (!md || !md.enumerateDevices) return;
+    md.enumerateDevices().then(function (list) {
+      var id = outKey(), hit = null;
+      list.forEach(function (d) { if (d.kind === 'audiooutput' && (d.deviceId === id || (id === 'default' && d.deviceId === 'default'))) hit = d; });
+      outName = hit && hit.label ? hit.label.replace(/^Default - /, '') : '';
+      if (hpAsk) paint();
+    }, function () { /* no list */ });
+  }
+  function askHeadphones() { hpAsk = true; findOutName(); paint(); }
+  function answerHeadphones(yes) {
+    hpAsk = false;
+    if (yes) {
+      var h = store('hp', {});
+      if (!h || typeof h !== 'object') h = {};
+      h[outKey()] = outName || true;
+      put('hp', h);
+      setSeg(els.stSeg, 'on');
+      if (!listening) start().then(applySidetone); else applySidetone();
+    }
+    paint();
+  }
+  // feedback through speakers = a pure tone that climbs into clipping
+  function guardSqueal(mono) {
+    if (!g || !g.sideOn) { squeal = 0; return; }
+    var pk = 0;
+    for (var i = 0; i < mono.length; i++) { var a = Math.abs(mono[i]); if (a > pk) pk = a; }
+    var pure = lastFrame && lastFrame.clarity >= 0.95;
+    squeal = pk >= 0.97 && pure ? squeal + 1 : Math.max(0, squeal - 1);
+    if (squeal >= 6) {
+      squeal = 0;
+      setSeg(els.stSeg, 'off');
+      applySidetone();
+      status('Hear myself stopped: it started to squeal. Use headphones, or turn the input gain down.', true);
+      paint();
+    }
+  }
+
+  // ---------- live auto-tune (Hear myself only) ----------
+  function tuneModule(c) {
+    if (c.__slVoiceTune) return c.__slVoiceTune;
+    if (!c.audioWorklet || typeof AudioWorkletNode === 'undefined') {
+      c.__slVoiceTune = Promise.reject(new Error('this browser has no AudioWorklet'));
+    } else {
+      c.__slVoiceTune = ['js/pitch-detector.js', 'js/voice-dsp.js', 'js/voice-tune.js', 'js/voice-tune-worklet.js'].reduce(function (p, u) {
+        return p.then(function () { return c.audioWorklet.addModule(u); });
+      }, Promise.resolve());
+    }
+    c.__slVoiceTune.catch(function () { /* reported by routeTune */ });
+    return c.__slVoiceTune;
+  }
+  function routeTune() {
+    if (!g) return;
+    var want = atLive() && g.sideOn, x = g;
+    if (want && !x.tune && !x.tuneOpening) {
+      x.tuneOpening = true;
+      tuneModule(x.ctx).then(function () {
+        x.tuneOpening = false;
+        if (g !== x || x.tune || !(atLive() && x.sideOn)) return;
+        var n = new AudioWorkletNode(x.ctx, 'sl-voice-tune', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+          channelCount: 1, channelCountMode: 'explicit', processorOptions: tuneOpts() });
+        n.port.onmessage = function (e) { tuneInfo = e.data || null; };
+        try { x.chan.disconnect(x.side); } catch (e) { /* ok */ }
+        x.chan.connect(n); n.connect(x.side);
+        x.tune = n; tuneFail = '';
+        paint();
+      }, function (err) {
+        x.tuneOpening = false;
+        tuneFail = 'Live auto-tune could not start here (' + (err && err.message || err) + '). Tuning takes still works.';
+        paint();
+      });
+    } else if (!want && x.tune) {
+      try { x.chan.disconnect(x.tune); } catch (e) { /* ok */ }
+      try { x.tune.disconnect(); } catch (e) { /* ok */ }
+      x.chan.connect(x.side);
+      x.tune = null; tuneInfo = null;
+    }
+  }
+  function liveTuneUpdate() {
+    if (g && g.tune) { try { g.tune.port.postMessage({ set: tuneOpts() }); } catch (e) { /* gone */ } }
+  }
+  function tuneSettingsChanged() {
+    liveTuneUpdate();
+    takes.forEach(function (t) { t.tuned = null; });
   }
 
   function onBlock(e) {
@@ -213,6 +462,7 @@
     var mono = new Float32Array(n);
     for (i = 0; i < n; i++) mono[i] = s === 'left' ? L[i] : s === 'right' ? R[i] : (L[i] + R[i]) / 2;
     var endT = ctx().currentTime, startT = endT - n / ib.sampleRate;
+    guardSqueal(mono);
     if (rec) {
       if (rec.t0 == null) rec.t0 = startT;
       rec.chunks.push(mono); rec.n += n;
@@ -222,26 +472,91 @@
     for (var off = 0; off < n; off += HOP) {
       var len = Math.min(HOP, n - off);
       ring.copyWithin(0, len);
-      ring.set(mono.subarray(off, off + len), BUF - len);
-      ringN = Math.min(BUF, ringN + len);
+      ring.set(mono.subarray(off, off + len), TONE_N - len);
+      ringN = Math.min(TONE_N, ringN + len);
       if (ringN < BUF) continue;
       frame(ring, ib.sampleRate, startT + (off + len) / ib.sampleRate);
     }
   }
+  // one hop: the newest BUF samples go to the pitch candidates, the tracker
+  // decides a frame a few hops later, and the tone is read from THAT frame's
+  // own TONE_N samples (kept in a small pool until then)
   function frame(buf, sr, t) {
     var rms = 0, peak = 0;
-    for (var i = BUF - HOP; i < BUF; i++) { var v = buf[i]; rms += v * v; if (Math.abs(v) > peak) peak = Math.abs(v); }
+    for (var i = TONE_N - HOP; i < TONE_N; i++) { var v = buf[i]; rms += v * v; if (Math.abs(v) > peak) peak = Math.abs(v); }
     rms = Math.sqrt(rms / HOP);
-    var d = window.SLPitchDetector ? window.SLPitchDetector.detect(buf, sr, { minFrequency: 65, maxFrequency: 1100, noiseFloor: 0.004, referenceA4: 440 }) : null;
-    var f = { t: t, midi: d && !d.ambiguous ? d.midiFloat : NaN, clarity: d ? d.clarity : 0, rms: rms, peak: peak };
-    push(f);
+    var P = window.SLPitchDetector, win = buf.subarray(TONE_N - BUF);
+    var opts = { minFrequency: 65, maxFrequency: 1100, noiseFloor: 0.004, referenceA4: 440 };
+    var tc = t - BUF / 2 / sr; // the window's centre
+    if (!tracker || !P || !P.candidates) {
+      var d = P ? P.detect(win, sr, opts) : null;
+      push({ t: tc, midi: d && !d.ambiguous ? d.midiFloat : NaN, clarity: d ? d.clarity : 0, rms: rms, peak: peak, tone: null });
+      return;
+    }
+    var c = P.candidates(win, sr, opts);
+    if (!pool.length) for (var k = 0; k < 6; k++) pool.push(new Float32Array(TONE_N));
+    var copy = pool[poolI]; poolI = (poolI + 1) % pool.length;
+    copy.set(buf);
+    var done = tracker.push({ t: tc, rms: rms, peak: peak, cands: c ? c.list : [], buf: copy, sr: sr });
+    if (done) finish(done);
+  }
+  function finish(f) {
+    var tn = null, D = window.SLVoiceDSP;
+    if (D && isFinite(f.midi) && f.buf) {
+      var x = D.tone(f.buf, f.sr, 440 * Math.pow(2, (f.midi - 69) / 12));
+      if (x) tn = { cpp: x.cpp, h1h2: x.h1h2, ring: x.ring, centroid: x.centroid };
+    }
+    push({ t: f.t, midi: f.midi, clarity: f.clarity, rms: f.rms, peak: f.peak, tone: tn });
+  }
+  function flushTracker() { if (tracker) tracker.flush().forEach(finish); }
+  // OTHER LISTENERS (2.6.x, the song tutorial's Voice view): the SAME input + pitch engine, no
+  // second one. SLVocal.listen(fn) starts listening (as Start listening does) and hands every
+  // frame {t, midi, clarity, rms, peak, tone} to fn; the function it returns stops that, and the
+  // input closes when nobody listens any more (the Voice page open keeps it as it was).
+  var subs = [];
+  function listen(fn) {
+    if (typeof fn !== 'function') return function () {};
+    subs.push(fn);
+    var p = start();
+    var off = function () {
+      var i = subs.indexOf(fn); if (i < 0) return;
+      subs.splice(i, 1);
+      if (!subs.length && !visible) stop();
+    };
+    off.ready = p;
+    return off;
   }
   function push(f) {
+    for (var si = 0; si < subs.length; si++) { try { subs[si](f); } catch (e) { /* a listener's own trouble */ } }
     lastFrame = f;
     live.push(f);
     var cut = f.t - LIVE_SEC - 1;
     while (live.length && live[0].t < cut) live.shift();
-    if (rec && rec.t0 != null) rec.frames.push({ t: f.t - rec.t0, midi: f.midi, clarity: f.clarity, rms: f.rms, peak: f.peak });
+    if (f.tone) { toneLive.push(f); while (toneLive.length && toneLive[0].t < f.t - 0.8) toneLive.shift(); }
+    stats.push(f);
+    while (stats.length && stats[0].t < f.t - STATS_SEC) stats.shift();
+    liveNote(f);
+    if (rec && rec.t0 != null && f.t >= rec.t0 - BUF / (rec.sr || 48000)) {
+      rec.frames.push({ t: f.t - rec.t0, midi: f.midi, clarity: f.clarity, rms: f.rms, peak: f.peak, tone: f.tone || null });
+    }
+  }
+  // the note strip: each note held for 150 ms or more, with its cents
+  function liveNote(f) {
+    var ok = isFinite(f.midi) && f.clarity >= 0.8 && f.rms > 0.004;
+    if (ok && noteNow && Math.abs(f.midi - noteNow.ref) <= 0.6) { noteNow.ms.push(f.midi); noteNow.t1 = f.t; return; }
+    closeNote();
+    if (ok) noteNow = { ref: Math.round(f.midi), ms: [f.midi], t0: f.t, t1: f.t };
+  }
+  // k = the key the note was sung in (a key change closes the note in the old key)
+  function closeNote(k) {
+    if (noteNow && noteNow.t1 - noteNow.t0 >= 0.15) {
+      var a = noteNow.ms.slice().sort(function (x, y) { return x - y; }), med = a[a.length >> 1], r = Math.round(med);
+      k = k || { root: keyRoot(), scale: keyScale() };
+      var ref = refNote(med, maskOf(k.root, k.scale));
+      strip.push({ midi: r, ref: ref, cents: Math.round((med - ref) * 100), d: noteNow.t1 - noteNow.t0, k: { root: k.root, scale: k.scale } });
+      if (strip.length > 8) strip.shift();
+    }
+    noteNow = null;
   }
 
   // ---------- listening ----------
@@ -263,6 +578,8 @@
       }
       build(t);
       listening = true;
+      keyLog = [{ t: 0, root: keyRoot(), scale: keyScale() }];
+      stats = []; liveCard = null; liveAt = 0;
       try { App.wake.acquire('vx-listen'); } catch (e) { /* no wake */ }
       status('');
       paint();
@@ -282,7 +599,8 @@
     listening = false; starting = false;
     try { App.wake.release('vx-listen'); } catch (e) { /* ok */ }
     if (els.stOn) setSeg(els.stSeg, 'off');
-    live = [];
+    live = []; toneLive = []; noteNow = null; hpAsk = false; tracker = null;
+    stats = []; liveCard = null; keyLog = [];
     paint();
   }
 
@@ -296,7 +614,9 @@
       var m = mode(), tg = makeTargets(m);
       App.emit('transport:claim', { owner: 'vocal' });
       var c = ctx(), t0 = c.currentTime + 0.12;
-      rec = { t0: null, plannedT0: t0, chunks: [], n: 0, frames: [], targets: tg, mode: m, sr: c.sampleRate, at: Date.now() };
+      rec = { t0: null, plannedT0: t0, chunks: [], n: 0, frames: [], targets: tg, mode: m, sr: c.sampleRate, at: Date.now(),
+        keys: [{ t: 0, root: keyRoot(), scale: keyScale() }] };
+      liveCard = null; liveAt = 0;
       // the take's clock starts at the first captured block; targets are
       // shifted by how far the plan sits after it (set on the first block)
       rec.offset = null;
@@ -318,18 +638,20 @@
   }
   function stopRec(discard) {
     if (!rec) return;
+    if (!discard) flushTracker();
     var r = rec;
     rec = null;
     stopPattern();
     if (discard || !r.n) { paint(); return; }
     var pcm = new Float32Array(r.n), o = 0;
     r.chunks.forEach(function (c) { pcm.set(c, o); o += c.length; });
+    r.frames.sort(byTime);   // in time order (they always are from the input; a test may feed some)
     // targets in the take's own clock (t = 0 = first captured sample)
     var shift = r.plannedT0 - (r.t0 == null ? r.plannedT0 : r.t0);
     var tl = r.targets.list.map(function (n) { return { t: n.t + shift, d: n.d, midi: n.midi }; });
     var take = { id: 'tk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: r.at, mode: r.mode, sr: r.sr, pcm: pcm,
-      frames: r.frames, targets: tl, beat: r.targets.beat, kept: false };
-    take.card = A().score(take.frames, tl, { lag: latency(), timed: tl.length > 1 });
+      frames: r.frames, targets: tl, beat: r.targets.beat, kept: false, keys: r.keys, lag: latency() };
+    take.card = scoreTake(take);
     take.done = !!r.finished || !tl.length;
     addTake(take);
     recordProgress(take);
@@ -355,6 +677,62 @@
     put('hist', h);
   }
   function takeById(id) { for (var i = 0; i < takes.length; i++) if (takes[i].id === id) return takes[i]; return null; }
+  // ---------- scoring: takes + the live card ----------
+  function byTime(a, b) { return a.t - b.t; }
+  // the key timeline as the scorer reads it (null = measure against any note)
+  function keysFor(list) {
+    if (against() !== 'key' || !list || !list.length) return null;
+    return list.map(function (k) { return { t: k.t, mask: maskOf(k.root, k.scale) }; });
+  }
+  function scoreTake(tk) {
+    var tl = tk.targets;
+    return A().score(tk.frames, tl, { lag: tk.lag != null ? tk.lag : latency(), timed: tl.length > 1, tol: tol(), keys: tl.length ? null : keysFor(tk.keys) });
+  }
+  // the settings changed: every take is scored again (vx.hist keeps the first score)
+  function rescore() {
+    takes.forEach(function (t) { t.card = scoreTake(t); });
+    var tk = takeById(sel); card = tk ? tk.card : null;
+    liveAt = 0; cardHtml = '';
+  }
+  // the key of a take at time t
+  function keyOfTake(tk, t) {
+    var ks = tk && tk.keys, k = ks && ks[0];
+    if (!k) return null;
+    for (var i = 1; i < ks.length; i++) { if (ks[i].t <= t) k = ks[i]; else break; }
+    return { root: k.root, scale: k.scale };
+  }
+  // the card while you sing: the take so far (recording) or your last STATS_SEC s
+  function liveScore() {
+    var An = A();
+    if (!An) return null;
+    if (rec) {
+      if (rec.t0 == null) return null;
+      var now = ctx().currentTime - rec.t0, sh = rec.plannedT0 - rec.t0, lag = latency();
+      // the targets that started, cut at now (the note sounding now counts what you sang of it)
+      var tl = [];
+      rec.targets.list.forEach(function (n) {
+        var t = n.t + sh, d = Math.min(n.d, now - lag - t);
+        if (d >= 0.25) tl.push({ t: t, d: d, midi: n.midi });
+      });
+      if (rec.targets.list.length && !tl.length) return null;   // the count-in
+      return An.score(rec.frames.slice().sort(byTime), tl, { lag: lag, timed: tl.length > 1, tol: tol(), keys: tl.length ? null : keysFor(rec.keys) });
+    }
+    if (!stats.length) return null;
+    var base = Infinity;
+    stats.forEach(function (f) { if (f.t < base) base = f.t; });
+    var fr = stats.map(function (f) { return { t: f.t - base, midi: f.midi, clarity: f.clarity, rms: f.rms, peak: f.peak, tone: f.tone || null }; }).sort(byTime);
+    var ks = keyLog.map(function (k) { return { t: k.t - base, root: k.root, scale: k.scale }; });
+    return An.score(fr, [], { tol: tol(), keys: keysFor(ks.length ? ks : [{ t: 0, root: keyRoot(), scale: keyScale() }]) });
+  }
+  // what the score card shows: the take you are looking at, else live while you sing
+  function reviewing() { return !rec && (play || ((showTake || !listening) && sel)) ? (play ? play.take : takeById(sel)) : null; }
+  function cardView() {
+    var rv = reviewing();
+    if (rv) return { c: rv.card, head: 'Your take' };
+    if (rec) return { c: liveCard, head: 'Live: this take so far', live: true };
+    if (listening) return { c: liveCard, head: 'Live: last ' + STATS_SEC + ' seconds', live: true };
+    return { c: card, head: 'Your take' };
+  }
 
 
   // ---------- fits the rest of the app ----------
@@ -399,23 +777,34 @@
   }
 
   // ---------- playback ----------
-  function playTake(id, withNotes) {
+  // the selected take, tuned with today's auto-tune settings (cached until they change)
+  function tunedOf(tk) {
+    var T = window.SLVoiceTune;
+    if (!tk || !T) return null;
+    var o = takeTuneOpts(tk), key = JSON.stringify(o);
+    if (tk.tuned && tk.tuned.key === key) return tk.tuned;
+    var r = T.render(tk.pcm, tk.sr, tk.frames, o);
+    tk.tuned = { key: key, pcm: r.pcm, plan: r.plan };
+    return tk.tuned;
+  }
+  function playTake(id, withNotes, tuned) {
     var tk = takeById(id);
     if (!tk) return;
+    var pcm = tuned ? tunedOf(tk).pcm : tk.pcm;
     stopPlay();
     if (rec) stopRec();
     App.emit('transport:claim', { owner: 'vocal' });
     var c = ctx();
     try { c.resume(); } catch (e) { /* ok */ }
-    var b = c.createBuffer(1, tk.pcm.length, tk.sr);
-    b.getChannelData(0).set(tk.pcm);
+    var b = c.createBuffer(1, pcm.length, tk.sr);
+    b.getChannelData(0).set(pcm);
     var s = c.createBufferSource(), a = c.createGain();
     s.buffer = b; a.gain.value = 1;
     s.connect(a); a.connect(c.destination);
     var t0 = c.currentTime + 0.05, nodes = [];
     s.start(t0);
     if (withNotes) tk.targets.forEach(function (n) { var o = tone(n.midi, t0 + n.t, n.d, 0.45); if (o) nodes.push(o); });
-    play = { src: s, t0: t0, take: tk, nodes: nodes, dur: b.duration };
+    play = { src: s, t0: t0, take: tk, nodes: nodes, dur: b.duration, tuned: !!tuned };
     s.onended = function () { if (play && play.src === s) { play = null; paint(); } };
     sel = id; card = tk.card; showTake = true;
     paint();
@@ -429,33 +818,52 @@
   }
 
   // ---------- WAV ----------
-  function wav(tk) {
-    var n = tk.pcm.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  function wav(tk, pcm) {
+    pcm = pcm || tk.pcm;
+    var n = pcm.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
     function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
     w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
     v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
     v.setUint32(24, tk.sr, true); v.setUint32(28, tk.sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
     w(36, 'data'); v.setUint32(40, n * 2, true);
-    for (var i = 0; i < n; i++) { var s = Math.max(-1, Math.min(1, tk.pcm[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+    for (var i = 0; i < n; i++) { var s = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
     return new Blob([buf], { type: 'audio/wav' });
   }
-  function saveWav(id) {
+  function saveWav(id, tuned) {
     var tk = takeById(id);
     if (!tk) return;
     var a = document.createElement('a'), d = new Date(tk.at);
-    a.href = URL.createObjectURL(wav(tk));
-    a.download = 'soundLAB voice ' + d.toISOString().slice(0, 16).replace('T', ' ').replace(':', '-') + '.wav';
+    a.href = URL.createObjectURL(wav(tk, tuned ? tunedOf(tk).pcm : null));
+    a.download = 'soundLAB voice ' + d.toISOString().slice(0, 16).replace('T', ' ').replace(':', '-') + (tuned ? ' tuned' : '') + '.wav';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
 
   // ---------- drawing ----------
   function css(v, d) { try { return getComputedStyle(document.documentElement).getPropertyValue(v).trim() || d; } catch (e) { return d; } }
-  function colorFor(c) { var a = Math.abs(c); return a <= 25 ? css('--sl-ok', '#5fd38d') : a <= 50 ? css('--warn', '#f3c349') : css('--sl-bad', '#ff6b6b'); }
+  function bandOf(c) { var a = Math.abs(c), t = tol(); return a <= t ? 'good' : a <= 2 * t ? 'ok' : 'bad'; }
+  function colorFor(c) { var b = bandOf(c); return b === 'good' ? css('--sl-ok', '#5fd38d') : b === 'ok' ? css('--warn', '#f3c349') : css('--sl-bad', '#ff6b6b'); }
   function nearestTarget(list, t) {
     for (var i = 0; i < list.length; i++) if (t >= list[i].t && t < list[i].t + list[i].d + 0.05) return list[i];
     return null;
   }
+  // the key's parts on the graph, in graph time: [{a, b, change, root, scale, mask}], at least one.
+  // A take keeps its own key(s); live = the key log; else the bar's key.
+  function keySegs(review, t0, t1, tnow) {
+    var list = null, out = [];
+    if (review) list = review.keys && review.keys.length ? review.keys : null;
+    else if (rec && rec.t0 != null) list = rec.keys;
+    else if (listening && keyLog.length) list = keyLog.map(function (k) { return { t: k.t - tnow + LIVE_SEC, root: k.root, scale: k.scale }; });
+    if (!list || !list.length) list = [{ t: t0, root: keyRoot(), scale: keyScale() }];
+    for (var i = 0; i < list.length; i++) {
+      var a = i ? list[i].t : -Infinity, b = i + 1 < list.length ? list[i + 1].t : Infinity;
+      if (b <= t0 || a >= t1) continue;
+      out.push({ a: Math.max(t0, a), b: Math.min(t1, b), change: i > 0 && a > t0, root: list[i].root, scale: list[i].scale, mask: maskOf(list[i].root, list[i].scale) });
+    }
+    if (!out.length) { var L = list[list.length - 1]; out.push({ a: t0, b: t1, change: false, root: L.root, scale: L.scale, mask: maskOf(L.root, L.scale) }); }
+    return out;
+  }
+  function segAt(segs, t) { var s = segs[0]; for (var i = 1; i < segs.length; i++) { if (segs[i].a <= t) s = segs[i]; else break; } return s; }
   function draw() {
     var cv = els.graph;
     if (!cv) return;
@@ -465,8 +873,8 @@
     x2.setTransform(dpr, 0, 0, dpr, 0, 0);
     x2.clearRect(0, 0, w, h);
     // what to show: the selected take (review / playback) or the live line
-    var review = !rec && (play || ((showTake || !listening) && sel)) ? (play ? play.take : takeById(sel)) : null;
-    var frames, tlist, t0, t1, now = null;
+    var review = reviewing();
+    var frames, tlist, t0, t1, now = null, tnow = 0;
     if (review) {
       frames = review.frames; tlist = review.targets;
       t0 = 0; t1 = Math.max(1, review.pcm.length / review.sr);
@@ -479,8 +887,8 @@
       t1 = Math.max(LIVE_SEC, now + 0.5); t0 = t1 - LIVE_SEC;
       if (tlist.length) { t0 = Math.max(0, Math.min(t0, tlist[0].t - 0.5)); t1 = Math.max(t1, tlist[tlist.length - 1].t + tlist[tlist.length - 1].d + 0.5); }
     } else {
-      var tn = listening ? ctx().currentTime : 0;
-      frames = live.map(function (f) { return { t: f.t - tn + LIVE_SEC, midi: f.midi, clarity: f.clarity, rms: f.rms }; });
+      tnow = listening ? ctx().currentTime : 0;
+      frames = live.map(function (f) { return { t: f.t - tnow + LIVE_SEC, midi: f.midi, clarity: f.clarity, rms: f.rms }; });
       tlist = mode() === 'hold' ? [{ t: 0, d: LIVE_SEC, midi: holdNote() }] : [];
       t0 = 0; t1 = LIVE_SEC;
     }
@@ -493,20 +901,55 @@
     else { lo = mode() === 'scale' ? scaleMidis()[0] : holdNote(); hi = lo + 7; }
     lo = Math.floor(lo) - 3; hi = Math.ceil(hi) + 3;
     if (hi - lo < 10) { var mid = (hi + lo) / 2; lo = Math.floor(mid - 5); hi = lo + 10; }
-    var padL = 34;
+    var padL = 38;
     var X = function (t) { return padL + (t - t0) / (t1 - t0) * (w - padL - 6); };
     var Y = function (m) { return h - 6 - (m - lo) / (hi - lo) * (h - 12); };
-    // grid
+    // the key's lanes: in-key rows shaded, the tonic in the accent, each part
+    // of the graph in its own key; labels (the key at the right edge) as the
+    // readouts name notes (letters / degrees / Do-Re-Mi)
     x2.font = '11px ' + css('--sl-font-body', 'sans-serif');
     x2.textBaseline = 'middle';
-    for (var m = lo; m <= hi; m++) {
-      var pc = ((m % 12) + 12) % 12, nat = [0, 2, 4, 5, 7, 9, 11].indexOf(pc) >= 0;
-      x2.strokeStyle = css('--sl-line', 'rgba(255,255,255,.08)');
-      x2.globalAlpha = pc === 0 ? 0.9 : nat ? 0.45 : 0.18;
-      x2.beginPath(); x2.moveTo(padL, Y(m)); x2.lineTo(w, Y(m)); x2.stroke();
-      x2.globalAlpha = 1;
-      if (nat) { x2.fillStyle = css('--sl-ink-muted', '#999'); x2.fillText(name(m), 2, Y(m)); }
+    var laneH = (h - 12) / (hi - lo), lastLab = -99, line = css('--sl-line', 'rgba(255,255,255,.08)'), m;
+    var segs = keySegs(review, t0, t1, tnow), lastSeg = segs[segs.length - 1];
+    segs.forEach(function (sg) {
+      var xa = sg.a <= t0 ? padL : X(sg.a), xb = sg.b >= t1 ? w : X(sg.b);
+      for (var mm = lo; mm <= hi; mm++) {
+        var ik = sg.mask[mod12(mm)], tonic = mod12(mm - sg.root) === 0;
+        if (ik) {
+          x2.fillStyle = tonic ? css('--sl-accent-soft', 'rgba(255,171,71,.18)') : line;
+          x2.globalAlpha = tonic ? 0.55 : 0.5;
+          x2.fillRect(xa, Y(mm) - laneH / 2, xb - xa, laneH);
+        }
+        x2.strokeStyle = line;
+        x2.globalAlpha = tonic ? 0.9 : ik ? 0.45 : 0.15;
+        x2.beginPath(); x2.moveTo(xa, Y(mm)); x2.lineTo(xb, Y(mm)); x2.stroke();
+        x2.globalAlpha = 1;
+      }
+    });
+    for (m = lo; m <= hi; m++) {
+      if (lastSeg.mask[mod12(m)] && Math.abs(Y(m) - lastLab) >= 12) {
+        x2.fillStyle = mod12(m - lastSeg.root) === 0 ? css('--sl-accent', '#ffab47') : css('--sl-ink-muted', '#999');
+        x2.fillText(label(m, lastSeg), 2, Y(m));
+        lastLab = Y(m);
+      }
     }
+    // a key change: an accent line where it happened + the new key's name
+    segs.forEach(function (sg) {
+      if (!sg.change) return;
+      var x = X(sg.a);
+      x2.save();
+      x2.strokeStyle = css('--sl-accent', '#ffab47'); x2.lineWidth = 2; x2.setLineDash([5, 4]);
+      x2.beginPath(); x2.moveTo(x, 0); x2.lineTo(x, h); x2.stroke();
+      x2.setLineDash([]);
+      x2.font = '600 12px ' + css('--sl-font-body', 'sans-serif');
+      var txt = '→ ' + nameOf(sg), tw = x2.measureText(txt).width;
+      var tx = x + 6 + tw > w - 4 ? x - 6 - tw : x + 6;
+      x2.fillStyle = css('--sl-bg-raised', '#1c1a1f'); x2.globalAlpha = 0.85;
+      x2.fillRect(tx - 3, 3, tw + 6, 18);
+      x2.globalAlpha = 1; x2.fillStyle = css('--sl-accent', '#ffab47'); x2.textBaseline = 'middle';
+      x2.fillText(txt, tx, 12);
+      x2.restore();
+    });
     // target bars
     var bh = Math.max(6, (h - 12) / (hi - lo) * 0.8);
     x2.fillStyle = css('--sl-accent-soft', 'rgba(255,171,71,.18)');
@@ -517,13 +960,17 @@
       if (x2.roundRect) x2.roundRect(xa, y, Math.max(3, xb - xa), bh, 4); else x2.rect(xa, y, Math.max(3, xb - xa), bh);
       x2.fill(); x2.stroke();
     });
-    // the sung line, colored by how far from the target (or nearest note)
+    // the sung line, colored by how far from the target (or nearest note);
+    // dimmed while the tuned line is drawn over it
+    var tn = review && review.tuned && review.tuned.key === JSON.stringify(takeTuneOpts(review)) ? review.tuned.plan : null;
+    if (tn && tn.length !== review.frames.length) tn = null;
     x2.lineWidth = 3; x2.lineCap = 'round';
+    x2.globalAlpha = tn ? 0.45 : 1;
     var prev = null;
     sung.forEach(function (f) {
       if (f.t < t0 || f.t > t1) { prev = null; return; }
       var tg = nearestTarget(tlist, f.t);
-      var ref = tg ? tg.midi + Math.round((f.midi - tg.midi) / 12) * 12 : Math.round(f.midi);
+      var ref = tg ? tg.midi + Math.round((f.midi - tg.midi) / 12) * 12 : refNote(f.midi, segAt(segs, f.t).mask);
       var cents = (f.midi - ref) * 100;
       if (prev && f.t - prev.t < 0.08) {
         x2.strokeStyle = colorFor(cents);
@@ -531,6 +978,20 @@
       }
       prev = f;
     });
+    x2.globalAlpha = 1;
+    // the tuned line (auto-tune), dashed, over the sung one
+    if (tn) {
+      x2.save();
+      x2.setLineDash([6, 4]); x2.lineWidth = 2.5; x2.strokeStyle = css('--sl-ink', '#f4efe8');
+      var pv = null;
+      review.frames.forEach(function (f, i) {
+        var ok = isFinite(f.midi) && f.clarity >= 0.8 && f.rms >= gate && f.t >= t0 && f.t <= t1;
+        var y = ok ? f.midi + tn[i].corr : NaN;
+        if (ok && pv && f.t - pv.t < 0.08) { x2.beginPath(); x2.moveTo(X(pv.t), Y(pv.y)); x2.lineTo(X(f.t), Y(y)); x2.stroke(); }
+        pv = ok ? { t: f.t, y: y } : null;
+      });
+      x2.restore();
+    }
     // playhead
     if (now != null && now >= t0 && now <= t1) {
       x2.strokeStyle = css('--sl-accent', '#ffab47'); x2.lineWidth = 1.5;
@@ -547,20 +1008,83 @@
       x2.textAlign = 'left';
     }
   }
+  // the target sounding now during a take (octave-tolerant reference)
+  function targetNow() {
+    if (!rec || rec.t0 == null || !rec.targets.list.length) return null;
+    var sh = rec.plannedT0 - rec.t0, t = ctx().currentTime - rec.t0 - 0.1;
+    for (var i = 0; i < rec.targets.list.length; i++) {
+      var n = rec.targets.list[i];
+      if (t >= n.t + sh - 0.05 && t < n.t + sh + n.d) return n;
+    }
+    return null;
+  }
   function readout() {
     if (!els.note) return;
-    var f = lastFrame, ok = listening && f && isFinite(f.midi) && f.clarity >= 0.8 && f.rms > 0.004 && ctx().currentTime - f.t < 0.3;
-    if (!ok) { els.note.textContent = '—'; els.cents.textContent = listening ? 'listening' : ''; els.note.style.color = ''; }
-    else {
-      var r = Math.round(f.midi), c = Math.round((f.midi - r) * 100);
-      els.note.textContent = name(r);
-      els.cents.textContent = (c > 0 ? '+' : '') + c + ' ¢';
+    var f = lastFrame, ok = listening && f && isFinite(f.midi) && f.clarity >= 0.8 && f.rms > 0.004 && ctx().currentTime - f.t < 0.4;
+    var tg = targetNow();
+    els.target.textContent = tg ? 'Target ' + label(tg.midi) + (naming() === 'note' ? '' : ' (' + name(tg.midi) + ')') : '';
+    if (!ok) {
+      els.note.textContent = '—'; els.cents.textContent = listening ? 'listening' : ''; els.note.style.color = '';
+      els.hint.textContent = ''; els.hint.className = 'vx-hint'; els.sub.textContent = '';
+      els.needle.style.setProperty('--x', '50%'); els.needle.classList.add('idle');
+    } else {
+      var ref = tg ? tg.midi + Math.round((f.midi - tg.midi) / 12) * 12 : refNote(f.midi, keyMask());
+      var c = Math.round((f.midi - ref) * 100), sungN = Math.round(f.midi), off = !tg && ref !== sungN;
+      els.note.textContent = label(sungN);
       els.note.style.color = colorFor(c);
+      els.cents.textContent = (c > 0 ? '+' : '') + c + ' ¢' + (tg ? ' from the target' : off ? ' from ' + label(ref) : '');
+      var b = bandOf(c);
+      if (hints() && off) { els.hint.textContent = (c < 0 ? '▲ ' : '▼ ') + 'Not in the key: go to ' + label(ref); els.hint.className = 'vx-hint bad'; }
+      else if (hints() && b !== 'good' && Math.abs(c) > tol()) { els.hint.textContent = c < 0 ? '▲ Sing a little higher' : '▼ Sing a little lower'; els.hint.className = 'vx-hint ' + b; }
+      else if (hints() && b === 'good') { els.hint.textContent = '✓ In tune'; els.hint.className = 'vx-hint good'; }
+      else { els.hint.textContent = ''; els.hint.className = 'vx-hint'; }
+      var hz = 440 * Math.pow(2, (f.midi - 69) / 12);
+      els.sub.textContent = Math.round(hz * 10) / 10 + ' Hz · ' + (naming() === 'note' ? 'degree ' + DEG[mod12(sungN - keyRoot())] : name(sungN)) + (inKey(sungN) ? '' : ' · not in the key');
+      els.needle.style.setProperty('--x', (50 + Math.max(-50, Math.min(50, c))) + '%');
+      els.needle.classList.remove('idle');
     }
+    els.needle.style.setProperty('--tol', tol() * 2 + '%');
+    // tone chips, 4 times a second, from the last 0.8 s
+    var now = Date.now(), D = window.SLVoiceDSP;
+    if (now - toneAt > 250 && D) {
+      toneAt = now;
+      var recent = listening && lastFrame && toneLive.length >= 4 && lastFrame.t - toneLive[toneLive.length - 1].t < 0.5;
+      var w = recent ? D.words(D.summary(toneLive.map(function (x) { return x.tone; }))) : null;
+      var html = w ? [[w.clear, w.clearBand], [w.closure, w.closureBand], [w.ring, w.ringBand], [w.bright, '']].filter(function (p) { return p[0]; })
+        .map(function (p) { return '<span class="vx-chip ' + p[1] + '">' + esc(p[0]) + '</span>'; }).join('') : '<span class="vx-chip idle">Tone shows while you sing</span>';
+      if (html !== toneHtml) { toneHtml = html; els.tone.innerHTML = html; }
+    }
+    // the note strip: live notes, or the take's notes while reviewing one
+    var review = reviewing();
+    var list = review && review.card ? takeStrip(review) : strip;
+    var key = (review ? review.id + ':' + review.card.notes : 'live') + naming() + tol() + against() + list.map(function (n) { return n.kc ? '>' + n.name : n.midi + ':' + n.cents + (n.off ? 'o' : ''); }).join(',');
+    if (key !== stripKey) {
+      stripKey = key;
+      els.strip.innerHTML = list.length ? list.map(function (n) {
+        if (n.kc) return '<span class="vx-n kc">→ ' + esc(n.name) + '</span>';
+        var off = n.off || (n.ref != null && n.ref !== n.midi);
+        return '<span class="vx-n ' + (n.miss || off ? 'bad' : bandOf(n.cents)) + '"><b>' + esc(label(n.midi, n.k)) + '</b>' +
+          (n.miss ? 'missed' : off ? 'off key' : (n.cents > 0 ? '+' : '') + n.cents + ' ¢') + '</span>';
+      }).join('') : '<span class="muted small">' + (review ? 'No notes in this take.' : 'Notes you hold show here.') + '</span>';
+    }
+    // the score card: live while you sing, twice a second
+    if (cardView().live && Date.now() - liveAt > 500) { liveAt = Date.now(); liveCard = liveScore(); paintCard(); }
     var pct = function (p) { return Math.min(100, Math.round(Math.sqrt(p) * 100)); };
     els.ml.style.width = pct(meter.l) + '%'; els.mr.style.width = pct(meter.r) + '%';
     els.ml.classList.toggle('clip', meter.l > 0.98); els.mr.classList.toggle('clip', meter.r > 0.98);
     meter.l *= 0.92; meter.r *= 0.92;
+  }
+  // a take's notes for the strip, with a divider where its key changed
+  function takeStrip(tk) {
+    var out = [], lastK = '';
+    tk.card.perNote.forEach(function (n) {
+      var k = keyOfTake(tk, n.t), kid = k ? k.root + k.scale : '';
+      if (lastK && kid !== lastK) out.push({ kc: true, name: nameOf(k) });
+      lastK = kid;
+      var off = n.inKey === false;
+      out.push({ midi: off ? n.sungMidi : n.midi, cents: n.sung && !off && n.offset != null && isFinite(n.offset) ? Math.round(n.offset) : null, miss: !n.sung, off: off, k: k });
+    });
+    return out;
   }
   function loop() {
     if (raf) return;
@@ -593,7 +1117,12 @@
     return '' +
       '<div class="vx-wrap">' +
       '<div class="card vx-sing">' +
-        '<h2>Voice</h2>' +
+        '<div class="vx-head"><h2>Voice</h2>' +
+          '<button type="button" class="key-link vx-key" id="vx-key" data-keylink title="Change the key (the same key as every page)">' +
+            '<span class="vx-staff" id="vx-staff" aria-hidden="true"></span><span class="vx-keyt"><b id="vx-keyname"></b><span class="muted small" id="vx-sig"></span></span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="vx-kc" id="vx-kc" role="status" aria-live="polite" hidden></div>' +
         '<div class="row tight vx-inrow">' +
           '<button type="button" class="btn primary" id="vx-listen">' + App.icon('mic', 15) + ' <span>Start listening</span></button>' +
           '<div class="vx-meters" title="Which side moves when you sing?">' +
@@ -610,9 +1139,26 @@
           '<label class="field">Guide notes' + seg('vx-ref', [['on', 'Play along'], ['first', 'First note only']]) + '</label>' +
         '</div>' +
         '<div class="vx-stage">' +
-          '<div class="vx-read"><div class="vx-note" id="vx-note-now">—</div><div class="vx-cents muted" id="vx-cents"></div></div>' +
-          '<canvas id="vx-graph" class="vx-graph" aria-label="Pitch line: your voice over the target notes"></canvas>' +
+          '<div class="vx-read">' +
+            '<div class="vx-target muted small" id="vx-target"></div>' +
+            '<div class="vx-note" id="vx-note-now">—</div>' +
+            '<div class="vx-cents muted" id="vx-cents"></div>' +
+            '<div class="vx-needle idle" id="vx-needle" aria-hidden="true"><i></i><b></b></div>' +
+            '<div class="vx-hint" id="vx-hint" role="status"></div>' +
+            '<div class="vx-sub muted small" id="vx-sub"></div>' +
+            '<div class="vx-tone" id="vx-tone" title="Your tone: clear or breathy, soft or pressed, ring, and color"></div>' +
+          '</div>' +
+          '<canvas id="vx-graph" class="vx-graph" aria-label="Pitch line: your voice over the target notes and the key"></canvas>' +
         '</div>' +
+        '<div class="vx-strip" id="vx-strip" aria-label="Notes"></div>' +
+        '<details class="tips vx-fb" id="vx-fbd"><summary>Feedback options</summary>' +
+          '<div class="row tight">' +
+            '<label class="field">In tune within' + seg('vx-tol', [['10', '±10 ¢ strict'], ['25', '±25 ¢'], ['50', '±50 ¢ easy']]) + '</label>' +
+            '<label class="field" title="With no target notes: a note counts as in tune near a note of the key, or near any note">Measure against' + seg('vx-against', [['key', 'The key'], ['any', 'Any note']]) + '</label>' +
+            '<label class="field">Show notes as' + seg('vx-names', [['note', 'Letters'], ['degree', 'Degrees'], ['solfege', 'Do Re Mi']]) + '</label>' +
+            '<label class="field">Higher / lower arrows' + seg('vx-hints', [['on', 'On'], ['off', 'Off']]) + '</label>' +
+          '</div>' +
+        '</details>' +
         '<div class="row tight vx-tr">' +
           '<button type="button" class="btn" id="vx-hear">' + App.icon('ear', 15) + ' Hear the notes</button>' +
           '<button type="button" class="btn primary vx-rec" id="vx-rec">' + App.icon('record', 15) + ' <span>Record</span></button>' +
@@ -625,21 +1171,40 @@
             '<label class="field">Level <input type="range" id="vx-stgain" min="0" max="150" step="5"></label>' +
             '<label class="field">Room <input type="range" id="vx-stverb" min="0" max="60" step="5"></label>' +
           '</div>' +
+          '<div class="vx-hp" id="vx-hp" hidden role="alertdialog" aria-labelledby="vx-hpq">' +
+            '<p id="vx-hpq"></p>' +
+            '<div class="row tight"><button type="button" class="btn primary" data-hp="yes">' + App.icon('check', 14) + ' Yes, I have headphones on</button>' +
+            '<button type="button" class="btn" data-hp="no">Not now</button></div>' +
+          '</div>' +
           '<div class="muted small" id="vx-lat"></div>' +
         '</div>' +
+        '<details class="tips vx-at" id="vx-atd"><summary>Auto-tune <span class="muted small" id="vx-atsum"></span></summary>' +
+          '<div class="row tight">' +
+            '<label class="field">Tune to' + seg('vx-atscale', [['key', 'The key'], ['chrom', 'All 12 notes']]) + '</label>' +
+            '<label class="field">Speed <span class="muted" id="vx-atspeedv"></span><input type="range" id="vx-atspeed" min="0" max="400" step="5"></label>' +
+            '<label class="field">Amount <span class="muted" id="vx-atamtv"></span><input type="range" id="vx-atamt" min="0" max="100" step="5"></label>' +
+            '<label class="field">Keep vibrato' + seg('vx-atvib', [['on', 'On'], ['off', 'Off']]) + '</label>' +
+          '</div>' +
+          '<div class="row tight">' +
+            '<label class="field">Tune what I hear' + seg('vx-atlive', [['off', 'Off'], ['on', 'On']]) + '</label>' +
+            '<button type="button" class="btn" id="vx-playt" disabled>' + App.icon('play', 14) + ' <span>Play take tuned</span></button>' +
+            '<button type="button" class="btn" id="vx-savet" disabled>Save tuned WAV</button>' +
+          '</div>' +
+          '<div class="muted small" id="vx-atnote"></div>' +
+        '</details>' +
         '<details class="tips"><summary>How to set up</summary>' +
           '<ol class="vx-steps">' +
-            '<li>Plug the mic into the Helix, Helix XLR out into <b>UR24C input 2</b>.</li>' +
-            '<li>Pick the UR24C in <a href="#" id="vx-settings">Settings &gt; Sound input</a>.</li>' +
+            '<li>Plug the mic into the Helix, Helix XLR out into <b>UR24C input 2</b>. A plain USB or laptop mic works too: pick <b>Both</b>.</li>' +
+            '<li>Pick the UR24C (or the mic) in <a href="#" id="vx-settings">Settings &gt; Sound input</a>.</li>' +
             '<li>Put on headphones. Press <b>Start listening</b> and sing: the <b>R</b> meter should move.</li>' +
-            '<li>To hear yourself with no delay, turn the UR24C <b>MIX</b> knob toward INPUT. Or use Hear myself here (a little delay).</li>' +
+            '<li>To hear yourself with no delay, turn the UR24C <b>MIX</b> knob toward INPUT. Or use Hear myself here (a little delay; it can be auto-tuned).</li>' +
             '<li>Press <b>Record</b>, sing after the 4 clicks, and read your score.</li>' +
           '</ol>' +
           'Keys: Space = record / stop, H = hear the notes, P = play the take.' +
         '</details>' +
       '</div>' +
       '<div class="card vx-score">' +
-        '<h2>Your take</h2>' +
+        '<h2 class="vx-cardh" id="vx-cardh">Your take</h2>' +
         '<div id="vx-card"></div>' +
         '<h3>Takes</h3>' +
         '<div id="vx-takes" class="vx-takes"></div>' +
@@ -660,26 +1225,100 @@
   function paintCard() {
     var el = els.card;
     if (!el) return;
-    var c = card;
-    if (!c) { el.innerHTML = '<p class="muted">Record a take and your score shows here: how in tune you were, how fast you land on notes, how steady you hold them, and one tip.</p>'; return; }
+    var view = cardView(), c = view.c, html;
+    if (els.cardH.textContent !== view.head) els.cardH.textContent = view.head;
+    els.cardH.classList.toggle('live', !!view.live);
+    if (!c || (view.live && c.inTune == null)) {
+      html = view.live ? '<p class="muted">Sing: your score fills in here as you go' + (rec ? ', for this take.' : ', from your last ' + STATS_SEC + ' seconds.') + '</p>'
+        : '<p class="muted">Sing and your score shows here as you go. Record a take to keep one: how in tune you were, how fast you land on notes, how steady you hold them, and one tip.</p>';
+    } else html = cardHtmlOf(c);
+    if (html !== cardHtml) { cardHtml = html; el.innerHTML = html; }
+  }
+  function cardHtmlOf(c) {
     var An = A(), v = c.vibrato;
-    el.innerHTML =
+    return '' +
       '<div class="vx-top"><div class="vx-grade" data-band="' + (c.grade == null ? '' : c.grade >= 80 ? 'good' : c.grade >= 60 ? 'ok' : 'bad') + '">' + (c.grade == null ? '—' : c.grade) + '</div>' +
       '<p class="vx-tip" id="vx-tip">' + esc(c.tip) + '</p></div>' +
       '<div class="vx-stats">' +
-      row('In tune', c.inTune == null ? '—' : Math.round(c.inTune * 100) + '%', 'time within 25 ¢', band(c.inTune, 0.8, 0.6, false)) +
+      row('In tune', c.inTune == null ? '—' : Math.round(c.inTune * 100) + '%', 'time within ' + (c.tol || 25) + ' ¢' + (c.key ? ' of a note in the key' : ''), band(c.inTune, 0.8, 0.6, false)) +
       row('Average off', signed(c.offset), c.offset == null ? '' : c.offset > 5 ? 'sharp' : c.offset < -5 ? 'flat' : 'centred', band(Math.abs(c.offset || 0), 10, 20, true)) +
       row('Landing', c.landing == null ? '—' : Math.round(c.landing * 1000) + ' ms', 'to settle on each note', band(c.landing, 0.15, 0.3, true)) +
       row('Steadiness', c.wobble == null ? '—' : '±' + Math.round(c.wobble) + ' ¢', 'wobble on held notes', band(c.wobble, 8, 15, true)) +
       row('Drift', c.drift == null ? '—' : (c.drift > 0 ? '+' : '') + Math.round(c.drift) + ' ¢/s', 'long notes going sharp or flat', band(Math.abs(c.drift || 0), 10, 20, true)) +
       row('Vibrato', v ? fmt(v.rate, 1, ' /s') + ', ±' + Math.round(v.width) + ' ¢' : 'none', v ? 'speed and width' : 'straight tone', '') +
       (c.timing != null ? row('Timing', (c.timing > 0 ? '+' : '') + Math.round(c.timing * 1000) + ' ms', c.timing > 0.05 ? 'late' : c.timing < -0.05 ? 'early' : 'on the beat', band(Math.abs(c.timing), 0.08, 0.15, true)) : '') +
-      row('Notes', c.free ? c.notes + ' found' : c.sungNotes + ' of ' + c.notes, c.missed ? c.missed + ' missed' : 'all sung', c.missed ? 'bad' : '') +
+      row('Notes', c.free ? c.notes + ' found' : c.sungNotes + ' of ' + c.notes, c.free && c.key ? (c.offKey ? c.offKey + ' off the key' : 'all in the key') : c.missed ? c.missed + ' missed' : 'all sung', c.missed || c.offKey ? 'bad' : '') +
       row('Loudness', fmt(c.loudness, 0, ' dB'), c.dynamics == null ? '' : 'spread ' + Math.round(c.dynamics) + ' dB', '') +
       row('Clipping', c.clipped ? c.clipped + ' spots' : 'none', c.clipped ? 'turn the gain down' : 'level is safe', c.clipped > 3 ? 'bad' : 'good') +
       row('Noise', c.snr == null ? '—' : Math.round(c.snr) + ' dB under you', 'hum / hiss below your voice', band(c.snr, 30, 18, false)) +
-      row('Tone', An ? An.clarityWord(c.clarity) || '—' : '—', 'clear vs breathy', band(c.clarity, 0.93, 0.86, false)) +
+      toneRows(c, An) +
       '</div>';
+  }
+  // ---------- key changes: the flag + the count-in ----------
+  // the next key change of the song Follow Spotify plays, when the app knows it
+  function nextChange() {
+    var np = App.nowPlaying, kp = null;
+    try { kp = np && typeof np.keyParts === 'function' ? np.keyParts() : null; } catch (e) { kp = null; }
+    if (!kp || !kp.playing || kp.pos == null || !kp.parts) return null;
+    for (var i = 1; i < kp.parts.length; i++) if (kp.parts[i].t > kp.pos + 0.2) return { sec: kp.parts[i].t - kp.pos, to: kp.parts[i] };
+    return null;
+  }
+  function paintKc() {
+    if (!els.kc) return;
+    var html = '', cls = '', words;
+    if (kcFlag && Date.now() - kcFlag.at < KC_SHOW) {
+      words = stepWords(kcFlag.from, kcFlag.to);
+      html = '<b>Key change</b> <span>' + esc(nameOf(kcFlag.from)) + ' → <b>' + esc(nameOf(kcFlag.to)) + '</b></span>' + (words ? ' <span class="vx-kcw">' + esc(words) + '</span>' : '');
+      cls = 'now';
+    } else {
+      if (kcFlag) kcFlag = null;
+      var nx = nextChange();
+      if (nx && nx.sec <= KC_AHEAD) {
+        var secs = Math.max(1, Math.ceil(nx.sec));
+        words = stepWords({ root: keyRoot(), scale: keyScale() }, nx.to);
+        html = '<b>Key change in ' + (secs <= 5 ? secs : clock(secs)) + '</b> <span>→ <b>' + esc(nameOf(nx.to)) + '</b></span>' + (words ? ' <span class="vx-kcw">' + esc(words) + '</span>' : '');
+        cls = secs <= 5 ? 'soon' : 'next';
+      }
+    }
+    if (html !== kcHtml) { kcHtml = html; els.kc.innerHTML = html; }
+    els.kc.hidden = !html;
+    els.kc.className = 'vx-kc' + (cls ? ' ' + cls : '');
+  }
+  // the key moved (the bar, a lesson, Follow Spotify): keep it for the graph,
+  // the take and the score; say it when the song itself changed key
+  function noteKey(src) {
+    var k = { root: keyRoot(), scale: keyScale() }, np = App.nowPlaying, sk = null;
+    try { sk = np && typeof np.songKey === 'function' ? np.songKey() : null; } catch (e) { sk = null; }
+    var song = sk ? sk.song : null, was = keyCur;
+    keyCur = { root: k.root, scale: k.scale, song: song };
+    if (!was || (was.root === k.root && was.scale === k.scale)) return false;
+    if (listening && g) {
+      keyLog.push({ t: ctx().currentTime, root: k.root, scale: k.scale });
+      var cut = ctx().currentTime - STATS_SEC - LIVE_SEC - 30;
+      while (keyLog.length > 1 && keyLog[1].t <= cut) keyLog.shift();
+      closeNote({ root: was.root, scale: was.scale });
+      strip.push({ kc: true, name: nameOf(k) });
+      if (strip.length > 8) strip.shift();
+    }
+    if (rec) {
+      if (rec.t0 == null) rec.keys = [{ t: 0, root: k.root, scale: k.scale }];
+      else rec.keys.push({ t: Math.max(0, ctx().currentTime - rec.t0), root: k.root, scale: k.scale });
+    }
+    // (heard or remembered: a jump back in the song is no key change of the music)
+    var pt = sk && sk.part;
+    kcFlag = src === 'spotify' && song && was.song === song && pt && (pt.why === 'heard' || pt.why === 'remembered') ? { at: Date.now(), from: { root: was.root, scale: was.scale }, to: k } : null;
+    liveAt = 0;
+    return true;
+  }
+  // tone rows: the cepstral reading when the take has one, else the old clarity
+  function toneRows(c, An) {
+    var w = c.toneWords, t = c.tone;
+    if (!w || !t) return row('Tone', An ? An.clarityWord(c.clarity) || '—' : '—', 'clear vs breathy', band(c.clarity, 0.93, 0.86, false));
+    var r = row('Tone', w.clear || '—', 'clear vs breathy (' + Math.round(t.cpp) + ' dB)', w.clearBand);
+    if (w.closure) r += row('Closure', w.closure, 'soft, balanced or pressed', w.closureBand);
+    if (w.ring) r += row('Ring', w.ring, 'the buzz that carries (2-4 kHz)', w.ringBand);
+    if (w.bright) r += row('Color', w.bright, 'dark, warm or bright', '');
+    return r;
   }
   function paintTakes() {
     var el = els.takes;
@@ -708,11 +1347,46 @@
     els.rec.setAttribute('aria-pressed', rec ? 'true' : 'false');
     var has = !!takeById(sel);
     els.play.disabled = !has; els.playn.disabled = !has || !(takeById(sel).targets.length);
-    els.play.innerHTML = App.icon(play && !play.nodes.length ? 'stop' : 'play', 14) + (play && !play.nodes.length ? ' Stop' : ' Play take');
+    var plain = play && !play.nodes.length && !play.tuned;
+    els.play.innerHTML = App.icon(plain ? 'stop' : 'play', 14) + (plain ? ' Stop' : ' Play take');
+    els.playt.disabled = !has || !window.SLVoiceTune; els.savet.disabled = els.playt.disabled;
+    els.playt.innerHTML = App.icon(play && play.tuned ? 'stop' : 'play', 14) + ' <span>' + (play && play.tuned ? 'Stop' : 'Play take tuned') + '</span>';
+    // the key (header door + staff)
+    var sig = keySig();
+    els.keyName.textContent = keyName();
+    els.sig.textContent = sigText(sig);
+    var staff = keyStaff();
+    if (els.staff.getAttribute('data-k') !== staff) { els.staff.innerHTML = staff; els.staff.setAttribute('data-k', staff); }
+    // feedback options
+    setSeg(els.tolSeg, String(tol()));
+    setSeg(els.againstSeg, against());
+    setSeg(els.namesSeg, naming());
+    setSeg(els.hintsSeg, hints() ? 'on' : 'off');
+    // auto-tune
+    setSeg(els.atScaleSeg, atScale());
+    setSeg(els.atVibSeg, atVib() ? 'on' : 'off');
+    setSeg(els.atLiveSeg, atLive() ? 'on' : 'off');
+    els.atSpeed.value = atSpeed(); els.atAmt.value = atAmt();
+    els.atSpeedV.textContent = atSpeed() + ' ms, ' + speedWord(atSpeed());
+    els.atAmtV.textContent = atAmt() + '%';
+    els.atSum.textContent = '· ' + (atScale() === 'key' ? keyName() : 'all 12 notes') + ', ' + speedWord(atSpeed()) + (atLive() ? ', live' : '');
+    var sideOn = !!(g && g.sideOn);
+    els.atNote.textContent = tuneFail || (atLive() ? (sideOn ? (g && g.tune ? 'Live: what you hear in Hear myself is tuned to ' + (atScale() === 'key' ? keyName() : 'the nearest note') + '.' : 'Starting the live tuner…') :
+      'Live tuning works through Hear myself: turn it On (headphones).') : 'Tune a take: record, then press Play take tuned. The dashed line on the graph is the tuned pitch.');
+    // headphones question
+    els.hp.hidden = !hpAsk;
+    if (hpAsk) {
+      var nm = outName || 'your sound output';
+      els.hpq.innerHTML = '<b>Headphones on?</b> Hear myself plays your voice out of <b>' + esc(nm) + '</b>. ' +
+        (SPEAKER_RE.test(outName) ? 'That looks like <b>speakers</b>: with a mic they will squeal. ' : 'Through speakers a mic will squeal. ') +
+        'Put on headphones (or pick them as Output in Settings) first.';
+    }
     setSeg(els.chSeg, chSide());
     setSeg(els.modeSeg, mode());
     setSeg(els.octSeg, String(oct()));
     setSeg(els.refSeg, store('ref', 'on'));
+    var spell = keySig() < 0 ? 'b' : '#';
+    if (els.noteSel.getAttribute('data-sp') !== spell) { els.noteSel.innerHTML = noteOptions(); els.noteSel.setAttribute('data-sp', spell); }
     els.noteSel.value = String(holdNote());
     els.octF.hidden = mode() !== 'scale';
     els.noteF.hidden = mode() !== 'hold';
@@ -720,9 +1394,11 @@
     els.stVerb.value = store('stVerb', 15);
     var lat = Math.round(latency() * 1000);
     var st = App.audioIn && App.audioIn.state;
-    els.lat.innerHTML = listening ? 'Hear myself adds about <b>' + lat + ' ms</b> of delay' + (lat > 20 ? ' (you may hear an echo)' : '') + '. For zero delay, use the UR24C <b>MIX</b> knob instead.' +
+    if (g && g.tune && tuneInfo && isFinite(tuneInfo.latency)) lat += Math.round(tuneInfo.latency * 1000);
+    els.lat.innerHTML = listening ? 'Hear myself adds about <b>' + lat + ' ms</b> of delay' + (g && g.tune ? ' with auto-tune' : '') + (lat > 20 ? ' (you may hear an echo)' : '') + '. For zero delay, use the UR24C <b>MIX</b> knob instead.' +
       (st && st.mic ? ' <b>Headphones only:</b> this input is a microphone, speakers will squeal.' : '')
       : 'Start listening first. Use headphones.';
+    paintKc();
     paintCard();
     paintTakes();
     draw(); readout();
@@ -748,10 +1424,30 @@
     segClick(els.refSeg, function (v) { put('ref', v); });
     els.noteSel.addEventListener('change', function () { put('note', parseInt(els.noteSel.value, 10)); paint(); });
     segClick(els.stSeg, function (v) {
+      if (v === 'on' && !hpOk()) { setSeg(els.stSeg, 'off'); askHeadphones(); return; }
+      hpAsk = false;
       setSeg(els.stSeg, v);
       if (v === 'on' && !listening) start().then(applySidetone);
       applySidetone();
     });
+    els.hp.addEventListener('click', function (e) { var b = e.target.closest('[data-hp]'); if (b) answerHeadphones(b.getAttribute('data-hp') === 'yes'); });
+    segClick(els.tolSeg, function (v) { put('tol', parseInt(v, 10)); stripKey = ''; rescore(); });
+    segClick(els.againstSeg, function (v) { put('against', v); stripKey = ''; rescore(); });
+    segClick(els.namesSeg, function (v) { put('names', v); stripKey = ''; });
+    segClick(els.hintsSeg, function (v) { put('hints', v); });
+    segClick(els.atScaleSeg, function (v) { put('atScale', v); tuneSettingsChanged(); });
+    segClick(els.atVibSeg, function (v) { put('atVib', v); tuneSettingsChanged(); });
+    segClick(els.atLiveSeg, function (v) { put('atLive', v); routeTune(); });
+    els.atSpeed.addEventListener('input', function () { put('atSpeed', parseInt(els.atSpeed.value, 10)); tuneSettingsChanged(); paint(); });
+    els.atAmt.addEventListener('input', function () { put('atAmt', parseInt(els.atAmt.value, 10)); tuneSettingsChanged(); paint(); });
+    els.playt.addEventListener('click', function () {
+      if (play && play.tuned) { stopPlay(); paint(); return; }
+      var tk = takeById(sel);
+      if (!tk) return;
+      showTake = true;
+      playTake(sel, false, true);
+    });
+    els.savet.addEventListener('click', function () { if (takeById(sel)) { saveWav(sel, true); paint(); } });
     els.stGain.addEventListener('input', function () { put('stGain', parseInt(els.stGain.value, 10)); applySidetone(); });
     els.stVerb.addEventListener('input', function () { put('stVerb', parseInt(els.stVerb.value, 10)); applySidetone(); });
     els.graph.addEventListener('click', function () { if (showTake && !play) { showTake = false; paint(); } });
@@ -782,6 +1478,12 @@
       listen: q('vx-listen'), status: q('vx-status'), ml: q('vx-ml'), mr: q('vx-mr'), chSeg: q('vx-ch'),
       modeSeg: q('vx-mode'), octSeg: q('vx-oct'), octF: q('vx-octf'), noteF: q('vx-notef'), noteSel: q('vx-note'), refSeg: q('vx-ref'),
       note: q('vx-note-now'), cents: q('vx-cents'), graph: q('vx-graph'),
+      target: q('vx-target'), needle: q('vx-needle'), hint: q('vx-hint'), sub: q('vx-sub'), tone: q('vx-tone'), strip: q('vx-strip'),
+      keyName: q('vx-keyname'), sig: q('vx-sig'), staff: q('vx-staff'),
+      tolSeg: q('vx-tol'), namesSeg: q('vx-names'), hintsSeg: q('vx-hints'), againstSeg: q('vx-against'), kc: q('vx-kc'), cardH: q('vx-cardh'),
+      hp: q('vx-hp'), hpq: q('vx-hpq'),
+      atScaleSeg: q('vx-atscale'), atVibSeg: q('vx-atvib'), atLiveSeg: q('vx-atlive'), atSpeed: q('vx-atspeed'), atAmt: q('vx-atamt'),
+      atSpeedV: q('vx-atspeedv'), atAmtV: q('vx-atamtv'), atSum: q('vx-atsum'), atNote: q('vx-atnote'), playt: q('vx-playt'), savet: q('vx-savet'),
       hear: q('vx-hear'), rec: q('vx-rec'), play: q('vx-play'), playn: q('vx-playn'),
       stSeg: q('vx-st'), stOn: null, stGain: q('vx-stgain'), stVerb: q('vx-stverb'), lat: q('vx-lat'),
       settings: q('vx-settings'), card: q('vx-card'), takes: q('vx-takes')
@@ -796,12 +1498,34 @@
       if (!t) { stop(); status('The input closed. Press Start listening again.', true); return; }
       if (!g || t.source !== g.src) { build(t); paint(); }
     });
-    App.on('fb:scale', function () { if (visible) paint(); });
+    // the key moved (context bar, a lesson, Follow Spotify): log it, repaint, retune
+    // live (a take keeps its own key). One look per tick: fb:set and the
+    // fb:scale it can set off are one move; the source is the one that named it.
+    var keySrc = null, keyTimer = 0;
+    var keyMoved = function (d) {
+      if (d && d.source) keySrc = d.source;
+      if (keyTimer) return;
+      keyTimer = setTimeout(function () {
+        var src = keySrc; keyTimer = 0; keySrc = null;
+        forget(); noteKey(src); liveTuneUpdate(); stripKey = '';
+        if (visible) paint();
+      }, 0);
+    };
+    keyCur = { root: keyRoot(), scale: keyScale(), song: null };
+    App.on('fb:scale', keyMoved);
+    App.on('fb:set', keyMoved);
     document.addEventListener('visibilitychange', function () { if (document.hidden && (listening || play)) stop(); });
     paint();
   }
-  function onShow() { visible = true; paint(); loop(); }
-  function onHide() { visible = false; stop(); if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+  function onShow() {
+    visible = true; paint(); loop();
+    if (!kcTimer) kcTimer = setInterval(paintKc, 500);   // the key-change count-in
+  }
+  function onHide() {
+    visible = false; stop();
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (kcTimer) { clearInterval(kcTimer); kcTimer = 0; }
+  }
   function onKey(e) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     var t = e.target && e.target.tagName;
@@ -828,11 +1552,26 @@
     targets: function (m) { return makeTargets(m || mode()); },
     scale: scaleMidis,
     latency: latency,
-    start: start, stop: stop, record: startRec, stopRec: function () { stopRec(); }, play: playTake,
+    start: start, stop: stop, listen: listen, record: startRec, stopRec: function () { stopRec(); }, play: playTake,
     // test hook: push frames as if they came from the input (t = ctx time)
     feed: function (frames) { frames.forEach(push); },
     wav: function (id) { var t = takeById(id || sel); return t ? wav(t) : null; },
     draw: draw,
-    sidetone: function () { return !!(g && g.sideOn); }
+    sidetone: function () { return !!(g && g.sideOn); },
+    keySig: function () { forget(); return keySig(); },
+    label: function (m) { forget(); return label(m); },
+    strip: function () { return strip.slice(); },
+    tuned: function (id) { return tunedOf(takeById(id || sel)); },
+    tuneOpts: tuneOpts,
+    liveTune: function () { return { on: !!(g && g.tune), info: tuneInfo, fail: tuneFail }; },
+    hp: function (yes) { answerHeadphones(yes !== false); },
+    // test hooks: repaint the readouts now; run the squeal guard on a block
+    paintNow: function () { toneAt = 0; stripKey = ''; readout(); },
+    guard: function (block) { guardSqueal(block); },
+    // 2.6.3: the key log, the key-change flag (painted now) and the live score (scored now)
+    keyLog: function () { return keyLog.map(function (k) { return { t: k.t, root: k.root, scale: k.scale }; }); },
+    kc: function () { paintKc(); return { hidden: els.kc.hidden, text: els.kc.textContent, cls: els.kc.className }; },
+    live: function () { liveCard = liveScore(); liveAt = Date.now(); paintCard(); return liveCard; },
+    view: function () { var v = cardView(); return { head: v.head, live: !!v.live, card: v.c }; }
   };
 })();

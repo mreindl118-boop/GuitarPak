@@ -7,6 +7,15 @@
  * the take is split into the notes you actually held (segment()).
  * score() returns plain numbers + one tip; nothing here guesses beyond what
  * the frames show (a metric with too little data is null, never invented).
+ * opts.tol = the "in tune" window in cents (the Voice page's Strict 10 /
+ * Normal 25 / Easy 50; default IN_TUNE). Frames may carry `tone` (one frame
+ * of SLVoiceDSP.tone: cpp, h1h2, ring, centroid); the card's `tone` is their
+ * median over the sung frames (SLVoiceDSP.summary) with plain words.
+ * THE KEY (2.6.3): with no targets, opts.keys = [{t, mask}] (12 booleans by
+ * pitch class, in time order; the first one holds from the start) measures
+ * each note you held against the nearest note OF THE KEY at that time, not the
+ * nearest of all 12: a C sung in D major is 100 cents off its key note. A key
+ * change inside the take moves to the new key's notes. No keys = all 12.
  */
 (function (root, factory) {
   'use strict';
@@ -20,6 +29,33 @@
   var LAND = 50;         // cents: "landed" once inside this for LAND_HOLD s
   var LAND_HOLD = 0.1;
   var CLARITY_MIN = 0.8; // NSDF clarity below this = not a sung pitch
+
+  function mod12(n) { return ((n % 12) + 12) % 12; }
+  // the key at time t: the last {t, mask} at or before it (the first one holds from the start)
+  function maskAt(keys, t) {
+    if (!keys || !keys.length) return null;
+    var m = keys[0].mask;
+    for (var i = 1; i < keys.length; i++) { if (keys[i].t <= t) m = keys[i].mask; else break; }
+    return m;
+  }
+  // the nearest note of the key (all 12 when there is no key)
+  function keyNote(midi, mask) {
+    if (!mask || !isFinite(midi)) return Math.round(midi);
+    var best = Math.round(midi), bd = Infinity;
+    for (var n = Math.floor(midi) - 6; n <= Math.ceil(midi) + 6; n++) {
+      if (!mask[mod12(n)]) continue;
+      var d = Math.abs(midi - n);
+      if (d < bd - 1e-9) { bd = d; best = n; }
+    }
+    return best;
+  }
+  function cleanKeys(keys) {
+    if (!Array.isArray(keys)) return null;
+    var out = keys.filter(function (k) { return k && isFinite(k.t) && Array.isArray(k.mask) && k.mask.length === 12 && k.mask.some(Boolean); })
+      .map(function (k) { return { t: +k.t, mask: k.mask.map(Boolean) }; });
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out.length ? out : null;
+  }
 
   function db(x) { return x > 0 ? 20 * Math.log(x) / Math.LN10 : -120; }
   function mean(a) { if (!a.length) return NaN; var s = 0; for (var i = 0; i < a.length; i++) s += a[i]; return s / a.length; }
@@ -69,15 +105,19 @@
   }
 
   // Notes you actually held, when there were no targets: runs of voiced
-  // frames that stay within half a semitone of their running median.
-  function segment(frames, gate) {
+  // frames that stay within half a semitone of their running median. Each is
+  // measured against the nearest note of the key at its start (keys), else
+  // the nearest of all 12.
+  function segment(frames, gate, keys) {
     if (gate == null) gate = gateFor(frames);
+    keys = cleanKeys(keys);
     var notes = [], cur = null, gapT = 0;
     function close() {
-      if (cur && cur.frames.length >= 4) {
+      if (cur && cur.frames.length >= 4 && cur.frames[cur.frames.length - 1].t - cur.frames[0].t >= 0.08) {
         var m = median(cur.frames.map(function (f) { return f.midi; }));
         var t0 = cur.frames[0].t, t1 = cur.frames[cur.frames.length - 1].t;
-        notes.push({ t: t0, d: Math.max(0.05, t1 - t0), midi: Math.round(m), found: true });
+        var mask = maskAt(keys, t0), kn = keyNote(m, mask);
+        notes.push({ t: t0, d: Math.max(0.05, t1 - t0), midi: kn, found: true, sungMidi: Math.round(m), inKey: kn === Math.round(m) });
       }
       cur = null;
     }
@@ -100,11 +140,13 @@
   }
 
   // one target note against the frames inside it
-  function noteStats(target, frames, gate, lag) {
+  function noteStats(target, frames, gate, lag, tol) {
+    tol = tol > 0 ? tol : IN_TUNE;
     var t0 = target.t + lag, t1 = target.t + target.d + lag;
     var inside = frames.filter(function (f) { return f.t >= t0 && f.t < t1; });
     var v = inside.filter(function (f) { return voiced(f, gate); });
     var res = { midi: target.midi, t: target.t, d: target.d, frames: v.length, sung: v.length >= 3 && v[v.length - 1].t - v[0].t >= Math.min(0.12, target.d / 3) };
+    if (target.sungMidi != null) { res.sungMidi = target.sungMidi; res.inKey = target.inKey; }
     if (!res.sung) return res;
     // octave-tolerant: a note sung an octave off is judged in its own octave
     // only when it is a whole octave away (a man singing a C5 target as C4)
@@ -125,9 +167,9 @@
     res.landed = land != null;
     res.landing = land != null ? ts[land] - ts[0] : null;
     var after = land != null ? cents.slice(land) : cents, at = land != null ? ts.slice(land) : ts;
-    // in tune = the centre of the pitch (vibrato smoothed out) within 25 c
+    // in tune = the centre of the pitch (vibrato smoothed out) within tol c
     var centre = smooth(ts, cents, 0.22);
-    res.inTune = centre.filter(function (c) { return Math.abs(c) <= IN_TUNE; }).length / centre.length;
+    res.inTune = centre.filter(function (c) { return Math.abs(c) <= tol; }).length / centre.length;
     res.offset = mean(after);
     res.absOff = mean(after.map(Math.abs));
     // steadiness = wobble of the vibrato-free line; vibrato = what's left
@@ -151,20 +193,24 @@
   function score(frames, targets, opts) {
     opts = opts || {};
     frames = (frames || []).filter(function (f) { return f && isFinite(f.t); });
-    var gate = gateFor(frames), lag = +opts.lag || 0;
+    var gate = gateFor(frames), lag = +opts.lag || 0, tol = +opts.tol > 0 ? +opts.tol : IN_TUNE;
     var free = !targets || !targets.length;
-    var notes = free ? segment(frames, gate) : targets;
-    var stats = notes.map(function (n) { return noteStats(n, frames, gate, free ? 0 : lag); });
+    var keys = free ? cleanKeys(opts.keys) : null;
+    var notes = free ? segment(frames, gate, keys) : targets;
+    var stats = notes.map(function (n) { return noteStats(n, frames, gate, free ? 0 : lag, tol); });
     var sung = stats.filter(function (s) { return s.sung; });
     var v = frames.filter(function (f) { return voiced(f, gate); });
     // noise = the gaps that are clearly quieter than the singing (10 dB+)
     var sungRms = median(v.map(function (f) { return f.rms; }));
     var quiet = frames.filter(function (f) { return !voiced(f, gate) && f.rms > 0 && (!isFinite(sungRms) || f.rms < sungRms / 3); });
-    var w = function (key) { // frame-weighted mean of a per-note stat
+    var w = function (key, list) { // frame-weighted mean of a per-note stat
       var tot = 0, n = 0;
-      sung.forEach(function (s) { if (s[key] != null && isFinite(s[key])) { tot += s[key] * s.frames; n += s.frames; } });
+      (list || sung).forEach(function (s) { if (s[key] != null && isFinite(s[key])) { tot += s[key] * s.frames; n += s.frames; } });
       return n ? tot / n : null;
     };
+    // sharp / flat is read from the notes on the key: a note off the key is a
+    // wrong note (counted by offKey and in tune %), not a sharp or flat one
+    var onKey = keys ? sung.filter(function (s) { return s.inKey !== false; }) : sung;
     var vib = sung.filter(function (s) { return s.vibrato; });
     var landings = sung.filter(function (s) { return s.landing != null; }).map(function (s) { return s.landing; });
     var drifts = sung.filter(function (s) { return s.drift != null && isFinite(s.drift); }).map(function (s) { return s.drift; });
@@ -176,8 +222,8 @@
       missed: free ? 0 : stats.length - sung.length,
       voicedSec: v.length && frames.length > 1 ? v.length * ((frames[frames.length - 1].t - frames[0].t) / (frames.length - 1)) : 0,
       inTune: w('inTune'),
-      offset: w('offset'),
-      absOff: w('absOff'),
+      offset: w('offset', onKey),
+      absOff: w('absOff', onKey),
       landing: landings.length ? median(landings) : null,
       wobble: w('wobble'),
       drift: drifts.length ? median(drifts) : null,
@@ -188,8 +234,14 @@
       clipped: frames.filter(function (f) { return f.peak >= 0.985; }).length,
       noise: quiet.length >= 10 ? db(pct(quiet.map(function (f) { return f.rms; }), 0.25)) : null, // the quieter gaps, not breaths
       clarity: v.length ? mean(v.map(function (f) { return f.clarity; })) : null,
+      tol: tol,
+      key: !!keys,
+      offKey: free ? notes.filter(function (n) { return n.inKey === false; }).length : 0,
       perNote: stats
     };
+    var DSP = typeof SLVoiceDSP !== 'undefined' ? SLVoiceDSP : (typeof require === 'function' ? tryRequire() : null);
+    card.tone = DSP ? DSP.summary(v.map(function (f) { return f.tone; })) : null;
+    card.toneWords = card.tone && DSP ? DSP.words(card.tone) : null;
     card.snr = card.loudness != null && card.noise != null ? card.loudness - card.noise : null;
     card.grade = grade(card);
     card.tip = tip(card);
@@ -211,22 +263,26 @@
     return c >= 0.93 ? 'Clear' : c >= 0.86 ? 'A little airy' : 'Breathy';
   }
 
+  function tryRequire() { try { return require('./voice-dsp.js'); } catch (e) { return null; } }
+
   // ONE plain next step, most urgent first
   function tip(c) {
     if (!c.voicedSec || c.voicedSec < 0.3) return 'No singing heard. Check the input side (Left or Right) and that the meter moves when you sing.';
     if (c.clipped > 3) return 'Your input is too loud and clipping. Turn the gain down a little on the UR24C (input 2).';
     if (c.snr != null && c.snr < 18) return 'There is a lot of noise under your voice. Sing closer to the mic or raise the gain a little.';
     if (c.missed && c.missed >= Math.max(1, c.notes / 3)) return 'Some notes were not sung. Take a breath before the pattern starts and sing every note.';
+    if (c.key && c.offKey && c.offKey >= Math.max(2, c.notes / 4)) return 'Some notes were outside the key. Hear the key\'s home note first, and land on the notes of the key.';
     if (c.offset != null && c.offset > 15) return 'You run a little sharp. Relax your throat and do not push. Think of landing on top of the note gently.';
     if (c.offset != null && c.offset < -15) return 'You run a little flat. Use more breath support and think of the note as slightly higher.';
     if (c.landing != null && c.landing > 0.25) return 'You slide into notes. Hear the note in your head first, then start right on it.';
     if (c.wobble != null && c.wobble > 15) return 'Held notes wobble. Keep the air steady, like a slow even stream.';
     if (c.drift != null && Math.abs(c.drift) > 20) return 'Long notes ' + (c.drift > 0 ? 'creep sharp' : 'sag flat') + ' as you hold them. Keep the support going to the end of the note.';
     if (c.timing != null && c.timing > 0.15) return 'You come in late. Breathe on the beat before, then start right on the beat.';
-    if (c.clarity != null && c.clarity < 0.86) return 'The tone is breathy. Close the gap a little: a gentle "ng" hum, then open to the vowel.';
+    if (c.toneWords && c.toneWords.tip) return c.toneWords.tip;
+    if (!c.toneWords && c.clarity != null && c.clarity < 0.86) return 'The tone is breathy. Close the gap a little: a gentle "ng" hum, then open to the vowel.';
     if (c.inTune != null && c.inTune >= 0.85) return 'Great take. Try a higher pattern or a faster tempo next.';
     return 'Good work. Sing it once more and listen back for the notes that turned yellow or red.';
   }
 
-  return { score: score, segment: segment, gateFor: gateFor, clarityWord: clarityWord, IN_TUNE: IN_TUNE, _t: { smooth: smooth, slope: slope, median: median, noteStats: noteStats } };
+  return { score: score, segment: segment, gateFor: gateFor, clarityWord: clarityWord, keyNote: keyNote, maskAt: maskAt, IN_TUNE: IN_TUNE, _t: { smooth: smooth, slope: slope, median: median, noteStats: noteStats } };
 });

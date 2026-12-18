@@ -50,7 +50,7 @@
   ];
 
   var S = {
-    perf: null, readAt: 0, readFail: '', reading: false, scene: 0, original: {}, checks: {},
+    perf: null, readAt: 0, readFail: '', reading: false, scene: 0, original: {}, checks: {}, sent: {},
     target: 0, held: {}, vel: 0, lastNote: null, bend: 0, mod: 0, lastCC: null, clock: [], clockBpm: 0
   };
   var collector = null, pending = {}, ctl = {}, autoT = 0, root = null, els = {}, dragging = false;
@@ -72,14 +72,14 @@
     '.dx-card h3.dx-h{margin:0;font:400 26px/1 var(--sl-font-display);letter-spacing:.06em;text-transform:none;color:var(--sl-ink)}' +
     '.dx-sub{font-size:12px;color:var(--sl-ink-muted)}.dx-note{font-size:12px;color:var(--sl-ink-muted);margin:0}' +
     '.dx-lab,.dx-sllab{font:600 10px/1.2 var(--sl-font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--sl-ink-muted)}' +
-    '.dx-go.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent)}' +
+    '.dx-go.active,.dx-lumibtn.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent-text)}' +
     '.dx-scope{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
     '.dx-scope canvas{display:block;width:100%;height:150px;border-radius:var(--sl-radius-md);background:var(--sl-bg-raised);border:1px solid var(--sl-line);' +
       'background-image:linear-gradient(var(--sl-line) 1px,transparent 1px),linear-gradient(90deg,var(--sl-line) 1px,transparent 1px);background-size:100% 25%,12.5% 100%}' +
     '.dx-sound:not(.live) .dx-scope canvas{opacity:.55}' +
     '.dx-coach{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;padding:10px 14px;border-radius:var(--sl-radius-md);background:var(--sl-accent-soft);border:1px solid var(--sl-accent-line);transition:background .2s}' +
-    '.dx-coach b{font:600 18px/1.1 var(--sl-font-cond);color:var(--sl-accent)}.dx-coach .dx-who{font-size:12px;color:var(--sl-ink-muted);justify-self:end}' +
-    '.dx-coach b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.dx-coach p{grid-column:1/-1;grid-row:2;margin:0;font-size:15px;line-height:1.4;color:var(--sl-ink)}.dx-coach p.dx-ghost{visibility:hidden;pointer-events:none;user-select:none}.dx-coach em{font-style:normal;font-weight:600;color:var(--sl-accent)}' +
+    '.dx-coach b{font:600 18px/1.1 var(--sl-font-cond);color:var(--sl-accent-text)}.dx-coach .dx-who{font-size:12px;color:var(--sl-ink-muted);justify-self:end}' +
+    '.dx-coach b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.dx-coach p{grid-column:1/-1;grid-row:2;margin:0;font-size:15px;line-height:1.4;color:var(--sl-ink)}.dx-coach p.dx-ghost{visibility:hidden;pointer-events:none;user-select:none}.dx-coach em{font-style:normal;font-weight:600;color:var(--sl-accent-text)}' +
     '.dx-hint{grid-column:1/-1;font-size:11px;line-height:1.3;color:var(--sl-ink-muted)}.dx-wide{grid-column:1/-1;margin:0}' +
     '.dx-pad{position:relative;touch-action:none;cursor:crosshair;border-radius:var(--sl-radius-md)}.dx-pad:focus-visible{outline:2px solid var(--sl-accent);outline-offset:2px}' +
     '.dx-pad .dx-dot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px solid var(--sl-ink);box-shadow:0 0 0 6px rgba(0,0,0,.25),0 0 18px var(--sl-accent);pointer-events:none;transition:transform .12s}' +
@@ -87,7 +87,7 @@
     '.dx-ax{position:absolute;font:600 10px/1 var(--sl-font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--sl-ink-muted);pointer-events:none;padding:3px 6px;border-radius:6px;background:rgba(15,13,16,.7)}' +
     '.dx-ax.x{right:6px;bottom:6px}.dx-ax.y{left:6px;top:6px}' +
     '.dx-targets{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.dx-tgt{min-width:44px;min-height:44px;padding:0 12px;border-radius:var(--sl-radius-pill);border:1px solid var(--sl-line-strong);background:var(--sl-surface-2);color:var(--sl-ink);font:600 13px/1 var(--sl-font-body);border-left:4px solid var(--pc,var(--sl-line-strong))}' +
-    '.dx-tgt.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent)}' +
+    '.dx-tgt.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent-text)}' +
     '.dx-scope canvas{height:190px}' +
     '.dx-meters{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}' +
     '.dx-mrow{grid-column:1;display:grid;grid-template-columns:14px 1fr 44px;gap:8px;align-items:center;font-size:11px;color:var(--sl-ink-muted)}' +
@@ -115,6 +115,11 @@
     '.dx-lane.muted i{opacity:.25}' +
     '.dx-lane span{display:block;padding:0 6px;font:600 11px/20px var(--sl-font-body);color:#0f0d10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.dx-kbd{display:block;width:100%;height:78px}' +
+    '.dx-kwrap{position:relative;margin-bottom:30px}' +
+    '.dx-lumiband{position:absolute;top:-4px;bottom:-4px;border:3px solid var(--sl-accent);border-radius:var(--sl-radius-sm);background:var(--sl-accent-soft);pointer-events:none;transition:left .26s var(--sl-ease),width .26s var(--sl-ease)}' +
+    '.dx-lumiband[hidden]{display:none}' +
+    '.dx-lumiband b{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:6px;padding:2px 10px;border-radius:var(--sl-radius-pill);background:var(--sl-accent);color:#0f0d10;font:600 13px/1.4 var(--sl-font-body);white-space:nowrap}' +
+    '@media (prefers-reduced-motion:reduce){.dx-lumiband{transition:none}}' +
     '.dx-kw{fill:var(--sl-key-white);stroke:#0f0d10;stroke-width:1}.dx-kb{fill:var(--sl-key-black);stroke:#0f0d10;stroke-width:.6}' +
     '.dx-kw.off{fill:#8f8a84}.dx-kb.off{fill:#3c363e}.dx-kbd rect.lit{stroke:var(--sl-ink);stroke-width:1.5}' +
     '.dx-kl{font:600 7px var(--sl-font-body);fill:#5b5560;text-anchor:middle;pointer-events:none}' +
@@ -126,7 +131,7 @@
     '.dx-ptop{display:flex;gap:8px;align-items:center}.dx-ptop .btn.sm{min-height:40px;padding:0 12px}' +
     '.dx-pnum{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 14px/1 var(--sl-font-body);background:var(--pc);color:#0f0d10}' +
     '.dx-pname{flex:1;min-width:0;display:grid}.dx-pname b{font:600 17px/1.15 var(--sl-font-cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dx-pname span{font-size:11px;color:var(--sl-ink-muted)}' +
-    '.dx-mute.active{background:var(--sl-bad);border-color:var(--sl-bad);color:#fff}.dx-shape.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent)}' +
+    '.dx-mute.active{background:var(--sl-bad);border-color:var(--sl-bad);color:#fff}.dx-shape.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent-text)}' +
     '.dx-prow{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.dx-pshape{padding-top:6px;border-top:1px dashed var(--sl-line)}' +
     '.dx-sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.dx-sl input{grid-column:1/-1;width:100%;margin:0;accent-color:var(--pc,var(--sl-accent));height:26px}' +
     '.dx-slv{grid-row:1;grid-column:2;font:600 13px/1 var(--sl-font-body);font-variant-numeric:tabular-nums;color:var(--sl-ink)}' +
@@ -166,7 +171,10 @@
         if (!perf && tries < 2 && why !== 'refused') { setTimeout(once, 400); return; }
         S.reading = false;
         if (perf) {
+          // another Performance: the old edits (and the Ctrl+Z steps) belonged to the old sound
+          if (S.perf && S.perf.name !== perf.name) undoForget('the sound changed');
           if (!S.perf || S.perf.name !== perf.name) { S.original = {}; S.checks = {}; }
+          S.sent = {};                                   // what the MODX says now is the truth
           S.perf = perf; S.readAt = Date.now(); S.readFail = ''; S.stale = false;
           if (perf.sceneSelect) S.scene = perf.sceneSelect;
           App.emit('deck:modx', { name: perf.name, parts: perf.parts.length });
@@ -271,9 +279,10 @@
 
   // ------------------------------------------------------------------ edits
   function partOf(n) { return S.perf && S.perf.parts.filter(function (p) { return p.part === n; })[0]; }
+  // fromPad = the touch pad's step key (one stroke = one Ctrl+Z step for every Part it moved)
   function queueEdit(part, field, value, final, fromPad) {
     var key = part + '.' + field, c = ctl[key] || (ctl[key] = { timer: 0, last: 0, value: null, sent: null, check: 0 });
-    c.value = value; c.pad = !!fromPad;
+    c.value = value; c.pad = !!fromPad; c.step = fromPad || null;
     function go() { c.timer = 0; c.last = Date.now(); if (c.value !== c.sent) { c.sent = c.value; doEdit(part, field, c.value); } }
     if (!c.timer) { var w = Math.max(0, SEND_EVERY_MS - (Date.now() - c.last)); if (w === 0) go(); else c.timer = setTimeout(go, w); }
     if (final) { clearTimeout(c.check); c.check = setTimeout(function () { checkEdit(part, field); }, 260); }
@@ -285,13 +294,55 @@
     var t; try { t = tweak(part, field, value); } catch (e) { setCheck(part, 'bad', e.message); return; }
     var okey = part + '.' + field;
     if (!(okey in S.original)) S.original[okey] = obj[field];
+    // the value on the synth before this send: the last one sent (a slider or the pad
+    // writes obj ahead of a throttled send), else what the MODX read says
+    var was = okey in S.sent ? S.sent[okey] : obj[field];
     var lastC = ctl[okey] && ctl[okey].coachV != null ? ctl[okey].coachV : obj[field]; if (ctl[okey]) ctl[okey].coachV = value;
     if ((value !== lastC || field === 'mute') && !(ctl[okey] && ctl[okey].pad)) coach(part, field, value, lastC);
     if (!p.sysex(t.message)) { setCheck(part, 'bad', 'Not sent'); return; }
     obj[field] = field === 'mute' ? !!value : value;
+    S.sent[okey] = obj[field];
+    undoRemember(part, field, was, obj[field], ctl[okey] && ctl[okey].step);
     setCheck(part, 'busy', 'Sending…');
     if (field === 'mute' || field === 'noteShift') { paintMap(); paintParts(); }
     paintUndo();
+  }
+  // ---- Ctrl+Z (the history is js/synthdeck.js's, App.synthDeck.undo) ----
+  var FIELD = { volume: 'Volume', pan: 'Pan', mute: 'Mute', noteShift: 'Octave', tempo: 'Tempo' };
+  SHAPE.forEach(function (x) { FIELD[x[0]] = x[1]; });
+  function U() { return App.synthDeck && App.synthDeck.undo; }
+  function undoForget(why, prefix) { var u = U(); if (u) u.forget(why, prefix); }
+  function fieldText(part, field, v, redo) {
+    var who = part === 0 ? (field === 'volume' ? 'Performance volume' : FIELD[field] || field) : 'Part ' + part + ' ' + (FIELD[field] || field);
+    if (field === 'mute') return 'Part ' + part + (v ? ' muted' : ' unmuted');
+    var shown = field === 'pan' ? (v === 0 ? 'center' : v < 0 ? 'L' + (-v) : 'R' + v) : field === 'noteShift' ? (v > 0 ? '+' : '') + v + ' semitones' : String(v);
+    return who + (redo ? ' to ' : ' back to ') + shown;
+  }
+  function undoRemember(part, field, was, now, padKey) {
+    var u = U(); if (!u || was === now) return;
+    var step = { id: 'modx:' + part + '.' + field, from: was, to: now, set: function (v) { return applyEdit(part, field, v); }, text: function (v, redo) { return fieldText(part, field, v, redo); } };
+    if (field === 'mute') { u.remember(step.id, fieldText(part, field, now, true), [step]); return; } // each Mute tap is its own step
+    u.remember(padKey || step.id, padKey ? padLabel(padKey) : FIELD[field] || field, step);
+  }
+  function padLabel(key) { var b = key.split(':'), f = PADS[b[2]] || []; return (FIELD[f[0]] || '') + ' and ' + (FIELD[f[1]] || '') + (b[3] === 'all' ? ' on all Parts' : ' on Part ' + b[3]); }
+  // one value back on the MODX (undo / redo); true = sent. Keeps "Undo my changes" honest:
+  // a value back where the MODX had it is no change any more
+  function applyEdit(part, field, v) {
+    var lib = L(), p = P(), obj = part === 0 ? S.perf : partOf(part);
+    if (!lib || !p || !obj) return false;
+    var t; try { t = tweak(part, field, v); } catch (e) { return false; }
+    if (!p.sysex(t.message)) { setCheck(part, 'bad', 'Not sent'); return false; }
+    var okey = part + '.' + field;
+    if (!(okey in S.original)) S.original[okey] = obj[field];
+    obj[field] = field === 'mute' ? !!v : v; S.sent[okey] = obj[field];
+    if (ctl[okey]) { ctl[okey].sent = obj[field]; ctl[okey].coachV = obj[field]; }
+    if (S.original[okey] === obj[field]) delete S.original[okey];
+    setCheck(part, 'busy', 'Sending…');
+    var c = ctl[okey] || (ctl[okey] = { timer: 0, last: 0, value: null, sent: obj[field], check: 0 });
+    clearTimeout(c.check); c.check = setTimeout(function () { checkEdit(part, field); }, 260);
+    if (field === 'mute' || field === 'noteShift') paintMap();
+    paintParts(); paintPads();
+    return true;
   }
   function checkEdit(part, field) {
     var obj = part === 0 ? S.perf : partOf(part); if (!obj) return;
@@ -312,9 +363,10 @@
     keys.forEach(function (k) {
       var bits = k.split('.'), part = +bits[0], field = bits[1], obj = part === 0 ? S.perf : partOf(part);
       if (!obj) return;
-      try { var t = tweak(part, field, back[k]); if (P().sysex(t.message)) obj[field] = field === 'mute' ? !!back[k] : back[k]; } catch (e) { /* skip */ }
+      try { var t = tweak(part, field, back[k]); if (P().sysex(t.message)) { obj[field] = field === 'mute' ? !!back[k] : back[k]; S.sent[k] = obj[field]; } } catch (e) { /* skip */ }
     });
     S.original = {}; S.checks = {};
+    undoForget('', 'modx:');                             // its Ctrl+Z steps are put back too
     paintAll();
     if (App.toast) App.toast('Put back the values the MODX had');
   }
@@ -350,7 +402,8 @@
         '<div class="dx-playgrid" id="dx-playgrid"></div>' +
       '</div>' +
       '<div class="card dx-card dx-modx" id="dx-mapcard">' +
-        '<div class="dx-head"><h3 class="dx-h">Keyboard map</h3><span class="dx-sub">Each Part’s keys · MODX names (middle C = C3)</span></div>' +
+        '<div class="dx-head"><h3 class="dx-h">Keyboard map</h3><span class="dx-sub">Each Part’s keys · MODX names (middle C = C3)</span>' +
+          '<button type="button" class="btn sm dx-lumibtn" id="dx-lumibtn" aria-pressed="false" hidden title="Your LUMI’s keys play the MODX, like its own keys. Its octave buttons slide them up and down.">LUMI plays: Off</button></div>' +
         '<div class="dx-map" id="dx-map"></div>' +
       '</div>' +
       '<div class="card dx-card dx-modx" id="dx-partscard">' +
@@ -425,7 +478,8 @@
       if (WHITE[n % 12]) keys += '<rect class="dx-kw" data-n="' + n + '" x="' + kx(n) + '" y="0" width="' + WW + '" height="' + KH + '" rx="2"/>' + (n % 12 === 0 ? '<text class="dx-kl" x="' + (kx(n) + WW / 2) + '" y="' + (KH - 6) + '">' + mName(n) + '</text>' : '');
       else blacks += '<rect class="dx-kb" data-n="' + n + '" x="' + kx(n) + '" y="0" width="' + BW + '" height="' + (KH * 0.62) + '" rx="1.5"/>';
     }
-    box.innerHTML = '<div class="dx-lanes" id="dx-lanes"></div><svg class="dx-kbd" viewBox="0 0 ' + w + ' ' + KH + '" preserveAspectRatio="none" role="img" aria-label="Keyboard, 88 keys">' + keys + blacks + '</svg>';
+    box.innerHTML = '<div class="dx-lanes" id="dx-lanes"></div><div class="dx-kwrap"><svg class="dx-kbd" viewBox="0 0 ' + w + ' ' + KH + '" preserveAspectRatio="none" role="img" aria-label="Keyboard, 88 keys">' + keys + blacks + '</svg>' +
+      '<div class="dx-lumiband" id="dx-lumiband" role="img" hidden><b></b></div></div>';
     els.mapW = w;
   }
   function paintMap() {
@@ -441,6 +495,27 @@
     });
     Object.keys(S.held).forEach(function (k) { keyLight(+k, true); });
     paintZones();                                        // Part ranges / mutes changed: the LUMI follows
+    paintLumi();
+  }
+  // LUMI PLAYS THE MODX (2.6.6; the sending is the MIDI Hub's, js/midihub.js): the switch
+  // in this card's head, shown while a LUMI is one of the inputs, and the band over the
+  // keys = the LUMI's two octaves (App.midi.range(): its octave buttons move it; it
+  // slides along on 'midi:range')
+  function lumiHeard() { var m = App.midi; return !!(m && m.ready && (m.inputsHeard || []).some(function (p) { return /lumi/i.test(p.name || ''); })); }
+  function lumiPlays(on) { var a = window.SLMidiHub && SLMidiHub.api; return a && a.lumiPlays ? a.lumiPlays(on) : false; }
+  function paintLumi() {
+    if (!root) return;
+    var btn = root.querySelector('#dx-lumibtn'), band = root.querySelector('#dx-lumiband'), heard = lumiHeard(), on = heard && lumiPlays() === true;
+    if (btn) { btn.hidden = !heard; btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', String(on)); btn.textContent = 'LUMI plays: ' + (on ? 'On' : 'Off'); }
+    if (!band) return;
+    var r = App.midi && App.midi.range ? App.midi.range() : null, w = els.mapW || 1;
+    var lo = r ? Math.max(KB_LO, r.lo) : 0, hi = r ? Math.min(KB_HI, r.hi) : -1;
+    band.hidden = !(on && r && r.lumi && hi >= lo);
+    if (band.hidden) return;
+    var x0 = kx(lo) / w * 100, x1 = (kx(hi) + (WHITE[hi % 12] ? WW : BW)) / w * 100;
+    band.style.left = x0.toFixed(2) + '%'; band.style.width = (x1 - x0).toFixed(2) + '%';
+    band.firstChild.textContent = 'LUMI ' + mName(r.lo) + '–' + mName(r.hi);
+    band.setAttribute('aria-label', 'Your LUMI plays ' + mName(r.lo) + ' to ' + mName(r.hi));
   }
   function keyLight(n, on) {
     var r = root && root.querySelector('.dx-kbd rect[data-n="' + n + '"]'); if (!r) return;
@@ -736,8 +811,9 @@
         text: parts.map(function (q) { return LESSON[q[0]][q[1] ? 0 : 1]; }).join(' ') };
       paintCoach();
     }
+    var stepKey = 'modx:pad:' + (f[0] === 'attack' ? 'wave' : 'spec') + ':' + (S.target || 'all');
     targets().forEach(function (p) {
-      queueEdit(p.part, f[0], x, final, true); queueEdit(p.part, f[1], y, final, true);
+      queueEdit(p.part, f[0], x, final, stepKey); queueEdit(p.part, f[1], y, final, stepKey);
       p[f[0]] = x; p[f[1]] = y; syncSlider(p.part, f[0], x); syncSlider(p.part, f[1], y);
     });
     paintPads();
@@ -763,6 +839,7 @@
     if (t.closest('#dx-read')) { read(); return; }
     if (t.closest('#dx-sndgo')) { if (snd.on) sndStop(); else sndStart(); return; }
     if (t.closest('#dx-undo')) { undoAll(); return; }
+    if (t.closest('#dx-lumibtn')) { lumiPlays(!lumiPlays()); paintLumi(); return; }
     if ((b = t.closest('[data-target]'))) { S.target = +b.dataset.target; paintPads(); return; }
     if ((b = t.closest('[data-mute]'))) { var p = partOf(+b.dataset.mute); if (p) { doEdit(p.part, 'mute', !p.mute); setTimeout(function () { checkEdit(p.part, 'mute'); }, 260); paintParts(); } return; }
     if ((b = t.closest('[data-shape]'))) { var n = +b.dataset.shape; S.openPart = S.openPart === n ? 0 : n; paintParts(); return; }
@@ -823,12 +900,13 @@
 
   // ------------------------------------------------------------------ wiring
   App.on('midihub:split', function () { paintZones(); });
-  App.on('midi:range', function () { paintZones(); });
+  App.on('midi:range', function () { paintZones(); paintLumi(); });
+  App.on('midihub:lumiplays', function () { paintLumi(); });
   ['lights:master', 'lights:painter'].forEach(function (ev) { App.on(ev, function () { if (zones.owned) relightZones(); }); });
   App.on('midi:raw', onRaw);
   App.on('midi:out', onOut);
   App.on('audioin:state', function () { if (snd.on && !snd.nodes && App.audioIn.tap('deck')) wire(App.audioIn.tap('deck')); paintSnd(); });
-  App.on('midi:state', function () { paintZones(); if (App.active === 'deck') { paintNow(); if (!S.perf && isModx()) autoRead(600); } });
+  App.on('midi:state', function () { paintZones(); paintLumi(); if (App.active === 'deck') { paintNow(); if (!S.perf && isModx()) autoRead(600); } });
   document.addEventListener('visibilitychange', function () { if (document.hidden && snd.on) sndStop(); });
 
   window.SLDeckModx = {

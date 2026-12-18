@@ -1,6 +1,6 @@
 # Helix Stadium in soundLAB
 
-The **Helix** page (*Guitar › Helix*, `js/helix.js`) reads, writes and
+The **Helix** page (*Gear › Helix*, `js/helix.js`; under Guitar before 2.6.2) reads, writes and
 controls a Line 6 **Helix Stadium / Stadium XL**. It is built in since 0.82.0;
 it began as a plug-in, before soundLAB 2.0 removed the plug-in API.
 Nothing connects when soundLAB starts: the page asks for
@@ -13,12 +13,27 @@ press *Connect bridge* once. It uses two routes at once:
 | **MIDI** (USB-C or 5-pin DIN) | Web MIDI (Chrome/Edge desktop, Android) or the app's native MIDI bridge whose output is the Helix | control of everything the manual's MIDI chapter lists, plus read-back of preset / snapshot changes when the pedal is set to send them |
 | **Bridge** (`node tools/helix-bridge.js`) | Node on this computer; the Stadium on the same Wi-Fi/LAN (its *Remote Access* allowing connections) | the editor's own protocol: product info, active preset, the whole edit buffer (named blocks + parameters), live param / bypass writes, snapshot recall + rename, preset browsing + loading, save, the pedal's pitch detector |
 
-The Stadium's USB connection does **not** carry the editor protocol on
-firmware 1.1 — the editor talks over the network (ZeroMQ + OSC). USB gives
-audio, class-compliant MIDI, an HID interface and a vendor bulk interface.
-Line 6 added USB editing in app/firmware 1.4 (release notes dated 2026-10-13;
-hardware firmware 1.4.1 on 2026-10-20); this pedal runs 1.1.0, and whether 1.4
-carries the same protocol over that bulk interface is unexplored.
+**USB (2.6.x).** The Helix Stadium app (1.2+) edits over USB too: the pedal
+shows up to the computer as a network link with a link-local `169.254.x.x`
+address, and the same editor protocol runs over it. With no address the bridge
+now asks *every* network interface by mDNS and takes the USB link first, the
+Wi-Fi/LAN answer second (`dns.lookup('p35x1.local')` and `--fallback <ip>`
+after that). While on Wi-Fi it looks for the USB link every 15 s and moves over
+when the cable appears. Its status carries `route: 'usb' | 'network'`, which
+the Play view shows as **USB cable** or **Wi-Fi**. Not yet seen on Matt's PC:
+on 2026-12-18 Windows listed no Helix USB device at all (cable or power), so
+the USB path is built from the app's manual and untested on hardware. Matt's
+pedal runs firmware 1.4.2 (build 1345) and answers on Wi-Fi.
+
+**Origin allow-list (bridge 0.2.0).** The bridge accepts WebSocket pages only
+from `https://mreindl118-boop.github.io`, `http(s)://127.0.0.1|localhost` and
+`file://` (`null`); any other site open in the browser is refused (403).
+`--any-origin` lifts it.
+
+**On Matt's PC** the bridge lives in `Desktop\Music\Helix\Helix Link`
+with a portable Node.js in `node\` (no installer, Matt's yes 2026-12-18) and
+`Start Helix Link.cmd` (from `tools/`), which runs `node\node.exe
+helix-bridge.js` in a window he keeps open.
 
 **On this PC, MIDI worked without a Line 6 driver.** null's device inventory
 (2026-10-22, Windows 11 build 26200) found the Stadium's MIDI on Microsoft's
@@ -46,6 +61,20 @@ categories and per-parameter id/type/range), vendored from
 Shea), which generated it from the Helix Stadium app's bundled `modeldefs`.
 
 ## What the page does
+
+- **Play** (first view, 2.6.x): the simple face. How the Helix is connected
+  (USB cable / Wi-Fi / USB MIDI only), the preset by name with Prev / Next
+  (the pedal's own CC9 12/13 over MIDI; over the Link alone, the neighbour in
+  the list that holds the active preset, loaded without a confirm while
+  nothing is edited), the eight snapshots by name, the signal chain as stomp
+  tiles in Matt's LED colors (light = on/off, name = its main knobs in plain
+  words with the pedal's units: 0-10, ms/s, Hz/kHz, dB; *All settings* for the
+  rest), a bar with Undo (Ctrl+Z; one step per drag; cleared when another
+  preset loads), Tap (needs USB MIDI), Tuner (the pedal's pitch detector over
+  the Link, else CC9 34) and Save to Helix (confirm). When nothing is
+  connected it shows three steps and one Connect button (MIDI + the Link,
+  remembered in `hx.bridgeAuto`). Every write goes through the same calls as
+  the other views, so Arm and the allow-list hold. Suite `helix-deck`.
 
 - **Rig** — setlist + preset recall (CC32, PC) with Prev/Next (CC9 12/13),
   Save edit buffer (bridge), 8 snapshot buttons (bridge `/activateSnapshot`,

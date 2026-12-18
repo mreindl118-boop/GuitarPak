@@ -89,8 +89,8 @@ const armState = (page) => page.evaluate(() => ({ st: document.getElementById('h
       dest: document.getElementById('hx-dest').textContent, sent: window.__sent.length, writes: window.__net.filter(m => m.op === 'rpc').map(m => m.addr),
       pills: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|') };
   });
-  ok(nav.active === 'helix' && /Guitar/.test(nav.tab || '') && nav.pills === 'Neck|Tab|Notation|Helix', 'Helix is the fourth Guitar pill: ' + nav.tab + ' / ' + nav.pills);
-  ok(nav.views === 'rig,blocks,presets,looper,mixer,monitor', 'six views: ' + nav.views);
+  ok(nav.active === 'helix' && (nav.tab || '').trim() === 'Helix' && nav.pills === '', 'Helix is its own tab in Gear (2.6.2), one page with no pills: ' + nav.tab + ' / ' + nav.pills);
+  ok(nav.views === 'deck,rig,blocks,presets,looper,mixer,monitor', 'seven views, Play first: ' + nav.views);
   ok(nav.mode === 'web' && /Helix Stadium MIDI/.test(nav.midi), 'found the Helix MIDI port itself: ' + nav.midi);
   ok(/Helix at 10\.0\.0\.5/.test(nav.bridge), 'bridge says the Helix is reachable: ' + nav.bridge);
   ok(/stadium/.test(nav.dev) && /fw 1\.1\.0/.test(nav.dev) && /1A MyVibe/.test(nav.dev), 'product info + active preset resolved: ' + nav.dev.replace(/\s+/g, ' '));

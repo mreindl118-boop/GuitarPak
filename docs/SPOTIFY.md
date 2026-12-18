@@ -114,7 +114,8 @@ Chrome is asking; if Chrome blocked it, numbered steps explain how to allow it.
 
 ## Key changes too (2.3.2, Spotify Link 1.4.0+)
 
-A second switch under Tempo too, **Key changes too** (`np.keys`, default on).
+A second switch under Tempo too, **Key changes too** (`np.keys`, default OFF since
+2.6.3 at the owner's ask: "make key changes not a default"; a saved On stays On).
 When the song changes key and stays there, the app key moves (the same
 `fb:set` path, source `spotify`, so every page and the LUMI follow) with a
 toast "Key change: D major", and the row says "Key change at 2:31 (heard just
@@ -124,6 +125,13 @@ on time, before it can be heard; going back in the song goes back to that
 part's key; a remembered change the music does not confirm on a later play is
 forgotten. A key changed by hand stops it for the song, like the song key
 ("Follow the song again" brings both back).
+
+For other pages (2.6.3, the Voice page): `App.nowPlaying.songKey().part` =
+`{t, why}` when the key now is a later part of the song (a change inside it), and
+`App.nowPlaying.keyParts()` = `{song, pos, playing, parts: [{t, key, name, root,
+scale}]}` (the start key + every remembered change, as the app key each one sets),
+or null unless following a song with Key changes too on (not held, no hand change,
+no lesson). The Voice page flags the change and counts in to the next one.
 
 Pieces, shared with Key Lights (copies of its files): `js/keytrack.js`
 (KLKeyTrack: the tracker, careful about borrowed chords and short bridges) and
@@ -228,3 +236,18 @@ Suite `songtutor` (pure analysis + the card on the fake Spotify Link in `tests/f
   repo (Contents: read and write). soundLAB keeps soundlab-charts.json there with the
   song chord maps, your charts and your finger changes, merged across devices. The
   token stays on the device (soundlab.gh.token), never in the Backup file.
+
+### Tidy song charts, song files and Voice (2.6.4)
+
+- Parts that are nearly the same (one chord swapped, added or dropped, or the same loop started on
+  another chord) are one part; one-off 1-2 chord links are left out. Parts are named Verse,
+  Pre-chorus, Chorus, Bridge (a guess from where they sit; tap the name to change it).
+- **Save this song** (tick at the top of the card): only ticked songs are saved. After a full play
+  the song is saved as ONE file (sgt.songs) and ONE chart in Keys > Charts. Every later full play is
+  checked against the file: each second of the song keeps a vote per chord, the chord with the most
+  votes wins, and the card shows how much the play matched.
+- **Saved songs**: a picker on the card opens any saved song, also when Spotify plays another one.
+- **Voice**: the chord's three notes to sing; Sing listens with the Voice page's own engine
+  (SLVocal.listen) and grades each clear note against the chord playing now.
+- Keys > Charts tidies itself: doubles, the old one-part song charts and an empty starter chart go;
+  your charts first, then saved songs A-Z.

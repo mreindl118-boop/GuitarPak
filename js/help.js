@@ -107,10 +107,12 @@
       { sel: '#mh-profile', t: 'Device profiles', x: 'Generic speaks plain MIDI to anything. A profile adds named knobs and ready-made SysEx builders for that maker (Yamaha MODX/MONTAGE, Roland…) — nothing else changes.' }
     ],
     helix: [
-      { t: 'Helix Stadium', x: 'Control a Line 6 Helix Stadium from soundLAB. Over USB MIDI: presets, snapshots, knobs, pedals, looper and the Matrix mixer. With the bridge on this computer (node tools/helix-bridge.js) it also reads and edits the loaded preset block by block.' },
+      { t: 'Helix Stadium', x: 'Control your Helix Stadium from soundLAB. Start Helix Link on this computer once: then soundLAB reads the loaded preset and changes it live, over the USB cable or Wi-Fi. USB MIDI alone gives presets, snapshots, knobs and the looper.' },
+      { sel: '#hxd-now', t: 'Play', x: 'The preset by name with Prev / Next, and your eight snapshots by name. Tap the name for every preset on the Helix.' },
+      { sel: '#hxd-chain', t: 'Your signal chain', x: 'Each block is a tile in its stomp color. Tap the light to turn it on or off. Tap the name for its main knobs in plain words; All settings shows the rest.' },
       { sel: '#hx-armrow', t: 'Nothing sends until you arm', x: 'Output starts disarmed. Arm opens a 90-second window that every command renews; leaving the page, hiding the app or switching windows disarms it again. Reads never need arming.' },
-      { sel: '#hx-views', t: 'Six views', x: 'Rig is the pedalboard: presets, favorites, snapshots, knobs. Blocks edits the loaded preset live (bridge). Presets browses and loads (bridge). Looper & Song, Mixer, and a Monitor of every message.' },
-      { sel: '#hx-favs', t: 'Favorites', x: 'Name a preset address once, recall it with one tap. With the bridge running, the star next to a preset fills in its address for you. Saving a favorite never sends anything.' }
+      { sel: '.hxd-bar', t: 'Undo and Save', x: 'Undo (or Ctrl+Z) takes back the last change on the Helix. Nothing is kept on the pedal until you press Save to Helix.' },
+      { sel: '#hx-views', t: 'More views', x: 'Rig: favorites, the eight knobs, pedals, tuner. Blocks: every block and setting. Presets: browse and load. Looper & Song, Mixer, and a Monitor of every message.' }
     ],
     pads: [
       { t: 'Drum pads', x: 'Finger drums. Eight pads play the drum kit — tap them, use Z X C V / A S D F, or hit them from MIDI keys with real velocity.' },
@@ -231,9 +233,9 @@
 
   function welcome() {
     openTour(null, [
-      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, synth, a jam band, a tuner. They all share one key and one tempo.' },
+      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, a jam band, a tuner, and under Gear your synth and Helix. They all share one key and one tempo.' },
       { t: 'One musical brain', x: 'The clef at the top always shows your key and tempo. They are shared by EVERYTHING. Tap it to change them once: the fretboard re-colors, the keys follow, the chords and the jam band move to the new key. Tap any page’s key title to do the same. Its metronome ▶ starts the click from any page.' },
-      { t: 'Sections', x: 'The tabs — Learn, Guitar, Keys, Play, Practice (along the bottom on phones) — are the app’s sections. The pills at the top of the page switch pages inside a section (Neck / Tab / Notation, Piano / Synth / Pads…).' },
+      { t: 'Sections', x: 'The tabs (along the bottom on phones) are the app’s sections: Learn, Guitar, Keys, Play, Train. The pills at the top of a page switch pages inside a section (Neck / Tab / Notation, Piano / Charts / Pads…). The last tab, Gear, switches to your gear: the Synth tab and Helix. The same spot brings you back.' },
       { sel: '#met-btn', t: 'The metronome', x: 'Always one tap away in the top corner: it opens over any page and keeps playing when you close it.' },
       { t: 'Whenever you’re lost', x: 'Tap the ? in the top bar — it explains whichever page you’re on, step by step. Try it on every page once.' }
     ]);
