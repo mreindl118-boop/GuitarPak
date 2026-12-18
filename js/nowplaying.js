@@ -940,7 +940,10 @@
     chordList: function () {
       var s = st.song; if (!st.on || !s) return null;
       var l = CF && CF.state().song === s.id ? CF.list() : ((chordMap()[s.id] || {}).l || []);
-      return { id: s.id, title: s.np.title, artist: s.np.artist, end: s.np.duration || 0, list: Array.isArray(l) ? l.slice() : [] };
+      var KF = window.KLKeyFollow, n = st.now, pos = null;
+      if (KF && KF.positionAt && n && n.ok && n.title === s.np.title) pos = KF.positionAt(n, Date.now());
+      return { id: s.id, title: s.np.title, artist: s.np.artist, end: s.np.duration || 0, list: Array.isArray(l) ? l.slice() : [],
+        pos: pos, playing: !!(n && n.ok && n.status === 'Playing') };
     },
     // the app key is the one Follow Spotify set for the song (not changed by hand, no lesson holding it)
     following: function () { var s = st.song; return !!(st.on && s && s.pushed && realKey() && !st.lesson && !handChanged()); },

@@ -307,14 +307,31 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   (Theory.chordShapes[0]) / Bass pictures in App.colors.forPitch;
                   now / next boxes from App.activeChords.state().t; Loop this part
                   (transport owner 'songs-tutor', App.keys.play / App.pluck at the
-                  song's chord lengths, App.midi.guide); Save as chart -> cc.charts.
+                  song's chord lengths, App.midi.guide); song chart -> cc.charts.
                   Spotify Link has no seek, so a part cannot jump the song. Suite
                   songtutor (tests/fake-link.js = the fake Spotify Link).
                   FINGERS (Matt: automatic, default on, editable): sgt.showf (default
                   true) shows numbers on every picture; autoFingers = keys 1-3-5,
                   guitar/bass by fret then string (barre = 1 on the lowest fret); a
                   tap on a number cycles it, kept per song in sgt.fing {song:{inst:
-                  {code:[..]}}}; Reset my fingers; Save as chart carries them.
+                  {code:[..]}}}; Reset my fingers; the song chart carries them.
+                  TIDY + SONG FILES + VOICE (2.6.4, Matt 2026-12-18): analyze folds near
+                  parts (fold/near: 1 chord swapped/added/dropped, or the same loop rotated),
+                  drops 1-2 chord one-off links, names sections (sections(): first repeated =
+                  Verse, most played other = Chorus, always-before-Chorus = Pre-chorus, late
+                  1-2 time part = Bridge; own names sgt.names win via a <select> on the part).
+                  Pictures x1.6 (BIG). "Save this song" tick (sgt.keep) at the top: track()
+                  every 2 s on any page reads chordList().pos (nowplaying 2.6.4 adds pos +
+                  playing); a full play of a ticked song -> commit(): vote() into the ONE
+                  file sgt.songs[id] (per-second votes, winners = list, match % vs the file)
+                  + chartFor() = ONE cc.charts entry {id 'song-<hash>', song: id} (chordchart
+                  clean() keeps `song`, picker optgroups My charts / Saved songs). tidy() (on
+                  mount + every save): doubles, old 'sgt*' part charts of a saved song and an
+                  untouched starter chart go; own charts first, songs A-Z. No Save as chart
+                  button any more. Saved songs <select> loads a file on the card. Voice
+                  inst: chord tones to sing, Sing = SLVocal.listen(fn) (vocal.js: the SAME
+                  input + pitch engine, no second one), graded vs App.activeChords; best per
+                  song sgt.vbest. chartsync syncs songs/keep/names too.
                   CHARTS ON GITHUB (2.5.6): js/chartsync.js (App.chartSync), UI in
                   Settings > Backup (#set-sync): the owner's private repo + a
                   fine-grained token (localStorage soundlab.gh.token, OUTSIDE
