@@ -16,6 +16,9 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.1 (BETA ONLY, 2026-12-18; sw CACHE v34): SHEET MUSIC + MY LIBRARY, brought back from
+PR #90 at the owner's wish, inside Play > Songs' Open a score card (no new pages). Read
+js/sheetlab.js in Layout and docs/SHEETLAB.md before touching js/omr, sg.lib or chartsync.
 2.6.0 (BETA ONLY, 2026-12-18; sw CACHE v33):
 THE VOICE PAGE LISTENS BETTER AND TUNES, at the owner's ask ("mic input tone
 detection and note pitch detection ... note feedback options, note readouts, key
@@ -526,6 +529,19 @@ js/songs.js       │ (songs: user-imported ASCII tab / MIDI parsed on-device,
                   │  Practice (window.Woodshed.importMidi + addScore -> shed),
                   │  Open as tab (App.songs.fromMidi/load, text -> the paste
                   │  box). Suite tests/oneopen.test.js.
+js/sheetlab.js    │ SHEET MUSIC (2.6, docs/SHEETLAB.md; App.sheetLab {kindOf, blocked,
+                  │  check, download, read, stop, busy}): NOT a page - Songs' Open a
+                  │  score takes .pdf / image/* (several pictures = pages) and routes
+                  │  the MIDI like a MIDI file (+ .mid / .musicxml, Keep in my library).
+                  │  Drives js/omr/worker.js (homr port, AGPL-3.0 = the repo's LICENSE);
+                  │  asks before the one-time ~107 MB reader download (models/omr,
+                  │  runtime + pdf.js from jsDelivr, verified, own soundlab-omr-*
+                  │  caches; sw.js never precaches js/omr and skips models/omr).
+                  │  MY LIBRARY = sg.lib on Songs (tabs + kept scores {id, kind
+                  │  'score', mid b64, from}); synced by js/chartsync.js field
+                  │  'songs' (private repo). PR #90's Scan / Library pages, public
+                  │  library branch and Python tools were NOT brought back.
+                  │  Suites sheetlab, omr-np/-vocab/-xml/-runtime/-midi/-e2e.
 js/jam.js         │ (jam: auto-band — genre presets write an intro/A/B/ending
                   │  song of DEGREE tokens that re-harmonize live against the
                   │  context-bar key; section editor, energy/swing, per-
