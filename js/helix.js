@@ -75,7 +75,7 @@
 
   // ---- state ----------------------------------------------------------------------
   var st = { setlist: g('setlist', 1), prog: g('prog', 0), snap: 0, snapAfter: null, kv: g('kv', {}), exp: g('exp', [0, 0]), xy: g('xy', [64, 64]), fsmode: null, lastIn: 0, lastOut: 0 };
-  var dev = { info: null, active: null, eb: null, blocks: [], defs: {}, snapNames: [], lists: {}, setlists: [], openBlock: null, alive: 0, tuner: null };
+  var dev = { info: null, active: null, eb: null, blocks: [], defs: {}, snapNames: [], lists: {}, setlists: [], openBlock: null, alive: 0, tuner: null, pm: {}, bpm: null, snapColors: [], floor: [] };
 
   // ---- MIDI: the Stadium's own port when the browser lists one, else the app's output
   // PORT ALLOW-LIST (null's recall profile): a Helix/Stadium name and never a
@@ -373,7 +373,10 @@
     if (m.addr === '/loadContentRef') { later('active', readActive, 200); later('eb', readEditBuffer, 500); return; }
     if (/snapshot/i.test(m.addr)) { later('snap', readSnapshot, 150); later('eb', readEditBuffer, 450); return; } // a snapshot can change any value
     if (m.addr === '/setSnapshotName' && a.length >= 4) { dev.snapNames[a[2]] = a[3]; paintSnaps(); return; }
-    if (/^\/(addContent|updateContainerContent|removeContent|setContentAttrs)/i.test(m.addr)) { dev.lists = {}; if (view === 'presets') later('list', function () { showContainer(curContainer); }, 400); }
+    if (/^\/(addContent|updateContainerContent|removeContent|setContentAttrs)/i.test(m.addr)) { dev.lists = {}; if (view === 'presets') later('list', function () { showContainer(curContainer); }, 400); return; }
+    // anything else the pedal changed (a footswitch label or color, a moved block, the
+    // tempo...): read the edit buffer again, so the Play screen always shows the pedal
+    if (/^\/(set|add|remove|move|swap|update|change|clear|assign|load)/i.test(m.addr)) later('eb', readEditBuffer, 500);
   }
   function onTelemetry(m) {
     if (m.addr !== '/dspEvent' || m.kind !== 'tuner') return;
@@ -448,13 +451,15 @@
         if (typeof slot !== 'number' || !b || typeof b !== 'object') continue;
         var m0 = Array.isArray(b.mdls) && b.mdls[0] || {}, mid = m0.id__;
         if (typeof mid !== 'number') continue;
-        var vals = {};
-        (m0.parm || []).forEach(function (p) { if (p && typeof p.pid_ === 'number') vals[p.pid_] = p.valu; });
-        blocks.push({ path: path, slot: slot, mid: mid, type: b.type, enabled: b.enbl !== 0 && b.enbl !== false, vals: vals });
+        var vals = {}, snapP = {};
+        (m0.parm || []).forEach(function (p) { if (p && typeof p.pid_ === 'number') { vals[p.pid_] = p.valu; if (p.snap) snapP[p.pid_] = true; } });
+        // 14 places per lane: 0 = input, 1-12 = the columns, 13 = output; lane B = 14-27
+        blocks.push({ path: path, slot: slot, mid: mid, type: b.type, enabled: b.enbl !== 0 && b.enbl !== false, vals: vals, snapP: snapP, eid: typeof b.id__ === 'number' ? b.id__ : null, lane: slot >= 14 ? 1 : 0, col: slot % 14 });
         if (!dev.defs[mid]) ids[mid] = 1;
       }
     });
     dev.blocks = blocks;
+    readFloor(body, entt, snps);
     var need = Object.keys(ids); if (need.length) brSend({ op: 'lookup', models: need.map(Number) });
     paintSnaps(); paintBlocks();
   }
@@ -465,6 +470,33 @@
     var keys = Object.keys(sn);
     for (var i = 0; i < keys.length; i++) if (typeof sn[keys[i]] === 'string') return sn[keys[i]];
     return '';
+  }
+  // THE FLOORBOARD (fw 1.4 edit buffer): labels + LED colors in pm__
+  // (preset.floorboard.stomp.a|b.N.label/.color), switches in cg__.entt:
+  // srcs {id__, ctxt 1 = Stomp A / 2 = Stomp B / 0 = pedal, locl 24 + FS},
+  // ctrl {trig = source id, tid_ = target id, type 1 on/off | 3 value, min_, max_},
+  // trgs {id__, eID_ = the block's id__, enty 2 = on/off | 3 = parameter, pid_}.
+  function readFloor(body, entt, snps) {
+    var pm = {};
+    (Array.isArray(body.pm__) ? body.pm__ : []).forEach(function (x) { if (x && typeof x.key_ === 'string') pm[x.key_] = x.val_; });
+    dev.pm = pm;
+    dev.bpm = typeof pm['preset.tempo.bpm'] === 'number' ? pm['preset.tempo.bpm'] : null;
+    dev.snapColors = [];
+    if (Array.isArray(snps)) snps.forEach(function (sn, i) { var k = sn && typeof sn.si__ === 'number' ? sn.si__ : i; if (k >= 0 && k < 8) { dev.snapColors[k] = typeof sn.colr === 'number' ? sn.colr : 1; if (dev.bpm == null && typeof sn.bpm_ === 'number') dev.bpm = sn.bpm_; } });
+    var trg = {}, sw = [];
+    (Array.isArray(entt.trgs) ? entt.trgs : []).forEach(function (t) { if (t && typeof t.id__ === 'number') trg[t.id__] = t; });
+    (Array.isArray(entt.srcs) ? entt.srcs : []).forEach(function (s) {
+      if (!s || typeof s.locl !== 'number' || (s.ctxt !== 1 && s.ctxt !== 2)) return;
+      var fs = s.locl - 24; if (fs < 1 || fs > 12) return;
+      var o = { page: s.ctxt === 1 ? 'A' : 'B', fs: fs, blocks: [], params: [] };
+      (Array.isArray(entt.ctrl) ? entt.ctrl : []).forEach(function (c) {
+        var t = c && c.trig === s.id__ && trg[c.tid_]; if (!t) return;
+        if (t.enty === 2) { if (o.blocks.indexOf(t.eID_) < 0) o.blocks.push(t.eID_); }
+        else if (t.enty === 3) o.params.push({ eid: t.eID_, pid: t.pid_, min: c.min_, max: c.max_ });
+      });
+      sw.push(o);
+    });
+    dev.floor = sw;
   }
   // the defs know the category; the block's own type field only separates
   // input (8) / output (9) / everything else (1) on firmware 1.1
@@ -488,6 +520,7 @@
     s = s.replace(/(\d)_(\d)/g, '$1/$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
       .replace(/(\d?)([a-z])(\d+)(?=[A-Z/_]|$)/g, function (m, d0, l, d) { return d0 && l === 'x' ? m : d0 + l + ' ' + d; }) // Inst1 -> Inst 1, never 1x10
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/^Mic Ir /, '').replace(/ With Pan$/, ''); // cabs: 1x12 US Deluxe
     return s || name;
   }
   function modelLabel(mid) { var d = dev.defs[mid]; return d && d.name ? shortName(d.name) : 'Model ' + mid; }
@@ -834,7 +867,7 @@
   var CAT_COLOR = { Dist: '#ff8a1f', Drive: '#ff8a1f', Fuzz: '#ff4d4d', Delay: '#3ddc84', Reverb: '#22d3c5', Mod: '#4c8dff', Dyn: '#ffd23f', EQ: '#ffd23f', Vol: '#ffd23f',
     Pitch: '#b07cff', Synth: '#b07cff', Wah: '#b07cff', Filter: '#b07cff', Amp: '#efe6d6', Preamp: '#efe6d6', Cab: '#c9bfae', 'FX loop': '#9aa3b2', 'FX Loop': '#9aa3b2', Looper: '#9aa3b2', Input: '#7c8494', Output: '#7c8494', Split: '#7c8494', Merge: '#7c8494' };
   var MAIN = {
-    Amp: ['Drive', 'Bass', 'Mid', 'Treble', 'ChVol', 'Master'], Preamp: ['Drive', 'Bass', 'Mid', 'Treble', 'ChVol'],
+    Amp: ['Drive', 'Bass', 'Mid', 'Treble', 'Presence', 'ChVol', 'Master'], Preamp: ['Drive', 'Bass', 'Mid', 'Treble', 'ChVol'],
     Dist: ['Drive', 'Gain', 'Distortion', 'Fuzz', 'Tone', 'Level'], Delay: ['Time', 'Feedback', 'Mix', 'Level'], Reverb: ['Decay', 'Predelay', 'PreDelay', 'Mix', 'Level'],
     Mod: ['Speed', 'Rate', 'Depth', 'Intensity', 'Mix', 'Level'], Dyn: ['Threshold', 'Sensitivity', 'Sustain', 'Ratio', 'Level', 'Mix'], Cab: ['LowCut', 'HighCut', 'Distance', 'Level'],
     EQ: ['LowCut', 'HighCut', 'Level'], Wah: ['Pedal', 'Position', 'Mix', 'Level'], Vol: ['Pedal', 'Gain', 'Level'], Pitch: ['Interval', 'Shift', 'Mix', 'Level']
@@ -860,11 +893,12 @@
   function plain(n) { return PLAIN[n] || String(n).replace(/([a-z])([A-Z0-9])/g, '$1 $2'); }
   function catColor(b) { return CAT_COLOR[catLabel(b)] || '#9aa3b2'; }
   function chainBlocks() { return dev.blocks.filter(function (b) { var c = catLabel(b); return c !== 'Input' && c !== 'Output' && c !== 'Split' && c !== 'Merge'; }); }
-  function mainParams(b) {
+  function mainParams(b, max) {
+    max = max || 4;
     var ps = paramDefs(b).filter(function (p) { return !HIDE.test(p.name) && p.type !== 'b' && typeof p.min === 'number' && typeof p.max === 'number' && p.max > p.min; });
     var want = MAIN[catLabel(b)] || MAIN_ANY, out = [];
-    want.forEach(function (n) { if (out.length < 4) ps.forEach(function (p) { if (p.name === n && out.indexOf(p) < 0) out.push(p); }); });
-    if (!out.length) out = ps.slice(0, 4);
+    want.forEach(function (n) { if (out.length < max) ps.forEach(function (p) { if (p.name === n && out.indexOf(p) < 0) out.push(p); }); });
+    ps.forEach(function (p) { if (out.length < max && out.indexOf(p) < 0) out.push(p); }); // then the rest in the pedal's order, like its 8 knobs
     return out;
   }
   // UNDO: one entry per gesture (a slider drag is one step); Undo writes the
@@ -943,6 +977,94 @@
     els.dsave.classList.toggle('dirty', !!dev.dirty);
     els.dtap.disabled = !hasMidiOut();
   }
+  // THE HELIX SCREEN (2.6.8, Matt: "not labeled well or dynamic ... idk what i
+  // can see without staring at the Helix"): the Play view draws what the pedal
+  // shows - the top bar (slot, name, snapshot camera in its color), the signal
+  // path lanes 1A/1B/2A/2B with input/output and the blocks at their columns
+  // in the Helix's category colors, the value strip of the selected block, and
+  // the 12 footswitches with their scribble strips and LED rings (Combo /
+  // Stomp B), all read from the edit buffer and repainted on every echo.
+  var HX_CAT = { Amp: '#ff3c3c', Preamp: '#ff3c3c', Cab: '#ff5099', Dist: '#ff9a2d', Dyn: '#e7d52f', EQ: '#e7d52f', Mod: '#00a4ff', Delay: '#43ff40', Reverb: '#ff6828', Pitch: '#a15dff', Wah: '#a15dff', Vol: '#0fffff' };
+  var CAT_LONG = { Dist: 'Distortion', Dyn: 'Dynamics', Mod: 'Modulation', Pitch: 'Pitch/Synth', Wah: 'Wah/Filter', Vol: 'Volume/Pan' };
+  var CAT_ABBR = { Amp: 'AMP', Preamp: 'PRE', Cab: 'CAB', Dist: 'DRIVE', Dyn: 'COMP', EQ: 'EQ', Mod: 'MOD', Delay: 'DELAY', Reverb: 'VERB', Pitch: 'PITCH', Wah: 'WAH', Vol: 'VOL', 'FX Loop': 'LOOP', Looper: 'LOOP' };
+  var LED = { 2: '#fa3b3b', 3: '#fa6627', 4: '#fa982c', 5: '#e4d22e', 6: '#42fa3f', 7: '#0ffafa', 8: '#01a2fa', 9: '#9f5bfa', 10: '#fa4e97', 11: '#ffffff' };
+  var IO_FIX = { 'Qtr Inch': '1/4"', 'None': '' };
+  var fsPage = g('fsPage', 'A') === 'B' ? 'B' : 'A';
+  function hxColor(b) { return HX_CAT[catLabel(b)] || '#939393'; }
+  function ioName(b) { if (!b) return ''; var n = modelLabel(b.mid); return IO_FIX.hasOwnProperty(n) ? IO_FIX[n] : n; }
+  function blockByEid(id) { for (var i = 0; i < dev.blocks.length; i++) if (dev.blocks[i].eid === id) return dev.blocks[i]; return null; }
+  function selBlock() { var k = deckOpen && deckOpen.split(':'); return k ? blockAt(+k[0], +k[1]) : null; }
+  function laneName(b) { return (b.path + 1) + (b.lane ? 'B' : 'A'); }
+  function snapColor(i) { return LED[dev.snapColors[i]] || '#ffffff'; } // a snapshot on Auto lights white
+  function dimOf(c) { return 'color-mix(in srgb,' + c + ' 28%,#141414)'; }
+  // one footswitch: what the preset puts on it, else Matt's global Combo layout
+  // (top row FS2-5 = snapshots 1-4, FS1 / FS7 = preset down / up, FS6 = MODE, FS12 = TAP)
+  function fsModel(pg, n) {
+    var lab = dev.pm['preset.floorboard.stomp.' + pg.toLowerCase() + '.' + n + '.label'], col = dev.pm['preset.floorboard.stomp.' + pg.toLowerCase() + '.' + n + '.color'];
+    var src = dev.floor.filter(function (f) { return f.page === pg && f.fs === n; })[0];
+    if (src && (src.blocks.length || src.params.length)) return { kind: src.blocks.length ? 'stomp' : 'ctl', label: lab || '', color: typeof col === 'number' ? col : 1, src: src };
+    if (n === 6) return { kind: 'mode', label: 'MODE' };
+    if (n === 12) return { kind: 'tap', label: 'TAP' };
+    if (pg === 'A' && n >= 2 && n <= 5) return { kind: 'snap', snap: n - 2, label: dev.snapNames[n - 2] || 'Snapshot ' + (n - 1) };
+    if (pg === 'A' && (n === 1 || n === 7)) return { kind: 'nav', dir: n === 1 ? -1 : 1, label: n === 1 ? 'Preset ◀' : 'Preset ▶' };
+    return { kind: '', label: lab || '' };
+  }
+  function fsBlocks(m) { return m.src ? (m.src.blocks.length ? m.src.blocks : m.src.params.map(function (p) { return p.eid; })).map(blockByEid).filter(Boolean) : []; }
+  function fsLit(m) {
+    if (m.kind === 'snap') return m.snap === st.snap;
+    if (m.kind === 'stomp') { var bs = fsBlocks(m); return bs.length > 0 && bs.every(function (b) { return b.enabled; }); }
+    if (m.kind === 'ctl') return m.src.params.every(function (p) { var b = blockByEid(p.eid), v = b && b.vals[p.pid]; return b && typeof v === 'number' && typeof p.max === 'number' && Math.abs(v - p.max) < 1e-4; });
+    return false;
+  }
+  function fsRing(m) {
+    if (m.kind === 'snap') return snapColor(m.snap);
+    if (m.kind === 'stomp' || m.kind === 'ctl') { if (m.color === 0) return null; if (LED[m.color]) return LED[m.color]; var b = fsBlocks(m)[0]; return b ? hxColor(b) : null; } // Auto = the first block's color
+    return null;
+  }
+  function pressFs(n) {
+    var m = fsModel(fsPage, n);
+    if (m.kind === 'snap') return gotoSnapshot(m.snap);
+    if (m.kind === 'mode') return setFsPage(fsPage === 'A' ? 'B' : 'A');
+    if (m.kind === 'tap') return hasMidiOut() ? cc(CC.TAP, 127) : toast('Tap needs the Helix on USB MIDI');
+    if (m.kind === 'nav') return deckStep(m.dir);
+    if (!devOnline()) return toast('Connect the Helix first');
+    if (!gate()) return;
+    var on = !fsLit(m);
+    if (m.kind === 'stomp') fsBlocks(m).forEach(function (b) { if (b.enabled !== on) setEnabled(b, on); });
+    else m.src.params.forEach(function (p) { var b = blockByEid(p.eid); if (b && typeof p.max === 'number') userParam(b, p.pid, on ? p.max : p.min); });
+    var first = fsBlocks(m)[0]; if (first) deckOpen = first.path + ':' + first.slot;
+    paintDeck();
+  }
+  function setFsPage(pg) { fsPage = pg; set('fsPage', pg); paintFsw(); }
+  function paintFsw() {
+    if (!els.dfsw) return;
+    var h = '';
+    for (var n = 1; n <= 12; n++) {
+      var m = fsModel(fsPage, n), ring = fsRing(m), lit = fsLit(m), sel = selBlock(), name = (fsPage === 'B' && m.kind !== 'mode' && m.kind !== 'tap' ? 'B' : 'FS') + n;
+      var strip = '';
+      if (m.kind === 'snap') strip = '<span class="hxd-cam s' + (lit ? ' f' : '') + '" style="--sc:#fff">' + (m.snap + 1) + '</span><span class="l">' + esc(m.label) + '</span>';
+      else if (m.kind === 'mode') strip = '<span class="hxd-mode"><span' + (fsPage === 'A' ? ' class="cur"' : '') + '>COMBO</span><span' + (fsPage === 'B' ? ' class="cur"' : '') + '>STOMP B</span></span>';
+      else if (m.kind === 'tap') strip = '<span class="l">TAP</span>' + (dev.bpm ? '<small>' + Math.round(dev.bpm) + ' BPM</small>' : '');
+      else strip = '<span class="l' + (sel && fsBlocks(m).indexOf(sel) >= 0 ? ' sel' : '') + '">' + esc(m.label || (m.kind ? modelLabel((fsBlocks(m)[0] || {}).mid) : '')) + '</span>';
+      var tip = m.kind === 'stomp' ? fsBlocks(m).map(function (b) { return modelLabel(b.mid); }).join(' + ') + ' on/off' : m.kind === 'ctl' ? 'moves ' + m.src.params.length + ' setting' + (m.src.params.length === 1 ? '' : 's') : m.kind === 'snap' ? 'snapshot ' + (m.snap + 1) : m.kind === 'mode' ? 'flip Combo / Stomp B' : m.kind === 'tap' ? 'tap tempo' : m.kind === 'nav' ? (m.dir < 0 ? 'previous' : 'next') + ' preset' : 'not used';
+      h += '<div class="hxd-sw' + (m.kind ? '' : ' none') + '"><button type="button" class="hxd-strip' + ((m.kind === 'stomp' || m.kind === 'ctl') && !lit ? ' byp' : '') + (m.kind === 'nav' ? ' grey' : '') + '" data-fsel="' + n + '" title="' + esc(tip) + '">' + strip + '</button>' +
+        '<button type="button" class="hxd-capb' + (lit ? ' lit' : '') + (m.kind === 'tap' ? ' tap' : '') + '" data-fsw="' + n + '"' + (m.kind ? '' : ' disabled') + (ring ? ' style="--ring:' + (lit ? ring : dimOf(ring)) + ';--glow:' + ring + '"' : '') + ' aria-label="' + name + ': ' + esc(m.label || 'empty') + ', ' + esc(tip) + (lit ? ', lit' : '') + '"></button><span class="hxd-fsn">' + name + '</span></div>';
+    }
+    els.dfsw.innerHTML = h;
+    $$('#hxd-pg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-dpg') === fsPage)); });
+    if (dev.bpm) root.style.setProperty('--hxd-beat', Math.round(60000 / dev.bpm) + 'ms');
+  }
+  function paintTopBar() {
+    var a = dev.active, on = devOnline(), i = st.snap;
+    els.dname.textContent = a ? a.name.replace(/^edit buffer #\d+ \(unsaved or unlisted\)$/, 'Unsaved preset') : on ? 'Reading…' : 'Preset ' + addrLabel(st.setlist, st.prog);
+    els.dslot.textContent = a && a.posi != null ? slotLabel(a.posi) : '';
+    els.dcam.textContent = String(i + 1);
+    els.dcam.style.setProperty('--sc', snapColor(i));
+    els.dsnapname.textContent = dev.snapNames[i] || 'Snapshot ' + (i + 1);
+    els.dsnapname.style.color = snapColor(i);
+    els.dbpm.textContent = dev.bpm ? Math.round(dev.bpm) + ' BPM' : '';
+    els.dedited.hidden = !dev.dirty;
+  }
   function paintDeck() {
     if (!els.dnow) return;
     var on = devOnline(), mid = hasMidiOut(), route = routeText();
@@ -951,52 +1073,68 @@
     els.droute.textContent = route || 'Not connected';
     els.droute.className = 'hxd-route' + (route === 'USB cable' ? ' usb' : route ? ' on' : '');
     els.dlink.innerHTML = br.open && !on ? 'Helix Link is running and looking for the Helix…' : br.want && !br.open ? 'Waiting for <b>Helix Link</b>. Double-click <b>Start Helix Link</b> in Desktop › Music › Helix › Helix Link.' : '';
-    var a = dev.active, info = dev.info;
-    els.dname.textContent = a ? a.name.replace(/^edit buffer #\d+ \(unsaved or unlisted\)$/, 'Unsaved preset') : on ? 'Reading…' : 'Preset ' + addrLabel(st.setlist, st.prog);
-    els.dslot.textContent = a && a.posi != null ? slotLabel(a.posi) : '';
+    var info = dev.info;
     els.dinfo.textContent = info ? (info.name === 'stadium' ? 'Helix Stadium' : info.name) + (info.fw ? ' · firmware ' + info.fw : '') : mid && !on ? 'Blocks and settings need the Helix Link' : '';
+    paintTopBar();
     var sh = '';
-    for (var i = 0; i < 8; i++) sh += '<button type="button" class="hxd-snap' + (i === st.snap ? ' active' : '') + '" data-dsnap="' + i + '"><b>' + (i + 1) + '</b><span>' + esc(dev.snapNames[i] || '') + '</span></button>';
+    for (var i = 0; i < 8; i++) { var nm = dev.snapNames[i] || ''; sh += '<button type="button" class="hxd-snap' + (i === st.snap ? ' active' : '') + (!nm || /^spare$/i.test(nm) ? ' spare' : '') + '" data-dsnap="' + i + '" style="--sc:' + snapColor(i) + '"><b>' + (i + 1) + '</b><span>' + esc(nm) + '</span></button>'; }
     els.dsnaps.innerHTML = sh;
     var bl = chainBlocks(), ch = '';
     if (!on) ch = '<div class="hxd-empty">' + (br.want ? 'Waiting for the Helix Link. Double-click <b>Start Helix Link</b> (Desktop › Music › Helix › Helix Link) and keep its window open.' : 'Your signal chain shows here with the Helix Link. <button type="button" class="btn sm" data-dlinkgo="1">Connect Helix Link</button>') + '</div>';
     else if (!dev.blocks.length) ch = '<div class="hxd-empty">Reading the preset…</div>';
     else {
-      var path = -1;
-      bl.forEach(function (b) {
-        if (b.path !== path) { if (path >= 0) ch += '</div>'; path = b.path; ch += '<div class="hxd-path"><span class="hxd-pl">' + (path + 1) + '</span>'; }
-        var k = b.path + ':' + b.slot;
-        ch += '<div class="hxd-tile' + (b.enabled ? ' on' : '') + (deckOpen === k ? ' open' : '') + '" style="--c:' + catColor(b) + '" data-dt="' + k + '">' +
-          '<button type="button" class="hxd-led" data-dled="' + k + '" aria-pressed="' + b.enabled + '" aria-label="' + esc(modelLabel(b.mid)) + (b.enabled ? ' on' : ' off') + '"></button>' +
-          '<span class="hxd-cat">' + esc(catLabel(b)) + '</span><span class="hxd-bn">' + esc(modelLabel(b.mid)) + '</span></div>';
+      if (!selBlock()) { var amp = bl.filter(function (b) { return catLabel(b) === 'Amp'; })[0] || bl[0]; deckOpen = amp ? amp.path + ':' + amp.slot : null; }
+      var paths = []; dev.blocks.forEach(function (b) { if (paths.indexOf(b.path) < 0) paths.push(b.path); }); paths.sort();
+      var lastPath = null;
+      paths.forEach(function (p) {
+        [0, 1].forEach(function (ln) {
+          var inL = dev.blocks.filter(function (b) { return b.path === p && b.lane === ln; });
+          var inp = inL.filter(function (b) { return b.col === 0; })[0], out = inL.filter(function (b) { return b.col === 13; })[0], tiles = inL.filter(function (b) { return b.col > 0 && b.col < 13 && chainBlocks().indexOf(b) >= 0; });
+          var iname = ioName(inp), oname = ioName(out);
+          if (!tiles.length && !iname && !oname) return; // the Helix hides an empty lane
+          ch += '<div class="hxd-lane' + (iname ? '' : ' dead') + (lastPath !== null && lastPath !== p ? ' p2' : '') + '"><span class="hxd-lab">' + (p + 1) + (ln ? 'B' : 'A') + '</span>' + (iname ? '<span class="hxd-node">' + esc(iname) + '</span>' : '<span class="hxd-ring" title="No input"></span>');
+          lastPath = p;
+          for (var c = 1; c <= 12; c++) {
+            var b = tiles.filter(function (x) { return x.col === c; })[0];
+            if (!b) { ch += '<span></span>'; continue; }
+            var k = b.path + ':' + b.slot, cat = catLabel(b);
+            ch += '<button type="button" class="hxd-tile' + (b.enabled ? ' on' : ' off') + (deckOpen === k ? ' sel' : '') + '" style="--c:' + hxColor(b) + '" data-dt="' + k + '" aria-pressed="' + (deckOpen === k) + '" title="' + esc(modelLabel(b.mid)) + (b.enabled ? '' : ' (off)') + '"><span class="hxd-cat">' + esc(CAT_ABBR[cat] || cat.toUpperCase()) + '</span><span class="hxd-bn">' + esc(modelLabel(b.mid)) + '</span></button>';
+          }
+          ch += (oname ? '<span class="hxd-node">' + esc(oname) + '</span>' : '<span class="hxd-ring" title="No output"></span>') + '</div>';
+        });
       });
-      if (path >= 0) ch += '</div>';
       if (!bl.length) ch = '<div class="hxd-empty">This preset has no effect blocks.</div>';
     }
     els.dchain.innerHTML = ch;
     if (!dragging) paintDeckEdit();
+    paintFsw();
     paintDeckBar();
   }
+  // the value strip under the lanes: the selected block's eight main settings
   function paintDeckEdit() {
     if (!els.dedit) return;
-    var k = deckOpen && deckOpen.split(':'), b = k && blockAt(+k[0], +k[1]);
+    var b = selBlock();
     if (!b) { els.dedit.hidden = true; els.dedit.innerHTML = ''; return; }
-    var ps = mainParams(b), all = deckAll ? paramDefs(b).filter(function (p) { return ps.indexOf(p) < 0 && !HIDE.test(p.name); }) : [];
-    var h = '<div class="hxd-ehead" style="--c:' + catColor(b) + '"><span class="hxd-cat">' + esc(catLabel(b)) + '</span><b>' + esc(modelLabel(b.mid)) + '</b>' +
-      '<button type="button" class="hxd-onoff' + (b.enabled ? ' on' : '') + '" data-don="' + deckOpen + '">' + (b.enabled ? 'On' : 'Off') + '</button></div>';
+    var cat = catLabel(b), ps = mainParams(b, 8), all = deckAll ? paramDefs(b).filter(function (p) { return ps.indexOf(p) < 0 && !HIDE.test(p.name); }) : [];
+    var h = '<div class="hxd-ih" style="--c:' + hxColor(b) + '"><span class="wh">Path ' + laneName(b) + ' · position ' + b.col + '</span><span class="md">' + esc(CAT_LONG[cat] || cat) + '<b>' + esc(modelLabel(b.mid)) + '</b></span>' +
+      '<button type="button" class="hxd-onoff' + (b.enabled ? ' on' : '') + '" data-don="' + deckOpen + '" aria-pressed="' + b.enabled + '">' + (b.enabled ? 'ON' : 'OFF') + '</button></div>';
     function row(p, big) {
-      var v = b.vals[p.id], num = typeof v === 'number' ? v : (p.def != null ? p.def : p.min);
-      if (p.type === 'b') return '<div class="hxd-p"><span>' + esc(plain(p.name)) + '</span><button type="button" class="hx-ptog' + (v ? ' on' : '') + '" data-dtog="' + p.id + '">' + (v ? 'On' : 'Off') + '</button></div>';
+      var v = b.vals[p.id], num = typeof v === 'number' ? v : (p.def != null ? p.def : p.min), cam = b.snapP && b.snapP[p.id] ? '<i class="hxd-cam s" style="--sc:#c9ccd1" title="Changes with the snapshot"></i>' : '';
+      if (p.type === 'b') return '<div class="hxd-p' + (big ? ' big' : '') + '"><button type="button" class="hx-ptog' + (v ? ' on' : '') + '" data-dtog="' + p.id + '">' + (v ? 'On' : 'Off') + '</button><span class="nm">' + esc(plain(p.name)) + cam + '</span></div>';
       if (!(typeof p.min === 'number' && typeof p.max === 'number' && p.max > p.min)) return '';
-      return '<label class="hxd-p' + (big ? ' big' : '') + '"><span>' + esc(plain(p.name)) + '</span><input type="range" data-dp="' + p.id + '" min="' + p.min + '" max="' + p.max + '" step="' + (p.type === 'i' ? 1 : (p.max - p.min) / 200) + '" value="' + num + '"><b class="hxd-v">' + deckFmt(v, p) + '</b></label>';
+      return '<label class="hxd-p' + (big ? ' big' : '') + (cam ? ' sn' : '') + '"><b class="hxd-v">' + deckFmt(v, p) + '</b><input type="range" data-dp="' + p.id + '" min="' + p.min + '" max="' + p.max + '" step="' + (p.type === 'i' ? 1 : (p.max - p.min) / 200) + '" value="' + num + '"><span class="nm">' + esc(plain(p.name)) + cam + '</span></label>';
     }
-    h += '<div class="hxd-main">' + (ps.length ? ps.map(function (p) { return row(p, true); }).join('') : '<div class="hxd-empty">No knobs for this block.</div>') + '</div>';
+    h += '<div class="hxd-main" style="--c:' + hxColor(b) + '">' + (ps.length ? ps.map(function (p) { return row(p, true); }).join('') : '<div class="hxd-empty">No settings for this block.</div>') + '</div>';
     var rest = paramDefs(b).filter(function (p) { return ps.indexOf(p) < 0 && !HIDE.test(p.name); }).length;
     if (rest) h += '<button type="button" class="btn sm hxd-all" data-dall="1">' + (deckAll ? 'Fewer settings' : 'All settings (' + rest + ' more)') + '</button>';
-    if (deckAll) h += '<div class="hxd-rest">' + all.map(function (p) { return row(p, false); }).join('') + '</div>';
+    if (deckAll) h += '<div class="hxd-rest" style="--c:' + hxColor(b) + '">' + all.map(function (p) { return row(p, false); }).join('') + '</div>';
     els.dedit.innerHTML = h; els.dedit.hidden = false;
+    els.dedit.classList.toggle('off', !b.enabled);
+    els.dedit.style.setProperty('--c', hxColor(b));
   }
+  var fswT = 0;
   function deckParamEcho(b, pid, value) {
+    clearTimeout(fswT); fswT = setTimeout(paintFsw, 80); // a value switch (e.g. a kill switch) lights from the values
     if (!els.dedit || deckOpen !== b.path + ':' + b.slot) return;
     var r = els.dedit.querySelector('[data-dp="' + pid + '"]'); if (!r || r === document.activeElement && dragging) return;
     if (typeof value === 'number') r.value = value;
@@ -1010,23 +1148,29 @@
     els.dsnaps.addEventListener('click', function (e) { var b = e.target.closest('[data-dsnap]'); if (b) gotoSnapshot(+b.getAttribute('data-dsnap')); });
     els.dchain.addEventListener('click', function (e) {
       if (e.target.closest('[data-dlinkgo]')) { deckConnect(); return; }
-      var led = e.target.closest('[data-dled]'), t = e.target.closest('[data-dt]');
-      if (led) { var k = led.getAttribute('data-dled').split(':'), b = blockAt(+k[0], +k[1]); if (b) setEnabled(b, !b.enabled); return; }
-      if (t) { var key = t.getAttribute('data-dt'); deckOpen = deckOpen === key ? null : key; deckAll = false; paintDeck(); }
+      var t = e.target.closest('[data-dt]');
+      if (t) { var key = t.getAttribute('data-dt'); if (deckOpen !== key) { deckOpen = key; deckAll = false; } paintDeck(); }
     });
+    els.dfsw.addEventListener('click', function (e) {
+      var cap = e.target.closest('[data-fsw]'), strip = e.target.closest('[data-fsel]');
+      if (cap) { pressFs(+cap.getAttribute('data-fsw')); return; }
+      if (strip) { var m = fsModel(fsPage, +strip.getAttribute('data-fsel')), b = fsBlocks(m)[0]; if (b) { deckOpen = b.path + ':' + b.slot; deckAll = false; paintDeck(); } else if (m.kind === 'mode') setFsPage(fsPage === 'A' ? 'B' : 'A'); }
+    });
+    $('#hxd-pg').addEventListener('click', function (e) { var b = e.target.closest('[data-dpg]'); if (b) setFsPage(b.getAttribute('data-dpg')); });
     els.dedit.addEventListener('click', function (e) {
-      var on = e.target.closest('[data-don]'), all = e.target.closest('[data-dall]'), tg = e.target.closest('[data-dtog]'), k = deckOpen && deckOpen.split(':'), b = k && blockAt(+k[0], +k[1]);
+      var on = e.target.closest('[data-don]'), all = e.target.closest('[data-dall]'), tg = e.target.closest('[data-dtog]'), b = selBlock();
       if (!b) return;
-      if (on) setEnabled(b, !b.enabled);
+      if (on) { setEnabled(b, !b.enabled); paintDeck(); }
       else if (all) { deckAll = !deckAll; paintDeckEdit(); }
       else if (tg) { var pid = +tg.getAttribute('data-dtog'); if (userParam(b, pid, !b.vals[pid])) paintDeckEdit(); }
     });
     els.dedit.addEventListener('input', function (e) {
-      var r = e.target.closest('[data-dp]'), k = deckOpen && deckOpen.split(':'), b = k && blockAt(+k[0], +k[1]); if (!r || !b) return;
+      var r = e.target.closest('[data-dp]'), b = selBlock(); if (!r || !b) return;
       var pid = +r.getAttribute('data-dp'), v = parseFloat(r.value), p = paramDefs(b).filter(function (x) { return x.id === pid; })[0];
       if (isNaN(v)) return;
       if (!userParam(b, pid, v)) { r.value = typeof b.vals[pid] === 'number' ? b.vals[pid] : r.value; return; }
       r.parentNode.querySelector('.hxd-v').textContent = deckFmt(v, p);
+      clearTimeout(fswT); fswT = setTimeout(paintFsw, 80);
     });
     els.dedit.addEventListener('pointerdown', function () { dragging = true; });
     els.dedit.addEventListener('pointerup', function () { dragging = false; });
@@ -1059,12 +1203,16 @@
           '<ol class="hxd-steps"><li>Plug the Helix into this computer with its USB-C cable and turn it on.</li><li>Double-click <b>Start Helix Link</b> (Desktop › Music › Helix › Helix Link).</li><li>Press Connect.</li></ol>' +
           '<button type="button" class="btn primary hxd-big" id="hxd-connect">Connect</button><div class="muted small" id="hxd-link"></div></div>' +
         '<div id="hxd-body">' +
-        '<div class="card hxd-now" id="hxd-now"><div class="hxd-top"><span class="hxd-route" id="hxd-route"></span><span class="muted small" id="hxd-info"></span></div>' +
-          '<div class="hxd-preset"><button type="button" class="hxd-step" id="hxd-prev" aria-label="Previous preset">◀</button>' +
-          '<button type="button" class="hxd-pname" id="hxd-list" title="All presets"><span class="hxd-slot" id="hxd-slot"></span><span id="hxd-name"></span></button>' +
-          '<button type="button" class="hxd-step" id="hxd-next" aria-label="Next preset">▶</button></div>' +
-          '<div class="hxd-snaps" id="hxd-snaps"></div></div>' +
-        '<div class="card"><h2>Signal chain</h2><div class="hxd-chain" id="hxd-chain"></div><div class="hxd-edit" id="hxd-edit" hidden></div></div>' +
+        '<div class="hxd-dev" id="hxd-now"><div class="hxd-top"><span class="hxd-route" id="hxd-route"></span><span class="hxd-info" id="hxd-info"></span><span class="hxd-edited" id="hxd-edited" hidden>Edited, not saved</span></div>' +
+          '<div class="hxd-scr"><div class="hxd-bar2"><button type="button" class="hxd-step" id="hxd-prev" aria-label="Previous preset">◀</button>' +
+            '<button type="button" class="hxd-ttl" id="hxd-list" title="All presets"><b class="hxd-slot" id="hxd-slot"></b><span id="hxd-name"></span></button>' +
+            '<span class="hxd-snapnow"><span class="hxd-cam" id="hxd-cam" role="img" aria-label="Snapshot"></span><span class="hxd-sn" id="hxd-snapname"></span></span><span class="hxd-bpm" id="hxd-bpm"></span>' +
+            '<button type="button" class="hxd-step" id="hxd-next" aria-label="Next preset">▶</button></div>' +
+            '<p class="hxd-swipe">Swipe the paths sideways to see every block.</p><div class="hxd-flowwrap"><div class="hxd-chain" id="hxd-chain"></div></div>' +
+            '<div class="hxd-insp" id="hxd-edit" hidden aria-live="polite"></div></div>' +
+          '<div class="hxd-pgrow"><div class="hxd-pg" id="hxd-pg" role="group" aria-label="Footswitch page"><button type="button" data-dpg="A">Combo</button><button type="button" data-dpg="B">Stomp B</button></div><span class="hxd-hint">Tap a switch to press it. Tap its name to see its settings.</span></div>' +
+          '<div class="hxd-fsw" id="hxd-fsw"></div>' +
+          '<div class="hxd-snaps" id="hxd-snaps" aria-label="Snapshots"></div></div>' +
         '<div class="hxd-bar"><button type="button" class="btn" id="hxd-undo">↶ Undo</button><button type="button" class="btn" id="hxd-tap">Tap</button><button type="button" class="btn" id="hxd-tuner">Tuner</button><button type="button" class="btn primary" id="hxd-save">Save to Helix</button></div>' +
         '<div class="card hxd-tuner" id="hxd-tunerbox" hidden><b id="hxd-tnote">—</b><div class="hx-ttrack"><i class="hx-tbar" id="hxd-tbar"></i></div><span id="hxd-tcents" class="muted">play a string</span></div>' +
         '</div></div>' +
@@ -1138,7 +1286,7 @@
 
     ['ledin', 'ledout', 'midist', 'midibtn', 'brst', 'brurl', 'brbtn', 'devst', 'setlist', 'prog', 'proglab', 'snaps', 'exp1', 'exp2', 'exp1v', 'exp2v', 'xy', 'xydot', 'xyv', 'tuner', 'tnote', 'tbar', 'tcents', 'blocks', 'params', 'conts', 'pfilter', 'pcount', 'plist', 'stomps', 'mixer', 'mon', 'toast',
       'armrow', 'armst', 'dest', 'arm', 'safe', 'armmsg', 'snapafter', 'bytes', 'favname', 'favsave', 'favactive', 'favcancel', 'favs', 'obs', 'obscount'].forEach(function (k) { els[k] = $('#hx-' + k); });
-    ['conn', 'body', 'now', 'route', 'info', 'name', 'slot', 'snaps', 'chain', 'edit', 'undo', 'tap', 'tuner', 'save', 'tunerbox', 'tnote', 'tbar', 'tcents', 'link'].forEach(function (k) { els['d' + k] = $('#hxd-' + k); });
+    ['conn', 'body', 'now', 'route', 'info', 'name', 'slot', 'snaps', 'chain', 'edit', 'undo', 'tap', 'tuner', 'save', 'tunerbox', 'tnote', 'tbar', 'tcents', 'link', 'cam', 'snapname', 'bpm', 'edited', 'fsw'].forEach(function (k) { els['d' + k] = $('#hxd-' + k); });
     wireDeck();
     els.ledIn = els.ledin; els.ledOut = els.ledout; els.midiSt = els.midist; els.brSt = els.brst; els.brBtn = els.brbtn; els.devSt = els.devst; els.progLab = els.proglab;
     els.armRow = els.armrow; els.armSt = els.armst; els.armMsg = els.armmsg; els.favName = els.favname; els.obsCount = els.obscount;
@@ -1332,27 +1480,51 @@
     '.hx-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--text);color:var(--bg,#131114);padding:8px 14px;border-radius:10px;font-size:13px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.3)}',
     '.hx-wrap [hidden]{display:none!important}.hx-conn{margin:4px 0 8px}.hx-conn summary{cursor:pointer;font-size:13px;color:var(--muted,#999)}',
     '.hxd-big{min-height:52px;font-size:18px;padding:0 28px}.hxd-steps{margin:6px 0 14px;padding-left:22px;font-size:15px;line-height:1.6}#hxd-link{margin-top:10px}',
-    '.hxd-now{padding-bottom:16px}.hxd-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
-    '.hxd-route{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted,#999)}.hxd-route.on{color:var(--accent);border-color:var(--accent)}.hxd-route.usb{color:#04210f;background:var(--green);border-color:var(--green)}',
-    '.hxd-preset{display:grid;grid-template-columns:56px 1fr 56px;gap:10px;align-items:stretch;margin:14px 0}',
-    '.hxd-step{border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:22px;cursor:pointer;min-height:64px}.hxd-step:active{background:var(--accent);color:#1c1206}',
-    '.hxd-pname{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,var(--card2),transparent);color:var(--text);cursor:pointer;padding:6px 10px;min-width:0}',
-    '.hxd-pname #hxd-name{font:400 clamp(28px,6vw,44px)/1.05 var(--font-display);letter-spacing:.02em;text-align:center;overflow-wrap:anywhere}.hxd-slot{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px;color:var(--accent)}',
-    '.hxd-snaps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.hxd-snap{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);cursor:pointer;min-height:52px;text-align:left}',
-    '.hxd-snap b{font:400 24px/1 var(--font-display);color:var(--accent)}.hxd-snap span{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hxd-snap.active{background:var(--accent);border-color:var(--accent);color:#1c1206}.hxd-snap.active b{color:#1c1206}',
-    '.hxd-path{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;align-items:stretch;scroll-snap-type:x proximity}.hxd-pl{flex:none;align-self:center;font:400 16px/1 var(--font-display);color:var(--muted,#999);width:18px}',
-    '.hxd-tile{flex:none;position:relative;width:112px;min-height:96px;padding:28px 10px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card2);cursor:pointer;display:flex;flex-direction:column;gap:4px;scroll-snap-align:start;box-shadow:inset 0 3px 0 var(--c)}',
-    '.hxd-tile.open{border-color:var(--c);box-shadow:inset 0 3px 0 var(--c),0 0 0 2px var(--c)}.hxd-tile:not(.on) .hxd-bn,.hxd-tile:not(.on) .hxd-cat{opacity:.45}',
-    '.hxd-led{position:absolute;top:8px;left:10px;width:22px;height:22px;border-radius:50%;padding:0;cursor:pointer;border:2px solid var(--c);background:transparent}.hxd-tile.on .hxd-led{background:var(--c);box-shadow:0 0 12px var(--c)}',
-    '.hxd-cat{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c)}.hxd-bn{font-size:14px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}',
-    '.hxd-edit{margin-top:8px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card2)}.hxd-ehead{display:flex;align-items:center;gap:10px;margin-bottom:10px}.hxd-ehead b{flex:1;font-size:18px}',
-    '.hxd-onoff{min-width:72px;height:40px;border-radius:999px;border:2px solid var(--c);background:transparent;color:var(--text);font-weight:800;cursor:pointer}.hxd-onoff.on{background:var(--c);color:#111}',
-    '.hxd-main,.hxd-rest{display:grid;gap:12px}.hxd-rest{margin-top:12px;gap:8px}.hxd-p{display:grid;grid-template-columns:minmax(90px,.7fr) 2fr 4.2em;gap:12px;align-items:center;font-size:14px}.hxd-p.big{font-size:16px;font-weight:700}.hxd-p input[type=range]{width:100%}.hxd-p.big input[type=range]{height:28px}.hxd-v{text-align:right;font-variant-numeric:tabular-nums}.hxd-all{margin-top:12px}',
+    '.hxd-dev{margin:0 0 12px;padding:14px 14px 18px;border-radius:22px;background:linear-gradient(180deg,#27292e 0%,#18191d 34%,#121316 100%);box-shadow:0 24px 44px -24px #000,inset 0 1px 0 #ffffff1f;color:#eceef1;--hxf:"Barlow Condensed","Barlow",system-ui,sans-serif}',
+    '.hxd-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 2px 10px}.hxd-info{font-size:13px;color:#a3a9b2}.hxd-edited{font:700 13px var(--hxf);color:#ffcf6e;border:1px solid #ffcf6e;border-radius:999px;padding:2px 10px}',
+    '.hxd-route{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid #3a3f48;color:#a3a9b2}.hxd-route.on{color:#ffab47;border-color:#ffab47}.hxd-route.usb{color:#04210f;background:#3ddc84;border-color:#3ddc84}',
+    '.hxd-scr{background:#000;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px #000,0 0 0 4px #2c2e34}',
+    '.hxd-bar2{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto 44px;align-items:center;gap:10px;padding:6px 8px;background:linear-gradient(90deg,#1e1832,#2a1f14);font:600 15px/1 var(--hxf);color:#d4d6db}',
+    '.hxd-step{height:40px;border-radius:8px;border:1px solid #ffffff26;background:#ffffff0d;color:#fff;font-size:16px;cursor:pointer}.hxd-step:active{background:#ffab47;color:#1c1206}',
+    '.hxd-ttl{display:flex;align-items:baseline;justify-content:center;gap:8px;min-width:0;border:0;background:none;color:#fff;cursor:pointer;font:600 clamp(20px,3.4vw,28px)/1.1 var(--hxf);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hxd-ttl span{overflow:hidden;text-overflow:ellipsis}.hxd-slot{font-weight:700;color:#d4d6db}',
+    '.hxd-snapnow{display:flex;align-items:center;gap:8px;min-width:0}.hxd-sn{font:700 16px/1 var(--hxf);white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}.hxd-bpm{font:600 13px var(--hxf);color:#a3a9b2;white-space:nowrap}',
+    '.hxd-cam{--sc:#fff;position:relative;display:inline-grid;place-items:center;min-width:30px;height:21px;margin-top:5px;padding:0 6px;border:2px solid var(--sc);border-radius:5px;color:var(--sc);font:700 14px/1 var(--hxf);font-style:normal}',
+    '.hxd-cam::before{content:"";position:absolute;top:-6px;left:50%;width:11px;height:4px;margin-left:-5.5px;border:2px solid var(--sc);border-bottom:0;border-radius:3px 3px 0 0}',
+    '.hxd-cam.s{min-width:15px;height:11px;margin:3px 0 0 4px;padding:0 3px;border-width:1.5px;border-radius:3px;font-size:10px}.hxd-cam.s::before{top:-4px;width:7px;height:3px;margin-left:-3.5px;border-width:1.5px}.hxd-cam.f{background:var(--sc);color:#000}',
+    '.hxd-flowwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.hxd-chain{display:grid;gap:10px;padding:14px 10px;min-width:900px}.hxd-swipe{display:none;margin:0;padding:6px 10px 0;font:500 13px var(--hxf);color:#a3a9b2}@media (max-width:900px){.hxd-swipe{display:block}}',
+    '.hxd-chain .hxd-empty{min-width:0;color:#a3a9b2}',
+    '.hxd-lane{position:relative;display:grid;grid-template-columns:26px 58px repeat(12,minmax(0,1fr)) 58px;gap:5px;align-items:center;min-height:58px}.hxd-lane.p2{margin-top:12px}',
+    '.hxd-lane::before{content:"";position:absolute;left:60px;right:30px;top:50%;height:2px;margin-top:-1px;background:#808080}.hxd-lane.dead::before{background:#454545}',
+    '.hxd-lab{font:700 13px var(--hxf);color:#8a9099}.hxd-node{position:relative;z-index:1;padding:6px 3px;border:1.5px solid #939393;border-radius:999px;background:#0d0d0d;color:#e6e6e6;font:600 13px/1 var(--hxf);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hxd-lane.dead .hxd-node{border-color:#555;color:#8a8a8a}',
+    '.hxd-ring{position:relative;z-index:1;justify-self:center;width:14px;height:14px;border-radius:50%;border:2px solid #8a8a8a;background:#000}',
+    '.hxd-tile{position:relative;z-index:1;justify-self:center;width:100%;max-width:64px;aspect-ratio:1;padding:3px;border-radius:8px;border:1.5px solid #879092;background:color-mix(in srgb,var(--c) 17%,#050505);color:var(--c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;overflow:hidden;font-family:var(--hxf)}',
+    '.hxd-tile .hxd-cat{font:700 12px/1 var(--hxf);letter-spacing:.3px}.hxd-tile .hxd-bn{font:600 10.5px/1.1 var(--hxf);color:#e6e6e6;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}',
+    '.hxd-tile.off{border-color:#4b5053;background:#0a0a0a;color:color-mix(in srgb,var(--c) 40%,#5a5a5a)}.hxd-tile.off .hxd-bn{color:#7b7f86}.hxd-tile.sel{box-shadow:0 0 0 3px #fff}.hxd-tile:focus-visible{outline:2px solid #fff;outline-offset:4px}',
+    '.hxd-insp{--c:#939393;border-top:1px solid #151515;background:color-mix(in srgb,var(--c) 10%,#000)}',
+    '.hxd-ih{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;padding:8px 12px;background:color-mix(in srgb,var(--c) 25%,#000);font:500 14px/1.25 var(--hxf)}.hxd-ih .wh{color:#c3c6cc}',
+    '.hxd-ih .md{justify-self:center;font:700 18px/1.1 var(--hxf);color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.hxd-ih .md b{margin-left:8px;color:#fff;font-weight:600}',
+    '.hxd-onoff{justify-self:end;min-width:64px;height:36px;border-radius:999px;border:2px solid #666;background:transparent;color:#999;font:700 14px var(--hxf);letter-spacing:.5px;cursor:pointer}.hxd-onoff.on{border-color:var(--c);color:var(--c)}',
+    '.hxd-main,.hxd-rest{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;padding:10px 12px 12px}.hxd-rest{border-top:1px solid #222}',
+    '.hxd-p{display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:4px;min-width:0}.hxd-p .hxd-v{font:700 17px/1.2 var(--hxf);color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hxd-p.sn .hxd-v{color:#fff}.hxd-insp.off .hxd-v{color:#8a8d92}',
+    '.hxd-p input[type=range]{width:100%;margin:2px 0;accent-color:var(--c);height:22px}.hxd-p .nm{display:flex;justify-content:center;align-items:center;font:500 13px/1.15 var(--hxf);color:#c3c6cc}',
+    '.hxd-all{margin:0 12px 12px}',
+    '.hxd-pgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:14px 2px 0}.hxd-pg{display:flex;gap:6px}.hxd-pg button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #3a3f48;background:#1a1c21;color:#eceef1;font:700 15px var(--hxf);cursor:pointer}.hxd-pg button[aria-pressed=true]{background:#eceef1;color:#0c0d10;border-color:#eceef1}.hxd-hint{font-size:13px;color:#a3a9b2}',
+    '.hxd-fsw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 12px;margin-top:14px}.hxd-sw{display:grid;justify-items:center;gap:7px;min-width:0}.hxd-sw.none{opacity:.55}',
+    '.hxd-strip{width:100%;height:50px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;align-content:center;gap:1px 0;padding:2px 4px;background:#000;border:1px solid #24262b;border-radius:5px;font:600 15px/1.1 var(--hxf);color:#fff;text-align:center;box-shadow:inset 0 0 10px #000;cursor:pointer;overflow:hidden}',
+    '.hxd-strip.byp{color:#8b8f96}.hxd-strip.grey{color:#a6aab1;font-size:14px}.hxd-strip .l{padding:1px 4px;overflow:hidden;text-overflow:ellipsis}.hxd-strip .l.sel{box-shadow:0 0 0 1px #fff;border-radius:4px}.hxd-strip small{flex-basis:100%;font:600 11px/1.1 var(--hxf);color:#a6aab1}',
+    '.hxd-mode{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;font:700 11.5px/1 var(--hxf)}.hxd-mode span{padding:3px 4px;border-radius:3px;color:#c9ccd1}.hxd-mode span.cur{background:#fff;color:#000}',
+    '.hxd-capb{--ring:#1f2125;--glow:transparent;width:56px;height:56px;border-radius:50%;border:5px solid var(--ring);background:radial-gradient(circle at 36% 30%,#6c717a 0%,#363940 42%,#1a1c20 75%);box-shadow:0 0 0 2px #000,0 6px 9px #000a;padding:0;cursor:pointer}',
+    '.hxd-capb.lit{box-shadow:0 0 18px var(--glow),0 0 0 2px #000,0 6px 9px #000a}.hxd-capb:disabled{cursor:default}.hxd-capb:focus-visible{outline:2px solid #fff;outline-offset:3px}.hxd-capb.tap{--ring:#4a1515}',
+    '@keyframes hxdtap{0%,15%{border-color:#fa3b3b;box-shadow:0 0 16px #fa3b3b,0 0 0 2px #000}16%,100%{border-color:#4a1515}}@media (prefers-reduced-motion:no-preference){.hxd-capb.tap{animation:hxdtap var(--hxd-beat,600ms) linear infinite}.hxd-capb,.hxd-tile{transition:box-shadow .2s,border-color .2s,background-color .2s}}',
+    '.hxd-fsn{font:600 13px var(--hxf);color:#8a9099}',
+    '.hxd-snaps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:18px}.hxd-snap{--sc:#fff;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:10px;border:1px solid #2f333a;background:#141619;color:#eceef1;cursor:pointer;min-height:52px;min-width:0}',
+    '.hxd-snap b{font:700 16px/1 var(--hxf);color:var(--sc)}.hxd-snap span{font:600 13px/1.1 var(--hxf);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hxd-snap.spare{opacity:.5}.hxd-snap.active{border-color:var(--sc);box-shadow:inset 0 0 0 2px var(--sc);opacity:1}',
     '.hxd-empty{font-size:14px;color:var(--muted,#999);padding:6px 0}',
     '.hxd-bar{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:5;display:grid;grid-template-columns:1fr 1fr 1fr 1.6fr;gap:8px;margin:8px 0 12px;padding:8px;border-radius:16px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(8px)}.hxd-bar .btn{min-height:48px}#hxd-save.dirty{box-shadow:0 0 0 2px var(--accent-glow)}',
     '.hxd-tuner{display:flex;align-items:center;gap:14px}.hxd-tuner b{font:400 44px/1 var(--font-display);min-width:1.6em}',
     '@media (max-width:900px){.hxd-bar{bottom:calc(env(safe-area-inset-bottom) + 72px)}}',
-    '@media (max-width:640px){.hxd-snaps{grid-template-columns:repeat(2,minmax(0,1fr))}.hxd-p{grid-template-columns:1fr 3.8em;}.hxd-p input[type=range]{grid-column:1/-1;grid-row:2}.hxd-bar{grid-template-columns:repeat(4,1fr)}.hxd-bar .btn{padding:0 6px;font-size:13px}}',
+    '@media (max-width:640px){.hxd-dev{padding:10px 8px 14px;border-radius:16px;margin-left:-4px;margin-right:-4px}.hxd-bar2{grid-template-columns:38px minmax(0,1fr) auto 38px;gap:6px;padding:6px}.hxd-bpm{display:none}.hxd-main,.hxd-rest{grid-template-columns:repeat(4,minmax(0,1fr))}.hxd-ih{grid-template-columns:1fr auto;}.hxd-ih .wh{display:none}.hxd-ih .md{justify-self:start}.hxd-fsw{gap:10px 6px}.hxd-strip{height:46px;font-size:13px}.hxd-capb{width:46px;height:46px;border-width:4px}.hxd-snaps{grid-template-columns:repeat(4,minmax(0,1fr))}.hxd-bar{grid-template-columns:repeat(4,1fr)}.hxd-bar .btn{padding:0 6px;font-size:13px}.hxd-hint{display:none}}',
+    '@media (max-width:480px){.hxd-sn{display:none}}',
     '@media (max-width:640px){.hx-snaps{grid-template-columns:repeat(4,minmax(0,1fr))}.hx-peds{grid-template-columns:1fr}.hx-mixrow{grid-template-columns:1fr 1fr auto auto}.hx-mixrow label:first-of-type{grid-column:1}.hx-mixn{grid-column:1/-1}}'
   ].join('\n'));
 
