@@ -278,6 +278,26 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   box-shadow: 0 0 0 2px var(--bg);
 }
 
+/* TWO SPACES (2.6.1, js/app.js SPACES): the tab bar's last button crosses
+   between Practice and Gear (the Synth tab + Helix). A thin line sets it
+   apart from the tabs: it changes the whole bar, not the page. */
+.tabbar-btn.tabbar-space { margin-left: 13px; }
+.tabbar-space::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--line);
+}
+/* crossing slides the new page and the tab bar in from that space's side
+   (Gear sits to the right); reduced motion drops it with every animation */
+@keyframes space-in-r { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+@keyframes space-in-l { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
+html.space-in-r main > .panel.active, html.space-in-r .tabbar { animation: space-in-r 260ms ease-out; }
+html.space-in-l main > .panel.active, html.space-in-l .tabbar { animation: space-in-l 260ms ease-out; }
+
 /* corner tools: help, settings, the clef, lights, metronome — the five
    icons are quiet borderless squares (one size, one icon size), so the
    corner reads as one toolset instead of five equal-weight boxes */
@@ -963,6 +983,8 @@ button .ic, .chip .ic { display: inline-block; }
   }
   .tabbar-bottom .tabbar-btn.active .ic { background: var(--accent-soft); }
   .goal-due .tabbar-bottom .tabbar-btn[data-group="gtheory"]::after { top: 4px; right: calc(50% - 30px); }
+  .tabbar-bottom .tabbar-btn.tabbar-space { margin-left: 9px; }
+  .tabbar-bottom .tabbar-space::before { left: -5px; top: 10px; bottom: 12px; }
   main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   .foot { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
   #snd-hint, #back-hint, #app-toast, #app-update { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
