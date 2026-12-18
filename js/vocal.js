@@ -90,7 +90,17 @@
   var MODE_OFF = { major: 0, dorian: 2, phrygian: 4, lydian: 5, mixolydian: 7, aeolian: 9, locrian: 11, harmonicMinor: 9, melodicMinor: 9 };
 
   function store(k, d) { return App.store.get('vx.' + k, d); }
-  function put(k, v) { App.store.set('vx.' + k, v); }
+  function put(k, v) { App.store.set('vx.' + k, v); forget(); }
+  // the graph and readouts repaint every frame: the key and the feedback
+  // settings are read once per quarter second (or right after a change)
+  var memo = {}, memoAt = 0;
+  function cached(k, fn) {
+    var now = Date.now();
+    if (now - memoAt > 250) { memo = {}; memoAt = now; }
+    if (!(k in memo)) memo[k] = fn();
+    return memo[k];
+  }
+  function forget() { memo = {}; }
   function chSide() { var v = store('ch', 'right'); return v === 'left' || v === 'both' ? v : 'right'; }
   function mode() { var v = store('mode', 'scale'); return v === 'free' || v === 'hold' ? v : 'scale'; }
   function oct() { var v = parseInt(store('oct', 3), 10); return v >= 2 && v <= 5 ? v : 3; }
@@ -110,16 +120,17 @@
     var v = naming(), d = mod12(m - keyRoot());
     return v === 'degree' ? DEG[d] : v === 'solfege' ? SOL[d] : name(m);
   }
-  function tol() { var v = parseInt(store('tol', 25), 10); return v === 10 || v === 50 ? v : 25; }
-  function naming() { var v = store('names', 'note'); return v === 'degree' || v === 'solfege' ? v : 'note'; }
-  function hints() { return store('hints', 'on') !== 'off'; }
+  function tol() { return cached('tol', function () { var v = parseInt(store('tol', 25), 10); return v === 10 || v === 50 ? v : 25; }); }
+  function naming() { return cached('names', function () { var v = store('names', 'note'); return v === 'degree' || v === 'solfege' ? v : 'note'; }); }
+  function hints() { return cached('hints', function () { return store('hints', 'on') !== 'off'; }); }
   // ---------- the key (the context bar's; never a picker of our own) ----------
-  function keyRoot() { var r = App.store.get('fb.root', 9); return typeof r === 'number' && r >= 0 && r < 12 ? r : 9; }
-  function keyScale() { var sc = App.store.get('fb.scale', 'major'); return Theory.SCALES[sc] ? sc : 'major'; }
+  function keyRoot() { return cached('root', function () { var r = App.store.get('fb.root', 9); return typeof r === 'number' && r >= 0 && r < 12 ? r : 9; }); }
+  function keyScale() { return cached('scale', function () { var sc = App.store.get('fb.scale', 'major'); return Theory.SCALES[sc] ? sc : 'major'; }); }
   function keySteps() { return (Theory.SCALES[keyScale()] || Theory.SCALES.major || { steps: [0, 2, 4, 5, 7, 9, 11] }).steps; }
   function inKey(m) { return keySteps().indexOf(mod12(Math.round(m) - keyRoot())) >= 0; }
   // the key signature: + sharps / - flats of the key's parent major
-  function keySig() {
+  function keySig() { return cached('sig', sigOf); }
+  function sigOf() {
     var id = keyScale(), r = keyRoot(), off = MODE_OFF[id];
     if (id === 'phrygDom') { r += 5; off = 9; } // 5th mode of harmonic minor: that minor key's signature
     if (off == null) off = Theory.parentScale && Theory.parentScale(id) === 'aeolian' ? 9 : 0;
@@ -1212,7 +1223,7 @@
       if (!g || t.source !== g.src) { build(t); paint(); }
     });
     // the key moved (context bar, a lesson, Follow Spotify): repaint, retune
-    var keyMoved = function () { setTimeout(function () { tuneSettingsChanged(); stripKey = ''; if (visible) paint(); }, 0); };
+    var keyMoved = function () { setTimeout(function () { forget(); tuneSettingsChanged(); stripKey = ''; if (visible) paint(); }, 0); };
     App.on('fb:scale', keyMoved);
     App.on('fb:set', keyMoved);
     document.addEventListener('visibilitychange', function () { if (document.hidden && (listening || play)) stop(); });
@@ -1252,8 +1263,8 @@
     wav: function (id) { var t = takeById(id || sel); return t ? wav(t) : null; },
     draw: draw,
     sidetone: function () { return !!(g && g.sideOn); },
-    keySig: keySig,
-    label: label,
+    keySig: function () { forget(); return keySig(); },
+    label: function (m) { forget(); return label(m); },
     strip: function () { return strip.slice(); },
     tuned: function (id) { return tunedOf(takeById(id || sel)); },
     tuneOpts: tuneOpts,

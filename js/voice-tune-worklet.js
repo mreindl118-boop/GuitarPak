@@ -15,7 +15,7 @@
 /* global registerProcessor, sampleRate, AudioWorkletProcessor, SLPitchDetector, SLVoiceDSP, SLVoiceTune */
 (function () {
   'use strict';
-  var HOP = 256, WIN = 2048;
+  var HOP = 512, WIN = 2048; // a pitch look every ~11 ms keeps the audio thread light
 
   class Tune extends AudioWorkletProcessor {
     constructor(options) {
