@@ -1055,7 +1055,7 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-kc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 var(--sl-space-3); padding: 8px 12px; border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-accent-line); background: var(--sl-accent-soft); color: var(--sl-ink); font-size: 15px; line-height: 1.3; }
 .vx-kc[hidden] { display: none; }
 .vx-kc > b:first-child { color: var(--sl-accent); }
-.vx-kc .vx-kcw { color: var(--sl-ink-muted); font-size: 13px; }
+.vx-kc .vx-kcw { color: var(--sl-ink); font-size: 14px; }
 .vx-kc.next { background: transparent; }
 .vx-kc.soon { animation: vx-kc-pulse 1s ease-in-out infinite; }
 @keyframes vx-kc-pulse { 50% { background: var(--sl-accent-line); } }
