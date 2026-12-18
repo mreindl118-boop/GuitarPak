@@ -16,6 +16,13 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.5.9 (BETA ONLY, 2026-12-18; sw CACHE v32): UP-AND-DOWN RUNS TURN ON A WHOLE
+GROUP (the owner's bug report of 2026-11-22; PR #114 into main was never merged):
+Theory.exerciseSeq 'updown' drops a WHOLE unit (one note, a group of k, an
+interval pair) at each end of the mirrored descent, never a single note, so the
+top plays once and the way down starts on a complete group. The runners' rest at
+the top (pr.turn in js/fretboard.js, pp.turn in js/piano.js) is the length of
+the ascent. Suite `exercise-seq` (pure Node, every scale, mode and pattern).
 2.5.7 (BETA ONLY, 2026-12-16; sw CACHE v30): "BOTH" ON THE PIANO HAND SWITCH,
 at the owner's wish ("or both"): #pn-handseg reads R hand | L hand | Both
 (pn.hand 'right' | 'left' | 'both'). Both = the two hands together, the left
