@@ -297,6 +297,8 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 @keyframes space-in-l { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
 html.space-in-r main > .panel.active, html.space-in-r .tabbar { animation: space-in-r 260ms ease-out; }
 html.space-in-l main > .panel.active, html.space-in-l .tabbar { animation: space-in-l 260ms ease-out; }
+/* the slide never widens the page: no sideways scroll on a phone while it runs */
+html.space-in-r main, html.space-in-l main { overflow-x: clip; }
 
 /* corner tools: help, settings, the clef, lights, metronome — the five
    icons are quiet borderless squares (one size, one icon size), so the

@@ -160,7 +160,11 @@ const tap = async (page, label) => {
     });
     const p1 = await fit();
     ok(p1.n === 6 && p1.oneRow && p1.bottom && p1.clipped.length === 0 && !p1.over && p1.minW >= 44, w + ' px Practice: six buttons along the bottom in one row, no label cut: ' + J(p1));
+    // the page width is read every few ms while the slide runs (it used to stick out 20 px)
+    await page.evaluate(() => { window.__wide = { max: 0, n: 0 }; window.__wideT = setInterval(() => { __wide.max = Math.max(__wide.max, document.documentElement.scrollWidth); __wide.n++; }, 8); });
     await page.tap('#tabbar-m .tabbar-space'); await page.waitForTimeout(400);
+    const wide = await page.evaluate(() => { clearInterval(window.__wideT); return window.__wide; });
+    ok(wide.n > 5 && wide.max <= w, w + ' px: the slide never makes the page scroll sideways: ' + J(wide));
     const p2 = await fit(); s = await page.evaluate(bar);
     ok(p2.n === 3 && p2.oneRow && p2.clipped.length === 0 && !p2.over && s.space === 'gear' && s.tabs === 'Synth|Helix|Practice', w + ' px Gear: Synth, Helix, Practice: ' + J([p2, s.tabs]));
     await page.tap('#tabbar-m .tabbar-space'); await page.waitForTimeout(400);
