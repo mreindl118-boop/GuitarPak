@@ -57,6 +57,7 @@
     var lo = parseInt(c.lo, 10); if (!(lo >= 12 && lo <= 96)) lo = 48; lo -= mod12(lo);
     var out = { v: 1, id: typeof c.id === 'string' && c.id ? c.id.slice(0, 20) : uid(),
       title: String(c.title || 'Chart').slice(0, 80), lo: lo, oct: c.oct === 3 ? 3 : 2, cards: [] };
+    if (typeof c.song === 'string' && c.song) out.song = c.song.slice(0, 200);   // a saved song's chart (js/songtutor.js)
     c.cards.slice(0, 200).forEach(function (k) {
       if (!k || typeof k !== 'object') return;
       var notes = [];
@@ -188,7 +189,10 @@
     if (!root) return;
     document.getElementById('cc-title').value = chart.title;
     var pick = document.getElementById('cc-pick');
-    pick.innerHTML = all.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === chart.id ? ' selected' : '') + '>' + esc(c.title) + '</option>'; }).join('');
+    var opt = function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === chart.id ? ' selected' : '') + '>' + esc(c.title) + '</option>'; };
+    var mine = all.filter(function (c) { return !c.song; }), songs = all.filter(function (c) { return c.song; });
+    pick.innerHTML = songs.length ? (mine.length ? '<optgroup label="My charts">' + mine.map(opt).join('') + '</optgroup>' : '') +
+      '<optgroup label="Saved songs">' + songs.map(opt).join('') + '</optgroup>' : all.map(opt).join('');
     sheetEl.innerHTML = '<h2 class="cc-ptitle">' + esc(chart.title) + '</h2>' +
       chart.cards.map(cardHtml).join('') +
       '<button type="button" class="cc-add" id="cc-add">' + App.icon('plus', 18) + ' Add a keyboard</button>';

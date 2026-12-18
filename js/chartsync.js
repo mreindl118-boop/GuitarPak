@@ -24,8 +24,8 @@
   var KEY = 'soundlab.gh.token', REPO = 'soundlab.gh.repo', BASE = 'soundlab.gh.base', LAST = 'soundlab.gh.last';
   var FILE = 'soundlab-charts.json', API = 'https://api.github.com';
   var CHECK_MS = 10000, QUIET_MS = 8000, PULL_MS = 180000;
-  var FIELDS = ['chordmap', 'charts', 'fing'];
-  var STORE = { chordmap: 'np.chordmap', charts: 'cc.charts', fing: 'sgt.fing' };
+  var FIELDS = ['chordmap', 'charts', 'fing', 'songs', 'keep', 'names'];
+  var STORE = { chordmap: 'np.chordmap', charts: 'cc.charts', fing: 'sgt.fing', songs: 'sgt.songs', keep: 'sgt.keep', names: 'sgt.names' };
 
   // ---------------------------------------------------------------- the merge (no DOM)
   function fp(v) {   // a fingerprint of one item (FNV-1a over its JSON)
@@ -59,7 +59,7 @@
         if (l !== undefined && r !== undefined) {
           if (hl === hr || hr === hb) v = l;
           else if (hl === hb) v = r;
-          else v = f === 'chordmap' && ((r && r.u) || 0) > ((l && l.u) || 0) ? r : l;   // changed on both sides
+          else v = (f === 'chordmap' || f === 'songs') && ((r && r.u) || 0) > ((l && l.u) || 0) ? r : l;   // changed on both sides
         } else if (l !== undefined) v = hb && hl === hb ? undefined : l;   // gone there, untouched here = gone
         else v = hb && hr === hb ? undefined : r;                          // gone here, untouched there = gone
         if (v !== undefined) { m[id] = v; order.push(id); }
@@ -135,10 +135,10 @@
         try { base = JSON.parse(get(BASE) || 'null'); } catch (e) { base = null; }
         var there = rem.doc && typeof rem.doc === 'object' ? rem.doc : {};
         var m = merge(here, there, base || {});
-        var mSig = sigOf(m), hereSig = sigOf(here), thereSig = sigOf({ chordmap: there.chordmap || {}, charts: there.charts || [], fing: there.fing || {} });
+        var mSig = sigOf(m), hereSig = sigOf(here), thereSig = sigOf(FIELDS.reduce(function (o, f) { o[f] = there[f] || (f === 'charts' ? [] : {}); return o; }, {}));
         if (mSig !== hereSig) { write(m); App.emit('charts:synced', { from: 'github' }); }
         if (rem.sha && mSig === thereSig) return { m: m, wrote: false };
-        var body = { message: 'soundLAB charts (' + (reason || 'sync') + ')', content: b64enc(JSON.stringify({ v: 1, app: 'soundLAB', u: Date.now(), chordmap: m.chordmap, charts: m.charts, fing: m.fing })) };
+        var body = { message: 'soundLAB charts (' + (reason || 'sync') + ')', content: b64enc(JSON.stringify(FIELDS.reduce(function (o, f) { o[f] = m[f]; return o; }, { v: 1, app: 'soundLAB', u: Date.now() }))) };
         if (rem.sha) body.sha = rem.sha;
         return gh('/repos/' + repo() + '/contents/' + FILE, { method: 'PUT', body: body }).then(function (r) {
           if ((r.status === 409 || r.status === 422) && tries < 2) return round();   // the file moved on meanwhile

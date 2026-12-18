@@ -228,3 +228,18 @@ Suite `songtutor` (pure analysis + the card on the fake Spotify Link in `tests/f
   repo (Contents: read and write). soundLAB keeps soundlab-charts.json there with the
   song chord maps, your charts and your finger changes, merged across devices. The
   token stays on the device (soundlab.gh.token), never in the Backup file.
+
+### Tidy song charts, song files and Voice (2.6.3)
+
+- Parts that are nearly the same (one chord swapped, added or dropped, or the same loop started on
+  another chord) are one part; one-off 1-2 chord links are left out. Parts are named Verse,
+  Pre-chorus, Chorus, Bridge (a guess from where they sit; tap the name to change it).
+- **Save this song** (tick at the top of the card): only ticked songs are saved. After a full play
+  the song is saved as ONE file (sgt.songs) and ONE chart in Keys > Charts. Every later full play is
+  checked against the file: each second of the song keeps a vote per chord, the chord with the most
+  votes wins, and the card shows how much the play matched.
+- **Saved songs**: a picker on the card opens any saved song, also when Spotify plays another one.
+- **Voice**: the chord's three notes to sing; Sing listens with the Voice page's own engine
+  (SLVocal.listen) and grades each clear note against the chord playing now.
+- Keys > Charts tidies itself: doubles, the old one-part song charts and an empty starter chart go;
+  your charts first, then saved songs A-Z.

@@ -25,21 +25,54 @@ const names = a => a.parts.map(p => p.name + ':' + p.chords.map(c => c.code).joi
   let { L, t } = build(s);
   let a = T.analyze(L, { end: t, key: { pc: 7 } });
   ok(a.parts[0].name === 'Intro' && a.parts[0].times === 1, 'a chord heard once at the start = Intro: ' + names(a)[0]);
-  const A = a.parts.find(p => p.name === 'A');
-  ok(A && A.chords.map(c => c.code).join(' ') === [G, D, Em, C].join(' ') && A.times === 4, 'the loop G D Em C = Part A, 4 times (the last pass found again): ' + (A && names({ parts: [A] })));
+  const A = a.parts.find(p => p.name === 'Verse');
+  ok(A && A.chords.map(c => c.code).join(' ') === [G, D, Em, C].join(' ') && A.times === 4, 'the loop G D Em C heard first = the Verse, 4 times (the last pass found again): ' + (A && names({ parts: [A] })));
   ok(A && A.chords.map(c => c.roman).join(' ') === 'I V vi IV', 'places in G major: ' + (A && A.chords.map(c => c.roman).join(' ')));
   ok(a.parts[a.parts.length - 1].name === 'Ending', 'a chord heard once at the very end = Ending');
   ok(!a.events.some(e => e.code === '9:min'), 'a 0.2 s flicker is dropped');
-  ok(a.order[0].name === 'Intro' && a.order[1].name === 'A' && a.order[1].times === 3, 'song order folds repeats: ' + a.order.map(o => o.name + 'x' + o.times).join(' '));
+  ok(a.order[0].name === 'Intro' && a.order[1].name === 'Verse' && a.order[1].times === 3 && a.order[2].name === 'Chorus', 'song order folds repeats: ' + a.order.map(o => o.name + 'x' + o.times).join(' '));
   ok(Math.abs(A.first - 4) < 0.01, 'Part A first at 0:04');
 
   // a verse loop and a chorus loop with the same chords turned round, and a two-chord link
   const V = ['9:min', '5:maj', '0:maj', '7:maj'], Ch = ['5:maj', '0:maj', '7:maj', '9:min'];
   s = []; [V, V, Ch, Ch, V, V, Ch, Ch, ['2:min', '5:maj'], Ch, Ch].forEach(p => p.forEach(c => s.push([c, 2])));
   ({ L, t } = build(s)); a = T.analyze(L, { end: t, key: { pc: 0 } });
-  const loopsFound = a.parts.filter(p => p.chords.length === 4 && p.times >= 2).map(p => p.chords.map(c => c.roman).join(' '));
-  ok(loopsFound.indexOf('vi IV I V') !== -1 && loopsFound.indexOf('IV I V vi') !== -1, 'two loops found as two parts: ' + loopsFound.join(' | '));
-  ok(a.parts.some(p => p.name === 'Short link'), 'a one-off pair of chords in the middle = Short link: ' + names(a).join(', '));
+  const four = a.parts.filter(p => p.chords.length === 4);
+  ok(four.length === 1 && four[0].times === 10, 'the same loop started on another chord is ONE part (tidy): ' + names(a).join(', '));
+  ok(!a.parts.some(p => p.chords.length <= 2) && !a.order.some(o => !o.name), 'a one-off pair of chords in the middle is a link: no part, not in the order: ' + a.order.map(o => o.name + 'x' + o.times).join(' '));
+  // a part heard a little wrong once (one chord swapped) joins the part
+  s = []; [V, V, V, ['9:min', '5:maj', '2:min', '7:maj'], V, V].forEach(p => p.forEach(c => s.push([c, 2])));
+  ({ L, t } = build(s)); a = T.analyze(L, { end: t, key: { pc: 0 } });
+  ok(a.parts.length === 1 && a.parts[0].times === 6 && a.parts[0].chords.map(c => c.code).join(' ') === V.join(' '), 'one chord heard wrong once: still Part A, 6 times: ' + names(a).join(', '));
+
+  // SECTION NAMES: verse first, the part played most = chorus, a part always right before it = pre-chorus,
+  // a late one-or-two-time part = bridge; own names (opts.names) win
+  const Vs = ['9:min', '5:maj', '0:maj', '7:maj'], Pc = ['2:min', '4:min'], Co = ['5:maj', '7:maj', '0:maj', '4:min'], Br = ['2:min', '9:min', '4:min', '7:maj'];
+  s = [['0:maj', 4]];
+  [Vs, Vs, Pc, Pc, Co, Co, Vs, Vs, Pc, Pc, Co, Co, Br, Br, Co, Co, Co].forEach(p => p.forEach(c => s.push([c, 2])));
+  s.push(['0:maj', 6]);
+  ({ L, t } = build(s)); a = T.analyze(L, { end: t, key: { pc: 0 } });
+  const nm = x => (a.parts.find(p => p.chords.map(c => c.code).join(' ') === x.join(' ')) || {}).name;
+  ok(nm(Vs) === 'Verse' && nm(Co) === 'Chorus' && nm(Pc) === 'Pre-chorus' && nm(Br) === 'Bridge', 'named: Verse / Pre-chorus / Chorus / Bridge: ' + names(a).join(', '));
+  ok(a.order.map(o => o.name).join(' ') === 'Intro Verse Pre-chorus Chorus Verse Pre-chorus Chorus Bridge Chorus Intro', 'song order in sections: ' + a.order.map(o => o.name + 'x' + o.times).join(' '));
+  const ck = a.parts.find(p => p.name === 'Chorus').key;
+  a = T.analyze(L, { end: t, key: { pc: 0 }, names: { [ck]: 'Hook' } });
+  ok(a.parts.some(p => p.name === 'Hook' && p.own && p.guess === 'Chorus'), 'a name you pick wins over the guess');
+
+  // THE SONG FILE: plays vote per second; the chord heard most wins; a play is checked against the file
+  const P1 = [[0, G], [40, D], [80, Em], [120, C]], P2 = [[0, G], [42, D], [80, '9:min'], [121, C]];
+  let f = T.vote(null, { id: 's', title: 'S', list: P1, end: 16 });
+  ok(f.passes === 1 && f.match === null && f.list.map(p => p[1]).join(' ') === [G, D, Em, C].join(' '), 'first full play = the file');
+  f = T.vote(f, { id: 's', list: P2, end: 16 });
+  ok(f.passes === 2 && f.match === 75, 'second play checked against the file: 75 % matched (' + f.match + ')');
+  f = T.vote(f, { id: 's', list: P1, end: 16 });
+  ok(f.passes === 3 && f.list.map(p => p[1]).join(' ') === [G, D, Em, C].join(' ') && f.list[1][0] === 40, 'the chord heard more wins (Em, 2 votes to 1), times kept: ' + JSON.stringify(f.list));
+  ok(f.title === 'S' && f.votes.length === 16, 'one file per song, updated in place (title kept, 16 seconds of votes)');
+
+  // KEYS > CHARTS TIDIES ITSELF
+  const ch = (id, title, ms, song) => ({ id, title, song, cards: [{ name: 'X', notes: ms.map(m => ({ m })) }] });
+  const td = T.tidy([ch('s1', 'Zed', [60], 'z'), ch('a', 'Mine', [60]), ch('b', 'Mine', [60]), ch('sgtx', 'Song A – Part A', [62]), ch('s2', 'Abc', [64], 'q'), ch('c', 'Other', [65])], { q: { title: 'Song A' } });
+  ok(td.map(c => c.id).join(' ') === 'a c s2 s1', 'doubles go, old part charts of a saved song go, my charts first, then songs A-Z: ' + td.map(c => c.id).join(' '));
 
   ok(T.roman({ root: 10, q: 'maj' }, 0) === '♭VII' && T.roman({ root: 5, q: 'min' }, 0) === 'iv' && T.roman({ root: 11, q: 'dim' }, 0) === 'vii°', 'places: ♭VII, iv, vii°');
   ok(T.analyze([], {}).parts.length === 0 && T.analyze(null, {}).events.length === 0, 'no chords: nothing, no throw');
@@ -68,7 +101,7 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   const chart = await page.evaluate(() => ({
     song: document.getElementById('sgt-song').textContent, sub: document.getElementById('sgt-sub').textContent,
     key: document.getElementById('sgt-key').textContent,
-    parts: [...document.querySelectorAll('#sgt-card .sgt-part')].map(p => ({ head: p.querySelector('.sgt-ph').textContent, chords: [...p.querySelectorAll('.sgt-cn')].map(e => e.textContent), rn: [...p.querySelectorAll('.sgt-rn')].map(e => e.textContent) })),
+    parts: [...document.querySelectorAll('#sgt-card .sgt-part')].map(p => ({ head: p.querySelector('.sgt-pnsel').value + ' ' + p.querySelector('.sgt-pm').textContent, chords: [...p.querySelectorAll('.sgt-cn')].map(e => e.textContent), rn: [...p.querySelectorAll('.sgt-rn')].map(e => e.textContent) })),
     order: document.querySelector('#sgt-card .sgt-order').textContent
   }));
   ok(chart.song === 'Chord Song' && /Band C/.test(chart.sub), 'title + artist: ' + chart.song + ' / ' + chart.sub);
@@ -76,9 +109,11 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   const pa = chart.parts[0] || { chords: [], rn: [], head: '' };
   ok(pa.chords.join(' ') === 'Gm Eb Bb F D', 'Part A = the loop, spelled for G minor: ' + pa.chords.join(' '));
   ok(pa.rn.join(' ') === 'i ♭VI ♭III ♭VII V', 'places in the key: ' + pa.rn.join(' '));
-  ok(/Part A/.test(pa.head) && /3 times/.test(pa.head), 'Part A plays 3 times: ' + pa.head);
+  ok(/^Verse/.test(pa.head) && /3 times/.test(pa.head), 'the loop = the Verse, plays 3 times: ' + pa.head);
   ok(/Ending/.test(chart.parts.map(p => p.head).join('|')), 'the last lone chord is the Ending');
-  ok(/A.*×3.*Ending/.test(chart.order), 'song order: ' + chart.order);
+  ok(/Verse.*×3.*Ending/.test(chart.order), 'song order: ' + chart.order);
+  ok(await page.evaluate(() => { const s = document.querySelector('#sgt-card .sgt-c svg'); return +s.getAttribute('width') >= 180; }), 'bigger pictures: the keyboard is drawn at 189 px wide');
+  ok(await page.evaluate(() => !document.querySelector('#sgt-card [data-sgt="save"]')), 'no Save as chart buttons any more (one song file instead)');
   // the pictures: Keys (3 dots each), Guitar (6-string boxes), Bass (4-string boxes)
   const dots = await page.evaluate(() => [...document.querySelectorAll('#sgt-card .sgt-part:first-child .sgt-c svg, #sgt-card .sgt-part .sgt-c svg')].slice(0, 5).map(s => s.querySelectorAll('circle').length));
   ok(dots.length === 5 && dots.every(n => n === 3), 'Keys: three colored dots per chord ' + dots.join(','));
@@ -135,17 +170,86 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   await page.click('#sgt-card [data-sgt="loop"][data-part="0"]');
   ok(await page.evaluate(() => !App.songTutor.state().loop), 'Stop ends it');
 
-  // Save as chart -> Keys > Charts
-  await page.click('#sgt-card [data-sgt="save"][data-part="0"]');
-  const ch = await page.evaluate(() => { const a = App.store.get('cc.charts') || []; return { title: a[0] && a[0].title, names: a[0] ? a[0].cards.map(c => c.name) : [], notes: a[0] ? a[0].cards[0].notes.map(n => n.m) : [], active: App.store.get('cc.active') === (a[0] && a[0].id) }; });
-  ok(ch.title === 'Chord Song – Part A' && ch.names.join(' ') === 'Gm Eb Bb F D' && ch.active, 'Save as chart: a new chart in Keys > Charts ' + JSON.stringify(ch));
-  ok(ch.notes.join() === '55,58,62', 'Gm as G Bb D');
-  ok(await page.evaluate(() => (App.store.get('cc.charts') || [])[0].cards[0].notes.map(n => n.f).join() === '2,3,5'), 'the saved chart has the changed fingering');
-  await page.evaluate(() => App.switchTo('songs')); await page.waitForTimeout(200);
-  await page.click('#sgt-card [data-sgt="resetf"]');
-  ok(await page.evaluate(() => [...document.querySelector('#sgt-card .sgt-c svg').querySelectorAll('.sgt-f')].map(t => t.textContent).join('') === '135' && !document.querySelector('[data-sgt="resetf"]')), 'Reset my fingers: back to the automatic fingering');
-  await page.evaluate(() => App.switchTo('chart')); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => SLChart.chart().title === 'Chord Song – Part A'), 'Keys > Charts opens on it');
+  // SAVE THIS SONG: nothing is saved until ticked; a ticked song's full play is saved, ONE file + ONE chart
+  const bar = await page.evaluate(() => ({ tick: !!document.querySelector('#sgt-card [data-sgt="keep"][aria-pressed="false"]'), st: document.querySelector('#sgt-card .sgt-st').textContent }));
+  ok(bar.tick && /Not saved/.test(bar.st), 'the tick is at the top, off: ' + bar.st);
+  // a whole play, in steps the song position could really take
+  const fullPlay = () => page.evaluate(() => {
+    const np = App.nowPlaying, real = np.chordList; let pos = 1;
+    np.chordList = function () { const c = real.call(np); c.pos = pos; return c; };
+    App.songTutor.track();
+    for (pos = 1; pos <= 39; pos += 4) App.songTutor.track();
+    np.chordList = real;
+  });
+  await fullPlay();
+  ok(await page.evaluate(() => !Object.keys(App.store.get('sgt.songs') || {}).length && !(App.store.get('cc.charts') || []).some(c => c.song)), 'a full play of a song NOT ticked saves nothing');
+  await page.click('#sgt-card [data-sgt="keep"]');
+  ok(await page.evaluate(() => /all the way through/.test(document.querySelector('#sgt-card .sgt-st').textContent) && document.querySelector('#sgt-card [data-sgt="keep"]').getAttribute('aria-pressed') === 'true'), 'ticked: saves after a full play');
+  await page.evaluate(() => { App.songTutor.track(); });   // the song goes back to the start: a new play
+  await page.evaluate(() => { const np = App.nowPlaying, real = np.chordList; np.chordList = function () { const c = real.call(np); c.pos = 0; return c; }; App.songTutor.track(); np.chordList = real; });
+  await fullPlay();
+  const saved = await page.evaluate(() => { const f = App.store.get('sgt.songs') || {}, ids = Object.keys(f), ch = (App.store.get('cc.charts') || []).filter(c => c.song);
+    return { n: ids.length, passes: ids.length && f[ids[0]].passes, charts: ch.length, title: ch[0] && ch[0].title, first: ch[0] && ch[0].cards.slice(0, 5).map(c => c.name).join(' '), text: ch[0] && ch[0].cards[0].text, f: ch[0] && ch[0].cards[0].notes.map(n => n.f).join() }; });
+  ok(saved.n === 1 && saved.passes === 1 && saved.charts === 1, 'one full play = one song file + one chart ' + JSON.stringify(saved));
+  ok(saved.title === 'Chord Song – Band C' && saved.first === 'Gm Eb Bb F D' && /^Verse ×3 · i/.test(saved.text), 'the chart: the song in sections, one keyboard per chord: ' + saved.text);
+  ok(saved.f === '2,3,5', 'the chart has the fingering you changed');
+  ok(await page.evaluate(() => /Saved · 1 full play/.test(document.querySelector('#sgt-card .sgt-st').textContent)), 'the top says Saved · 1 full play');
+  // a second play: checked against the file, the same file + chart updated, never a second one
+  await page.evaluate(() => { const np = App.nowPlaying, real = np.chordList; np.chordList = function () { const c = real.call(np); c.pos = 0; return c; }; App.songTutor.track(); np.chordList = real; });
+  await fullPlay();
+  const two = await page.evaluate(() => { const f = App.store.get('sgt.songs') || {}, ids = Object.keys(f); return { n: ids.length, passes: f[ids[0]].passes, match: f[ids[0]].match, charts: (App.store.get('cc.charts') || []).filter(c => c.song).length, st: document.querySelector('#sgt-card .sgt-st').textContent }; });
+  ok(two.n === 1 && two.passes === 2 && two.charts === 1, 'second play: the same file (2 plays) and still ONE chart ' + JSON.stringify(two));
+  ok(two.match === 100 && /matched 100 %/.test(two.st), 'the play was checked against the saved chart: ' + two.st);
+  // a jump ahead is not a full play
+  await page.evaluate(() => { const np = App.nowPlaying, real = np.chordList; let pos = 0; np.chordList = function () { const c = real.call(np); c.pos = pos; return c; };
+    App.songTutor.track(); pos = 2; App.songTutor.track(); pos = 36; App.songTutor.track(); pos = 38; App.songTutor.track(); np.chordList = real; });
+  ok(await page.evaluate(() => Object.values(App.store.get('sgt.songs'))[0].passes === 2), 'skipping to the end is not a full play');
+
+  // part names: a guess you can change
+  await page.evaluate(() => { const s = document.querySelector('#sgt-card .sgt-pnsel'); s.value = 'Chorus'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  ok(await page.evaluate(() => document.querySelector('#sgt-card .sgt-pnsel').value === 'Chorus' && /Chorus/.test(document.querySelector('#sgt-card .sgt-order').textContent)), 'a part renamed to Chorus (song order too)');
+  ok(await page.evaluate(() => /^Chorus/.test((App.store.get('cc.charts') || []).filter(c => c.song)[0].cards[0].text)), 'the song chart follows the new name');
+
+  // Keys > Charts: tidy (doubles gone, songs grouped)
+  await page.evaluate(() => { const a = App.store.get('cc.charts') || []; a.unshift({ v: 1, id: 'old1', title: 'Mine', lo: 48, oct: 2, cards: [{ id: 'x', name: 'C', hand: 'R', kind: 'chord', text: '', notes: [{ m: 60, f: 1 }] }] });
+    a.unshift(JSON.parse(JSON.stringify(a[0]))); a[0].id = 'old2'; a.push({ v: 1, id: 'sgtzz', title: 'Chord Song – Part A', lo: 48, oct: 2, cards: [{ id: 'y', name: 'Gm', hand: 'R', kind: 'chord', text: '', notes: [{ m: 55, f: 1 }] }] }); App.store.set('cc.charts', a); });
+  await page.evaluate(() => App.switchTo('chart')); await page.waitForTimeout(200);
+  await page.evaluate(() => App.songTutor.commit(App.nowPlaying.chordList()));
+  await page.evaluate(() => { App.switchTo('songs'); App.switchTo('chart'); }); await page.waitForTimeout(300);
+  const cc = await page.evaluate(() => ({ ids: (App.store.get('cc.charts') || []).map(c => c.id), groups: [...document.querySelectorAll('#cc-pick optgroup')].map(g => g.label + ':' + g.children.length) }));
+  ok(cc.ids.filter(i => /^old/.test(i)).length === 1 && cc.ids.indexOf('sgtzz') < 0 && /^song-/.test(cc.ids[cc.ids.length - 1]), 'Keys > Charts tidied: the double and the old part chart are gone, the song last ' + cc.ids.join(' '));
+  ok(cc.groups.join(' ') === 'My charts:1 Saved songs:1', 'the chart picker groups My charts / Saved songs: ' + cc.groups.join(' '));
+
+  // LOAD a saved song while Spotify plays something else
+  await page.evaluate(() => App.switchTo('songs'));
+  await page.evaluate(() => { const f = App.store.get('sgt.songs'), id = Object.keys(f)[0], o = JSON.parse(JSON.stringify(f[id])); o.id = 'other|song'; o.title = 'Old Song'; o.artist = 'Someone'; f['other|song'] = o; App.store.set('sgt.songs', f); App.songTutor.paint(); });
+  const opts = await page.evaluate(() => [...document.querySelectorAll('#sgt-load option')].map(o => o.textContent));
+  ok(opts.length === 3 && opts.indexOf('Old Song – Someone') >= 0, 'Saved songs picker lists the songs: ' + opts.join(' | '));
+  await page.evaluate(() => { const s = document.getElementById('sgt-load'); s.value = 'other|song'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  ok(await page.evaluate(() => document.getElementById('sgt-song').textContent === 'Old Song' && /saved song/.test(document.getElementById('sgt-sub').textContent) && document.querySelectorAll('#sgt-card .sgt-part').length > 0 && !document.querySelector('#sgt-card [data-sgt="keep"]')), 'a saved song opens on the card, chart and all');
+  await page.click('#sgt-card [data-sgt="now"]');
+  ok(await page.evaluate(() => document.getElementById('sgt-song').textContent === 'Chord Song'), 'Back to the song playing now');
+
+  // VOICE: the chord notes to sing, graded by the Voice page's own engine (SLVocal.listen)
+  await page.click('#sgt-card [data-sgt="inst"][data-v="voice"]');
+  ok(await page.evaluate(() => { const c = document.querySelector('#sgt-card .sgt-c'); return [...c.querySelectorAll('.sgt-vt b')].map(e => e.textContent).join(' ') === 'G Bb D'; }), 'Voice: Gm shows G Bb D to sing');
+  ok(await page.evaluate(() => typeof SLVocal.listen === 'function'), 'the Voice page engine has listen()');
+  h.seek(0); h.play();
+  await until(page, () => SLActiveChords.state().name, null, 6000);
+  await page.click('#sgt-card [data-sgt="sing"]');
+  ok(await page.evaluate(() => !!App.songTutor.state().sing), 'Sing the chord notes: listening');
+  const graded = await page.evaluate(() => {
+    const pcs = SLActiveChords.state().pcs, good = 60 + ((pcs[0] - 60) % 12 + 12) % 12 + 12, bad = good + 1;
+    const fr = m => ({ t: 0, midi: m, clarity: 0.95, rms: 0.05, peak: 0.1, tone: null });
+    for (let i = 0; i < 15; i++) SLVocal.feed([fr(good + 0.1)]);
+    for (let i = 0; i < 5; i++) SLVocal.feed([fr(bad)]);
+    return App.songTutor.state().sing;
+  });
+  ok(graded && graded.all === 20 && graded.on === 15, 'frames graded against the chord playing now: 15 of 20 on ' + JSON.stringify(graded));
+  await page.click('#sgt-card [data-sgt="sing"]');
+  ok(await page.evaluate(() => !App.songTutor.state().sing && App.songTutor.state().last === 75 && /75 %/.test(document.getElementById('sgt-vread').textContent)), 'Stop: the score (75 %) shows and is kept as this song’s best');
+  h.pause();
+  await page.click('#sgt-card [data-sgt="inst"][data-v="keys"]');
   ok(errs.length === 0, 'no page errors: ' + errs.join(' | '));
   await ctx.close();
 
