@@ -78,7 +78,7 @@ sends the synth side in the deck's safe order (bank/program → settle → knob 
 switches), then restores the app's key and the Deck's favourite strips, then the split (`{off: true}`
 switches a split off). Slots show their data: colour bar, bank/program, Scene, key, split.
 
-## The LUMI plays the synth (2.6.5)
+## The LUMI plays the synth (2.6.6)
 
 While a Synth page shows (Deck, Live, Hub), a LUMI's keys play the synth on the Hub's
 output, like the synth's own keys: note on/off on **channel 1** (in the MODX's Multi mode

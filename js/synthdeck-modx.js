@@ -497,7 +497,7 @@
     paintZones();                                        // Part ranges / mutes changed: the LUMI follows
     paintLumi();
   }
-  // LUMI PLAYS THE MODX (2.6.5; the sending is the MIDI Hub's, js/midihub.js): the switch
+  // LUMI PLAYS THE MODX (2.6.6; the sending is the MIDI Hub's, js/midihub.js): the switch
   // in this card's head, shown while a LUMI is one of the inputs, and the band over the
   // keys = the LUMI's two octaves (App.midi.range(): its octave buttons move it; it
   // slides along on 'midi:range')

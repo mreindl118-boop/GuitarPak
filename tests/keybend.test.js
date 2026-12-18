@@ -61,7 +61,7 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       const heard = []; App.on('midi:bend', e => heard.push(e));
       __sent.length = 0; __receive([0xe1, 0, 100]);
       const sent = __bends(), heardN = heard.filter(e => e.chan === 1 && e.semis > 0).length;
-      // 2.6.5: on the Synth pages a LUMI plays the synth on channel 1 (its notes and their bends);
+      // 2.6.6: on the Synth pages a LUMI plays the synth on channel 1 (its notes and their bends);
       // with LUMI plays off, the Hub's Thru passes the bend exactly as played
       SLMidiHub.api.lumiPlays(false);
       __sent.length = 0; __receive([0xe1, 0, 100]);

@@ -509,7 +509,25 @@
     push({ t: f.t, midi: f.midi, clarity: f.clarity, rms: f.rms, peak: f.peak, tone: tn });
   }
   function flushTracker() { if (tracker) tracker.flush().forEach(finish); }
+  // OTHER LISTENERS (2.6.x, the song tutorial's Voice view): the SAME input + pitch engine, no
+  // second one. SLVocal.listen(fn) starts listening (as Start listening does) and hands every
+  // frame {t, midi, clarity, rms, peak, tone} to fn; the function it returns stops that, and the
+  // input closes when nobody listens any more (the Voice page open keeps it as it was).
+  var subs = [];
+  function listen(fn) {
+    if (typeof fn !== 'function') return function () {};
+    subs.push(fn);
+    var p = start();
+    var off = function () {
+      var i = subs.indexOf(fn); if (i < 0) return;
+      subs.splice(i, 1);
+      if (!subs.length && !visible) stop();
+    };
+    off.ready = p;
+    return off;
+  }
   function push(f) {
+    for (var si = 0; si < subs.length; si++) { try { subs[si](f); } catch (e) { /* a listener's own trouble */ } }
     lastFrame = f;
     live.push(f);
     var cut = f.t - LIVE_SEC - 1;
@@ -1534,7 +1552,7 @@
     targets: function (m) { return makeTargets(m || mode()); },
     scale: scaleMidis,
     latency: latency,
-    start: start, stop: stop, record: startRec, stopRec: function () { stopRec(); }, play: playTake,
+    start: start, stop: stop, listen: listen, record: startRec, stopRec: function () { stopRec(); }, play: playTake,
     // test hook: push frames as if they came from the input (t = ctx time)
     feed: function (frames) { frames.forEach(push); },
     wav: function (id) { var t = takeById(id || sel); return t ? wav(t) : null; },

@@ -610,7 +610,7 @@
     } finally { rulePort = ''; }
   }
 
-  // ---- LUMI PLAYS THE SYNTH (2.6.5, the owner: "make the synth tab treat the LUMI
+  // ---- LUMI PLAYS THE SYNTH (2.6.6, the owner: "make the synth tab treat the LUMI
   // keys as a controller for the MODX"). While a Synth page shows (Deck, Live, Hub) a
   // LUMI's keys play the synth on this Hub's output like the synth's own keys: notes on
   // channel 1, which in the MODX's Multi mode plays every Part with Keyboard Control on
