@@ -16,6 +16,110 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.7 (BETA ONLY, 2026-12-18; sw CACHE v40): AMBER TEXT HAS ITS OWN TOKEN
+(old PR #106's contrast fixes, redone on today's tokens): --sl-accent is the
+FILL, --sl-accent-text is amber as text or an icon on a card, --sl-accent-ink
+is the text ON an amber fill. The Voice page drew a kept take's star in
+--sl-accent-ink on a card (black on a dark card, white on a white one): it
+showed nothing (the 60-79 score too, until 2.6.3 drew it in --sl-accent). The
+light theme re-inks --sl-accent-ink (dark, as in dark), --sl-accent-text,
+--sl-ok, --sl-warn and --sl-bad so text and the Follow Spotify badges keep
+4.5:1. Suite `tokens` (pure Node).
+2.6.6 (BETA ONLY, 2026-12-18; sw CACHE v39; ONE release with Ctrl+Z below): THE LUMI
+PLAYS THE SYNTH (the owner: "make the synth tab treat the LUMI keys as a controller
+for the MODX and the octave buttons slide me up and down the keys there with an
+indicator on the keyboard section"). js/midihub.js onRaw: while a Synth page shows
+(LUMI_PAGES deck, liveset, midihub) a message from a LUMI-named input goes to the
+Hub's output by lumiMsg() ONLY (never twice with Thru): note on/off on CHANNEL 1
+(MODX Multi mode: channel 1 plays every Part with Keyboard Control on = its layers
+and splits; MPE member channels fold onto it), CC 64, pitch bend only while Key Bend
+is on; slide (CC 74 = the MODX's cutoff), channel / poly pressure and every other
+message never go. forward() = the old Thru send (Rules incl. a key split, rulePort,
+the pedal copy), shared by both paths. A LUMI key still sounding on the synth is
+released from any page (lumiHolds). Store midihub.lumiPlays (default ON);
+HUB_API.lumiPlays(on?) and 'midihub:lumiplays' {on}; switches: #dx-lumibtn "LUMI
+plays: On/Off" in the Deck's Keyboard map head (shown while a LUMI is among
+App.midi.inputsHeard) and the Hub's #mh-lumiplays box beside Thru. The band
+#dx-lumiband over the map = App.midi.range() (24 keys, only when range().lumi),
+named in MODX names ("LUMI C2–B3"), slides on 'midi:range' (the painter's octave
+event at once; without the painter the first note outside moves it). The LUMI's own
+octave buttons transpose what it sends; the app never sets them. Suite lumiplays.
+2.6.6, the same release: CTRL+Z ON THE SYNTH CONTROLS (the
+owner: "give me ctrl Z in the synth controls"). ONE history for the Gear > Synth
+pages (Deck, Live, Hub) in js/synthdeck.js: App.synthDeck.undo (= .perform.undo)
+{remember(key, label, change | [changes]), forget(why, idPrefix?), undo, redo,
+size, steps}. Ctrl+Z / Cmd+Z undo, Ctrl+Shift+Z / Ctrl+Y redo (capture-phase
+keydown, only while a Synth page shows; never in a text box, a sheet, a help
+tour, a dialog or MIDI Learn). A change = {id, from, to, set(v) -> sent?,
+text(v, redo)}: set() SENDS the old value through the same funnel, and a refused
+send (no output, a LUMI) keeps the step. A drag or a quick run on one control
+(900 ms, or while a pointer is down) is one step; Reset knobs and a pad stroke
+are one step each. Recorded: Hub knobs (turn) + CCs sliders + Reset knobs, Deck
+knob pages, Buttons/chips (toggle, radio incl. Scenes), the MODX view's Sound
+and Parts edits (doEdit; S.sent = the last value sent per Part + field), pads,
+Mute, Note Shift. Any Program Change sent or received, load(), or a new
+Performance name in the MODX read clears it ("Nothing to undo since the sound
+changed"); the MODX view's "Undo my changes" clears only its own 'modx:' steps.
+The Hub's onKey ignores Ctrl / Cmd / Alt (KeyZ there is octave down). New
+controls that change the synth call remember(); never a second history. Suite
+synthundo.
+2.6.5 (BETA ONLY, 2026-12-18; sw CACHE v38): HELIX PLAY FACE + HELIX LINK OVER USB
+(Matt: "simple yet comprehensive control", in the Gear section's Helix tab). js/helix.js
+view 'deck' (button Play, first; prefix hxd-, one-time marker hx.play1 opens it):
+route pill (status.route usb|network), preset name + Prev/Next (CC9 12/13 over
+MIDI, else the list neighbour over the Link), 8 named snapshots, the chain as
+stomp tiles in Matt's LED colors (CAT_COLOR), main knobs per category in plain
+words (MAIN, PLAIN, deckFmt = the pedal's units), Undo + Ctrl+Z (one step per
+drag, userParam/noteUndo; the Blocks view records too), Tap, Tuner, Save. All
+writes reuse gate()/writeParam/setEnabled. tools/helix-bridge.js 0.2.0: no
+address = mDNS on EVERY interface, USB link-local 169.254.x first, Wi-Fi next,
+re-check for USB every 15 s; WebSocket ORIGIN allow-list (github.io pages,
+localhost, file://; --any-origin). tools/Start Helix Link.cmd = Matt's launcher
+(Desktop\Music\Helix\Helix Link with a portable node\). Pedal fw 1.4.2; USB not
+yet seen by Windows on 12-18 (Wi-Fi works). Suite helix-deck.
+2.6.3 (BETA ONLY, 2026-12-18; sw CACHE v36; numbers by merge order):
+KEY CHANGES ON THE VOICE PAGE + A LIVE SCORE, at the owner's ask ("key changes
+need to be shown in the vocal trainer", "the trainer stats should update live",
+"based on the key set", "make key changes not a default"). Train > Voice: the
+graph, strip, score and tuning follow the key of each moment (keyLog, take.keys),
+a flag #vx-kc names a change inside the Spotify song and counts in to a known one
+(App.nowPlaying.keyParts / songKey().part), the score card is live (last 30 s or
+the take so far), no target = measured against the key (vx.against). np.keys
+(Key changes too) is OFF by default now. docs/VOCAL-TRAINER.md "2.6.3".
+2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35): GEAR IS A SECOND SPACE OF THE SAME
+APP (the owner: "build sound lab gear as a separate tab of soundlab? like studio
+used to be"; this replaces the November two-app plan, PRs #101 / #102: there is
+no gear.html). js/app.js SPACES: Practice = Learn | Guitar | Keys | Play | Train,
+Gear = Synth (Deck, Live, Hub) | Helix (its own tab now, no longer a Guitar
+pill). GROUPS stay one flat array; a group's `space` (none = practice) says where
+it shows. The tab bar's LAST button (.tabbar-space, data-space) crosses over and
+back from the same spot: setSpace(sp) opens the last page shown there
+(app.lastTab.<space>; the first time, Gear opens the Synth tab's remembered
+page) and switchTo crosses by itself for a page of the other space (a link,
+Back, a stored tab: a reload on a Live set stays in Gear). One window, one
+clock, key, MIDI service and top bar. A crossing slides the page and the tab bar
+in from that space's side (html.space-in-r / -l, 260 ms; reduced motion: none;
+main clips sideways overflow while it runs, so a phone never scrolls sideways).
+A remembered Guitar pill 'helix' says once "Helix is in Gear now". The Studio's
+keys (app.space, app.tabStudio), #space-btn, #wipe and <html data-space> are
+NOT used and stay dead. Suite `gear`.
+2.6.1 (BETA ONLY, 2026-12-18; sw CACHE v34): SHEET MUSIC + MY LIBRARY, brought back from
+PR #90 at the owner's wish, inside Play > Songs' Open a score card (no new pages). Read
+js/sheetlab.js in Layout and docs/SHEETLAB.md before touching js/omr, sg.lib or chartsync.
+2.6.0 (BETA ONLY, 2026-12-18; sw CACHE v33):
+THE VOICE PAGE LISTENS BETTER AND TUNES, at the owner's ask ("mic input tone
+detection and note pitch detection ... note feedback options, note readouts, key
+signature, sidetone (headphones only), autotune ... locked to the key"). All of it
+is on Train > Voice, no new page. Read the js/vocal.js block in Layout ("2.6.0")
+and docs/VOCAL-TRAINER.md before touching pitch, tone or tuning. Suites voice-dsp,
+vocal, vocal-analysis.
+2.5.9 (BETA ONLY, 2026-12-18; sw CACHE v32): UP-AND-DOWN RUNS TURN ON A WHOLE
+GROUP (the owner's bug report of 2026-11-22; PR #114 into main was never merged):
+Theory.exerciseSeq 'updown' drops a WHOLE unit (one note, a group of k, an
+interval pair) at each end of the mirrored descent, never a single note, so the
+top plays once and the way down starts on a complete group. The runners' rest at
+the top (pr.turn in js/fretboard.js, pp.turn in js/piano.js) is the length of
+the ascent. Suite `exercise-seq` (pure Node, every scale, mode and pattern).
 2.5.7 (BETA ONLY, 2026-12-16; sw CACHE v30): "BOTH" ON THE PIANO HAND SWITCH,
 at the owner's wish ("or both"): #pn-handseg reads R hand | L hand | Both
 (pn.hand 'right' | 'left' | 'both'). Both = the two hands together, the left
@@ -73,15 +177,16 @@ https://mreindl118-boop.github.io/GuitarPak/next/ by
 `.github/workflows/pages-next.yml` (full suite first; replaces only `next/` on
 gh-pages; `pages.yml` carries `next/` over on live deploys); a later live release
 = a PR v2 -> main. Plan: `docs/ROADMAP-2.0.md` (decisions + phases; Phase A and
-later not started at the flip). Look: `docs/DESIGN-SYSTEM.md` ("E · Stage"),
+later not started at the flip; what each instrument has and the Phase C tasks:
+`docs/INSTRUMENT-MATRIX.md`). Look: `docs/DESIGN-SYSTEM.md` ("E · Stage"),
 tokens in `css/tokens.css` (every new 2.0 component uses only `--sl-*`). Work =
 one phase per draft PR into `v2`; the owner merges. Beta + live share
 `localStorage` (same `guitarlab.*` keys, so progress carries over; prefix
 `soundlab2.*` comes in Phase A). Service-worker caches are named by scope
 (`sl2-live-*` / `sl2-next-*`, sw.js) so live and beta never clear each other's.
-The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Splitting gear
-control into `gear.html` (soundLAB Gear) is on the roadmap, NOT started, and
-needs the owner's fresh yes.
+The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Gear control
+(the Synth tab + Helix) is the Gear space of the same app since 2.6.2, not a
+separate gear.html (the owner's choice).
 
 ## Layout
 
@@ -233,7 +338,9 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   cache, np.tempo -> met.bpm. html.np-follow = live dot on
                   #ctx-btn/#fs-key. Windows desktop Chrome only. js/songkey.js
                   (SLSongKey) + js/keyfinder.js (KLKeyFinder). Suite nowplaying.
-                  KEY CHANGES TOO (2.3.2): np.keys switch; js/keyfollow.js
+                  KEY CHANGES TOO (2.3.2; np.keys default OFF since 2.6.3 at the
+                  owner's ask; keyParts() + songKey().part feed the Voice page's
+                  flag and count-in): np.keys switch; js/keyfollow.js
                   (KLKeyFollow) feeds js/keytrack.js (KLKeyTrack) from Spotify
                   Link 1.4's /api/audio (ping listen:true; older = named, never
                   asked); songKey() = the part's key (s.live) else the start;
@@ -262,14 +369,31 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   (Theory.chordShapes[0]) / Bass pictures in App.colors.forPitch;
                   now / next boxes from App.activeChords.state().t; Loop this part
                   (transport owner 'songs-tutor', App.keys.play / App.pluck at the
-                  song's chord lengths, App.midi.guide); Save as chart -> cc.charts.
+                  song's chord lengths, App.midi.guide); song chart -> cc.charts.
                   Spotify Link has no seek, so a part cannot jump the song. Suite
                   songtutor (tests/fake-link.js = the fake Spotify Link).
                   FINGERS (Matt: automatic, default on, editable): sgt.showf (default
                   true) shows numbers on every picture; autoFingers = keys 1-3-5,
                   guitar/bass by fret then string (barre = 1 on the lowest fret); a
                   tap on a number cycles it, kept per song in sgt.fing {song:{inst:
-                  {code:[..]}}}; Reset my fingers; Save as chart carries them.
+                  {code:[..]}}}; Reset my fingers; the song chart carries them.
+                  TIDY + SONG FILES + VOICE (2.6.4, Matt 2026-12-18): analyze folds near
+                  parts (fold/near: 1 chord swapped/added/dropped, or the same loop rotated),
+                  drops 1-2 chord one-off links, names sections (sections(): first repeated =
+                  Verse, most played other = Chorus, always-before-Chorus = Pre-chorus, late
+                  1-2 time part = Bridge; own names sgt.names win via a <select> on the part).
+                  Pictures x1.6 (BIG). "Save this song" tick (sgt.keep) at the top: track()
+                  every 2 s on any page reads chordList().pos (nowplaying 2.6.4 adds pos +
+                  playing); a full play of a ticked song -> commit(): vote() into the ONE
+                  file sgt.songs[id] (per-second votes, winners = list, match % vs the file)
+                  + chartFor() = ONE cc.charts entry {id 'song-<hash>', song: id} (chordchart
+                  clean() keeps `song`, picker optgroups My charts / Saved songs). tidy() (on
+                  mount + every save): doubles, old 'sgt*' part charts of a saved song and an
+                  untouched starter chart go; own charts first, songs A-Z. No Save as chart
+                  button any more. Saved songs <select> loads a file on the card. Voice
+                  inst: chord tones to sing, Sing = SLVocal.listen(fn) (vocal.js: the SAME
+                  input + pitch engine, no second one), graded vs App.activeChords; best per
+                  song sgt.vbest. chartsync syncs songs/keep/names too.
                   CHARTS ON GITHUB (2.5.6): js/chartsync.js (App.chartSync), UI in
                   Settings > Backup (#set-sync): the owner's private repo + a
                   fine-grained token (localStorage soundlab.gh.token, OUTSIDE
@@ -358,7 +482,33 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   (SLVocalAnalysis.score). FITS IN: takes = 'voice' sessions in
                   App.practiceProgress; scale/hold targets light via App.midi.guide;
                   Plan 'sing' lines -> page vocal (shared). Hook window.SLVocal. Suites vocal-
-                  analysis, vocal, vocal-sung (WAV as fake capture).
+                  analysis, vocal, vocal-sung (WAV as fake capture), voice-dsp.
+                  2.6.0 LISTENS + TUNES (docs/VOCAL-TRAINER.md "2.6.0"): frames =
+                  SLPitchDetector.candidates -> SLVoiceDSP.tracker (js/voice-dsp.js,
+                  pYIN-style fixed-lag Viterbi) + SLVoiceDSP.tone (CPP clear/breathy,
+                  H1-H2, 2-4 kHz ring, centroid); readouts (needle, arrows, degree,
+                  note strip, tone chips), feedback options vx.tol/names/hints, the
+                  key signature = App.staffSVG (js/quiz.js's engraver) on a
+                  data-keylink door, key lanes on the graph. Hear myself asks
+                  "Headphones on?" once per output (vx.hp) + a squeal guard.
+                  AUTO-TUNE = js/voice-tune.js (SLVoiceTune: snap/planner/plan/
+                  shifter/render; ONE engine for takes and live) + AudioWorklet
+                  js/voice-tune-worklet.js (addModule pitch-detector, voice-dsp,
+                  voice-tune, then itself: their UMD roots take globalThis when
+                  registerProcessor exists). vx.atScale/atSpeed/atAmt/atVib/atLive.
+                  2.6.3 KEY CHANGES + LIVE SCORE: keyMoved -> noteKey(src) logs a
+                  move while listening (keyLog, ctx time) and into the take (rec.keys
+                  -> take.keys, take time); keySegs() shades each part of the graph in
+                  its key + an accent line at the change; the strip's {kc} divider; a
+                  take is scored (scoreTake: SLVocalAnalysis opts.keys = maskOf per
+                  part) and tuned (takeTuneOpts: SLVoiceTune.plan opts.keys) in its own
+                  key(s). #vx-kc (paintKc, a 500 ms timer while shown): an in-song
+                  change (songKey().part heard/remembered, same song, source spotify)
+                  for 8 s, else the count-in from App.nowPlaying.keyParts() <= 30 s.
+                  cardView(): the take shown, else LIVE (liveScore every 0.5 s from
+                  readout: stats = last 30 s, or rec so far with started targets cut
+                  at now). vx.against 'key' | 'any' (refNote = SLVocalAnalysis.keyNote);
+                  vx.tol / vx.against changes rescore() the takes.
 js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
                   REMOTE.md): practice moves on from the instrument. Actions
                   next / back / stop, each bound in Settings › Hands-free
@@ -499,6 +649,19 @@ js/songs.js       │ (songs: user-imported ASCII tab / MIDI parsed on-device,
                   │  Practice (window.Woodshed.importMidi + addScore -> shed),
                   │  Open as tab (App.songs.fromMidi/load, text -> the paste
                   │  box). Suite tests/oneopen.test.js.
+js/sheetlab.js    │ SHEET MUSIC (2.6, docs/SHEETLAB.md; App.sheetLab {kindOf, blocked,
+                  │  check, download, read, stop, busy}): NOT a page - Songs' Open a
+                  │  score takes .pdf / image/* (several pictures = pages) and routes
+                  │  the MIDI like a MIDI file (+ .mid / .musicxml, Keep in my library).
+                  │  Drives js/omr/worker.js (homr port, AGPL-3.0 = the repo's LICENSE);
+                  │  asks before the one-time ~107 MB reader download (models/omr,
+                  │  runtime + pdf.js from jsDelivr, verified, own soundlab-omr-*
+                  │  caches; sw.js never precaches js/omr and skips models/omr).
+                  │  MY LIBRARY = sg.lib on Songs (tabs + kept scores {id, kind
+                  │  'score', mid b64, from}); synced by js/chartsync.js field
+                  │  'songs' (private repo). PR #90's Scan / Library pages, public
+                  │  library branch and Python tools were NOT brought back.
+                  │  Suites sheetlab, omr-np/-vocab/-xml/-runtime/-midi/-e2e.
 js/jam.js         │ (jam: auto-band — genre presets write an intro/A/B/ending
                   │  song of DEGREE tokens that re-harmonize live against the
                   │  context-bar key; section editor, energy/swing, per-
@@ -658,8 +821,8 @@ js/practicesession.js PRACTICE SESSION (v2 beta, prefix ps-, store ps.*; docs/
                   practiceplan.js.
 js/help.js        (?) button + guided page tours (TOURS per page id, spotlight
                   ring + card overlay, first-run welcome; help.seen/help.done)
-js/helix.js       HELIX STADIUM page ('helix', Guitar group pill "Helix",
-                  0.82.0; prefix hx-, store hx.*; built in — it began as a
+js/helix.js       HELIX STADIUM page ('helix', the Helix tab of the Gear space
+                  since 2.6.2, a Guitar pill before; 0.82.0; prefix hx-, store hx.*; built in — it began as a
                   plug-in, before 2.0 removed the plug-in API).
                   NOTHING CONNECTS AT BOOT: init builds the
                   DOM only; Web MIDI on show only once midi.wanted is set
@@ -743,7 +906,9 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   forwards to a LUMI-named output; views renamed Deck / Keys
                   / CCs (ids unchanged). The MIDI Hub is the 'Hub' pill of
                   the SYNTH group (app.js GROUPS gsynth: deck, liveset,
-                  midihub), no longer under Keys.
+                  midihub; in the Gear space since 2.6.2), no longer under Keys.
+                  2.6.6 LUMI PLAYS THE SYNTH on those pages (channel 1, see
+                  2.6.6 at the top; suite lumiplays).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/
@@ -807,7 +972,9 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   them, Reset Hub keeps decklib + names. hubKnobs(profile)
                   lets the map redefine the Hub card's own knobs (null =
                   built-ins). Docs docs/SYNTH-DECK.md; suites synthdeck +
-                  synthdeck-scope.
+                  synthdeck-scope. UNDO (2.6.6): the one Ctrl+Z history of
+                  the Synth pages lives here (see 2.6.6 at the top; suite
+                  synthundo).
 js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.md,
                   hook window.SLDeckModx): real Performance name/tags from the
                   edit-buffer dump, Scenes card with Part dots, Sound (coach line,
@@ -937,9 +1104,10 @@ the first card to the owner left that out). Today's look, no new components.
 A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
 
 - ONE PAGE SET (js/app.js): `PAGES` = the one flat page list, `HOME =
-  PAGES[0]` ('quiz'), `GROUPS` = a plain array of the six tab groups, the last
-  page is stored in `app.tab` (`TAB_KEY`). Gone: SPACES, App.space,
-  App.setSpace, the `space` event, #space-btn, #wipe, <html data-space>,
+  PAGES[0]` ('quiz'), `GROUPS` = a plain array of the tab groups, the last
+  page is stored in `app.tab` (`TAB_KEY`). Gone: the Studio space (2.6.2 brought
+  SPACES, App.space and App.setSpace back for Gear, with new store keys), the
+  `space` event, #space-btn, #wipe, <html data-space>,
   #cx-rec, the pages 'arrange' / 'tracks' / 'song' / 'ideas', js/studio.js,
   js/arrange.js. SPACE_LABELS keeps its name (page labels).
 - MOVED + resolvePage(name) (js/app.js; the first step of App.switchTo and of
@@ -1152,12 +1320,14 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   Keyboard sound picker on Piano (#pn-voice, App.keys.setVoice). See "The
   trim", A2b.
 - SECTION TAB BAR (v0.70.0; app.js GROUPS + populateNav): the main nav is a
-  tab bar of GROUPS (icon + label), not a drop-down — Learn (quiz=Exercises
-  HOME/chords/theory/practiceplan), Guitar (fretboard/tab/notation/helix),
-  Keys (piano/chart/pads; 2.5.2: the Synth page left it, 2.5.3: the LUMI
-  practice page), SYNTH
-  (1.3: deck/liveset/midihub), Play (songs/jam), Train (shed/vocal/tuner; 1.3:
-  the Practice tab became Train; 2.5.1: the Trainer page left it).
+  tab bar of GROUPS (icon + label), not a drop-down. PRACTICE space: Learn
+  (quiz=Exercises HOME/chords/theory/practiceplan), Guitar (fretboard/tab/
+  notation; 2.6.2: Helix went to Gear), Keys (piano/chart/pads; 2.5.2: the
+  Synth page left it, 2.5.3: the LUMI practice page), Play (songs/jam), Train
+  (shed/vocal/tuner; 1.3: the Practice tab became Train; 2.5.1: the Trainer
+  page left it). GEAR space (2.6.2): SYNTH (1.3: deck/liveset/midihub), Helix
+  (helix). Only the current space's tabs show; the last button crosses (see
+  2.6.2 at the top).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed
   along the bottom (<= 900px) — #tabbar-m sits OUTSIDE <header> because the
   header's backdrop-filter / auto-hide transform would trap a fixed child.
@@ -1167,7 +1337,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   App.switchTo(pageId) and every bus cross-link still work.
   App.addPage(id, label, sp, mod) = an INTERNAL test hook (tests/remote.test.js
   builds its test page with it; `sp` is ignored): the page gets its own
-  gpl-<id> group (icon 'plus').
+  gpl-<id> group (icon 'plus') in the Practice space.
 - HELP LEVEL (v0.74.0; app.js App.help {NAMES, level, set}, store
   help.level, falls back to v0.73 pn.assist; 'help:level' event): the one
   practice difficulty — Keys page colors/labels/rings, scale lessons,
@@ -1289,7 +1459,9 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   in app.js ICONS — add new ones from lucide-static, never hand-draw (the
   one exception, the clef, is Tabler: MIT, icons/TABLER-LICENSE.txt).
   Tokens: --accent-soft / --accent-line (tints) and --accent-ink (accent as
-  TEXT, deepened in light) — never hardcode rgba(255,171,71,…); --h-ctl =
+  TEXT, deepened in light) — never hardcode rgba(255,171,71,…). The 2.0
+  tokens name it the other way round: --sl-accent-text = amber as text,
+  --sl-accent-ink = text ON amber (suite tokens). --h-ctl =
   the one toolbar control height; --warn; light theme re-inks the status
   colors. Casing: uppercase only for Bebas headings and small field labels
   (label.field, .cx-field, .ctl-label); everything else title/sentence case.
@@ -1314,7 +1486,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   (fake media device), btmidi (a fake Android MidiBridge), trim (what left
   the app in 2.5.0 stays gone, older saved data untouched), assets (pure Node:
   index.html scripts <-> disk <-> sw.js ASSETS), bothhands (the Piano hand
-  switch's Both). Run them
+  switch's Both), gear (the Practice and Gear spaces). Run them
   before every release and add a suite or checks for new features.
   A TEST MUST PASS AT ANY TIME OF DAY: the suites run on every pull request
   and again before the beta site is rebuilt, whenever a merge happens. A

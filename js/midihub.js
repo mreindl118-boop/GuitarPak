@@ -378,11 +378,27 @@
   }
   function turn(n, v, quiet) {
     v = clamp(Math.round(v), 0, 127);
-    if (v === kv(n)) return;
+    var was = kv(n);
+    if (v === was) return;
     setKv(n, v);
     paintKnob(n);
-    if (!quiet) cc(n, v);
+    if (!quiet) { cc(n, v); remember(knobStep(ch(), n, was, v)); }
   }
+  // ---- Ctrl+Z (the history lives in js/synthdeck.js, App.synthDeck.undo):
+  // a knob step puts the value back on the Part it was turned on, which may
+  // not be the one selected now; true = sent
+  function turnOn(part, n, v) {
+    v = clamp(Math.round(v), 0, 127);
+    setKv(n, v, part);
+    if (part === ch()) paintKnob(n);
+    return send([0xB0 | part, n & 127, v]);
+  }
+  function knobName(n) { var k = allKnobs().filter(function (x) { return x.cc === n; })[0]; return (k && k.name) || ccName(n) || 'CC ' + n; }
+  function knobStep(part, n, was, v) {
+    var name = knobName(n);
+    return { id: 'cc:' + part + ':' + n, from: was, to: v, set: function (x) { return turnOn(part, n, x); }, text: function (x, redo) { return name + (redo ? ' to ' : ' back to ') + x; } };
+  }
+  function remember(step, label, key) { var u = App.synthDeck && App.synthDeck.undo; if (u) u.remember(key || step.id, label || '', step); }
   function partLabel() { return profile() === PROFILES.yamaha ? 'Part' : 'Ch'; }
   function renderControl() {
     if (!els.knobs) return;
@@ -572,18 +588,61 @@
     if (splitLearn && t === 0x90 && b[2] > 0) { splitLearn = false; if (els.splitat) els.splitat.value = String(b[1]); toast('Split key: ' + noteName(b[1]) + ' — tap Two zones'); }
     // Key Bend off (top bar / Settings): a LUMI's key wiggle never reaches the synth
     var bendBlocked = t === 0xE0 && !(App.midi && App.midi.bendOn);
-    if (!hubSending && !reflected && !bendBlocked && g('thru', false) && b[0] !== 0xFE && hasOut() && !/lumi/i.test(hubOutName() || '')) {
-      if (t === 0xE0) { if (b[1] === 0 && b[2] === 64) delete thruBends[b[0] & 15]; else thruBends[b[0] & 15] = true; }
-      rulePort = d.port || '';
-      try {
-        send(b, 'thru', d.portId);
-        // a key split: the hold pedal reaches every zone's Part (CC 64 has no key to split on)
-        var sp = splitSpec();
-        if (sp && sp.on !== false && sp.sus !== false && t === 0xB0 && b[1] === 64 && (!sp.port || String(d.port || '').toLowerCase().indexOf(sp.port.toLowerCase()) >= 0)) {
-          sp.parts.forEach(function (part) { if (part - 1 !== (b[0] & 15)) send([0xB0 | (part - 1), 64, b[2]], 'thru', d.portId); });
-        }
-      } finally { rulePort = ''; }
-    }
+    var free = !hubSending && !reflected && !bendBlocked && hasOut() && !/lumi/i.test(hubOutName() || '');
+    // LUMI PLAYS THE SYNTH (below): on the Synth pages a LUMI's keys go to the synth by
+    // that path only (never twice with Thru); a key still sounding there is released
+    // from any page
+    var lb = lumiMsg(d, b);
+    if (lb !== null && (lumiPlays() || lumiHolds(lb, d.portId))) { if (lb && free) forward(lb, d); }
+    else if (free && g('thru', false) && b[0] !== 0xFE) forward(b, d);
+  }
+  function forward(b, d) {
+    var t = b[0] & 0xF0;
+    if (t === 0xE0) { if (b[1] === 0 && b[2] === 64) delete thruBends[b[0] & 15]; else thruBends[b[0] & 15] = true; }
+    rulePort = d.port || '';
+    try {
+      send(b, 'thru', d.portId);
+      // a key split: the hold pedal reaches every zone's Part (CC 64 has no key to split on)
+      var sp = splitSpec();
+      if (sp && sp.on !== false && sp.sus !== false && t === 0xB0 && b[1] === 64 && (!sp.port || String(d.port || '').toLowerCase().indexOf(sp.port.toLowerCase()) >= 0)) {
+        sp.parts.forEach(function (part) { if (part - 1 !== (b[0] & 15)) send([0xB0 | (part - 1), 64, b[2]], 'thru', d.portId); });
+      }
+    } finally { rulePort = ''; }
+  }
+
+  // ---- LUMI PLAYS THE SYNTH (2.6.6, the owner: "make the synth tab treat the LUMI
+  // keys as a controller for the MODX"). While a Synth page shows (Deck, Live, Hub) a
+  // LUMI's keys play the synth on this Hub's output like the synth's own keys: notes on
+  // channel 1, which in the MODX's Multi mode plays every Part with Keyboard Control on
+  // (its layers and splits). The LUMI's MPE channels fold onto it. The hold pedal goes
+  // too, and a bend only while Key Bend is on; slide (CC 74 = the MODX's cutoff) and
+  // press (aftertouch) never reach the synth. Rules (a key split) still apply. Its
+  // octave buttons move the notes it sends; the Deck's Keyboard map shows where its two
+  // octaves sit (js/synthdeck-modx.js). Store midihub.lumiPlays (default on). ----
+  var LUMI_PAGES = { deck: 1, liveset: 1, midihub: 1 };
+  function lumiPlaysOn() { return g('lumiPlays', true) !== false; }
+  function lumiPlays() { return lumiPlaysOn() && !!LUMI_PAGES[App.active]; }
+  // null = not a LUMI channel message; false = a LUMI message the synth never gets;
+  // else the bytes to send (on channel 1)
+  function lumiMsg(d, b) {
+    var t = b[0] & 0xF0;
+    if (t < 0x80 || t > 0xE0 || !/lumi/i.test((d && d.port) || '')) return null;
+    if (t === 0x80 || t === 0x90 || t === 0xE0) return [t, b[1], b[2]];
+    if (t === 0xB0 && b[1] === 64) return [0xB0, 64, b[2]];
+    return false;
+  }
+  function lumiHolds(lb, portId) {
+    if (!lb) return false;
+    var t = lb[0] & 0xF0, off = t === 0x80 || (t === 0x90 && lb[2] === 0) || (t === 0xB0 && lb[2] === 0);
+    return off && Object.prototype.hasOwnProperty.call(sentSources, sourceKey(lb, 'thru', portId));
+  }
+  function setLumiPlays(on) {
+    on = !!on;
+    if (on === lumiPlaysOn()) return on;
+    if (!on) flushHub('LUMI plays the synth: off');
+    set('lumiPlays', on);
+    App.emit('midihub:lumiplays', { on: on });
+    return on;
   }
 
   // ---- KEY SPLIT (1.3, docs/SYNTH-TAB-PLAN.md): zones of one keyboard -> Parts, as Rules tagged split ----
@@ -749,6 +808,7 @@
           '<label class="field">Channel<select id="mh-ch">' + chOpts + '</select></label>' +
           '<label class="field">Device<select id="mh-profile">' + profOpts + '</select></label>' +
           '<label class="mh-chk" title="Pass everything from In to Out, through the Rules"><input type="checkbox" id="mh-thru"' + (g('thru', false) ? ' checked' : '') + '> Thru</label>' +
+          '<label class="mh-chk" title="On the Synth pages a LUMI\u2019s keys play the synth, like its own keys (channel 1). Its octave buttons move them."><input type="checkbox" id="mh-lumiplays"' + (lumiPlaysOn() ? ' checked' : '') + '> LUMI plays</label>' +
           '<label class="mh-chk" title="Also play soundLAB\u2019s own piano for the notes coming in. Off = only the device sounds (no doubled notes)."><input type="checkbox" id="mh-hear"' + (g('hear', false) ? ' checked' : '') + '> App voice</label>' +
           '<button type="button" class="btn sm danger" id="mh-panic" title="All notes off + all sound off on every channel">Panic</button>' +
         '</div>' +
@@ -956,7 +1016,7 @@
       '</div>' +
       '<div class="mh-toast" id="mh-toast" hidden></div>';
 
-    var ids = ['connect', 'ports', 'in', 'out', 'ch', 'profile', 'thru', 'hear', 'panic', 'status', 'thruinfo', 'lightswarn', 'ledin', 'ledout', 'lastin', 'lastout',
+    var ids = ['connect', 'ports', 'in', 'out', 'ch', 'profile', 'thru', 'lumiplays', 'hear', 'panic', 'status', 'thruinfo', 'lightswarn', 'ledin', 'ledout', 'lastin', 'lastout',
       'octdn', 'octup', 'octlabel', 'vel', 'velval', 'sus', 'alloff', 'kb', 'chlabel', 'pb', 'pbv', 'mod', 'modv', 'at', 'atv', 'msb', 'lsb', 'prog', 'sendprog', 'progprev', 'prognext', 'bankhint',
       'newcc', 'newccname', 'addcc', 'resetcc', 'ccgrid', 'switches', 'start', 'cont', 'stop', 'clock',
       'rulesin', 'rulesapp', 'addrule', 'rules', 'idreq', 'idreply', 'sxcard', 'raw', 'rawsend', 'rawerr', 'rx', 'rxcopy', 'rxraw', 'rxinfo',
@@ -992,7 +1052,12 @@
     els.cvprev.addEventListener('click', function () { sendProgram(progNum() - 1); });
     els.cvnext.addEventListener('click', function () { sendProgram(progNum() + 1); });
     els.cvsend.addEventListener('click', function () { allKnobs().forEach(function (k) { cc(k.cc, kv(k.cc)); }); toast('Sent ' + allKnobs().length + ' knobs on ' + partLabel() + ' ' + (ch() + 1)); });
-    els.cvreset.addEventListener('click', function () { allKnobs().forEach(function (k) { setKv(k.cc, k.def); cc(k.cc, k.def); }); renderControl(); });
+    els.cvreset.addEventListener('click', function () {
+      var c = ch(), steps = allKnobs().map(function (k) { return knobStep(c, k.cc, kv(k.cc), k.def); });
+      allKnobs().forEach(function (k) { setKv(k.cc, k.def); cc(k.cc, k.def); });
+      remember(steps, 'Reset knobs', 'reset');
+      renderControl();
+    });
     els.profile.addEventListener('change', function () {
       set('profile', this.value); var p = profile();
       els.bankhint.textContent = p.bankHint; els.msb.value = p.bankMsb; set('msb', p.bankMsb);
@@ -1000,6 +1065,7 @@
       renderCcs(); renderSysex(); renderNotes(); renderControl(); toast('Profile: ' + p.name);
     });
     els.thru.addEventListener('change', function () { set('thru', this.checked); paintPorts(); });
+    els.lumiplays.addEventListener('change', function () { setLumiPlays(this.checked); });
     els.hear.addEventListener('change', function () { set('hear', this.checked); applyMute(); paintPorts(); });
     els.panic.addEventListener('click', panic);
 
@@ -1125,11 +1191,22 @@
       el.innerHTML = '<div class="mh-ctl-top"><b>' + esc(c.name || ('CC ' + c.cc)) + '</b><span class="muted small">CC ' + c.cc + '</span><span class="mh-mono mh-val">' + (c.val || 0) + '</span><button type="button" class="btn sm" title="remove">' + App.icon('close', 12) + '</button></div>' +
         '<input type="range" min="0" max="127" value="' + (c.val || 0) + '">';
       var r = el.querySelector('input');
-      r.addEventListener('input', function () { c.val = parseInt(r.value, 10); el.querySelector('.mh-val').textContent = c.val; cc(c.cc, c.val); set('ccs', l); });
+      r.addEventListener('input', function () { var was = c.val || 0; c.val = parseInt(r.value, 10); el.querySelector('.mh-val').textContent = c.val; cc(c.cc, c.val); set('ccs', l); remember(ccsStep(ch(), c.cc, c.name, was, c.val)); });
       r.addEventListener('dblclick', function () { r.value = 0; r.dispatchEvent(new Event('input')); });
       el.querySelector('button').addEventListener('click', function () { l.splice(i, 1); set('ccs', l); renderCcs(); });
       els.ccgrid.appendChild(el);
     });
+  }
+  // a CC slider step (Ctrl+Z): the slider list is one for every Part, the
+  // message goes to the Part it was sent on
+  function ccsStep(part, n, name, was, v) {
+    var label = name || ccName(n) || 'CC ' + n;
+    return { id: 'ccs:' + part + ':' + n, from: was, to: v, text: function (x, redo) { return label + (redo ? ' to ' : ' back to ') + x; },
+      set: function (x) {
+        var l = ccs() || DEFAULT_CCS.map(function (d) { return { cc: d.cc, name: d.name, val: 0 }; }), row = l.filter(function (d) { return d.cc === n; })[0];
+        if (row) { row.val = x; set('ccs', l); if (els.ccgrid) renderCcs(); }
+        return send([0xB0 | part, n & 127, clamp(x, 0, 127)]);
+      } };
   }
   function renderSwitches() {
     els.switches.innerHTML = '';
@@ -1776,6 +1853,7 @@
     render();
     installFilter();
     App.on('midi:raw', onRaw);
+    App.on('midihub:lumiplays', function (d) { if (els.lumiplays) els.lumiplays.checked = !!(d && d.on); });
     App.on('midi:out', function (d) { if (d && d.bytes) logMsg('out', d.bytes); });
     App.on('midi:state', function () { flushHub('MIDI inventory changed'); paintPorts(); });
     App.on('midi:beforeoutput', function () { flushHub('Selected MIDI output changing'); });
@@ -1795,8 +1873,9 @@
 
   // ---- the API the Synth Deck (js/synthdeck.js) drives; also SLMidiHub.api ----
   var HUB_API = {
+    lumiPlays: function (on) { return on === undefined ? lumiPlaysOn() : setLumiPlays(on); },
     g: g, set: set, ch: ch, pickPart: pickPart, profile: profile, profileKey: profileKey, PROFILES: PROFILES, partLabel: partLabel,
-    kv: kv, kvGet: kvGet, setKv: setKv, kvFlush: kvFlush, allKnobs: allKnobs, knobDef: knobDef, turn: turn, paintKnob: paintKnob, paintKnobEl: paintKnobEl,
+    kv: kv, kvGet: kvGet, setKv: setKv, kvFlush: kvFlush, allKnobs: allKnobs, knobDef: knobDef, turn: turn, turnOn: turnOn, knobName: knobName, paintKnob: paintKnob, paintKnobEl: paintKnobEl,
     knobHTML: knobHTML, arcPath: arcPath, wireKnobs: wireKnobs, renderControl: renderControl,
     cc: cc, sendCh: sendCh, send: send, sendProgram: sendProgram, progNum: progNum, paintProg: paintProg,
     hubOutId: hubOutId, hubOutName: hubOutName, hasOut: hasOut, midi: midi, get sysexOk() { var m = midi(); return !!(m && m.sysexOk); },
@@ -1812,7 +1891,7 @@
     onHide: function () { plPause(); if (App.synthDeck && App.synthDeck.stop) App.synthDeck.stop(); releaseAll(); if (sustain) setSustain(false); flushHub('MIDI Hub left'); kvFlush(); if (midi() && midi().mute) midi().mute('midihub', false); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(false); },
     onBack: function () { return !!(App.synthDeck && App.synthDeck.onBack && App.synthDeck.onBack()); },
     onKey: function (e) {
-      if (e.repeat) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+Z is undo (js/synthdeck.js), never octave down
       if (e.code in KB_KEYS) { press(base() + KB_KEYS[e.code]); e.preventDefault(); }
       else if (e.code === 'KeyZ') shiftOct(-1);
       else if (e.code === 'KeyX') shiftOct(1);

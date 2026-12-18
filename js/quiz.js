@@ -864,6 +864,10 @@
       '" aria-hidden="true">' + lines + parts.join('') + '</svg>';
   }
 
+  // shared engraving: the Voice page's key signature (js/vocal.js) draws with
+  // this same staff, font and classes instead of a second engraver
+  App.staffSVG = function (o) { return staffSVG(o || {}); };
+
   function keysSVG(marks) {
     var lo = 60, hi = 83, WW = 26, WH = 104, BW = 16, BH = 64;
     var whites = [], s = [], b = [], idx = {}, m;

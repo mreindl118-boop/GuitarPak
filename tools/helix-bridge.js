@@ -46,20 +46,24 @@ var fs = require('fs');
 var path = require('path');
 var EventEmitter = require('events');
 
-var VERSION = '0.1.0';
+var os = require('os');
+var VERSION = '0.2.0';
 var DEFAULT_HOST = 'p35x1.local';
 var MDNS_SERVICE = '_stadiumserver._tcp.local';
 
 // ---- command line ---------------------------------------------------------
 var argv = process.argv.slice(2);
-var opt = { host: null, port: 4575, defs: path.join(__dirname, 'helix-defs.json'), verbose: false };
+var opt = { host: null, port: 4575, defs: path.join(__dirname, 'helix-defs.json'), verbose: false, anyOrigin: false, fallback: null };
 for (var ai = 0; ai < argv.length; ai++) {
   var a = argv[ai];
   if (a === '--port' || a === '-p') opt.port = parseInt(argv[++ai], 10) || 4575;
   else if (a === '--defs') opt.defs = argv[++ai];
   else if (a === '-v' || a === '--verbose') opt.verbose = true;
+  else if (a === '--any-origin') opt.anyOrigin = true;
+  else if (a === '--fallback') opt.fallback = argv[++ai];
   else if (a === '-h' || a === '--help') {
-    console.log('usage: node tools/helix-bridge.js [device-host-or-ip] [--port 4575] [--defs tools/helix-defs.json] [-v]');
+    console.log('usage: node tools/helix-bridge.js [device-host-or-ip] [--fallback ip] [--port 4575] [--defs tools/helix-defs.json] [--any-origin] [-v]');
+    console.log('  no address = AUTO: the Helix on its USB cable first (a 169.254.x.x link), else on Wi-Fi/LAN (mDNS, p35x1.local), else --fallback');
     process.exit(0);
   } else opt.host = a;
 }
@@ -173,9 +177,11 @@ function decodeBlob(buf) {
   var head8 = buf.slice(0, 8);
   try {
     if (head8.equals(MAGIC_EB) || head8.equals(MAGIC_STORED)) return { magic: head8.equals(MAGIC_EB) ? 'editbuffer' : 'stored', body: mpDecode(buf, 8)[0] };
+    // a text magic of 4 letters + "pgsm" (e.g. "lavppgsm" = a property value on
+    // fw 1.4): its first byte must not be read as a msgpack fixint ('l' = 108)
+    if (buf.length > 8 && /^[a-z_]{4}pgsm$/.test(head8.toString('latin1'))) return { magic: head8.toString('latin1'), body: mpDecode(buf, 8)[0] };
     if (buf.length >= 4 && buf.readUInt32BE(0) === buf.length - 4) return mpDecode(buf, 4)[0];
-    var r = mpDecode(buf, 0);
-    return r[1] === buf.length ? r[0] : r[0];
+    return mpDecode(buf, 0)[0];
   } catch (e) {
     // some blobs carry a text magic of their own (e.g. "lavppgsm" + msgpack)
     try { if (/^[a-z_]{8}$/.test(head8.toString('latin1'))) return { magic: head8.toString('latin1'), body: mpDecode(buf, 8)[0] }; } catch (e2) { /* fall through */ }
@@ -300,39 +306,70 @@ Zmtp.prototype.parse = function () {
 
 // ---- the device ---------------------------------------------------------------
 var device = {
-  host: opt.host || DEFAULT_HOST, ip: null, socks: {}, timer: null, stopped: false,
+  host: opt.host || DEFAULT_HOST, ip: null, seen: [], socks: {}, timer: null, stopped: false, usbCheck: 0,
   ports: { 2002: 'DEALER', 2001: 'SUB', 2003: 'SUB' }
 };
 function portState() { var o = {}; Object.keys(device.ports).forEach(function (p) { o[p] = !!(device.socks[p] && device.socks[p].ready); }); return o; }
 
+// AUTO (no address given): ask every network interface by mDNS and take the
+// USB link first. Over USB-C the Stadium (app/firmware 1.4+) shows up to the
+// computer as a network adapter with a link-local 169.254.x.x address, so the
+// same editor protocol runs over the cable; the Wi-Fi/LAN answer is the
+// fallback. dns.lookup('p35x1.local') and --fallback come after that.
+function isUsbIp(ip) { return /^169\.254\./.test(ip || ''); }
+function routeOf(ip) { return !ip ? null : isUsbIp(ip) ? 'usb' : 'network'; }
+function pickIp(ips) { var u = ips.filter(isUsbIp); return u[0] || ips[0] || null; }
 function resolveHost(host, cb) {
   if (net.isIP(host)) return cb(null, host);
-  dns.lookup(host, { family: 4 }, function (err, addr) {
-    if (!err && addr) return cb(null, addr);
-    if (host !== DEFAULT_HOST) return cb(err || new Error('unresolved'));
-    mdnsFind(2500, function (ip) { cb(ip ? null : new Error('no Stadium found by mDNS (' + MDNS_SERVICE + ')'), ip); });
+  if (host !== DEFAULT_HOST) {
+    return dns.lookup(host, { family: 4 }, function (err, addr) { cb(err || (addr ? null : new Error('unresolved')), addr); });
+  }
+  mdnsFind(1800, function (ips) {
+    device.seen = ips;
+    if (ips.length) return cb(null, pickIp(ips));
+    dns.lookup(host, { family: 4 }, function (err, addr) {
+      if (!err && addr) return cb(null, addr);
+      if (opt.fallback) return cb(null, opt.fallback);
+      cb(new Error('no Stadium found on USB or the network (' + MDNS_SERVICE + ')'));
+    });
   });
 }
-// one-shot mDNS PTR query for the Stadium's service; the device answers with
-// PTR + SRV + A in one datagram (port 2001 in the SRV is the change stream).
+function ifaceAddrs() {
+  var out = [], all = os.networkInterfaces();
+  Object.keys(all).forEach(function (n) { (all[n] || []).forEach(function (a) { if ((a.family === 'IPv4' || a.family === 4) && !a.internal) out.push(a.address); }); });
+  return out;
+}
+// mDNS PTR query for the Stadium's service, sent out of EVERY IPv4 interface
+// (a plain socket only uses the default route, which never is the USB link);
+// gathers every A record answered within ms. The device answers with PTR + SRV
+// + A in one datagram.
 function mdnsFind(ms, cb) {
-  var done = false, sock;
-  try { sock = dgram.createSocket({ type: 'udp4', reuseAddr: true }); } catch (e) { return cb(null); }
-  function finish(ip) { if (done) return; done = true; try { sock.close(); } catch (e) { /* ok */ } cb(ip); }
+  var found = [], socks = [], done = false;
+  function finish() {
+    if (done) return; done = true;
+    socks.forEach(function (s) { try { s.close(); } catch (e) { /* ok */ } });
+    cb(found);
+  }
   var labels = MDNS_SERVICE.split('.').map(function (l) { return Buffer.concat([Buffer.from([l.length]), Buffer.from(l)]); });
   var q = Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0])].concat(labels, [Buffer.from([0, 0, 12, 0, 1])]));
-  sock.on('message', function (msg) {
+  var addrs = ifaceAddrs(); if (!addrs.length) addrs = [null];
+  addrs.forEach(function (local) {
+    var sock;
+    try { sock = dgram.createSocket({ type: 'udp4', reuseAddr: true }); } catch (e) { return; }
+    socks.push(sock);
+    sock.on('message', function (msg) {
+      try { parseMdnsA(msg).forEach(function (ip) { if (found.indexOf(ip) < 0) { found.push(ip); dbg('mdns: Stadium answers at', ip, local ? '(asked via ' + local + ')' : ''); } }); } catch (e) { /* ignore a malformed answer */ }
+    });
+    sock.on('error', function () { /* one interface failing is fine */ });
     try {
-      var ips = parseMdnsA(msg);
-      if (ips.length) finish(ips[0]);
-    } catch (e) { /* ignore a malformed answer */ }
+      sock.bind(local ? { port: 0, address: local } : 0, function () {
+        try { sock.setMulticastTTL(255); } catch (e) { /* ok */ }
+        try { if (local) sock.setMulticastInterface(local); } catch (e) { /* ok */ }
+        sock.send(q, 0, q.length, 5353, '224.0.0.251', function () { /* a refused interface just stays quiet */ });
+      });
+    } catch (e) { /* ok */ }
   });
-  sock.on('error', function () { finish(null); });
-  sock.bind(0, function () {
-    try { sock.setMulticastTTL(255); } catch (e) { /* ok */ }
-    sock.send(q, 0, q.length, 5353, '224.0.0.251', function (err) { if (err) finish(null); });
-    setTimeout(function () { finish(null); }, ms);
-  });
+  setTimeout(finish, ms);
 }
 function parseMdnsA(msg) {
   var qd = msg.readUInt16BE(4), an = msg.readUInt16BE(6), ns = msg.readUInt16BE(8), ar = msg.readUInt16BE(10), p = 12, ips = [];
@@ -361,7 +398,7 @@ function connectDevice() {
   if (device.stopped) return;
   resolveHost(device.host, function (err, ip) {
     if (err || !ip) { log('device: cannot resolve', device.host, '-', err && err.message, '(retrying)'); broadcastStatus(); return scheduleReconnect(); }
-    if (ip !== device.ip) log('device:', device.host, '->', ip);
+    if (ip !== device.ip) log('device:', device.host, '->', ip, isUsbIp(ip) ? '(USB cable)' : '(Wi-Fi / network)');
     device.ip = ip;
     Object.keys(device.ports).forEach(function (p) {
       if (device.socks[p] && (device.socks[p].ready || device.socks[p].sock)) return;
@@ -374,6 +411,17 @@ function connectDevice() {
     });
   });
 }
+// AUTO mode on Wi-Fi: look for the USB link every 15 s and move to it once it
+// appears (the cable is steadier than Wi-Fi); nothing changes while on USB.
+setInterval(function () {
+  if (device.stopped || device.host !== DEFAULT_HOST || isUsbIp(device.ip) || device.probing) return;
+  device.probing = true;
+  mdnsFind(1500, function (ips) {
+    device.probing = false; device.seen = ips;
+    var u = ips.filter(isUsbIp)[0];
+    if (u && u !== device.ip) { log('device: Helix found on USB at', u, '- moving over from', device.ip || 'nothing'); setHost(DEFAULT_HOST); }
+  });
+}, 15000).unref();
 function scheduleReconnect() { if (device.timer || device.stopped) return; device.timer = setTimeout(function () { device.timer = null; connectDevice(); }, 4000); }
 function setHost(h) {
   device.host = h || DEFAULT_HOST; device.ip = null;
@@ -430,7 +478,7 @@ function lookupModels(ids) {
 // ---- WebSocket server (RFC 6455, text frames) ------------------------------------
 var clients = [];
 var WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-function statusJSON() { return { op: 'status', version: VERSION, host: device.host, ip: device.ip, ports: portState(), defs: !!defs, clients: clients.length }; }
+function statusJSON() { return { op: 'status', version: VERSION, host: device.host, ip: device.ip, route: routeOf(device.ip), seen: device.seen, ports: portState(), defs: !!defs, clients: clients.length }; }
 function broadcast(o) { var s = JSON.stringify(o); clients.forEach(function (c) { c.sendText(s); }); }
 function broadcastStatus() { broadcast(statusJSON()); }
 
@@ -439,8 +487,14 @@ var server = http.createServer(function (req, res) {
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify(statusJSON()));
 });
+// Only soundLAB's own pages may drive the pedal: the live/beta site, a page
+// served from this computer and file:// (Origin "null"). Any other web site
+// open in the browser could otherwise reach 127.0.0.1 too. --any-origin lifts it.
+var ORIGIN_OK = /^(https:\/\/mreindl118-boop\.github\.io|https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?|null)$/i;
+function originOk(o) { return opt.anyOrigin || !o || ORIGIN_OK.test(o); }
 server.on('upgrade', function (req, socket) {
   var key = req.headers['sec-websocket-key'];
+  if (!originOk(req.headers.origin)) { log('refused a page from', req.headers.origin, '(not soundLAB)'); socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
   if (!key || !/websocket/i.test(req.headers.upgrade || '')) { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); return; }
   var accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');

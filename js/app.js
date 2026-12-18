@@ -54,14 +54,33 @@ window.App = (function () {
   // show as a sub-tab strip under the context bar. Pages/modules are untouched
   // — this is navigation only, so cross-links (fb:practice) keep addressing
   // pages by id and the owning group follows along.
+  // A group sits in one SPACE (below); no space = Practice.
   var GROUPS = [
     { id: 'gtheory', label: 'Learn', icon: 'learn', pages: ['quiz', 'chords', 'theory', 'practiceplan'] }, // Exercises = the home
-    { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'tab', 'notation', 'helix'] }, // helix = Helix Stadium (js/helix.js)
+    { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'tab', 'notation'] }, // 2.6.2: Helix went to Gear
     { id: 'gkeys', label: 'Keys', icon: 'keys', pages: ['piano', 'chart', 'pads'] }, // 2.5.2: the Synth page is the Keyboard sound picker on Piano; 2.5.3: the LUMI practice page is gone
-    { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'] }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
     { id: 'gplay', label: 'Play', icon: 'note', pages: ['songs', 'jam'] },
-    { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'tuner'] } // 1.3 (primer A1): the tab is called 'Train' // the game first
+    { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'tuner'] }, // 1.3 (primer A1): the tab is called 'Train' // the game first
+    { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'], space: 'gear' }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
+    { id: 'ghelix', label: 'Helix', icon: 'guitar', pages: ['helix'], space: 'gear' } // Helix Stadium (js/helix.js)
   ];
+  // TWO SPACES (2.6.2; the owner: Gear "as a separate tab of soundlab, like
+  // studio used to be"): Practice = the practice tools, Gear = the Synth tab
+  // and Helix. One app and one window: the clock, the key, the MIDI service
+  // and the top bar are shared, only the tab bar's set changes. The last
+  // button of the tab bar crosses over (setSpace); switchTo crosses by itself
+  // when a page of the other space is asked for (a link, Back, a stored tab).
+  // tabKey = the last page shown in that space, for the crossing button.
+  // ('app.space' and 'app.tabStudio' are the Studio's old keys: never used.)
+  var SPACES = {
+    practice: { label: 'Practice', icon: 'left', home: HOME, tabKey: 'app.lastTab.practice', say: 'Back to the practice tools' },
+    gear: { label: 'Gear', icon: 'cable', home: 'deck', tabKey: 'app.lastTab.gear', say: 'Gear: the Synth tab and Helix' }
+  };
+  var space = 'practice';
+  function spaceOf(name) {
+    var g = groupOf(name);
+    return (g && g.space) || 'practice';
+  }
   // short member names for the strip (fall back to SPACE_LABELS)
   var SUB_LABELS = {
     fretboard: 'Neck', tab: 'Tab', notation: 'Notation', piano: 'Piano',
@@ -87,7 +106,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.5.8';
+  var APP_VERSION = '2.6.7';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -264,6 +283,7 @@ window.App = (function () {
     expand: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
     close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     sliders: '<path d="M10 8h4"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M17 16h4"/><path d="M19 12V3"/><path d="M19 21v-5"/><path d="M3 14h4"/><path d="M5 10V3"/><path d="M5 21v-7"/>',
+    cable: '<path d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"/><path d="M17 21v-2"/><path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10"/><path d="M21 21v-2"/><path d="M3 5V3"/><path d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"/><path d="M7 5V3"/>', // Lucide cable: the Gear space (2.6.2)
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     minus: '<path d="M5 12h14"/>',
     learn: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
@@ -747,13 +767,19 @@ window.App = (function () {
   // pages (icon + label). Rendered twice: in the top bar on wide
   // screens and fixed along the bottom on phones / portrait tablets (CSS
   // shows one). The pages inside a section are the pill strip (#subnav).
+  // Only the current space's tabs show; the last button crosses to the other
+  // space (it keeps its place, so the same spot goes there and back).
   function populateNav() {
     var cur = active && groupOf(active), h = '';
     GROUPS.forEach(function (g) {
+      if ((g.space || 'practice') !== space) return;
       var on = cur === g;
       h += '<button type="button" class="tabbar-btn' + (on ? ' active' : '') + '" data-group="' + g.id + '"' +
         (on ? ' aria-current="page"' : '') + '>' + icon(g.icon || 'plus', 20) + '<span>' + g.label + '</span></button>';
     });
+    var to = space === 'gear' ? 'practice' : 'gear', o = SPACES[to];
+    h += '<button type="button" class="tabbar-btn tabbar-space" data-space="' + to + '" aria-label="' + o.say +
+      '" title="' + o.say + '">' + icon(o.icon, 20) + '<span>' + o.label + '</span></button>';
     ['tabbar', 'tabbar-m'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.innerHTML = h;
@@ -766,13 +792,38 @@ window.App = (function () {
       if (gs[i].id !== gid) continue;
       if (groupOf(active) === gs[i]) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // tap the open tab: back to the top
       var pg = store.get('app.gtab.' + gid, gs[i].pages[0]);
-      if (gs[i].pages.indexOf(pg) === -1) { // the remembered member left the app: say where it went, once
+      if (gs[i].pages.indexOf(pg) === -1) { // the remembered member left this tab: say where it went, once
         if (MOVED[pg] && MOVED[pg].say) toast(MOVED[pg].say, MOVED[pg].ms);
+        else if (PAGES.indexOf(pg) !== -1 && spaceOf(pg) !== spaceOf(gs[i].pages[0])) {
+          toast((SUB_LABELS[pg] || SPACE_LABELS[pg] || pg) + ' is in ' + SPACES[spaceOf(pg)].label + ' now: the last tab.', 7000);
+        }
         pg = gs[i].pages[0];
       }
       switchTo(pg);
       return;
     }
+  }
+
+  // the crossing button: the last page shown over there (the Synth tab's
+  // remembered page the first time), else that space's home
+  function setSpace(sp) {
+    if (!SPACES[sp] || sp === space) return;
+    var pg = store.get(SPACES[sp].tabKey, null);
+    if (!pg && sp === 'gear') pg = store.get('app.gtab.gsynth', null);
+    if (PAGES.indexOf(pg) === -1 || spaceOf(pg) !== sp) pg = SPACES[sp].home;
+    switchTo(pg);
+  }
+  // the move reads as a move: the new page and the tab bar slide in from
+  // the side that space sits on (Gear to the right). CSS html.space-in-*.
+  var crossTimer = null;
+  function crossTo(sp) {
+    var root = document.documentElement;
+    space = sp;
+    root.classList.remove('space-in-l', 'space-in-r');
+    void root.offsetWidth; // a quick second crossing starts its slide again
+    root.classList.add(sp === 'gear' ? 'space-in-r' : 'space-in-l');
+    clearTimeout(crossTimer);
+    crossTimer = setTimeout(function () { root.classList.remove('space-in-l', 'space-in-r'); }, 450);
   }
 
   function paintSubnav(name) {
@@ -847,10 +898,12 @@ window.App = (function () {
       if (visited.length > 30) visited.shift();
     }
     guardUp();
+    if (spaceOf(name) !== space) crossTo(spaceOf(name)); // a page of the other space: cross over
     active = name;
     if (name === HOME) visited.length = 0; // home: Back from here leaves
     var g = groupOf(name);
     if (g) store.set('app.gtab.' + g.id, name); // remember the member per group
+    store.set(SPACES[space].tabKey, name); // and the page per space, for the crossing button
     populateNav();
     paintSubnav(name);
     document.querySelectorAll('.tab').forEach(function (b) {
@@ -1701,7 +1754,8 @@ window.App = (function () {
       tb.addEventListener('click', function (e) {
         var b = e.target.closest('.tabbar-btn');
         if (!b) return;
-        goGroup(b.getAttribute('data-group'));
+        if (b.hasAttribute('data-space')) setSpace(b.getAttribute('data-space'));
+        else goGroup(b.getAttribute('data-group'));
         b.blur(); // keep keyboard input going to the page
       });
     });
@@ -1757,11 +1811,13 @@ window.App = (function () {
       });
     }
 
-    populateNav();
-    // the last page comes back; a stored id that is no longer a page goes
-    // where MOVED says or home, and an overlay (a sheet) is never a start page
+    // the last page comes back, in its space (a Live set stays on stage); a
+    // stored id that is no longer a page goes where MOVED says or home, and
+    // an overlay (a sheet) is never a start page
     var startTab = resolvePage(store.get(TAB_KEY, HOME));
     if (PAGES.indexOf(startTab) === -1) startTab = HOME;
+    space = spaceOf(startTab); // no slide at the start
+    populateNav();
     switchTo(startTab);
 
     var foot = document.querySelector('.foot');
@@ -1853,6 +1909,8 @@ window.App = (function () {
     checkForUpdate: checkForUpdate,
     get active() { return active; },
     switchTo: switchTo,
+    get space() { return space; }, // 'practice' | 'gear' (2.6.2)
+    setSpace: setSpace,
     addPage: addPage,
     setVolume: setVolume,
     sampleLead: sampleLead,

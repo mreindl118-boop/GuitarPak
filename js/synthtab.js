@@ -580,6 +580,7 @@
       App.on('deck:assignnames', function () { if (App.active === 'deck') render(); }); // the strips take the Performance's knob names
       App.on('midihub:split', function () { if (App.active === 'deck') { paintChips(); if (els.sheet && !els.sheet.hidden) paintSplitBox(); } });
       App.on('synthlive:slot', function () { if (App.active === 'deck') schedulePaint(); });
+      App.on('synth:undo', function () { if (App.active === 'deck') schedulePaint(); }); // Ctrl+Z put a strip / chip / Scene back (js/synthdeck.js)
       App.on('midi:note', function (d) { if (!splitLearning || !d || !d.on || !els.splitat) return; splitLearning = false; els.splitat.value = String(Math.max(36, Math.min(84, d.midi))); paintSplitBox(); });
     },
     onShow: function () {

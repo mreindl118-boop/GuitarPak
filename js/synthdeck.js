@@ -430,6 +430,7 @@
     // pending writes of ours are dropped and the blobs re-read
     for (var pk in persistT) if (persistT[pk]) { clearTimeout(persistT[pk]); persistT[pk] = 0; }
     dirty = {};
+    undos.length = 0; redos.length = 0; undoGone = '';
     loadAll();
     injectStyles();
     cancelLoad(true); drainHeld('remount'); learnOff(true);
@@ -522,6 +523,13 @@
     document.addEventListener('visibilitychange', function () { if (document.hidden) { drainHeld('hidden'); cancelLoad(); flushAll(); scopeSync(); } else scopeSync(); });
     window.addEventListener('pagehide', function () { drainHeld('pagehide'); cancelLoad(); flushAll(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && learning && active()) { learnOff(); e.stopPropagation(); } });
+    // undo: the keys (before the page's own key handling), a drag held down joins one step,
+    // any Program Change - sent or received, on any page - starts a fresh history
+    document.addEventListener('keydown', undoKey, true);
+    window.addEventListener('pointerdown', function () { ptrDown = true; }, true);
+    ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { window.addEventListener(ev, function () { ptrDown = false; }, true); });
+    var newSound = function (d) { var b = d && d.bytes; if (b && (b[0] & 0xF0) === 0xC0 && d.kind !== 'led') forget('the sound changed'); };
+    App.on('midi:raw', newSound); App.on('midi:out', newSound);
     // the page's own show/hide (App has no page event): the panel's class flips
     var panel = document.getElementById('panel-midihub');
     if (panel && window.MutationObserver) new MutationObserver(function () { scopeSync(); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
@@ -720,13 +728,14 @@
     var ctl = ctlById(k.dataset.ctl); if (!ctl) return;
     v = clamp(Math.round(v), 0, 127);
     if (unsure(ctl)) { toast('No number yet — set it in Map or tap Learn'); return; }
-    if (v === knobVal(ctl)) return;
-    if (ctl.kind === 'sx') { if (sendCtl(ctl, 'knob', v)) { setState(ctl, v); api.paintKnobEl(k, v); } return; }
+    var was = knobVal(ctl), part = chOf(ctl), key = stateKey(ctl), step = ctlStep(ctl, was, v, part, key);
+    if (v === was) return;
+    if (ctl.kind === 'sx') { if (sendCtl(ctl, 'knob', v)) { setState(ctl, v); api.paintKnobEl(k, v); remember(step.id, ctl.name, step); } return; }
     if (!sendCtl(ctl, 'knob', v)) return;
-    var part = chOf(ctl);
     api.setKv(ctl.num, v, part);
     api.paintKnobEl(k, v);
     if (part === api.ch()) api.paintKnob(ctl.num); // the Hub card twin follows
+    remember(step.id, ctl.name, step);
   }
   function pageDef(c, k) { var ctl = ctlById(k.dataset.ctl); return ctl ? ctl.def : 64; }
   function pageVal(c, k) { var ctl = ctlById(k.dataset.ctl); return ctl ? knobVal(ctl) : 0; }
@@ -835,11 +844,12 @@
     var b = t.closest('.sdk-btn[data-ctl]'); if (!b) return;
     var ctl = ctlById(b.dataset.ctl); if (!ctl) return;
     if (unsure(ctl)) { toast('No number yet — set it in Map or tap Learn'); openMapRow(ctl.id); return; }
+    var was = stateBefore(ctl);
     if (ctl.ui === 'toggle') {
-      var next = getState(ctl) === 1 ? 0 : 1;
-      if (sendCtl(ctl, next ? 'on' : 'off')) { setState(ctl, next); paintButtons(); }
+      var next = was === 1 ? 0 : 1;
+      if (sendCtl(ctl, next ? 'on' : 'off')) { setState(ctl, next); tapStep(ctl, was); paintButtons(); }
     } else if (ctl.ui === 'radio') {
-      if (sendCtl(ctl, 'val')) { setState(ctl, typeof ctl.val === 'number' ? ctl.val : 0); paintButtons(); }
+      if (sendCtl(ctl, 'val')) { setState(ctl, typeof ctl.val === 'number' ? ctl.val : 0); tapStep(ctl, was); paintButtons(); }
     } else if (ctl.ui === 'trigger') {
       if (sendCtl(ctl, 'val')) toast(ctl.name + ' sent on ' + api.partLabel() + ' ' + (chOf(ctl) + 1));
     }
@@ -1494,6 +1504,7 @@
       var it = findPreset(id);
       if (!it) { resolve({ sent: 0, planned: 0, stopped: true }); return; }
       cancelLoad(true); drainHeld('load'); learnOff(true);
+      forget('the sound changed');
       var plan = recallPlan(id), planned = plan.length;
       if (plan.truncated) toast('Sound too large, truncated');
       if (!planned) { ldStatus('Nothing to send for ' + it.name); resolve({ sent: 0, planned: 0, stopped: false }); return; }
@@ -1709,6 +1720,125 @@
     );
   }
 
+  // ============================================================ UNDO ====
+  // Ctrl+Z = undo, Ctrl+Shift+Z or Ctrl+Y = redo (Cmd on a Mac), on the Synth
+  // pages (Deck, Live, Hub). ONE history of what you changed on the synth from
+  // soundLAB: the knobs and strips (Hub card, Deck pages, the Deck's strips),
+  // the switches and Scenes, the Hub's CC sliders and Reset knobs, and the
+  // MODX view's Part edits (js/synthdeck-modx.js). A drag is one step. A step
+  // goes back by SENDING the old value the way the control sends it: a refused
+  // send (no synth, the LUMI picked) keeps the step and the toast says why. A
+  // new sound - a Program Change sent or received, a Load - starts a fresh
+  // history: the old values belonged to the old sound. Not steps: what the
+  // synth changes by itself, holds and one-shots, notes, the Map and Sounds.
+  // A step = {key, label, t, changes: [{id, from, to, set(v) -> sent?, text(v, redo)}]}
+  var UNDO_CAP = 100, JOIN_MS = 900;
+  var undos = [], redos = [], replaying = false, ptrDown = false, undoGone = '';
+  // remember(key, label, change | [changes]): a change of the same key soon
+  // after (or while a finger / the mouse is still down) joins the last step
+  function remember(key, label, c) {
+    if (replaying || !c) return;
+    var list = (isArr(c) ? c : [c]).filter(function (x) { return x && x.from !== x.to; });
+    if (!list.length) return;
+    var now = Date.now(), top = undos[undos.length - 1];
+    redos.length = 0; undoGone = '';
+    if (!isArr(c) && top && top.key === key && (ptrDown || now - top.t < JOIN_MS)) {
+      top.t = now;
+      var same = top.changes.filter(function (x) { return x.id === c.id; })[0];
+      if (same) same.to = c.to; else top.changes.push(c);
+      top.changes = top.changes.filter(function (x) { return x.from !== x.to; });
+      if (!top.changes.length) undos.pop();
+      return;
+    }
+    undos.push({ key: key, label: label || '', t: now, changes: list });
+    if (undos.length > UNDO_CAP) undos.shift();
+  }
+  // forget(why): a new sound. forget(why, prefix): drop only the changes whose id
+  // starts with prefix (the MODX view's "Undo my changes" put those back itself)
+  function forget(why, prefix) {
+    [undos, redos].forEach(function (st) {
+      for (var i = st.length - 1; i >= 0; i--) {
+        if (prefix) st[i].changes = st[i].changes.filter(function (x) { return x.id.indexOf(prefix) !== 0; });
+        if (!prefix || !st[i].changes.length) st.splice(i, 1);
+      }
+    });
+    if (!prefix && why) undoGone = why;
+  }
+  function undoStep(redo) {
+    var src = redo ? redos : undos, dst = redo ? undos : redos, e = src[src.length - 1];
+    if (!e) { toast(redo ? 'Nothing to redo' : 'Nothing to undo' + (undoGone ? ' since ' + undoGone : '')); return false; }
+    if (!txCheck([0xB0])) return false;               // no synth / the LUMI: the step stays, the toast says why
+    var list = redo ? e.changes : e.changes.slice().reverse(), done = 0;
+    replaying = true;
+    try { list.forEach(function (c) { if (c.set(redo ? c.to : c.from)) done++; }); } catch (err) { console.error('synth undo', err); }
+    replaying = false;
+    if (!done) return false;
+    src.pop(); dst.push(e); e.t = 0;                   // a replayed step never joins the next change
+    var one = e.changes.length === 1 && e.changes[0];
+    toast((redo ? 'Redo: ' : 'Undo: ') + (one && one.text ? one.text(redo ? one.to : one.from, redo) : e.label));
+    if (mounted) { paintPageKnobs(); paintButtons(); }
+    App.emit('synth:undo', { redo: !!redo, label: e.label });
+    return true;
+  }
+  // the keys: only on the Synth pages, never while typing in a text box, a
+  // sheet / help tour / dialog is open, or Map Learn is listening
+  var TEXTY = /^(text|search|email|url|tel|password|number|date|time|datetime-local|month|week)$/;
+  function undoKey(e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || !api || !active()) return;
+    var k = String(e.key || '').toLowerCase(), z = k === 'z' || (!/^[a-z]$/.test(k) && e.code === 'KeyZ'), y = k === 'y' || (!/^[a-z]$/.test(k) && e.code === 'KeyY');
+    if (!z && !(y && !e.shiftKey)) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && TEXTY.test(t.type || 'text')))) return;
+    if (App.sheet || learning || (window.Help && Help.isOpen && Help.isOpen())) return;
+    if (Array.prototype.some.call(document.querySelectorAll('dialog[open], [aria-modal="true"]'), function (d) { return !d.hidden && d.getClientRects().length > 0; })) return;
+    e.preventDefault(); e.stopPropagation();
+    undoStep(y || e.shiftKey);
+  }
+  // a knob / switch step of the deck's own controls (sendCtl's channel and state key fixed at the time)
+  function ctlStep(ctl, from, to, part, key) {
+    // a CC knob shares its id with the Hub card's twin; a switch / SysEx knob is keyed like its state
+    var id = ctl.ui === 'knob' && ctl.kind !== 'sx' ? 'cc:' + part + ':' + ctl.num : 'ctl:' + key + ':' + (ctl.ui === 'radio' ? ctl.group : ctl.id);
+    return { id: id, from: from, to: to,
+      text: function (v, redo) {
+        if (ctl.ui === 'toggle') return ctl.name + (v ? ' on' : ' off');
+        if (ctl.ui === 'radio') { var m = radioOf(ctl.group, v); return m ? m.name : ctl.name; }
+        return ctl.name + (redo ? ' to ' : ' back to ') + v;
+      },
+      set: function (v) {
+        if (ctl.ui === 'knob') {
+          if (!sendCtl(ctl, 'knob', v, part)) return false;
+          if (ctl.kind === 'sx') setState(ctl, v, key);
+          else { api.setKv(ctl.num, v, part); if (part === api.ch()) api.paintKnob(ctl.num); }
+          return true;
+        }
+        if (ctl.ui === 'toggle') { if (!sendCtl(ctl, v ? 'on' : 'off', null, part)) return false; setState(ctl, v ? 1 : 0, key); return true; }
+        var m = radioOf(ctl.group, v); if (!m) return false;   // radio: send the member that has that value
+        if (!sendCtl(m, 'val', null, part)) return false; setState(m, v, key); return true;
+      } };
+  }
+  function radioOf(group, v) { return map().controls.filter(function (c) { return c.ui === 'radio' && c.group === group && (typeof c.val === 'number' ? c.val : 0) === v; })[0] || null; }
+  // what a switch / Scene was before a tap: its state, or for a Scene never
+  // tapped here, the Scene the MODX view read from the synth (null = unknown)
+  function stateBefore(ctl) {
+    var st = getState(ctl);
+    if (st == null && ctl.ui === 'radio' && ctl.group === 'scene' && window.SLDeckModx && SLDeckModx.state) {
+      var sc = SLDeckModx.state().scene; if (sc >= 1 && sc <= 8 && radioOf('scene', (sc - 1) * 16)) st = (sc - 1) * 16;
+    }
+    return st;
+  }
+  // a tap that was sent: one step of its own (taps never join)
+  function tapStep(ctl, was) {
+    if (ctl.ui === 'toggle') { remember('tap', ctl.name, [ctlStep(ctl, was === 1 ? 1 : 0, getState(ctl) === 1 ? 1 : 0, chOf(ctl), stateKey(ctl))]); return; }
+    // a radio with nothing known before: no way back
+    if (ctl.ui === 'radio' && was != null) remember('tap', ctl.name, [ctlStep(ctl, was, getState(ctl), chOf(ctl), stateKey(ctl))]);
+  }
+  var UNDO = {
+    remember: remember, forget: forget,
+    undo: function () { return undoStep(false); }, redo: function () { return undoStep(true); },
+    get size() { return { undo: undos.length, redo: redos.length }; },
+    get steps() { return undos.map(function (e) { return { key: e.key, label: e.label, changes: e.changes.map(function (c) { return { id: c.id, from: c.from, to: c.to }; }) }; }); }
+  };
+
   // ============================================================ PUBLIC ====
   // ---- PERFORM: what the Synth tab's play face (js/synthtab.js) needs ----
   // Everything still goes through sendCtl / the Hub's turn(), so the LUMI
@@ -1716,8 +1846,9 @@
   function tapCtl(id) {
     var ctl = ctlById(id); if (!ctl) return false;
     if (unsure(ctl)) { toast('No number yet — set it in Map or tap Learn'); return false; }
-    if (ctl.ui === 'toggle') { var next = getState(ctl) === 1 ? 0 : 1; if (!sendCtl(ctl, next ? 'on' : 'off')) return false; setState(ctl, next); paintButtons(); return true; }
-    if (ctl.ui === 'radio') { if (!sendCtl(ctl, 'val')) return false; setState(ctl, typeof ctl.val === 'number' ? ctl.val : 0); paintButtons(); return true; }
+    var was = stateBefore(ctl);
+    if (ctl.ui === 'toggle') { var next = was === 1 ? 0 : 1; if (!sendCtl(ctl, next ? 'on' : 'off')) return false; setState(ctl, next); tapStep(ctl, was); paintButtons(); return true; }
+    if (ctl.ui === 'radio') { if (!sendCtl(ctl, 'val')) return false; setState(ctl, typeof ctl.val === 'number' ? ctl.val : 0); tapStep(ctl, was); paintButtons(); return true; }
     if (ctl.ui === 'trigger') return sendCtl(ctl, 'val');
     return false;
   }
@@ -1737,7 +1868,7 @@
     turn: function (cc, v) { if (!api || !txCheck([0xB0])) return false; api.turn(cc, v); return true; },
     knobs: function () { return api ? api.allKnobs() : []; },
     ccName: function (cc) { return api && api.ccName ? api.ccName(cc) : null; },
-    tap: tapCtl, ctl: ctlInfo,
+    tap: tapCtl, ctl: ctlInfo, undo: UNDO,
     save: save, find: findPreset, appState: appState,
     // Live: all notes off + sustain off on every channel, through the deck's funnel
     // profiles (js/synthlive.js): the whole library + names as JSON, and a replace that swaps them
@@ -1772,7 +1903,7 @@
     init: init, stop: stop, onPart: onPart, onBack: onBack,
     hubKnobs: hubKnobs, map: function (pk) { return deck ? map(pk) : null; }, setControl: setControl, resetMap: resetMap, learn: learn,
     presets: function () { return lib ? lib.items.slice() : []; }, save: save, load: load, recallPlan: recallPlan, cancelLoad: function () { return cancelLoad(); },
-    tab: tab, names: names_, nowText: nowText, tx: tx,
+    tab: tab, names: names_, nowText: nowText, tx: tx, undo: UNDO,
     migrate: migrate, exportJSON: exportJSON, importJSON: importJSON,
     scopeFeed: function (bytes, dir, t, portId) { if (window.SLSynthScope && SLSynthScope.feed) return SLSynthScope.feed(bytes, dir, t, portId); },
     scopeFrame: function () { if (window.SLSynthScope && SLSynthScope.frame) return SLSynthScope.frame(); },
