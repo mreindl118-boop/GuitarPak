@@ -16,7 +16,7 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
-2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35; numbers by merge order):
+2.6.3 (BETA ONLY, 2026-12-18; sw CACHE v36; numbers by merge order):
 KEY CHANGES ON THE VOICE PAGE + A LIVE SCORE, at the owner's ask ("key changes
 need to be shown in the vocal trainer", "the trainer stats should update live",
 "based on the key set", "make key changes not a default"). Train > Voice: the
@@ -24,7 +24,7 @@ graph, strip, score and tuning follow the key of each moment (keyLog, take.keys)
 a flag #vx-kc names a change inside the Spotify song and counts in to a known one
 (App.nowPlaying.keyParts / songKey().part), the score card is live (last 30 s or
 the take so far), no target = measured against the key (vx.against). np.keys
-(Key changes too) is OFF by default now. docs/VOCAL-TRAINER.md "2.6.2".
+(Key changes too) is OFF by default now. docs/VOCAL-TRAINER.md "2.6.3".
 2.6.1 (BETA ONLY, 2026-12-18; sw CACHE v34): SHEET MUSIC + MY LIBRARY, brought back from
 PR #90 at the owner's wish, inside Play > Songs' Open a score card (no new pages). Read
 js/sheetlab.js in Layout and docs/SHEETLAB.md before touching js/omr, sg.lib or chartsync.
@@ -259,7 +259,7 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   cache, np.tempo -> met.bpm. html.np-follow = live dot on
                   #ctx-btn/#fs-key. Windows desktop Chrome only. js/songkey.js
                   (SLSongKey) + js/keyfinder.js (KLKeyFinder). Suite nowplaying.
-                  KEY CHANGES TOO (2.3.2; np.keys default OFF since 2.6.2 at the
+                  KEY CHANGES TOO (2.3.2; np.keys default OFF since 2.6.3 at the
                   owner's ask; keyParts() + songKey().part feed the Voice page's
                   flag and count-in): np.keys switch; js/keyfollow.js
                   (KLKeyFollow) feeds js/keytrack.js (KLKeyTrack) from Spotify
@@ -400,7 +400,7 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   js/voice-tune-worklet.js (addModule pitch-detector, voice-dsp,
                   voice-tune, then itself: their UMD roots take globalThis when
                   registerProcessor exists). vx.atScale/atSpeed/atAmt/atVib/atLive.
-                  2.6.2 KEY CHANGES + LIVE SCORE: keyMoved -> noteKey(src) logs a
+                  2.6.3 KEY CHANGES + LIVE SCORE: keyMoved -> noteKey(src) logs a
                   move while listening (keyLog, ctx time) and into the take (rec.keys
                   -> take.keys, take time); keySegs() shades each part of the graph in
                   its key + an accent line at the change; the strip's {kc} divider; a

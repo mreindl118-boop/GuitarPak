@@ -91,7 +91,7 @@ console.log('# the "in tune" window (Voice page feedback options) + tone');
   ok(c.tone === null || c.tone === undefined, 'frames with no tone: no tone reading (never invented)');
 }
 
-console.log('# measured against the key (2.6.2: no targets, opts.keys)');
+console.log('# measured against the key (2.6.3: no targets, opts.keys)');
 {
   const MAJ = [0, 2, 4, 5, 7, 9, 11], mask = r => { const m = Array(12).fill(false); MAJ.forEach(x => { m[(r + x) % 12] = true; }); return m; };
   const D = mask(2), Eb = mask(3);

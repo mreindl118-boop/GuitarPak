@@ -91,7 +91,7 @@ and NOT yet on Matt's real voice + UR24C: check them on the first real session.
   **Save tuned WAV** (the selected take, rendered once per setting, dashed line
   on the graph). The delay readout adds the tuner's delay (~10-30 ms).
 
-## 2.6.2: key changes and a live score (the owner, 2026-12-18)
+## 2.6.3: key changes and a live score (the owner, 2026-12-18)
 
 Asked for: "key changes need to be shown in the vocal trainer", "the trainer stats
 should update live", "based on the key set", and "make key changes not a default".
@@ -158,7 +158,7 @@ Stops on: page leave, app hidden, a foreign `transport:claim`. Remote: NEXT = Re
   a take tuned, the worklet tuning A3 +40 c offline, and Tune what I hear in
   Hear myself.
 
-- 2.6.2: `tests/vocal-analysis.test.js` "measured against the key" (keys, a change
+- 2.6.3: `tests/vocal-analysis.test.js` "measured against the key" (keys, a change
   inside a take, offKey, the tip, offset from the notes on the key);
   `tests/voice-dsp.test.js` "a take with a key change"; `tests/vocal.test.js` the
   flag, the key log, the divider, the count-in, a take across a key change (keys,

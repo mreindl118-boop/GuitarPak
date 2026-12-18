@@ -185,7 +185,7 @@ console.log('# auto-tune: a take');
   ok(sh.latency() / sr < 0.03, 'live delay at A3: ' + (sh.latency() / sr * 1000).toFixed(1) + ' ms');
 }
 
-console.log('# a take with a key change: tuned in the key of each moment (2.6.2)');
+console.log('# a take with a key change: tuned in the key of each moment (2.6.3)');
 {
   const Dm = T.allowed(2, [0, 2, 4, 5, 7, 9, 11]), Eb = T.allowed(3, [0, 2, 4, 5, 7, 9, 11]);
   const fr = []; for (let i = 0; i < 200; i++) fr.push({ t: i * 0.01, midi: 66.1 });   // F#4 +10 c for 2 s

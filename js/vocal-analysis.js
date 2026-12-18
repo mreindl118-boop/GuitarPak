@@ -11,7 +11,7 @@
  * Normal 25 / Easy 50; default IN_TUNE). Frames may carry `tone` (one frame
  * of SLVoiceDSP.tone: cpp, h1h2, ring, centroid); the card's `tone` is their
  * median over the sung frames (SLVoiceDSP.summary) with plain words.
- * THE KEY (2.6.2): with no targets, opts.keys = [{t, mask}] (12 booleans by
+ * THE KEY (2.6.3): with no targets, opts.keys = [{t, mask}] (12 booleans by
  * pitch class, in time order; the first one holds from the start) measures
  * each note you held against the nearest note OF THE KEY at that time, not the
  * nearest of all 12: a C sung in D major is 100 cents off its key note. A key

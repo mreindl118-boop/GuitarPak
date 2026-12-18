@@ -221,7 +221,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(await page.evaluate(() => !SLVocal.liveTune().on && SLVocal.sidetone()), 'Off takes the tuner out, Hear myself stays on');
   await page.click('#vx-st [data-v="off"]');
 
-  console.log('# 2.6.2: key changes on the Voice page');
+  console.log('# 2.6.3: key changes on the Voice page');
   const KC = await page.evaluate(async () => {
     const tick = () => new Promise(r => setTimeout(r, 40));
     const np = App.nowPlaying, real = { songKey: np.songKey, keyParts: np.keyParts };
@@ -256,7 +256,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(KC.cd2.text === 'Key change in 3 → A major up a whole step' && /soon/.test(KC.cd2.cls), 'the last 5 s count down: ' + KC.cd2.text);
   ok(KC.cd3.hidden && KC.cd4.hidden, 'nothing further than 30 s ahead, nothing while paused');
 
-  console.log('# 2.6.2: a take across a key change');
+  console.log('# 2.6.3: a take across a key change');
   const setKeyNow = (root, scale) => page.evaluate(async ([root, scale]) => {
     App.store.set('fb.root', root); App.store.set('fb.scale', scale); App.emit('fb:set', { source: 'user', root, scale });
     await new Promise(r => setTimeout(r, 40));
@@ -298,7 +298,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(XT.strip.includes('→ E♭ major') && XT.strip.some(t => /off key/.test(t)), 'the strip: a divider + "off key": ' + XT.strip.join(' | '));
   ok(XT.head === 'Your take', 'after the take, the card shows the take: ' + XT.head);
 
-  console.log('# 2.6.2: the score card updates live, measured against the key');
+  console.log('# 2.6.3: the score card updates live, measured against the key');
   await page.click('#vx-graph');   // back to live
   await setKeyNow(2, 'major');
   await pauseInput();

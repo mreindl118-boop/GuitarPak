@@ -12,7 +12,7 @@
  * stays blues). "Tempo too" (np.tempo, default on) sets met.bpm ('tempo', source
  * 'spotify'). Per-song picks in np.over, lookups cached in np.songs.
  *
- * KEY CHANGES TOO (np.keys, default OFF since 2.6.2 at the owner's ask; needs Spotify Link 1.4+, ping listen:true):
+ * KEY CHANGES TOO (np.keys, default OFF since 2.6.3 at the owner's ask; needs Spotify Link 1.4+, ping listen:true):
  * js/keyfollow.js listens to the PC's sound through the helper (/api/audio, kept
  * in memory on the PC only) with js/keytrack.js, moves the app key when the song
  * changes key, and remembers it per song (np.changes) so the next play moves on
@@ -915,14 +915,14 @@
     supported: supported,
     client: CLIENT,
     // the song's key (the part playing now when key changes are on), for other modules; null = none.
-    // part (2.6.2): {t, why} when that key is a later part of the song (a key change inside it), else null
+    // part (2.6.3): {t, why} when that key is a later part of the song (a key change inside it), else null
     songKey: function () {
       var s = st.song, k = st.on && s ? realKey() : null, b = st.on && s ? songKey() : null, lv = s && s.live;
       return k ? { pc: k.pc, mode: k.mode, name: SK.keyName(k), song: s.id, title: s.np.title, artist: s.np.artist,
         spotify: b && !SK.sameKey(b, k) ? { pc: b.pc, mode: b.mode, name: SK.keyName(b) } : null,
         part: st.keys && lv && lv.t > 0 && lv.why !== 'forgot' ? { t: lv.t, why: lv.why } : null } : null;
     },
-    // the song's key parts for the Voice page's key-change countdown (2.6.2): the start key and
+    // the song's key parts for the Voice page's key-change countdown (2.6.3): the start key and
     // every remembered change after it (np.changes), each as the app key it sets (the app's scale
     // family), and where the song is now. null unless following a song with Key changes too on.
     // {song, pos (s | null), playing, parts: [{t, key {pc, mode}, name, root, scale}]}

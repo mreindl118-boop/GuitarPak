@@ -53,7 +53,7 @@
  *   Up to 8 takes in memory (kept ones stay); play a take alone or with the
  *   target notes, keep (★), save WAV, delete. Scores (not audio) go to
  *   vx.hist (cap 200) for the later Progress part.
- * KEY CHANGES (2.6.2): the key can change while you sing (Follow Spotify's
+ * KEY CHANGES (2.6.3): the key can change while you sing (Follow Spotify's
  *   "Key changes too", a lesson, a pick). Each change while listening goes into
  *   keyLog (ctx time) and into the take (rec.keys, take time), so the graph
  *   shades each part in its own key with an accent line + the new key's name at
@@ -64,7 +64,7 @@
  *   for 8 s ("Key change D major -> E major, up a whole step"); a change the
  *   app already knows for the song (App.nowPlaying.keyParts()) is counted down
  *   in the same flag from 30 s ahead. No new key picker: the key is the bar's.
- * LIVE SCORE (2.6.2): the score card fills in while you sing, every 0.5 s:
+ * LIVE SCORE (2.6.3): the score card fills in while you sing, every 0.5 s:
  *   your last 30 s while listening (stats, notes found as in Free), the take
  *   so far while recording (targets that started, cut at now), the take once
  *   it is done. With no target notes a note is MEASURED AGAINST THE KEY
@@ -1550,7 +1550,7 @@
     // test hooks: repaint the readouts now; run the squeal guard on a block
     paintNow: function () { toneAt = 0; stripKey = ''; readout(); },
     guard: function (block) { guardSqueal(block); },
-    // 2.6.2: the key log, the key-change flag (painted now) and the live score (scored now)
+    // 2.6.3: the key log, the key-change flag (painted now) and the live score (scored now)
     keyLog: function () { return keyLog.map(function (k) { return { t: k.t, root: k.root, scale: k.scale }; }); },
     kc: function () { paintKc(); return { hidden: els.kc.hidden, text: els.kc.textContent, cls: els.kc.className }; },
     live: function () { liveCard = liveScore(); liveAt = Date.now(); paintCard(); return liveCard; },

@@ -2,8 +2,8 @@
 // Spotify Link 1.4 (page.route on http://localhost:4590) plays a sine-chord song that
 // moves from C major to D major at about 0:44, six times faster than real time, and
 // answers /api/audio the way helper/listen.cs does (one channel, 16-bit, base64).
-// Checks: Off by default (2.6.2), turned on; heard -> app key moves (fb:set source
-// spotify) + toast + remembered + the Voice page's flag and count-in (2.6.2);
+// Checks: Off by default (2.6.3), turned on; heard -> app key moves (fb:set source
+// spotify) + toast + remembered + the Voice page's flag and count-in (2.6.3);
 // replay -> on time; seek back; a key changed by hand stops it until "Follow the song
 // again"; the switch; an older Spotify Link (no listening) is named, never asked.
 const { chromium } = require('playwright');
@@ -104,11 +104,11 @@ const appKey = page => page.evaluate(() => ({ root: App.store.get('fb.root'), sc
   let k = await appKey(page);
   ok(k.root === 0, 'the app key is the song key (C): ' + JSON.stringify(k));
   ok(h.audioAsks === 0, 'nothing listened to while paused');
-  // 2.6.2 (the owner, 2026-12-18: "make key changes not a default"): Off until turned on
+  // 2.6.3 (the owner, 2026-12-18: "make key changes not a default"): Off until turned on
   ok(await page.evaluate(() => document.getElementById('np-keys').getAttribute('aria-checked') === 'false' && App.store.get('np.keys', null) === null), 'Key changes too: OFF by default');
   await page.click('#ctx-btn'); await page.click('#np-keys'); await page.click('#ctx-btn');
   ok(await page.evaluate(() => document.getElementById('np-keys').getAttribute('aria-checked') === 'true' && App.store.get('np.keys') === true), 'turned on by hand: remembered');
-  await page.evaluate(() => App.switchTo('vocal'));   // the Voice page shows the key changes (2.6.2)
+  await page.evaluate(() => App.switchTo('vocal'));   // the Voice page shows the key changes (2.6.3)
 
   h.play();
   ok(await until(page, () => /Listening/.test(document.getElementById('np-kc').textContent), null, 6000), 'it says it listens: ' + (await appKey(page)).kc);
