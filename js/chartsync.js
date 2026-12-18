@@ -1,5 +1,6 @@
 /* soundLAB - CHARTS ON GITHUB (2.5.6): the song chords soundLAB remembers (np.chordmap), the
- * fingerings changed in the song tutorial (sgt.fing) and the Keys charts (cc.charts) are kept in
+ * fingerings changed in the song tutorial (sgt.fing), the Keys charts (cc.charts) and (2.6.1) My library
+ * on Play > Songs (sg.lib: saved tabs, kept scores and sheet music read by js/sheetlab.js) are kept in
  * ONE file, soundlab-charts.json, in the owner's PRIVATE GitHub repo, so every device that has
  * the key shows the same charts. Not a page: a part of Settings > Backup (#set-sync).
  *
@@ -24,8 +25,9 @@
   var KEY = 'soundlab.gh.token', REPO = 'soundlab.gh.repo', BASE = 'soundlab.gh.base', LAST = 'soundlab.gh.last';
   var FILE = 'soundlab-charts.json', API = 'https://api.github.com';
   var CHECK_MS = 10000, QUIET_MS = 8000, PULL_MS = 180000;
-  var FIELDS = ['chordmap', 'charts', 'fing'];
-  var STORE = { chordmap: 'np.chordmap', charts: 'cc.charts', fing: 'sgt.fing' };
+  var FIELDS = ['chordmap', 'charts', 'fing', 'songs'];
+  var STORE = { chordmap: 'np.chordmap', charts: 'cc.charts', fing: 'sgt.fing', songs: 'sg.lib' };
+  var LIST = { charts: true, songs: true };   // arrays of {id, ...}; the rest are maps
 
   // ---------------------------------------------------------------- the merge (no DOM)
   function fp(v) {   // a fingerprint of one item (FNV-1a over its JSON)
@@ -34,7 +36,7 @@
     return h.toString(36) + '.' + s.length.toString(36);
   }
   function asMap(field, v) {
-    if (field === 'charts') {
+    if (LIST[field]) {
       var m = {}, order = [];
       (Array.isArray(v) ? v : []).forEach(function (c) { if (c && typeof c.id === 'string' && !m[c.id]) { m[c.id] = c; order.push(c.id); } });
       return { m: m, order: order };
@@ -64,7 +66,7 @@
         else v = hb && hr === hb ? undefined : r;                          // gone here, untouched there = gone
         if (v !== undefined) { m[id] = v; order.push(id); }
       });
-      out[f] = f === 'charts' ? order.map(function (id) { return m[id]; }) : m;
+      out[f] = LIST[f] ? order.map(function (id) { return m[id]; }) : m;
     });
     return out;
   }
@@ -115,7 +117,7 @@
   }
   function local() {
     var d = {};
-    FIELDS.forEach(function (f) { d[f] = App.store.get(STORE[f], f === 'charts' ? [] : {}); });
+    FIELDS.forEach(function (f) { d[f] = App.store.get(STORE[f], LIST[f] ? [] : {}); });
     return d;
   }
   function sigOf(d) { return fp(d); }
@@ -135,10 +137,10 @@
         try { base = JSON.parse(get(BASE) || 'null'); } catch (e) { base = null; }
         var there = rem.doc && typeof rem.doc === 'object' ? rem.doc : {};
         var m = merge(here, there, base || {});
-        var mSig = sigOf(m), hereSig = sigOf(here), thereSig = sigOf({ chordmap: there.chordmap || {}, charts: there.charts || [], fing: there.fing || {} });
+        var mSig = sigOf(m), hereSig = sigOf(here), thereSig = sigOf({ chordmap: there.chordmap || {}, charts: there.charts || [], fing: there.fing || {}, songs: there.songs || [] });
         if (mSig !== hereSig) { write(m); App.emit('charts:synced', { from: 'github' }); }
         if (rem.sha && mSig === thereSig) return { m: m, wrote: false };
-        var body = { message: 'soundLAB charts (' + (reason || 'sync') + ')', content: b64enc(JSON.stringify({ v: 1, app: 'soundLAB', u: Date.now(), chordmap: m.chordmap, charts: m.charts, fing: m.fing })) };
+        var body = { message: 'soundLAB charts (' + (reason || 'sync') + ')', content: b64enc(JSON.stringify({ v: 1, app: 'soundLAB', u: Date.now(), chordmap: m.chordmap, charts: m.charts, fing: m.fing, songs: m.songs })) };
         if (rem.sha) body.sha = rem.sha;
         return gh('/repos/' + repo() + '/contents/' + FILE, { method: 'PUT', body: body }).then(function (r) {
           if ((r.status === 409 || r.status === 422) && tries < 2) return round();   // the file moved on meanwhile
@@ -170,7 +172,7 @@
     if (!el || ui) return;
     el.innerHTML =
       '<div class="ctl-label">Charts on GitHub</div>' +
-      '<div class="muted small">Song chords, your fingerings and Keys charts are saved in your private GitHub repo, so every device shows the same charts. Paste the key once on each device.</div>' +
+      '<div class="muted small">Song chords, your fingerings, Keys charts and My library (Play &gt; Songs) are saved in your private GitHub repo, so every device shows the same. Paste the key once on each device.</div>' +
       '<div class="row tight" style="margin-top:10px">' +
         '<input type="text" id="set-sync-repo" placeholder="you/soundlab-charts" autocomplete="off" spellcheck="false" style="min-width:200px" aria-label="Repo">' +
         '<input type="password" id="set-sync-key" placeholder="Paste the GitHub key" autocomplete="off" spellcheck="false" style="min-width:220px" aria-label="GitHub key">' +
