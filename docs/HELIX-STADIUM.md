@@ -1,6 +1,6 @@
 # Helix Stadium in soundLAB
 
-The **Helix** page (*Guitar › Helix*, `js/helix.js`) reads, writes and
+The **Helix** page (*Gear › Helix*, `js/helix.js`; under Guitar before 2.6.1) reads, writes and
 controls a Line 6 **Helix Stadium / Stadium XL**. It is built in since 0.82.0;
 it began as a plug-in, before soundLAB 2.0 removed the plug-in API.
 Nothing connects when soundLAB starts: the page asks for

@@ -61,7 +61,7 @@ own and next to FL Studio. The design system is `docs/DESIGN-SYSTEM.md`.
 | F | FL side by side | loopback MIDI in; FL MIDI Out → soundLAB; controller-script spike; setup guide | E |
 | G | Songs library | library schema, PDF viewer, MusicXML/MIDI → Woodshed, per-song progress | C |
 | G2 | Sheet-music recognition | research prototype; never blocks 2.0 | G |
-| H | Gear app | `gear.html`: MODX live control, Helix page, Hub tools; same design system | A, B |
+| H | Gear space | the Gear space (2.6.1, not `gear.html`): MODX live control, Helix page, Hub tools; same design system | A, B |
 | I | 2.0 release | tests, docs, main address flips; Android app follows (no new APK) | all |
 | J | After 2.0 | FL plugin shell (VST3 + CLAP, web view), G2 if proven | I |
 
@@ -75,8 +75,8 @@ own and next to FL Studio. The design system is `docs/DESIGN-SYSTEM.md`.
 | A2a | The Trainer page removed: one-minute chord changes is a card on Chords and the random prompts are a card on Plan (the owner's choice: keep them); the session log and interval ear trainer are cut (the practice session on Plan and Exercises do those jobs) | done in 2.5.1 (December 2026, pull request #139) |
 | A2b | The Synth page under Keys removed: the Keyboard sound picker on Piano (called Voice before) has the synth sounds; Learn's "Synth keyboard" opens Piano with the last synth sound | done in 2.5.2 (December 2026, pull request #140) |
 | A2c | The LUMI practice page under Keys removed, with its own port pickers and synth sound route: Exercises has both drills (Find the note on the keys, Play the chord) on the one shared lighting engine | done in 2.5.3 (December 2026, pull request #142) |
-| A3a | Score player, synth-out and rule engine are shared files; the main app no longer calls the Hub | not started |
-| A3b | soundLAB Gear (`gear.html`): Deck, Live sets, MIDI Hub, Helix leave the main app | not started; needs a fresh yes (the Deck's MODX view was asked for in December) |
+| A3a | Score player, synth-out and rule engine are shared files; the main app no longer calls the Hub | not needed: Gear is a space of the same app (A3b), so nothing has to leave the Hub |
+| A3b | soundLAB Gear: the Synth tab (Deck, Live sets, MIDI Hub) and Helix move behind the Gear button | done in 2.6.1 (December 2026) as a SECOND SPACE of the same app, the owner's choice ("a separate tab of soundlab, like studio used to be"), not as `gear.html`: one window, the tab bar's last button crosses over and back |
 | A4 | Storage prefix `soundlab2.*` (beta: `soundlab2-next.*`) with the one-time copy from `guitarlab.*` | not started |
 
 The November 2026 plan for all five steps (`docs/plans/phase-a/`, eight files) was written against that
@@ -90,9 +90,9 @@ Decided while trimming (each takes effect with its step):
   rebuilds Pads.
 - The interval ear trainer is Exercises › Intervals › All intervals › Ear. The one-minute chord changes become
   a real Exercises drill in Phase C.
-- MIDI Hub Thru and key splits run while soundLAB Gear is open.
-- With soundLAB and Gear both visible, a bound pedal acts in soundLAB; Gear answers it when soundLAB is hidden
-  or closed. Hear input sounds in one window.
+- MIDI Hub Thru and key splits run in both spaces (Practice and Gear are one app, one MIDI service).
+- One window, so a bound pedal and Hear input need no rules between windows (the November two-window rules
+  were for `gear.html`, which did not come).
 - LUMI practice is not a section on the Piano page (the November plan): the page went in 2.5.3, its drills are Exercises levels.
 - The copy from `guitarlab.*` runs once per browser and never changes or deletes the 1.x data. Items that do
   not fit are tried again at each start. Studio, sampler and plug-in data is not copied and not deleted.
