@@ -16,6 +16,67 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.6 (BETA ONLY, 2026-12-18; sw CACHE v39; ONE release with Ctrl+Z below): THE LUMI
+PLAYS THE SYNTH (the owner: "make the synth tab treat the LUMI keys as a controller
+for the MODX and the octave buttons slide me up and down the keys there with an
+indicator on the keyboard section"). js/midihub.js onRaw: while a Synth page shows
+(LUMI_PAGES deck, liveset, midihub) a message from a LUMI-named input goes to the
+Hub's output by lumiMsg() ONLY (never twice with Thru): note on/off on CHANNEL 1
+(MODX Multi mode: channel 1 plays every Part with Keyboard Control on = its layers
+and splits; MPE member channels fold onto it), CC 64, pitch bend only while Key Bend
+is on; slide (CC 74 = the MODX's cutoff), channel / poly pressure and every other
+message never go. forward() = the old Thru send (Rules incl. a key split, rulePort,
+the pedal copy), shared by both paths. A LUMI key still sounding on the synth is
+released from any page (lumiHolds). Store midihub.lumiPlays (default ON);
+HUB_API.lumiPlays(on?) and 'midihub:lumiplays' {on}; switches: #dx-lumibtn "LUMI
+plays: On/Off" in the Deck's Keyboard map head (shown while a LUMI is among
+App.midi.inputsHeard) and the Hub's #mh-lumiplays box beside Thru. The band
+#dx-lumiband over the map = App.midi.range() (24 keys, only when range().lumi),
+named in MODX names ("LUMI C2–B3"), slides on 'midi:range' (the painter's octave
+event at once; without the painter the first note outside moves it). The LUMI's own
+octave buttons transpose what it sends; the app never sets them. Suite lumiplays.
+2.6.6, the same release: CTRL+Z ON THE SYNTH CONTROLS (the
+owner: "give me ctrl Z in the synth controls"). ONE history for the Gear > Synth
+pages (Deck, Live, Hub) in js/synthdeck.js: App.synthDeck.undo (= .perform.undo)
+{remember(key, label, change | [changes]), forget(why, idPrefix?), undo, redo,
+size, steps}. Ctrl+Z / Cmd+Z undo, Ctrl+Shift+Z / Ctrl+Y redo (capture-phase
+keydown, only while a Synth page shows; never in a text box, a sheet, a help
+tour, a dialog or MIDI Learn). A change = {id, from, to, set(v) -> sent?,
+text(v, redo)}: set() SENDS the old value through the same funnel, and a refused
+send (no output, a LUMI) keeps the step. A drag or a quick run on one control
+(900 ms, or while a pointer is down) is one step; Reset knobs and a pad stroke
+are one step each. Recorded: Hub knobs (turn) + CCs sliders + Reset knobs, Deck
+knob pages, Buttons/chips (toggle, radio incl. Scenes), the MODX view's Sound
+and Parts edits (doEdit; S.sent = the last value sent per Part + field), pads,
+Mute, Note Shift. Any Program Change sent or received, load(), or a new
+Performance name in the MODX read clears it ("Nothing to undo since the sound
+changed"); the MODX view's "Undo my changes" clears only its own 'modx:' steps.
+The Hub's onKey ignores Ctrl / Cmd / Alt (KeyZ there is octave down). New
+controls that change the synth call remember(); never a second history. Suite
+synthundo.
+2.6.5 (BETA ONLY, 2026-12-18; sw CACHE v38): HELIX PLAY FACE + HELIX LINK OVER USB
+(Matt: "simple yet comprehensive control", in the Gear section's Helix tab). js/helix.js
+view 'deck' (button Play, first; prefix hxd-, one-time marker hx.play1 opens it):
+route pill (status.route usb|network), preset name + Prev/Next (CC9 12/13 over
+MIDI, else the list neighbour over the Link), 8 named snapshots, the chain as
+stomp tiles in Matt's LED colors (CAT_COLOR), main knobs per category in plain
+words (MAIN, PLAIN, deckFmt = the pedal's units), Undo + Ctrl+Z (one step per
+drag, userParam/noteUndo; the Blocks view records too), Tap, Tuner, Save. All
+writes reuse gate()/writeParam/setEnabled. tools/helix-bridge.js 0.2.0: no
+address = mDNS on EVERY interface, USB link-local 169.254.x first, Wi-Fi next,
+re-check for USB every 15 s; WebSocket ORIGIN allow-list (github.io pages,
+localhost, file://; --any-origin). tools/Start Helix Link.cmd = Matt's launcher
+(Desktop\Music\Helix\Helix Link with a portable node\). Pedal fw 1.4.2; USB not
+yet seen by Windows on 12-18 (Wi-Fi works). Suite helix-deck.
+2.6.3 (BETA ONLY, 2026-12-18; sw CACHE v36; numbers by merge order):
+KEY CHANGES ON THE VOICE PAGE + A LIVE SCORE, at the owner's ask ("key changes
+need to be shown in the vocal trainer", "the trainer stats should update live",
+"based on the key set", "make key changes not a default"). Train > Voice: the
+graph, strip, score and tuning follow the key of each moment (keyLog, take.keys),
+a flag #vx-kc names a change inside the Spotify song and counts in to a known one
+(App.nowPlaying.keyParts / songKey().part), the score card is live (last 30 s or
+the take so far), no target = measured against the key (vx.against). np.keys
+(Key changes too) is OFF by default now. docs/VOCAL-TRAINER.md "2.6.3".
 2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35): GEAR IS A SECOND SPACE OF THE SAME
 APP (the owner: "build sound lab gear as a separate tab of soundlab? like studio
 used to be"; this replaces the November two-app plan, PRs #101 / #102: there is
@@ -267,7 +328,9 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   cache, np.tempo -> met.bpm. html.np-follow = live dot on
                   #ctx-btn/#fs-key. Windows desktop Chrome only. js/songkey.js
                   (SLSongKey) + js/keyfinder.js (KLKeyFinder). Suite nowplaying.
-                  KEY CHANGES TOO (2.3.2): np.keys switch; js/keyfollow.js
+                  KEY CHANGES TOO (2.3.2; np.keys default OFF since 2.6.3 at the
+                  owner's ask; keyParts() + songKey().part feed the Voice page's
+                  flag and count-in): np.keys switch; js/keyfollow.js
                   (KLKeyFollow) feeds js/keytrack.js (KLKeyTrack) from Spotify
                   Link 1.4's /api/audio (ping listen:true; older = named, never
                   asked); songKey() = the part's key (s.live) else the start;
@@ -296,14 +359,31 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   (Theory.chordShapes[0]) / Bass pictures in App.colors.forPitch;
                   now / next boxes from App.activeChords.state().t; Loop this part
                   (transport owner 'songs-tutor', App.keys.play / App.pluck at the
-                  song's chord lengths, App.midi.guide); Save as chart -> cc.charts.
+                  song's chord lengths, App.midi.guide); song chart -> cc.charts.
                   Spotify Link has no seek, so a part cannot jump the song. Suite
                   songtutor (tests/fake-link.js = the fake Spotify Link).
                   FINGERS (Matt: automatic, default on, editable): sgt.showf (default
                   true) shows numbers on every picture; autoFingers = keys 1-3-5,
                   guitar/bass by fret then string (barre = 1 on the lowest fret); a
                   tap on a number cycles it, kept per song in sgt.fing {song:{inst:
-                  {code:[..]}}}; Reset my fingers; Save as chart carries them.
+                  {code:[..]}}}; Reset my fingers; the song chart carries them.
+                  TIDY + SONG FILES + VOICE (2.6.4, Matt 2026-12-18): analyze folds near
+                  parts (fold/near: 1 chord swapped/added/dropped, or the same loop rotated),
+                  drops 1-2 chord one-off links, names sections (sections(): first repeated =
+                  Verse, most played other = Chorus, always-before-Chorus = Pre-chorus, late
+                  1-2 time part = Bridge; own names sgt.names win via a <select> on the part).
+                  Pictures x1.6 (BIG). "Save this song" tick (sgt.keep) at the top: track()
+                  every 2 s on any page reads chordList().pos (nowplaying 2.6.4 adds pos +
+                  playing); a full play of a ticked song -> commit(): vote() into the ONE
+                  file sgt.songs[id] (per-second votes, winners = list, match % vs the file)
+                  + chartFor() = ONE cc.charts entry {id 'song-<hash>', song: id} (chordchart
+                  clean() keeps `song`, picker optgroups My charts / Saved songs). tidy() (on
+                  mount + every save): doubles, old 'sgt*' part charts of a saved song and an
+                  untouched starter chart go; own charts first, songs A-Z. No Save as chart
+                  button any more. Saved songs <select> loads a file on the card. Voice
+                  inst: chord tones to sing, Sing = SLVocal.listen(fn) (vocal.js: the SAME
+                  input + pitch engine, no second one), graded vs App.activeChords; best per
+                  song sgt.vbest. chartsync syncs songs/keep/names too.
                   CHARTS ON GITHUB (2.5.6): js/chartsync.js (App.chartSync), UI in
                   Settings > Backup (#set-sync): the owner's private repo + a
                   fine-grained token (localStorage soundlab.gh.token, OUTSIDE
@@ -406,6 +486,19 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   js/voice-tune-worklet.js (addModule pitch-detector, voice-dsp,
                   voice-tune, then itself: their UMD roots take globalThis when
                   registerProcessor exists). vx.atScale/atSpeed/atAmt/atVib/atLive.
+                  2.6.3 KEY CHANGES + LIVE SCORE: keyMoved -> noteKey(src) logs a
+                  move while listening (keyLog, ctx time) and into the take (rec.keys
+                  -> take.keys, take time); keySegs() shades each part of the graph in
+                  its key + an accent line at the change; the strip's {kc} divider; a
+                  take is scored (scoreTake: SLVocalAnalysis opts.keys = maskOf per
+                  part) and tuned (takeTuneOpts: SLVoiceTune.plan opts.keys) in its own
+                  key(s). #vx-kc (paintKc, a 500 ms timer while shown): an in-song
+                  change (songKey().part heard/remembered, same song, source spotify)
+                  for 8 s, else the count-in from App.nowPlaying.keyParts() <= 30 s.
+                  cardView(): the take shown, else LIVE (liveScore every 0.5 s from
+                  readout: stats = last 30 s, or rec so far with started targets cut
+                  at now). vx.against 'key' | 'any' (refNote = SLVocalAnalysis.keyNote);
+                  vx.tol / vx.against changes rescore() the takes.
 js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
                   REMOTE.md): practice moves on from the instrument. Actions
                   next / back / stop, each bound in Settings › Hands-free
@@ -804,6 +897,8 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   / CCs (ids unchanged). The MIDI Hub is the 'Hub' pill of
                   the SYNTH group (app.js GROUPS gsynth: deck, liveset,
                   midihub; in the Gear space since 2.6.2), no longer under Keys.
+                  2.6.6 LUMI PLAYS THE SYNTH on those pages (channel 1, see
+                  2.6.6 at the top; suite lumiplays).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/
@@ -867,7 +962,9 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   them, Reset Hub keeps decklib + names. hubKnobs(profile)
                   lets the map redefine the Hub card's own knobs (null =
                   built-ins). Docs docs/SYNTH-DECK.md; suites synthdeck +
-                  synthdeck-scope.
+                  synthdeck-scope. UNDO (2.6.6): the one Ctrl+Z history of
+                  the Synth pages lives here (see 2.6.6 at the top; suite
+                  synthundo).
 js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.md,
                   hook window.SLDeckModx): real Performance name/tags from the
                   edit-buffer dump, Scenes card with Part dots, Sound (coach line,

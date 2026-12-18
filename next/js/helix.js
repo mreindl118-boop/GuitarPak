@@ -66,7 +66,10 @@
   var CATS = { 0: 'None', 1: 'Fav', 2: 'Amp', 3: 'Preamp', 5: 'Cab', 6: 'Dist', 7: 'Delay', 8: 'Reverb', 9: 'Mod', 10: 'Dyn', 11: 'EQ', 12: 'Pitch', 13: 'Wah', 14: 'Vol', 15: 'FX loop', 16: 'Looper', 17: 'Input', 18: 'Output', 19: 'Split', 20: 'Merge' };
   var NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
-  var root = null, els = {}, view = g('view', 'rig');
+  var root = null, els = {}, view;
+  // 2.6.x: the simple Play face opens first (once; a later pick is kept)
+  if (!g('play1', false)) { set('play1', true); set('view', 'deck'); }
+  view = g('view', 'deck');
   var toastT = 0;
   function toast(msg) { if (!els.toast) return; els.toast.textContent = msg; els.toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { els.toast.hidden = true; }, 2200); }
 
@@ -353,6 +356,9 @@
   function argsText(args) {
     return JSON.stringify((args || []).map(function (a) { return a && a.b64 !== undefined ? (a.dec && a.dec.magic ? '<' + a.dec.magic + ' ' + a.size + ' B>' : (a.dec != null ? a.dec : '<blob ' + a.size + ' B>')) : (typeof a === 'number' && !Number.isInteger(a) ? +a.toFixed(4) : a); }));
   }
+  // fw 1.4 wraps some answers in a text magic ("lavppgsm" ...): the bridge hands
+  // those over as {magic, body}; the edit buffer and stored presets keep theirs
+  function unwrap(d) { return d && typeof d === 'object' && typeof d.magic === 'string' && d.magic !== 'editbuffer' && d.magic !== 'stored' && 'body' in d ? d.body : d; }
   function blobOf(args) { for (var i = 0; i < (args || []).length; i++) if (args[i] && args[i].b64 !== undefined) return args[i].dec; return null; }
   var streamT = {};
   function later(key, fn, ms) { clearTimeout(streamT[key]); streamT[key] = setTimeout(fn, ms || 250); }
@@ -365,7 +371,7 @@
     if (m.addr === '/setBlockEnable' && a.length >= 5) { var bl = blockAt(a[2], a[3]); if (bl) { bl.enabled = !!a[4]; paintBlocks(); } return; }
     if (m.addr === '/setEditBuffer') { var d = blobOf(a); if (d && d.body) { useEditBuffer(d.body); } else later('eb', readEditBuffer, 400); later('active', readActive, 300); return; }
     if (m.addr === '/loadContentRef') { later('active', readActive, 200); later('eb', readEditBuffer, 500); return; }
-    if (/snapshot/i.test(m.addr)) { later('snap', readSnapshot, 150); return; }
+    if (/snapshot/i.test(m.addr)) { later('snap', readSnapshot, 150); later('eb', readEditBuffer, 450); return; } // a snapshot can change any value
     if (m.addr === '/setSnapshotName' && a.length >= 4) { dev.snapNames[a[2]] = a[3]; paintSnaps(); return; }
     if (/^\/(addContent|updateContainerContent|removeContent|setContentAttrs)/i.test(m.addr)) { dev.lists = {}; if (view === 'presets') later('list', function () { showContainer(curContainer); }, 400); }
   }
@@ -380,24 +386,38 @@
   function devRefresh() {
     if (!devOnline()) return;
     readInfo(); readActive(); readEditBuffer(); readSnapshot();
-    if (view === 'presets' && !dev.setlists.length) loadSetlists();
+    // the preset's NAME comes from the lists (fw 1.1+ answer GetContentRef with
+    // {} for the loaded preset): read User and every setlist once, then again
+    listContainer(-2).catch(function () {}).then(loadSetlists).then(function () {
+      return Promise.all(dev.setlists.map(function (sl) { return listContainer(sl.cid_).catch(function () {}); }));
+    }).then(function () { if (!dev.active || /^edit buffer #/.test(dev.active.name)) readActive(); });
   }
   function readInfo() {
     rpc('/ProductInfoGet').then(function (m) {
-      var d = blobOf(m.args) || {}, h = d.host || d, v = h.vers || {};
+      var d = unwrap(blobOf(m.args)) || {}, h = d.host || d, v = h.vers || {};
       dev.info = { name: h.name || 'Helix Stadium', serial: h.snum, fw: v.majo != null ? v.majo + '.' + v.mino + '.' + v.patc : '', build: v.buld, raw: d };
       paintStatus();
     }).catch(function (e) { logRow('net', 'in', 'ProductInfoGet: ' + e.message); });
   }
+  // a property value: a bare number, {val_}, or (fw 1.4, "lavppgsm" blob) {magic, body}
+  function propNum(d) {
+    if (typeof d === 'number') return d;
+    if (!d || typeof d !== 'object') return null;
+    if (typeof d.val_ === 'number') return d.val_;
+    if (d.magic && d.body !== undefined) return propNum(d.body);
+    var ks = Object.keys(d); if (ks.length === 1) return propNum(d[ks[0]]);
+    return null;
+  }
   function readActive() {
     return rpc('/PropertyValueGet', [['s', 'server.active.preset.id']]).then(function (m) {
-      var d = blobOf(m.args), cid = typeof d === 'number' ? d : d && (d.val_ !== undefined ? d.val_ : d.body && d.body.val_);
+      var d = blobOf(m.args), cid = propNum(d);
       if (typeof cid !== 'number') { dev.active = null; paintStatus(); return; }
       return rpc('/GetContentRef', [['i', cid]]).then(function (r) {
-        var ref = blobOf(r.args) || {};
+        var ref = unwrap(blobOf(r.args)) || {};
         if (!ref.name) { // fw 1.1 answers {} for the loaded buffer's own id: look it up in what we listed
           Object.keys(dev.lists).forEach(function (k) { dev.lists[k].forEach(function (it) { if (it.cid_ === cid || it.rcid === cid) ref = it; }); });
         }
+        if (!dev.active || dev.active.cid !== cid) { undo = []; dev.dirty = false; }
         dev.active = { cid: cid, name: ref.name || ('edit buffer #' + cid + ' (unsaved or unlisted)'), posi: ref.posi, ccid: ref.ccid };
         paintStatus(); paintPresetList();
       });
@@ -490,9 +510,11 @@
     var b = blockAt(path, slot); if (!b) return;
     b.vals[pid] = value;
     if (dev.openBlock === b && !dragging) paintParamValue(pid, value);
+    deckParamEcho(b, pid, value);
   }
   function setEnabled(b, on) {
     if (!gate()) return;
+    noteUndo({ key: 'e' + b.path + ':' + b.slot + ':' + Date.now(), t: 'enable', path: b.path, slot: b.slot, old: b.enabled, label: modelLabel(b.mid) });
     b.enabled = on; paintBlocks();
     rpc('/BlockEnableSet', [['i', b.path], ['i', b.slot], ['i', on ? 1 : 0]], { timeout: 3000 }).catch(function (e) { toast('Bypass: ' + e.message); });
   }
@@ -513,12 +535,12 @@
     if (!dev.active) return toast('No active preset known yet');
     if (!gate()) return;
     if (!window.confirm('Save the edit buffer into "' + dev.active.name + '" on the Helix? This overwrites that preset.')) return;
-    rpc('/SavePresetWithCID', [['i', dev.active.cid], ['i', 0], ['i', 0]]).then(function (m) { toast(m.addr === '/status' && m.args[1] === 0 ? 'Saved' : 'Save: device said ' + argsText(m.args)); }).catch(function (e) { toast('Save: ' + e.message); });
+    rpc('/SavePresetWithCID', [['i', dev.active.cid], ['i', 0], ['i', 0]]).then(function (m) { if (m.addr === '/status' && m.args[1] === 0) { dev.dirty = false; paintDeckBar(); } toast(m.addr === '/status' && m.args[1] === 0 ? 'Saved' : 'Save: device said ' + argsText(m.args)); }).catch(function (e) { toast('Save: ' + e.message); });
   }
-  function loadPreset(item, then) {
-    if (!devOnline()) return toast('Bridge not connected');
+  function loadPreset(item, then, quiet) {
+    if (!devOnline()) return toast('Helix Link not connected');
     if (!gate()) return;
-    if (!window.confirm('Load "' + (item.name || item.cid_) + '" on the Helix? Unsaved edits to the current preset are lost.')) return;
+    if (!quiet && !window.confirm('Load "' + (item.name || item.cid_) + '" on the Helix? Unsaved edits to the current preset are lost.')) return;
     rpc('/LoadPresetWithCID', [['i', item.cid_]]).then(function () { toast('Loaded ' + (item.name || item.cid_)); later('active', readActive, 300); later('eb', readEditBuffer, 600); if (then) setTimeout(then, 700); }).catch(function (e) { toast('Load: ' + e.message); });
   }
   // MIDI preset recall from the form: CC32 setlist, the program, the optional snapshot
@@ -530,7 +552,7 @@
     if (dev.lists[cid]) return Promise.resolve(dev.lists[cid]);
     return rpc('/GetContainerContents', [['i', cid]], { collect: true, timeout: 8000 }).then(function (frames) {
       var items = [];
-      frames.forEach(function (m) { (m.args || []).forEach(function (a) { if (a && Array.isArray(a.dec)) a.dec.forEach(function (x) { if (x && typeof x === 'object' && (x.cid_ !== undefined || x.name)) items.push(x); }); }); });
+      frames.forEach(function (m) { (m.args || []).forEach(function (a) { var arr = a && unwrap(a.dec); if (Array.isArray(arr)) arr.forEach(function (x) { if (x && typeof x === 'object' && (x.cid_ !== undefined || x.name)) items.push(x); }); }); });
       items.sort(function (x, y) { return (x.posi || 0) - (y.posi || 0); });
       dev.lists[cid] = items;
       return items;
@@ -655,7 +677,7 @@
     if (act) h += (h ? '<br>' : '') + 'Active: <b>' + esc(slotLabel(act.posi)) + ' ' + esc(act.name) + '</b>';
     els.devSt.innerHTML = h || '<span class="muted">device details appear once the bridge finds the Helix</span>';
     $$('.hx-needbr').forEach(function (el) { el.classList.toggle('off', !devOnline()); });
-    paintArm();
+    paintArm(); paintDeck();
   }
   function paintPreset() {
     if (!els.prog) return;
@@ -677,12 +699,14 @@
     var h = '';
     for (var i = 0; i < 8; i++) h += '<button type="button" class="hx-snap' + (i === st.snap ? ' active' : '') + '" data-snap="' + i + '" title="Snapshot ' + (i + 1) + ' · CC69 = ' + i + (devOnline() ? ' · long-press to rename' : '') + '"><b>' + (i + 1) + '</b><span>' + esc(dev.snapNames[i] || '') + '</span></button>';
     els.snaps.innerHTML = h;
+    paintDeck();
   }
   function paintExp() { if (els.exp1) { els.exp1.value = st.exp[0]; els.exp2.value = st.exp[1]; els.exp1v.textContent = st.exp[0]; els.exp2v.textContent = st.exp[1]; } }
   function paintXY() { if (!els.xyDot) return; els.xyDot.style.left = (st.xy[0] / 127 * 100) + '%'; els.xyDot.style.bottom = (st.xy[1] / 127 * 100) + '%'; els.xyv.textContent = st.xy[0] + ' × ' + st.xy[1]; }
   function paintTuner() {
     if (!els.tuner) return;
     var v = dev.tuner;
+    if (els.dtunerbox) { els.dtunerbox.hidden = !(devOnline() && g('netTuner', false)); var n0 = Math.round(v), c0 = Math.round((v - n0) * 100), has = typeof v === 'number' && v >= 0; els.dtnote.textContent = has ? NOTES[((n0 % 12) + 12) % 12] : '—'; els.dtcents.textContent = has ? (c0 > 0 ? '+' : '') + c0 + ' ¢' : 'play a string'; els.dtbar.style.left = (50 + (has ? clamp(c0, -50, 50) : 0)) + '%'; els.dtbar.className = 'hx-tbar' + (has && Math.abs(c0) <= 3 ? ' ok' : has && Math.abs(c0) <= 10 ? ' near' : ''); }
     if (v == null || v < 0) { els.tunerNote.textContent = '—'; els.tunerCents.textContent = br.tele === 'tuner' ? 'play a note' : 'off'; els.tunerBar.style.left = '50%'; els.tunerBar.className = 'hx-tbar'; return; }
     var n = Math.round(v), cents = Math.round((v - n) * 100);
     els.tunerNote.textContent = NOTES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
@@ -703,7 +727,7 @@
         '<span class="hx-cat">' + esc(catLabel(b)) + '</span><span class="hx-bname">' + esc(modelLabel(b.mid)) + '</span><small class="muted">' + esc(modelName(b.mid)) + ' · slot ' + b.slot + '</small></div>';
     });
     els.blocks.innerHTML = h;
-    paintParams();
+    paintParams(); paintDeck();
   }
   function paramDefs(b) {
     var d = dev.defs[b.mid], ps = d && d.params || {}, out = [];
@@ -794,7 +818,225 @@
     if (name === 'presets') { if (devOnline() && !dev.setlists.length) loadSetlists(); showContainer(curContainer); }
     if (name === 'blocks') paintBlocks();
     if (name === 'monitor') paintMon();
-    brTele(name === 'rig' && g('netTuner', false) ? 'tuner' : 'off');
+    if (name === 'deck') paintDeck();
+    brTele((name === 'rig' || name === 'deck') && g('netTuner', false) ? 'tuner' : 'off');
+  }
+
+  // ---- PLAY: the simple face (2.6.x, Matt: "simple yet comprehensive control")
+  // One screen: how the Helix is connected (USB cable / Wi-Fi / USB MIDI only),
+  // the preset by name with Prev / Next, the eight snapshots by name, the
+  // signal chain as colored stomp tiles (tap the light = on/off, tap the name =
+  // its main knobs in plain words, "All settings" = every parameter), Undo
+  // (also Ctrl+Z), Tap, Tuner and Save. Every write goes through the same
+  // functions as the other views, so the safety rules (Arm, allow-list) hold.
+  // Tile colors follow Matt's stomp LED colors (drive orange, reverb teal,
+  // mod blue, fuzz red, delay green, misc purple, EQ/basics yellow).
+  var CAT_COLOR = { Dist: '#ff8a1f', Drive: '#ff8a1f', Fuzz: '#ff4d4d', Delay: '#3ddc84', Reverb: '#22d3c5', Mod: '#4c8dff', Dyn: '#ffd23f', EQ: '#ffd23f', Vol: '#ffd23f',
+    Pitch: '#b07cff', Synth: '#b07cff', Wah: '#b07cff', Filter: '#b07cff', Amp: '#efe6d6', Preamp: '#efe6d6', Cab: '#c9bfae', 'FX loop': '#9aa3b2', 'FX Loop': '#9aa3b2', Looper: '#9aa3b2', Input: '#7c8494', Output: '#7c8494', Split: '#7c8494', Merge: '#7c8494' };
+  var MAIN = {
+    Amp: ['Drive', 'Bass', 'Mid', 'Treble', 'ChVol', 'Master'], Preamp: ['Drive', 'Bass', 'Mid', 'Treble', 'ChVol'],
+    Dist: ['Drive', 'Gain', 'Distortion', 'Fuzz', 'Tone', 'Level'], Delay: ['Time', 'Feedback', 'Mix', 'Level'], Reverb: ['Decay', 'Predelay', 'PreDelay', 'Mix', 'Level'],
+    Mod: ['Speed', 'Rate', 'Depth', 'Intensity', 'Mix', 'Level'], Dyn: ['Threshold', 'Sensitivity', 'Sustain', 'Ratio', 'Level', 'Mix'], Cab: ['LowCut', 'HighCut', 'Distance', 'Level'],
+    EQ: ['LowCut', 'HighCut', 'Level'], Wah: ['Pedal', 'Position', 'Mix', 'Level'], Vol: ['Pedal', 'Gain', 'Level'], Pitch: ['Interval', 'Shift', 'Mix', 'Level']
+  };
+  var MAIN_ANY = ['Drive', 'Gain', 'Tone', 'Time', 'Feedback', 'Decay', 'Speed', 'Rate', 'Depth', 'Mix', 'Level'];
+  var PLAIN = { ChVol: 'Volume', 'Ch Vol': 'Volume', Feedback: 'Repeats', Decay: 'Length', Predelay: 'Pre-delay', PreDelay: 'Pre-delay', LowCut: 'Low cut', HighCut: 'High cut', Rate: 'Speed', TempoSync1: 'Sync to tempo', HighFreq: 'High freq', LowFreq: 'Low freq' };
+  var HIDE = /^(AmpCab|CpuMonitor|EvtIdx|IrData|ZPrePost|CabIdx|bypass|SyncSelect|TempoSync)/;
+  var undo = [], deckOpen = null, deckAll = false;
+  // values the way the pedal shows them: 0-1 knobs as 0-10, times in ms / s,
+  // frequencies in Hz / kHz, levels in dB
+  function deckFmt(v, p) {
+    if (typeof v === 'boolean') return v ? 'On' : 'Off';
+    if (typeof v !== 'number' || !p) return fmt(v, p);
+    var n = p.name || '';
+    if (p.type === 'i') return String(Math.round(v));
+    if (/Time$|Delay$/i.test(n) && p.max <= 10) return v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(2) + ' s';
+    if (/^Decay$/i.test(n)) return v.toFixed(1) + ' s';
+    if (/Cut$|Freq$|^Freq/i.test(n)) return v >= 1000 ? (v / 1000).toFixed(1) + ' kHz' : Math.round(v) + ' Hz';
+    if (p.min < 0 && p.max <= 24 && /Level|Gain|Headroom|Boost|Trim|Threshold/i.test(n)) return (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
+    if (p.min === 0 && p.max === 1) return (v * 10).toFixed(1);
+    return fmt(v, p);
+  }
+  function plain(n) { return PLAIN[n] || String(n).replace(/([a-z])([A-Z0-9])/g, '$1 $2'); }
+  function catColor(b) { return CAT_COLOR[catLabel(b)] || '#9aa3b2'; }
+  function chainBlocks() { return dev.blocks.filter(function (b) { var c = catLabel(b); return c !== 'Input' && c !== 'Output' && c !== 'Split' && c !== 'Merge'; }); }
+  function mainParams(b) {
+    var ps = paramDefs(b).filter(function (p) { return !HIDE.test(p.name) && p.type !== 'b' && typeof p.min === 'number' && typeof p.max === 'number' && p.max > p.min; });
+    var want = MAIN[catLabel(b)] || MAIN_ANY, out = [];
+    want.forEach(function (n) { if (out.length < 4) ps.forEach(function (p) { if (p.name === n && out.indexOf(p) < 0) out.push(p); }); });
+    if (!out.length) out = ps.slice(0, 4);
+    return out;
+  }
+  // UNDO: one entry per gesture (a slider drag is one step); Undo writes the
+  // old value back through the same calls. Cleared when another preset loads.
+  function noteUndo(e) {
+    var top = undo[undo.length - 1], now = Date.now();
+    e.at = now;
+    if (top && top.key === e.key && now - top.at < 1500) { top.at = now; return; }
+    undo.push(e); if (undo.length > 100) undo.shift();
+    dev.dirty = true; paintDeckBar();
+  }
+  function userParam(b, pid, v) {
+    if (!gate()) return false;
+    noteUndo({ key: 'p' + b.path + ':' + b.slot + ':' + pid, t: 'param', path: b.path, slot: b.slot, pid: pid, old: b.vals[pid], label: plain((paramDefs(b).filter(function (p) { return p.id === pid; })[0] || {}).name || 'setting') });
+    b.vals[pid] = v; writeParam(b.path, b.slot, pid, typeof v === 'boolean' ? (v ? 1 : 0) : v);
+    return true;
+  }
+  function undoLast() {
+    var e = undo[undo.length - 1];
+    if (!e) { toast('Nothing to undo'); return false; }
+    if (!devOnline()) { toast('Undo needs the Helix Link'); return false; }
+    if (!gate()) return false;
+    undo.pop();
+    var b = blockAt(e.path, e.slot);
+    if (e.t === 'param' && b) {
+      b.vals[e.pid] = e.old; writeParam(e.path, e.slot, e.pid, typeof e.old === 'boolean' ? (e.old ? 1 : 0) : e.old);
+      if (dev.openBlock === b) paintParamValue(e.pid, e.old);
+      toast('Undid ' + e.label);
+    } else if (e.t === 'enable' && b) {
+      b.enabled = e.old; paintBlocks();
+      rpc('/BlockEnableSet', [['i', e.path], ['i', e.slot], ['i', e.old ? 1 : 0]], { timeout: 3000 }).catch(function (er) { toast('Undo: ' + er.message); });
+      toast('Undid ' + (e.old ? 'turning off ' : 'turning on ') + e.label);
+    }
+    paintDeck();
+    return true;
+  }
+  function routeText() {
+    if (devOnline()) return br.status.route === 'usb' ? 'USB cable' : 'Wi-Fi';
+    if (hasMidiOut()) return 'USB MIDI only';
+    return '';
+  }
+  function deckConnect() {
+    set('bridgeAuto', true);
+    midiConnect(false);
+    brConnect();
+    paintDeck();
+  }
+  function activeIndex() {
+    var a = dev.active; if (!a) return null;
+    var keys = Object.keys(dev.lists);
+    for (var k = 0; k < keys.length; k++) {
+      var l = dev.lists[keys[k]];
+      for (var i = 0; i < l.length; i++) if (l[i].cid_ === a.cid || l[i].rcid === a.cid) return { list: l, i: i };
+    }
+    return null;
+  }
+  // Prev / Next: the pedal's own preset buttons over MIDI (CC9 12/13); with
+  // only the Helix Link, the neighbour in the list that holds the active preset.
+  function deckStep(dir) {
+    if (hasMidiOut()) { cc(CC.BTN, dir < 0 ? 12 : 13); return; }
+    if (!devOnline()) return toast('Connect the Helix first');
+    var at = activeIndex();
+    function go() {
+      at = activeIndex(); if (!at) return toast('Could not find the active preset in the lists');
+      var it = at.list[(at.i + dir + at.list.length) % at.list.length];
+      loadPreset(it, null, !dev.dirty);
+    }
+    if (at) go(); else listContainer(dev.active && dev.active.ccid != null ? dev.active.ccid : -2).then(go).catch(function (e) { toast(e.message); });
+  }
+  function paintDeckBar() {
+    if (!els.dundo) return;
+    var on = devOnline();
+    els.dundo.disabled = !undo.length || !on;
+    els.dundo.title = undo.length ? 'Undo ' + undo[undo.length - 1].label + ' (Ctrl+Z)' : 'Nothing to undo';
+    els.dsave.disabled = !on || !dev.active;
+    els.dsave.classList.toggle('dirty', !!dev.dirty);
+    els.dtap.disabled = !hasMidiOut();
+  }
+  function paintDeck() {
+    if (!els.dnow) return;
+    var on = devOnline(), mid = hasMidiOut(), route = routeText();
+    els.dconn.hidden = on || mid;
+    els.dbody.hidden = !(on || mid);
+    els.droute.textContent = route || 'Not connected';
+    els.droute.className = 'hxd-route' + (route === 'USB cable' ? ' usb' : route ? ' on' : '');
+    els.dlink.innerHTML = br.open && !on ? 'Helix Link is running and looking for the Helix…' : br.want && !br.open ? 'Waiting for <b>Helix Link</b>. Double-click <b>Start Helix Link</b> in Desktop › Music › Helix › Helix Link.' : '';
+    var a = dev.active, info = dev.info;
+    els.dname.textContent = a ? a.name.replace(/^edit buffer #\d+ \(unsaved or unlisted\)$/, 'Unsaved preset') : on ? 'Reading…' : 'Preset ' + addrLabel(st.setlist, st.prog);
+    els.dslot.textContent = a && a.posi != null ? slotLabel(a.posi) : '';
+    els.dinfo.textContent = info ? (info.name === 'stadium' ? 'Helix Stadium' : info.name) + (info.fw ? ' · firmware ' + info.fw : '') : mid && !on ? 'Blocks and settings need the Helix Link' : '';
+    var sh = '';
+    for (var i = 0; i < 8; i++) sh += '<button type="button" class="hxd-snap' + (i === st.snap ? ' active' : '') + '" data-dsnap="' + i + '"><b>' + (i + 1) + '</b><span>' + esc(dev.snapNames[i] || '') + '</span></button>';
+    els.dsnaps.innerHTML = sh;
+    var bl = chainBlocks(), ch = '';
+    if (!on) ch = '<div class="hxd-empty">' + (br.want ? 'Waiting for the Helix Link. Double-click <b>Start Helix Link</b> (Desktop › Music › Helix › Helix Link) and keep its window open.' : 'Your signal chain shows here with the Helix Link. <button type="button" class="btn sm" data-dlinkgo="1">Connect Helix Link</button>') + '</div>';
+    else if (!dev.blocks.length) ch = '<div class="hxd-empty">Reading the preset…</div>';
+    else {
+      var path = -1;
+      bl.forEach(function (b) {
+        if (b.path !== path) { if (path >= 0) ch += '</div>'; path = b.path; ch += '<div class="hxd-path"><span class="hxd-pl">' + (path + 1) + '</span>'; }
+        var k = b.path + ':' + b.slot;
+        ch += '<div class="hxd-tile' + (b.enabled ? ' on' : '') + (deckOpen === k ? ' open' : '') + '" style="--c:' + catColor(b) + '" data-dt="' + k + '">' +
+          '<button type="button" class="hxd-led" data-dled="' + k + '" aria-pressed="' + b.enabled + '" aria-label="' + esc(modelLabel(b.mid)) + (b.enabled ? ' on' : ' off') + '"></button>' +
+          '<span class="hxd-cat">' + esc(catLabel(b)) + '</span><span class="hxd-bn">' + esc(modelLabel(b.mid)) + '</span></div>';
+      });
+      if (path >= 0) ch += '</div>';
+      if (!bl.length) ch = '<div class="hxd-empty">This preset has no effect blocks.</div>';
+    }
+    els.dchain.innerHTML = ch;
+    if (!dragging) paintDeckEdit();
+    paintDeckBar();
+  }
+  function paintDeckEdit() {
+    if (!els.dedit) return;
+    var k = deckOpen && deckOpen.split(':'), b = k && blockAt(+k[0], +k[1]);
+    if (!b) { els.dedit.hidden = true; els.dedit.innerHTML = ''; return; }
+    var ps = mainParams(b), all = deckAll ? paramDefs(b).filter(function (p) { return ps.indexOf(p) < 0 && !HIDE.test(p.name); }) : [];
+    var h = '<div class="hxd-ehead" style="--c:' + catColor(b) + '"><span class="hxd-cat">' + esc(catLabel(b)) + '</span><b>' + esc(modelLabel(b.mid)) + '</b>' +
+      '<button type="button" class="hxd-onoff' + (b.enabled ? ' on' : '') + '" data-don="' + deckOpen + '">' + (b.enabled ? 'On' : 'Off') + '</button></div>';
+    function row(p, big) {
+      var v = b.vals[p.id], num = typeof v === 'number' ? v : (p.def != null ? p.def : p.min);
+      if (p.type === 'b') return '<div class="hxd-p"><span>' + esc(plain(p.name)) + '</span><button type="button" class="hx-ptog' + (v ? ' on' : '') + '" data-dtog="' + p.id + '">' + (v ? 'On' : 'Off') + '</button></div>';
+      if (!(typeof p.min === 'number' && typeof p.max === 'number' && p.max > p.min)) return '';
+      return '<label class="hxd-p' + (big ? ' big' : '') + '"><span>' + esc(plain(p.name)) + '</span><input type="range" data-dp="' + p.id + '" min="' + p.min + '" max="' + p.max + '" step="' + (p.type === 'i' ? 1 : (p.max - p.min) / 200) + '" value="' + num + '"><b class="hxd-v">' + deckFmt(v, p) + '</b></label>';
+    }
+    h += '<div class="hxd-main">' + (ps.length ? ps.map(function (p) { return row(p, true); }).join('') : '<div class="hxd-empty">No knobs for this block.</div>') + '</div>';
+    var rest = paramDefs(b).filter(function (p) { return ps.indexOf(p) < 0 && !HIDE.test(p.name); }).length;
+    if (rest) h += '<button type="button" class="btn sm hxd-all" data-dall="1">' + (deckAll ? 'Fewer settings' : 'All settings (' + rest + ' more)') + '</button>';
+    if (deckAll) h += '<div class="hxd-rest">' + all.map(function (p) { return row(p, false); }).join('') + '</div>';
+    els.dedit.innerHTML = h; els.dedit.hidden = false;
+  }
+  function deckParamEcho(b, pid, value) {
+    if (!els.dedit || deckOpen !== b.path + ':' + b.slot) return;
+    var r = els.dedit.querySelector('[data-dp="' + pid + '"]'); if (!r || r === document.activeElement && dragging) return;
+    if (typeof value === 'number') r.value = value;
+    var p = paramDefs(b).filter(function (x) { return x.id === pid; })[0], v = r.parentNode.querySelector('.hxd-v'); if (v) v.textContent = deckFmt(value, p);
+  }
+  function wireDeck() {
+    $('#hxd-connect').addEventListener('click', deckConnect);
+    $('#hxd-prev').addEventListener('click', function () { deckStep(-1); });
+    $('#hxd-next').addEventListener('click', function () { deckStep(1); });
+    $('#hxd-list').addEventListener('click', function () { showView('presets'); });
+    els.dsnaps.addEventListener('click', function (e) { var b = e.target.closest('[data-dsnap]'); if (b) gotoSnapshot(+b.getAttribute('data-dsnap')); });
+    els.dchain.addEventListener('click', function (e) {
+      if (e.target.closest('[data-dlinkgo]')) { deckConnect(); return; }
+      var led = e.target.closest('[data-dled]'), t = e.target.closest('[data-dt]');
+      if (led) { var k = led.getAttribute('data-dled').split(':'), b = blockAt(+k[0], +k[1]); if (b) setEnabled(b, !b.enabled); return; }
+      if (t) { var key = t.getAttribute('data-dt'); deckOpen = deckOpen === key ? null : key; deckAll = false; paintDeck(); }
+    });
+    els.dedit.addEventListener('click', function (e) {
+      var on = e.target.closest('[data-don]'), all = e.target.closest('[data-dall]'), tg = e.target.closest('[data-dtog]'), k = deckOpen && deckOpen.split(':'), b = k && blockAt(+k[0], +k[1]);
+      if (!b) return;
+      if (on) setEnabled(b, !b.enabled);
+      else if (all) { deckAll = !deckAll; paintDeckEdit(); }
+      else if (tg) { var pid = +tg.getAttribute('data-dtog'); if (userParam(b, pid, !b.vals[pid])) paintDeckEdit(); }
+    });
+    els.dedit.addEventListener('input', function (e) {
+      var r = e.target.closest('[data-dp]'), k = deckOpen && deckOpen.split(':'), b = k && blockAt(+k[0], +k[1]); if (!r || !b) return;
+      var pid = +r.getAttribute('data-dp'), v = parseFloat(r.value), p = paramDefs(b).filter(function (x) { return x.id === pid; })[0];
+      if (isNaN(v)) return;
+      if (!userParam(b, pid, v)) { r.value = typeof b.vals[pid] === 'number' ? b.vals[pid] : r.value; return; }
+      r.parentNode.querySelector('.hxd-v').textContent = deckFmt(v, p);
+    });
+    els.dedit.addEventListener('pointerdown', function () { dragging = true; });
+    els.dedit.addEventListener('pointerup', function () { dragging = false; });
+    els.dundo.addEventListener('click', undoLast);
+    els.dsave.addEventListener('click', function () { saveActive(); });
+    els.dtap.addEventListener('click', function () { cc(CC.TAP, 127); });
+    els.dtuner.addEventListener('click', function () {
+      if (devOnline()) { var on = !g('netTuner', false); set('netTuner', on); var c = $('#hx-nettuner input'); if (c) c.checked = on; brTele(on ? 'tuner' : 'off'); dev.tuner = null; els.dtunerbox.hidden = !on; paintTuner(); }
+      else cc(CC.BTN, 34);
+    });
   }
 
   // ---- DOM ---------------------------------------------------------------------------------
@@ -802,16 +1044,33 @@
     root.innerHTML =
       '<div class="hx-wrap">' +
       '<div class="card hx-head"><h2>Helix Stadium</h2>' +
+        '<details class="hx-conn" id="hx-conn"><summary>Connection details</summary>' +
         '<div class="hx-strip"><span class="hx-led in" id="hx-ledin"></span><span class="hx-led out" id="hx-ledout"></span><span class="hx-lab">MIDI</span><span class="hx-st" id="hx-midist">…</span><button type="button" class="btn sm" id="hx-midibtn">Connect MIDI</button></div>' +
-        '<div class="hx-strip"><span class="hx-lab">Bridge</span><span class="hx-st" id="hx-brst">off</span><input type="text" id="hx-brurl" value="' + esc(brUrl()) + '" size="22" aria-label="Bridge address"><button type="button" class="btn sm" id="hx-brbtn">Connect bridge</button></div>' +
+        '<div class="hx-strip"><span class="hx-lab">Link</span><span class="hx-st" id="hx-brst">off</span><input type="text" id="hx-brurl" value="' + esc(brUrl()) + '" size="22" aria-label="Bridge address"><button type="button" class="btn sm" id="hx-brbtn">Connect bridge</button></div>' +
+        '<div class="hx-dev" id="hx-devst"></div></details>' +
         '<div class="hx-strip hx-armrow" id="hx-armrow"><span class="hx-armst" id="hx-armst">DISARMED</span><span class="hx-dest" id="hx-dest"></span><button type="button" class="btn sm" id="hx-arm" aria-pressed="false">Arm output</button><label class="chip" title="Off = every control sends the moment you touch it"><input type="checkbox" id="hx-safe"> safe mode</label></div>' +
         '<div class="hx-armmsg muted small" id="hx-armmsg" role="status" aria-live="polite"></div>' +
-        '<div class="hx-dev" id="hx-devst"></div>' +
-        '<div class="seg hx-views" id="hx-views"><button type="button" data-view="rig">Rig</button><button type="button" data-view="blocks">Blocks</button><button type="button" data-view="presets">Presets</button><button type="button" data-view="looper">Looper &amp; Song</button><button type="button" data-view="mixer">Mixer</button><button type="button" data-view="monitor">Monitor</button></div>' +
+        '<div class="seg hx-views" id="hx-views"><button type="button" data-view="deck">Play</button><button type="button" data-view="rig">Rig</button><button type="button" data-view="blocks">Blocks</button><button type="button" data-view="presets">Presets</button><button type="button" data-view="looper">Looper &amp; Song</button><button type="button" data-view="mixer">Mixer</button><button type="button" data-view="monitor">Monitor</button></div>' +
       '</div>' +
 
+      // PLAY: the simple face
+      '<div class="hx-view" data-view="deck" hidden>' +
+        '<div class="card hxd-conn" id="hxd-conn"><h2>Connect the Helix</h2>' +
+          '<ol class="hxd-steps"><li>Plug the Helix into this computer with its USB-C cable and turn it on.</li><li>Double-click <b>Start Helix Link</b> (Desktop › Music › Helix › Helix Link).</li><li>Press Connect.</li></ol>' +
+          '<button type="button" class="btn primary hxd-big" id="hxd-connect">Connect</button><div class="muted small" id="hxd-link"></div></div>' +
+        '<div id="hxd-body">' +
+        '<div class="card hxd-now" id="hxd-now"><div class="hxd-top"><span class="hxd-route" id="hxd-route"></span><span class="muted small" id="hxd-info"></span></div>' +
+          '<div class="hxd-preset"><button type="button" class="hxd-step" id="hxd-prev" aria-label="Previous preset">◀</button>' +
+          '<button type="button" class="hxd-pname" id="hxd-list" title="All presets"><span class="hxd-slot" id="hxd-slot"></span><span id="hxd-name"></span></button>' +
+          '<button type="button" class="hxd-step" id="hxd-next" aria-label="Next preset">▶</button></div>' +
+          '<div class="hxd-snaps" id="hxd-snaps"></div></div>' +
+        '<div class="card"><h2>Signal chain</h2><div class="hxd-chain" id="hxd-chain"></div><div class="hxd-edit" id="hxd-edit" hidden></div></div>' +
+        '<div class="hxd-bar"><button type="button" class="btn" id="hxd-undo">↶ Undo</button><button type="button" class="btn" id="hxd-tap">Tap</button><button type="button" class="btn" id="hxd-tuner">Tuner</button><button type="button" class="btn primary" id="hxd-save">Save to Helix</button></div>' +
+        '<div class="card hxd-tuner" id="hxd-tunerbox" hidden><b id="hxd-tnote">—</b><div class="hx-ttrack"><i class="hx-tbar" id="hxd-tbar"></i></div><span id="hxd-tcents" class="muted">play a string</span></div>' +
+        '</div></div>' +
+
       // RIG: preset / snapshots / knobs / pedals / buttons
-      '<div class="hx-view" data-view="rig">' +
+      '<div class="hx-view" data-view="rig" hidden>' +
         '<div class="card"><h2>Preset</h2><div class="row hx-row">' +
           '<label>Setlist <select id="hx-setlist"></select></label>' +
           '<label>Preset <input type="number" id="hx-prog" min="1" max="128" value="1"> <b id="hx-proglab" class="hx-mono"></b></label>' +
@@ -879,6 +1138,8 @@
 
     ['ledin', 'ledout', 'midist', 'midibtn', 'brst', 'brurl', 'brbtn', 'devst', 'setlist', 'prog', 'proglab', 'snaps', 'exp1', 'exp2', 'exp1v', 'exp2v', 'xy', 'xydot', 'xyv', 'tuner', 'tnote', 'tbar', 'tcents', 'blocks', 'params', 'conts', 'pfilter', 'pcount', 'plist', 'stomps', 'mixer', 'mon', 'toast',
       'armrow', 'armst', 'dest', 'arm', 'safe', 'armmsg', 'snapafter', 'bytes', 'favname', 'favsave', 'favactive', 'favcancel', 'favs', 'obs', 'obscount'].forEach(function (k) { els[k] = $('#hx-' + k); });
+    ['conn', 'body', 'now', 'route', 'info', 'name', 'slot', 'snaps', 'chain', 'edit', 'undo', 'tap', 'tuner', 'save', 'tunerbox', 'tnote', 'tbar', 'tcents', 'link'].forEach(function (k) { els['d' + k] = $('#hxd-' + k); });
+    wireDeck();
     els.ledIn = els.ledin; els.ledOut = els.ledout; els.midiSt = els.midist; els.brSt = els.brst; els.brBtn = els.brbtn; els.devSt = els.devst; els.progLab = els.proglab;
     els.armRow = els.armrow; els.armSt = els.armst; els.armMsg = els.armmsg; els.favName = els.favname; els.obsCount = els.obscount;
     els.tunerNote = els.tnote; els.tunerBar = els.tbar; els.tunerCents = els.tcents;
@@ -979,15 +1240,14 @@
       var pid = +(r.getAttribute('data-prange') || r.getAttribute('data-pnum')), v = parseFloat(r.value); if (isNaN(v)) return;
       if (!gate()) { paintParamValue(pid, b.vals[pid]); return; }
       var p = paramDefs(b).filter(function (x) { return x.id === pid; })[0];
-      b.vals[pid] = v; r.parentNode.querySelector('.hx-pv').textContent = fmt(v, p);
-      writeParam(b.path, b.slot, pid, v);
+      userParam(b, pid, v); r.parentNode.querySelector('.hx-pv').textContent = fmt(v, p);
     });
     els.params.addEventListener('pointerdown', function () { dragging = true; });
     els.params.addEventListener('pointerup', function () { dragging = false; });
     els.params.addEventListener('click', function (e) {
       var t = e.target.closest('[data-ptog]'), b = dev.openBlock; if (!t || !b || !gate()) return;
       var pid = +t.getAttribute('data-ptog'), v = !b.vals[pid];
-      b.vals[pid] = v; paintParamValue(pid, v); writeParam(b.path, b.slot, pid, v ? 1 : 0);
+      userParam(b, pid, v); paintParamValue(pid, v);
     });
     // presets
     els.conts.addEventListener('click', function (e) { var c = e.target.closest('[data-cont]'); if (c) showContainer(parseInt(c.getAttribute('data-cont'), 10)); });
@@ -1070,6 +1330,29 @@
     '.hx-mixrow{display:grid;grid-template-columns:minmax(90px,1fr) 2fr 2fr auto auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px}.hx-mixrow label{display:flex;align-items:center;gap:6px}.hx-mixrow input{width:100%}',
     '.hx-mon{height:300px;overflow:auto;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11.5px}.hx-mrow{display:grid;grid-template-columns:62px 60px 1fr;gap:8px;padding:1px 0}.hx-mt{opacity:.6}.hx-msrc{font-weight:700}.hx-mrow.in .hx-msrc{color:var(--accent)}.hx-mrow.out .hx-msrc{color:var(--green)}.hx-mtx{white-space:pre-wrap;word-break:break-all}',
     '.hx-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--text);color:var(--bg,#131114);padding:8px 14px;border-radius:10px;font-size:13px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.3)}',
+    '.hx-wrap [hidden]{display:none!important}.hx-conn{margin:4px 0 8px}.hx-conn summary{cursor:pointer;font-size:13px;color:var(--muted,#999)}',
+    '.hxd-big{min-height:52px;font-size:18px;padding:0 28px}.hxd-steps{margin:6px 0 14px;padding-left:22px;font-size:15px;line-height:1.6}#hxd-link{margin-top:10px}',
+    '.hxd-now{padding-bottom:16px}.hxd-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
+    '.hxd-route{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted,#999)}.hxd-route.on{color:var(--accent);border-color:var(--accent)}.hxd-route.usb{color:#04210f;background:var(--green);border-color:var(--green)}',
+    '.hxd-preset{display:grid;grid-template-columns:56px 1fr 56px;gap:10px;align-items:stretch;margin:14px 0}',
+    '.hxd-step{border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:22px;cursor:pointer;min-height:64px}.hxd-step:active{background:var(--accent);color:#1c1206}',
+    '.hxd-pname{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,var(--card2),transparent);color:var(--text);cursor:pointer;padding:6px 10px;min-width:0}',
+    '.hxd-pname #hxd-name{font:400 clamp(28px,6vw,44px)/1.05 var(--font-display);letter-spacing:.02em;text-align:center;overflow-wrap:anywhere}.hxd-slot{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px;color:var(--accent)}',
+    '.hxd-snaps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.hxd-snap{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);cursor:pointer;min-height:52px;text-align:left}',
+    '.hxd-snap b{font:400 24px/1 var(--font-display);color:var(--accent)}.hxd-snap span{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hxd-snap.active{background:var(--accent);border-color:var(--accent);color:#1c1206}.hxd-snap.active b{color:#1c1206}',
+    '.hxd-path{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;align-items:stretch;scroll-snap-type:x proximity}.hxd-pl{flex:none;align-self:center;font:400 16px/1 var(--font-display);color:var(--muted,#999);width:18px}',
+    '.hxd-tile{flex:none;position:relative;width:112px;min-height:96px;padding:28px 10px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card2);cursor:pointer;display:flex;flex-direction:column;gap:4px;scroll-snap-align:start;box-shadow:inset 0 3px 0 var(--c)}',
+    '.hxd-tile.open{border-color:var(--c);box-shadow:inset 0 3px 0 var(--c),0 0 0 2px var(--c)}.hxd-tile:not(.on) .hxd-bn,.hxd-tile:not(.on) .hxd-cat{opacity:.45}',
+    '.hxd-led{position:absolute;top:8px;left:10px;width:22px;height:22px;border-radius:50%;padding:0;cursor:pointer;border:2px solid var(--c);background:transparent}.hxd-tile.on .hxd-led{background:var(--c);box-shadow:0 0 12px var(--c)}',
+    '.hxd-cat{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c)}.hxd-bn{font-size:14px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}',
+    '.hxd-edit{margin-top:8px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card2)}.hxd-ehead{display:flex;align-items:center;gap:10px;margin-bottom:10px}.hxd-ehead b{flex:1;font-size:18px}',
+    '.hxd-onoff{min-width:72px;height:40px;border-radius:999px;border:2px solid var(--c);background:transparent;color:var(--text);font-weight:800;cursor:pointer}.hxd-onoff.on{background:var(--c);color:#111}',
+    '.hxd-main,.hxd-rest{display:grid;gap:12px}.hxd-rest{margin-top:12px;gap:8px}.hxd-p{display:grid;grid-template-columns:minmax(90px,.7fr) 2fr 4.2em;gap:12px;align-items:center;font-size:14px}.hxd-p.big{font-size:16px;font-weight:700}.hxd-p input[type=range]{width:100%}.hxd-p.big input[type=range]{height:28px}.hxd-v{text-align:right;font-variant-numeric:tabular-nums}.hxd-all{margin-top:12px}',
+    '.hxd-empty{font-size:14px;color:var(--muted,#999);padding:6px 0}',
+    '.hxd-bar{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:5;display:grid;grid-template-columns:1fr 1fr 1fr 1.6fr;gap:8px;margin:8px 0 12px;padding:8px;border-radius:16px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(8px)}.hxd-bar .btn{min-height:48px}#hxd-save.dirty{box-shadow:0 0 0 2px var(--accent-glow)}',
+    '.hxd-tuner{display:flex;align-items:center;gap:14px}.hxd-tuner b{font:400 44px/1 var(--font-display);min-width:1.6em}',
+    '@media (max-width:900px){.hxd-bar{bottom:calc(env(safe-area-inset-bottom) + 72px)}}',
+    '@media (max-width:640px){.hxd-snaps{grid-template-columns:repeat(2,minmax(0,1fr))}.hxd-p{grid-template-columns:1fr 3.8em;}.hxd-p input[type=range]{grid-column:1/-1;grid-row:2}.hxd-bar{grid-template-columns:repeat(4,1fr)}.hxd-bar .btn{padding:0 6px;font-size:13px}}',
     '@media (max-width:640px){.hx-snaps{grid-template-columns:repeat(4,minmax(0,1fr))}.hx-peds{grid-template-columns:1fr}.hx-mixrow{grid-template-columns:1fr 1fr auto auto}.hx-mixrow label:first-of-type{grid-column:1}.hx-mixn{grid-column:1/-1}}'
   ].join('\n'));
 
@@ -1098,6 +1381,7 @@
     },
     onHide: function () { visible = false; brTele('off'); disarm('Page closed. Output disarmed.'); if (br.retry) { clearTimeout(br.retry); br.retry = null; } },
     onKey: function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z') && !(e.target && (/TEXTAREA|SELECT/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && e.target.type !== 'range')))) { undoLast(); e.preventDefault(); return; }
       if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
       if (e.key >= '1' && e.key <= '8') { gotoSnapshot(+e.key - 1); e.preventDefault(); }
       else if (e.key === '[') cc(CC.BTN, 12); else if (e.key === ']') cc(CC.BTN, 13);
@@ -1106,5 +1390,6 @@
   });
 
   window.SLHelix = { CC: CC, MIX: MIX, cc: cc, pc: pc, rpc: rpc, get dev() { return dev; }, get st() { return st; }, get midi() { return midi; }, get bridge() { return br; }, useEditBuffer: useEditBuffer, slotLabel: slotLabel, onMidiIn: onMidiIn, showView: showView,
+    undo: undoLast, get undoStack() { return undo; }, mainParams: mainParams, deckStep: deckStep, paintDeck: paintDeck,
     get armed() { return armed(); }, arm: function (on) { setArmed(on !== false); }, favs: favs, recallBytes: recallBytes, addrOf: addrOf, isHelix: isHelix, shortName: shortName, get obs() { return obs; }, get rx() { return rx; } };
 })();
