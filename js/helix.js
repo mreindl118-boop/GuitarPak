@@ -368,7 +368,7 @@
     if (m.addr === '/setBlockEnable' && a.length >= 5) { var bl = blockAt(a[2], a[3]); if (bl) { bl.enabled = !!a[4]; paintBlocks(); } return; }
     if (m.addr === '/setEditBuffer') { var d = blobOf(a); if (d && d.body) { useEditBuffer(d.body); } else later('eb', readEditBuffer, 400); later('active', readActive, 300); return; }
     if (m.addr === '/loadContentRef') { later('active', readActive, 200); later('eb', readEditBuffer, 500); return; }
-    if (/snapshot/i.test(m.addr)) { later('snap', readSnapshot, 150); return; }
+    if (/snapshot/i.test(m.addr)) { later('snap', readSnapshot, 150); later('eb', readEditBuffer, 450); return; } // a snapshot can change any value
     if (m.addr === '/setSnapshotName' && a.length >= 4) { dev.snapNames[a[2]] = a[3]; paintSnaps(); return; }
     if (/^\/(addContent|updateContainerContent|removeContent|setContentAttrs)/i.test(m.addr)) { dev.lists = {}; if (view === 'presets') later('list', function () { showContainer(curContainer); }, 400); }
   }
@@ -943,7 +943,7 @@
     for (var i = 0; i < 8; i++) sh += '<button type="button" class="hxd-snap' + (i === st.snap ? ' active' : '') + '" data-dsnap="' + i + '"><b>' + (i + 1) + '</b><span>' + esc(dev.snapNames[i] || '') + '</span></button>';
     els.dsnaps.innerHTML = sh;
     var bl = chainBlocks(), ch = '';
-    if (!on) ch = '<div class="hxd-empty">The signal chain shows here once the Helix Link is connected.</div>';
+    if (!on) ch = '<div class="hxd-empty">' + (br.want ? 'Waiting for the Helix Link. Double-click <b>Start Helix Link</b> (Desktop › Music › Helix › Helix Link) and keep its window open.' : 'Your signal chain shows here with the Helix Link. <button type="button" class="btn sm" data-dlinkgo="1">Connect Helix Link</button>') + '</div>';
     else if (!dev.blocks.length) ch = '<div class="hxd-empty">Reading the preset…</div>';
     else {
       var path = -1;
@@ -993,6 +993,7 @@
     $('#hxd-list').addEventListener('click', function () { showView('presets'); });
     els.dsnaps.addEventListener('click', function (e) { var b = e.target.closest('[data-dsnap]'); if (b) gotoSnapshot(+b.getAttribute('data-dsnap')); });
     els.dchain.addEventListener('click', function (e) {
+      if (e.target.closest('[data-dlinkgo]')) { deckConnect(); return; }
       var led = e.target.closest('[data-dled]'), t = e.target.closest('[data-dt]');
       if (led) { var k = led.getAttribute('data-dled').split(':'), b = blockAt(+k[0], +k[1]); if (b) setEnabled(b, !b.enabled); return; }
       if (t) { var key = t.getAttribute('data-dt'); deckOpen = deckOpen === key ? null : key; deckAll = false; paintDeck(); }
@@ -1313,7 +1314,7 @@
     '.hx-mixrow{display:grid;grid-template-columns:minmax(90px,1fr) 2fr 2fr auto auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px}.hx-mixrow label{display:flex;align-items:center;gap:6px}.hx-mixrow input{width:100%}',
     '.hx-mon{height:300px;overflow:auto;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11.5px}.hx-mrow{display:grid;grid-template-columns:62px 60px 1fr;gap:8px;padding:1px 0}.hx-mt{opacity:.6}.hx-msrc{font-weight:700}.hx-mrow.in .hx-msrc{color:var(--accent)}.hx-mrow.out .hx-msrc{color:var(--green)}.hx-mtx{white-space:pre-wrap;word-break:break-all}',
     '.hx-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--text);color:var(--bg,#131114);padding:8px 14px;border-radius:10px;font-size:13px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.3)}',
-    '.hx-conn{margin:4px 0 8px}.hx-conn summary{cursor:pointer;font-size:13px;color:var(--muted,#999)}',
+    '.hx-wrap [hidden]{display:none!important}.hx-conn{margin:4px 0 8px}.hx-conn summary{cursor:pointer;font-size:13px;color:var(--muted,#999)}',
     '.hxd-big{min-height:52px;font-size:18px;padding:0 28px}.hxd-steps{margin:6px 0 14px;padding-left:22px;font-size:15px;line-height:1.6}#hxd-link{margin-top:10px}',
     '.hxd-now{padding-bottom:16px}.hxd-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
     '.hxd-route{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted,#999)}.hxd-route.on{color:var(--accent);border-color:var(--accent)}.hxd-route.usb{color:#04210f;background:var(--green);border-color:var(--green)}',
