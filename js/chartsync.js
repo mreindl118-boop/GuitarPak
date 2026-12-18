@@ -1,5 +1,5 @@
 /* soundLAB - CHARTS ON GITHUB (2.5.6): the song chords soundLAB remembers (np.chordmap), the
- * fingerings changed in the song tutorial (sgt.fing), the Keys charts (cc.charts) and (2.6) My library
+ * fingerings changed in the song tutorial (sgt.fing), the Keys charts (cc.charts) and (2.6.1) My library
  * on Play > Songs (sg.lib: saved tabs, kept scores and sheet music read by js/sheetlab.js) are kept in
  * ONE file, soundlab-charts.json, in the owner's PRIVATE GitHub repo, so every device that has
  * the key shows the same charts. Not a page: a part of Settings > Backup (#set-sync).
@@ -17,7 +17,7 @@
  *      10 s), and every 3 minutes while it is open. One sync at a time; a write that lost a race
  *      (the file changed meanwhile) syncs again once.
  * GitHub's API answers browsers (CORS), so no helper is needed. Nothing is sent without a key.
- * Hook App.chartSync {state, setKey, setRepo, sync, forget, _merge}. Suite chartsync.
+ * Hook App.chartSync {state, setKey, setRepo, sync, forget}. Suite chartsync.
  */
 (function () {
   'use strict';
@@ -224,7 +224,7 @@
     App.on('page', function () { paint(); });
   }
   App.chartSync = {
-    mount: mount, sync: sync, forget: forget, paint: paint, _merge: merge, _prints: prints,
+    mount: mount, sync: sync, forget: forget,
     setKey: function (k) { put(KEY, k ? String(k).trim() : null); paint(); }, setRepo: function (r) { put(REPO, r); paint(); },
     state: function () { return { has: !!token(), repo: repo(), busy: st.busy, ok: st.ok, msg: st.msg, last: +get(LAST) || 0 }; }
   };

@@ -1,4 +1,4 @@
-/* soundLAB - SHEET MUSIC (SheetLab, 2.6): a PDF or a photo of printed sheet music -> MIDI + MusicXML,
+/* soundLAB - SHEET MUSIC (SheetLab, 2.6.1): a PDF or a photo of printed sheet music -> MIDI + MusicXML,
  * read on this device. NOT a page: Play > Songs' "Open a score" card takes the file (js/songs.js) and
  * routes the result like any MIDI file (Play on synth / Practice / Open as tab / Keep in my songs).
  * This file only drives the engine: js/omr/worker.js (the homr port in js/omr/, AGPL-3.0, see

@@ -16,7 +16,7 @@
  *      Save as chart puts it in Keys > Charts.
  *
  * Pure part: SLSongTutor.analyze(list, {end, key}) (Node: module.exports). Hook window.SLSongTutor;
- * App.songTutor {mount, hide, state, loop, stop, save, setInst}. Store sgt.inst. Suite songtutor.
+ * App.songTutor {mount, hide, state, loop, stop, save}. Store sgt.inst. Suite songtutor.
  */
 (function () {
   'use strict';
@@ -569,7 +569,7 @@
   }
 
   App.songTutor = {
-    mount: mount, hide: stop, autoFingers: autoFingers, stop: stop, loop: loop, save: save, setInst: setInst, paint: function () { sig = ''; paint(); },
+    mount: mount, hide: stop, stop: stop, loop: loop, save: save, paint: function () { sig = ''; paint(); },
     state: function () { return { data: cur, loop: loopSt ? { part: loopSt.part, i: loopSt.i } : null, inst: inst(), live: live }; }
   };
   window.SLSongTutor = { analyze: analyze, events: events, roman: roman, api: App.songTutor };

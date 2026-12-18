@@ -2,7 +2,7 @@
 
 Turn a PDF, a scan or a photo of printed sheet music into MIDI and MusicXML, on the device. It is not a
 page of its own: the **Open a score** card at the top of Play › Songs takes the file, and the result has
-the same choices as a MIDI file. (Brought back in 2.6 from the unmerged 1.4.0 work, PR #90, without its
+the same choices as a MIDI file. (Brought back in 2.6.1 from the unmerged 1.4.0 work, PR #90, without its
 Scan and Library pages: see "What changed from PR #90" at the end.)
 
 ## Use it

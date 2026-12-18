@@ -1355,7 +1355,6 @@
     get hasOutput() { return hasOutput(); },
     get held() { return Object.keys(held).map(Number); },
     get bendRange() { return bendRange; },
-    bendOf: function (chan) { return chanBend[chan] || 0; },
     bendColor: bendColor,
     get bendOn() { return bendOn(); },
     setBendOn: function (on) {
