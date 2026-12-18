@@ -1078,7 +1078,7 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-n.kc { flex-direction: row; justify-content: center; align-self: stretch; min-width: 0; padding: 3px 10px; background: var(--sl-accent-soft); border-bottom-color: var(--sl-accent); color: var(--sl-ink); font-size: 13px; font-weight: 600; }
 .vx-kc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 var(--sl-space-3); padding: 8px 12px; border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-accent-line); background: var(--sl-accent-soft); color: var(--sl-ink); font-size: 15px; line-height: 1.3; }
 .vx-kc[hidden] { display: none; }
-.vx-kc > b:first-child { color: var(--sl-accent); }
+.vx-kc > b:first-child { color: var(--sl-accent-text); }
 .vx-kc .vx-kcw { color: var(--sl-ink); font-size: 14px; }
 .vx-kc.next { background: transparent; }
 .vx-kc.soon { animation: vx-kc-pulse 1s ease-in-out infinite; }
@@ -1104,7 +1104,7 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-grade { font-family: var(--sl-font-display); font-size: 54px; line-height: 1; min-width: 76px; height: 76px; display: grid; place-items: center;
   border-radius: 50%; border: 3px solid var(--sl-line-strong); color: var(--sl-ink); }
 .vx-grade[data-band=good] { border-color: var(--sl-ok); color: var(--sl-ok); }
-.vx-grade[data-band=ok] { border-color: var(--sl-accent); color: var(--sl-accent); }
+.vx-grade[data-band=ok] { border-color: var(--sl-accent); color: var(--sl-accent-text); }
 .vx-grade[data-band=bad] { border-color: var(--sl-bad); color: var(--sl-bad); }
 .vx-tip { margin: 0; font-size: 15px; line-height: var(--sl-leading); color: var(--sl-ink); }
 .vx-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -1119,7 +1119,7 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-take.sel { border-color: var(--sl-accent-line); background: var(--sl-accent-soft); }
 .vx-tsel { flex: 1; display: flex; gap: 10px; align-items: center; text-align: left; background: none; border: 0; color: var(--sl-ink); cursor: pointer; font: inherit; padding: 4px; }
 .vx-tsel > b { font-family: var(--sl-font-display); font-size: 24px; min-width: 34px; text-align: center; }
-.vx-take .btn.on { color: var(--sl-accent-ink); border-color: var(--sl-accent-line); }
+.vx-take .btn.on { color: var(--sl-accent-text); border-color: var(--sl-accent-line); }
 
 /* FULL-SCREEN DOCK (2.3, app.js App.fullDock): the key chip + the metronome
    ride into the neck's / keys' full-screen view, top left (the exit x is top
@@ -1162,7 +1162,7 @@ button .ic, .chip .ic { display: inline-block; }
 .np-msgtext { color: var(--sl-ink-muted); }
 .np-steps { margin: 0; padding: 0; list-style: none; counter-reset: np-step; display: grid; gap: 4px; }
 .np-steps li { counter-increment: np-step; display: flex; gap: var(--sl-space-2); align-items: baseline; }
-.np-steps li::before { content: counter(np-step); flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--sl-accent-soft); color: var(--sl-accent); font-size: var(--sl-text-xs); font-weight: 700; }
+.np-steps li::before { content: counter(np-step); flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--sl-accent-soft); color: var(--sl-accent-text); font-size: var(--sl-text-xs); font-weight: 700; }
 .np-msgbtn { justify-self: start; }
 /* the song */
 .np-song { display: flex; align-items: center; gap: var(--sl-space-3); min-width: 0; }
@@ -1179,7 +1179,7 @@ button .ic, .chip .ic { display: inline-block; }
 #ctxbar .np-cbtn.np-play { width: 48px; height: 48px; background: var(--sl-accent); border-color: var(--sl-accent); color: var(--sl-accent-ink); box-shadow: var(--sl-accent-glow); }
 #ctxbar .np-cbtn:disabled { opacity: 0.4; cursor: default; box-shadow: none; }
 #ctxbar .np-cbtn:focus-visible { outline: none; box-shadow: var(--sl-focus); }
-@media (hover: hover) { #ctxbar .np-cbtn:not(:disabled):not(.np-play):hover { color: var(--sl-accent); border-color: var(--sl-accent-line); } }
+@media (hover: hover) { #ctxbar .np-cbtn:not(:disabled):not(.np-play):hover { color: var(--sl-accent-text); border-color: var(--sl-accent-line); } }
 /* the key, how sure, other keys */
 .np-key { display: grid; gap: 6px; padding: var(--sl-space-3); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); }
 .np-keyline { display: flex; align-items: center; gap: var(--sl-space-3); flex-wrap: wrap; }
@@ -1192,12 +1192,12 @@ button .ic, .chip .ic { display: inline-block; }
 .np-badge[data-level="sure"], .np-badge[data-level="likely"] { color: var(--sl-ok); background: color-mix(in srgb, var(--sl-ok) 15%, transparent); }
 .np-badge[data-level="guess"] { color: var(--sl-warn); background: color-mix(in srgb, var(--sl-warn) 15%, transparent); }
 .np-badge[data-level="unsure"] { color: var(--sl-bad); background: color-mix(in srgb, var(--sl-bad) 14%, transparent); }
-.np-badge[data-level="you"] { color: var(--sl-accent); background: var(--sl-accent-soft); }
+.np-badge[data-level="you"] { color: var(--sl-accent-text); background: var(--sl-accent-soft); }
 .np-why { margin: 0; font-size: var(--sl-text-xs); line-height: var(--sl-leading); color: var(--sl-ink-muted); }
 .np-alts { display: flex; align-items: center; gap: var(--sl-space-2); flex-wrap: wrap; padding-top: 4px; }
 .np-altlabel { font-size: var(--sl-text-xs); color: var(--sl-ink-muted); }
 .np-alts .chip small { font-size: 11px; color: var(--sl-ink-muted); }
-.np-alts .np-again { border-color: var(--sl-accent-line); color: var(--sl-accent); background: var(--sl-accent-soft); }
+.np-alts .np-again { border-color: var(--sl-accent-line); color: var(--sl-accent-text); background: var(--sl-accent-soft); }
 /* 2.5.3 right or wrong: two quiet thumbs at the end of the key line; a bar once 5 songs are marked wrong */
 .np-vote { margin-left: auto; display: inline-flex; gap: 4px; }
 .np-vbtn { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--sl-ink-muted); cursor: pointer; transition: color .15s, background .15s, border-color .15s; }
@@ -1206,7 +1206,7 @@ button .ic, .chip .ic { display: inline-block; }
 .np-vbtn[data-npvote="up"][aria-pressed="true"] { color: var(--sl-ok); background: color-mix(in srgb, var(--sl-ok) 15%, transparent); border-color: color-mix(in srgb, var(--sl-ok) 40%, transparent); }
 .np-vbtn[data-npvote="down"][aria-pressed="true"] { color: var(--sl-bad); background: color-mix(in srgb, var(--sl-bad) 14%, transparent); border-color: color-mix(in srgb, var(--sl-bad) 40%, transparent); }
 .np-report { display: flex; align-items: center; justify-content: space-between; gap: var(--sl-space-3); margin-top: var(--sl-space-2); padding: 8px 8px 8px 12px; border-radius: var(--sl-radius-md, 12px); background: var(--sl-accent-soft); border: 1px solid var(--sl-accent-line); font-size: var(--sl-text-sm); }
-.np-report .np-send { border-color: var(--sl-accent-line); color: var(--sl-accent); background: var(--sl-surface); font-weight: 600; }
+.np-report .np-send { border-color: var(--sl-accent-line); color: var(--sl-accent-text); background: var(--sl-surface); font-weight: 600; }
 /* tempo too */
 .np-opt { display: flex; align-items: center; gap: var(--sl-space-3); }
 .np-optlabel { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; font-size: var(--sl-text-sm); }
