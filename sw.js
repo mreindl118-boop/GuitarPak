@@ -44,6 +44,7 @@ var ASSETS = [
   'js/activechords.js',
   'js/songkey.js',
   'js/nowplaying.js',
+  'js/sheetlab.js',
   'js/songs.js',
   'js/songtutor.js',
   'js/chartsync.js',
@@ -150,6 +151,10 @@ self.addEventListener('fetch', function (e) {
   if (e.request.url.indexOf(self.location.origin) !== 0) return;
   // MODX Controller iPad page (modx-ipad/) is its own app: always from the network
   if (e.request.url.indexOf('/modx-ipad/') !== -1) return;
+  // the sheet music reader's models (models/omr/, ~77 MB): straight to the network, never into this
+  // cache (js/omr/runtime.js checks them and keeps them in its own 'soundlab-omr-v1' cache). Its code
+  // (js/omr/*) is not precached either: it is fetched, and kept here, the first time music is read.
+  if (e.request.url.indexOf('/models/omr/') !== -1) return;
   e.respondWith(
     caches.open(CACHE).then(function (c) { return c.match(e.request, { ignoreSearch: true }); }).then(function (hit) {
       return hit || fetch(e.request).then(function (res) {
