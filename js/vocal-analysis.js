@@ -7,6 +7,10 @@
  * the take is split into the notes you actually held (segment()).
  * score() returns plain numbers + one tip; nothing here guesses beyond what
  * the frames show (a metric with too little data is null, never invented).
+ * opts.tol = the "in tune" window in cents (the Voice page's Strict 10 /
+ * Normal 25 / Easy 50; default IN_TUNE). Frames may carry `tone` (one frame
+ * of SLVoiceDSP.tone: cpp, h1h2, ring, centroid); the card's `tone` is their
+ * median over the sung frames (SLVoiceDSP.summary) with plain words.
  */
 (function (root, factory) {
   'use strict';
@@ -74,7 +78,7 @@
     if (gate == null) gate = gateFor(frames);
     var notes = [], cur = null, gapT = 0;
     function close() {
-      if (cur && cur.frames.length >= 4) {
+      if (cur && cur.frames.length >= 4 && cur.frames[cur.frames.length - 1].t - cur.frames[0].t >= 0.08) {
         var m = median(cur.frames.map(function (f) { return f.midi; }));
         var t0 = cur.frames[0].t, t1 = cur.frames[cur.frames.length - 1].t;
         notes.push({ t: t0, d: Math.max(0.05, t1 - t0), midi: Math.round(m), found: true });
@@ -100,7 +104,8 @@
   }
 
   // one target note against the frames inside it
-  function noteStats(target, frames, gate, lag) {
+  function noteStats(target, frames, gate, lag, tol) {
+    tol = tol > 0 ? tol : IN_TUNE;
     var t0 = target.t + lag, t1 = target.t + target.d + lag;
     var inside = frames.filter(function (f) { return f.t >= t0 && f.t < t1; });
     var v = inside.filter(function (f) { return voiced(f, gate); });
@@ -125,9 +130,9 @@
     res.landed = land != null;
     res.landing = land != null ? ts[land] - ts[0] : null;
     var after = land != null ? cents.slice(land) : cents, at = land != null ? ts.slice(land) : ts;
-    // in tune = the centre of the pitch (vibrato smoothed out) within 25 c
+    // in tune = the centre of the pitch (vibrato smoothed out) within tol c
     var centre = smooth(ts, cents, 0.22);
-    res.inTune = centre.filter(function (c) { return Math.abs(c) <= IN_TUNE; }).length / centre.length;
+    res.inTune = centre.filter(function (c) { return Math.abs(c) <= tol; }).length / centre.length;
     res.offset = mean(after);
     res.absOff = mean(after.map(Math.abs));
     // steadiness = wobble of the vibrato-free line; vibrato = what's left
@@ -151,10 +156,10 @@
   function score(frames, targets, opts) {
     opts = opts || {};
     frames = (frames || []).filter(function (f) { return f && isFinite(f.t); });
-    var gate = gateFor(frames), lag = +opts.lag || 0;
+    var gate = gateFor(frames), lag = +opts.lag || 0, tol = +opts.tol > 0 ? +opts.tol : IN_TUNE;
     var free = !targets || !targets.length;
     var notes = free ? segment(frames, gate) : targets;
-    var stats = notes.map(function (n) { return noteStats(n, frames, gate, free ? 0 : lag); });
+    var stats = notes.map(function (n) { return noteStats(n, frames, gate, free ? 0 : lag, tol); });
     var sung = stats.filter(function (s) { return s.sung; });
     var v = frames.filter(function (f) { return voiced(f, gate); });
     // noise = the gaps that are clearly quieter than the singing (10 dB+)
@@ -188,8 +193,12 @@
       clipped: frames.filter(function (f) { return f.peak >= 0.985; }).length,
       noise: quiet.length >= 10 ? db(pct(quiet.map(function (f) { return f.rms; }), 0.25)) : null, // the quieter gaps, not breaths
       clarity: v.length ? mean(v.map(function (f) { return f.clarity; })) : null,
+      tol: tol,
       perNote: stats
     };
+    var DSP = typeof SLVoiceDSP !== 'undefined' ? SLVoiceDSP : (typeof require === 'function' ? tryRequire() : null);
+    card.tone = DSP ? DSP.summary(v.map(function (f) { return f.tone; })) : null;
+    card.toneWords = card.tone && DSP ? DSP.words(card.tone) : null;
     card.snr = card.loudness != null && card.noise != null ? card.loudness - card.noise : null;
     card.grade = grade(card);
     card.tip = tip(card);
@@ -211,6 +220,8 @@
     return c >= 0.93 ? 'Clear' : c >= 0.86 ? 'A little airy' : 'Breathy';
   }
 
+  function tryRequire() { try { return require('./voice-dsp.js'); } catch (e) { return null; } }
+
   // ONE plain next step, most urgent first
   function tip(c) {
     if (!c.voicedSec || c.voicedSec < 0.3) return 'No singing heard. Check the input side (Left or Right) and that the meter moves when you sing.';
@@ -223,7 +234,8 @@
     if (c.wobble != null && c.wobble > 15) return 'Held notes wobble. Keep the air steady, like a slow even stream.';
     if (c.drift != null && Math.abs(c.drift) > 20) return 'Long notes ' + (c.drift > 0 ? 'creep sharp' : 'sag flat') + ' as you hold them. Keep the support going to the end of the note.';
     if (c.timing != null && c.timing > 0.15) return 'You come in late. Breathe on the beat before, then start right on the beat.';
-    if (c.clarity != null && c.clarity < 0.86) return 'The tone is breathy. Close the gap a little: a gentle "ng" hum, then open to the vowel.';
+    if (c.toneWords && c.toneWords.tip) return c.toneWords.tip;
+    if (!c.toneWords && c.clarity != null && c.clarity < 0.86) return 'The tone is breathy. Close the gap a little: a gentle "ng" hum, then open to the vowel.';
     if (c.inTune != null && c.inTune >= 0.85) return 'Great take. Try a higher pattern or a faster tempo next.';
     return 'Good work. Sing it once more and listen back for the notes that turned yellow or red.';
   }
