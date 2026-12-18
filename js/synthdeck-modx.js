@@ -72,7 +72,7 @@
     '.dx-card h3.dx-h{margin:0;font:400 26px/1 var(--sl-font-display);letter-spacing:.06em;text-transform:none;color:var(--sl-ink)}' +
     '.dx-sub{font-size:12px;color:var(--sl-ink-muted)}.dx-note{font-size:12px;color:var(--sl-ink-muted);margin:0}' +
     '.dx-lab,.dx-sllab{font:600 10px/1.2 var(--sl-font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--sl-ink-muted)}' +
-    '.dx-go.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent)}' +
+    '.dx-go.active,.dx-lumibtn.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent)}' +
     '.dx-scope{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
     '.dx-scope canvas{display:block;width:100%;height:150px;border-radius:var(--sl-radius-md);background:var(--sl-bg-raised);border:1px solid var(--sl-line);' +
       'background-image:linear-gradient(var(--sl-line) 1px,transparent 1px),linear-gradient(90deg,var(--sl-line) 1px,transparent 1px);background-size:100% 25%,12.5% 100%}' +
@@ -115,6 +115,11 @@
     '.dx-lane.muted i{opacity:.25}' +
     '.dx-lane span{display:block;padding:0 6px;font:600 11px/20px var(--sl-font-body);color:#0f0d10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.dx-kbd{display:block;width:100%;height:78px}' +
+    '.dx-kwrap{position:relative;margin-bottom:30px}' +
+    '.dx-lumiband{position:absolute;top:-4px;bottom:-4px;border:3px solid var(--sl-accent);border-radius:var(--sl-radius-sm);background:var(--sl-accent-soft);pointer-events:none;transition:left .26s var(--sl-ease),width .26s var(--sl-ease)}' +
+    '.dx-lumiband[hidden]{display:none}' +
+    '.dx-lumiband b{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:6px;padding:2px 10px;border-radius:var(--sl-radius-pill);background:var(--sl-accent);color:#0f0d10;font:600 13px/1.4 var(--sl-font-body);white-space:nowrap}' +
+    '@media (prefers-reduced-motion:reduce){.dx-lumiband{transition:none}}' +
     '.dx-kw{fill:var(--sl-key-white);stroke:#0f0d10;stroke-width:1}.dx-kb{fill:var(--sl-key-black);stroke:#0f0d10;stroke-width:.6}' +
     '.dx-kw.off{fill:#8f8a84}.dx-kb.off{fill:#3c363e}.dx-kbd rect.lit{stroke:var(--sl-ink);stroke-width:1.5}' +
     '.dx-kl{font:600 7px var(--sl-font-body);fill:#5b5560;text-anchor:middle;pointer-events:none}' +
@@ -397,7 +402,8 @@
         '<div class="dx-playgrid" id="dx-playgrid"></div>' +
       '</div>' +
       '<div class="card dx-card dx-modx" id="dx-mapcard">' +
-        '<div class="dx-head"><h3 class="dx-h">Keyboard map</h3><span class="dx-sub">Each Part’s keys · MODX names (middle C = C3)</span></div>' +
+        '<div class="dx-head"><h3 class="dx-h">Keyboard map</h3><span class="dx-sub">Each Part’s keys · MODX names (middle C = C3)</span>' +
+          '<button type="button" class="btn sm dx-lumibtn" id="dx-lumibtn" aria-pressed="false" hidden title="Your LUMI’s keys play the MODX, like its own keys. Its octave buttons slide them up and down.">LUMI plays: Off</button></div>' +
         '<div class="dx-map" id="dx-map"></div>' +
       '</div>' +
       '<div class="card dx-card dx-modx" id="dx-partscard">' +
@@ -472,7 +478,8 @@
       if (WHITE[n % 12]) keys += '<rect class="dx-kw" data-n="' + n + '" x="' + kx(n) + '" y="0" width="' + WW + '" height="' + KH + '" rx="2"/>' + (n % 12 === 0 ? '<text class="dx-kl" x="' + (kx(n) + WW / 2) + '" y="' + (KH - 6) + '">' + mName(n) + '</text>' : '');
       else blacks += '<rect class="dx-kb" data-n="' + n + '" x="' + kx(n) + '" y="0" width="' + BW + '" height="' + (KH * 0.62) + '" rx="1.5"/>';
     }
-    box.innerHTML = '<div class="dx-lanes" id="dx-lanes"></div><svg class="dx-kbd" viewBox="0 0 ' + w + ' ' + KH + '" preserveAspectRatio="none" role="img" aria-label="Keyboard, 88 keys">' + keys + blacks + '</svg>';
+    box.innerHTML = '<div class="dx-lanes" id="dx-lanes"></div><div class="dx-kwrap"><svg class="dx-kbd" viewBox="0 0 ' + w + ' ' + KH + '" preserveAspectRatio="none" role="img" aria-label="Keyboard, 88 keys">' + keys + blacks + '</svg>' +
+      '<div class="dx-lumiband" id="dx-lumiband" role="img" hidden><b></b></div></div>';
     els.mapW = w;
   }
   function paintMap() {
@@ -488,6 +495,27 @@
     });
     Object.keys(S.held).forEach(function (k) { keyLight(+k, true); });
     paintZones();                                        // Part ranges / mutes changed: the LUMI follows
+    paintLumi();
+  }
+  // LUMI PLAYS THE MODX (2.6.5; the sending is the MIDI Hub's, js/midihub.js): the switch
+  // in this card's head, shown while a LUMI is one of the inputs, and the band over the
+  // keys = the LUMI's two octaves (App.midi.range(): its octave buttons move it; it
+  // slides along on 'midi:range')
+  function lumiHeard() { var m = App.midi; return !!(m && m.ready && (m.inputsHeard || []).some(function (p) { return /lumi/i.test(p.name || ''); })); }
+  function lumiPlays(on) { var a = window.SLMidiHub && SLMidiHub.api; return a && a.lumiPlays ? a.lumiPlays(on) : false; }
+  function paintLumi() {
+    if (!root) return;
+    var btn = root.querySelector('#dx-lumibtn'), band = root.querySelector('#dx-lumiband'), heard = lumiHeard(), on = heard && lumiPlays() === true;
+    if (btn) { btn.hidden = !heard; btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', String(on)); btn.textContent = 'LUMI plays: ' + (on ? 'On' : 'Off'); }
+    if (!band) return;
+    var r = App.midi && App.midi.range ? App.midi.range() : null, w = els.mapW || 1;
+    var lo = r ? Math.max(KB_LO, r.lo) : 0, hi = r ? Math.min(KB_HI, r.hi) : -1;
+    band.hidden = !(on && r && r.lumi && hi >= lo);
+    if (band.hidden) return;
+    var x0 = kx(lo) / w * 100, x1 = (kx(hi) + (WHITE[hi % 12] ? WW : BW)) / w * 100;
+    band.style.left = x0.toFixed(2) + '%'; band.style.width = (x1 - x0).toFixed(2) + '%';
+    band.firstChild.textContent = 'LUMI ' + mName(r.lo) + '–' + mName(r.hi);
+    band.setAttribute('aria-label', 'Your LUMI plays ' + mName(r.lo) + ' to ' + mName(r.hi));
   }
   function keyLight(n, on) {
     var r = root && root.querySelector('.dx-kbd rect[data-n="' + n + '"]'); if (!r) return;
@@ -811,6 +839,7 @@
     if (t.closest('#dx-read')) { read(); return; }
     if (t.closest('#dx-sndgo')) { if (snd.on) sndStop(); else sndStart(); return; }
     if (t.closest('#dx-undo')) { undoAll(); return; }
+    if (t.closest('#dx-lumibtn')) { lumiPlays(!lumiPlays()); paintLumi(); return; }
     if ((b = t.closest('[data-target]'))) { S.target = +b.dataset.target; paintPads(); return; }
     if ((b = t.closest('[data-mute]'))) { var p = partOf(+b.dataset.mute); if (p) { doEdit(p.part, 'mute', !p.mute); setTimeout(function () { checkEdit(p.part, 'mute'); }, 260); paintParts(); } return; }
     if ((b = t.closest('[data-shape]'))) { var n = +b.dataset.shape; S.openPart = S.openPart === n ? 0 : n; paintParts(); return; }
@@ -871,12 +900,13 @@
 
   // ------------------------------------------------------------------ wiring
   App.on('midihub:split', function () { paintZones(); });
-  App.on('midi:range', function () { paintZones(); });
+  App.on('midi:range', function () { paintZones(); paintLumi(); });
+  App.on('midihub:lumiplays', function () { paintLumi(); });
   ['lights:master', 'lights:painter'].forEach(function (ev) { App.on(ev, function () { if (zones.owned) relightZones(); }); });
   App.on('midi:raw', onRaw);
   App.on('midi:out', onOut);
   App.on('audioin:state', function () { if (snd.on && !snd.nodes && App.audioIn.tap('deck')) wire(App.audioIn.tap('deck')); paintSnd(); });
-  App.on('midi:state', function () { paintZones(); if (App.active === 'deck') { paintNow(); if (!S.perf && isModx()) autoRead(600); } });
+  App.on('midi:state', function () { paintZones(); paintLumi(); if (App.active === 'deck') { paintNow(); if (!S.perf && isModx()) autoRead(600); } });
   document.addEventListener('visibilitychange', function () { if (document.hidden && snd.on) sndStop(); });
 
   window.SLDeckModx = {

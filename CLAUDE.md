@@ -16,6 +16,25 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.5 (BETA ONLY, 2026-12-18; sw CACHE v38): THE LUMI PLAYS THE SYNTH (the owner:
+"make the synth tab treat the LUMI keys as a controller for the MODX and the octave
+buttons slide me up and down the keys there with an indicator on the keyboard
+section"). js/midihub.js onRaw: while a Synth page shows (LUMI_PAGES deck, liveset,
+midihub) a message from a LUMI-named input goes to the Hub's output by lumiMsg()
+ONLY (never twice with Thru): note on/off on CHANNEL 1 (MODX Multi mode: channel 1
+plays every Part with Keyboard Control on = its layers and splits; MPE member
+channels fold onto it), CC 64, pitch bend only while Key Bend is on; slide (CC 74 =
+the MODX's cutoff), channel / poly pressure and every other message never go.
+forward() = the old Thru send (Rules incl. a key split, rulePort, the pedal copy),
+shared by both paths. A LUMI key still sounding on the synth is released from any
+page (lumiHolds). Store midihub.lumiPlays (default ON); HUB_API.lumiPlays(on?) and
+'midihub:lumiplays' {on}; switches: #dx-lumibtn "LUMI plays: On/Off" in the Deck's
+Keyboard map head (shown while a LUMI is among App.midi.inputsHeard) and the Hub's
+#mh-lumiplays box beside Thru. The band #dx-lumiband over the map = App.midi.range()
+(24 keys, only when range().lumi), named in MODX names ("LUMI C2–B3"), slides on
+'midi:range' (the painter's octave event at once; without the painter the first
+note outside moves it). The LUMI's own octave buttons transpose what it sends; the
+app never sets them. Suite lumiplays.
 2.6.4 (BETA ONLY, 2026-12-18; sw CACHE v37): CTRL+Z ON THE SYNTH CONTROLS (the
 owner: "give me ctrl Z in the synth controls"). ONE history for the Gear > Synth
 pages (Deck, Live, Hub) in js/synthdeck.js: App.synthDeck.undo (= .perform.undo)
@@ -823,6 +842,8 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   / CCs (ids unchanged). The MIDI Hub is the 'Hub' pill of
                   the SYNTH group (app.js GROUPS gsynth: deck, liveset,
                   midihub; in the Gear space since 2.6.2), no longer under Keys.
+                  2.6.5 LUMI PLAYS THE SYNTH on those pages (channel 1, see
+                  2.6.5 at the top; suite lumiplays).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/

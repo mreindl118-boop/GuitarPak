@@ -78,6 +78,19 @@ sends the synth side in the deck's safe order (bank/program → settle → knob 
 switches), then restores the app's key and the Deck's favourite strips, then the split (`{off: true}`
 switches a split off). Slots show their data: colour bar, bank/program, Scene, key, split.
 
+## The LUMI plays the synth (2.6.5)
+
+While a Synth page shows (Deck, Live, Hub), a LUMI's keys play the synth on the Hub's
+output, like the synth's own keys: note on/off on **channel 1** (in the MODX's Multi mode
+that plays every Part with Keyboard Control on, so its layers and splits), the LUMI's MPE
+channels folded onto it, the hold pedal, and a bend only while Key Bend is on. Slide
+(CC 74, the MODX's cutoff) and press (aftertouch) never reach the synth. It never doubles
+with Thru (a LUMI message takes this path only), Rules and a key split still apply, and a
+key still sounding is released after leaving the page. `midihub.lumiPlays` (default on):
+the *LUMI plays* switch in the Deck's Keyboard map head and the *LUMI plays* box on the
+Hub. The Keyboard map draws an orange band over the LUMI's two octaves
+(`App.midi.range()`, MODX names) that slides when its octave buttons move them.
+
 ## Key splits (Hub › Rules)
 
 A split is a Rule tagged `split` with a **port match**: "notes below C4 on the LUMI → Part 2" (a

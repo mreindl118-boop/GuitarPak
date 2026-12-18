@@ -1,0 +1,187 @@
+// LUMI PLAYS THE SYNTH (js/midihub.js, the band in js/synthdeck-modx.js): on the
+// Synth pages (Deck, Live, Hub) a LUMI's keys play the synth on the Hub's output
+// like the synth's own keys: notes on channel 1 (MPE channels fold onto it), the
+// hold pedal, bends only with Key Bend on; slide (CC 74) and press never reach it.
+// Against a fake MODX (answers the dump with Matt's real "Rule" readback) and a
+// fake LUMI (input + output). Checks: notes + releases, MPE fold, what is held
+// back, Key Bend, other pages, a key held while leaving, the switch on the Deck's
+// Keyboard map and on the Hub (one store), Thru on = still one note, the MODX's
+// own keys never loop back, a key split still routes, the band = the LUMI's two
+// octaves and it slides when they move, nothing reaches the LUMI, no errors.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const env = require('./env');
+let fails = 0;
+function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console.log('  FAIL', msg); } }
+const J = JSON.stringify;
+const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-rule-readback.syx')));
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: process.env.SL_SHOTS ? 2 : 1 });
+  await ctx.addInitScript(({ syx }) => {
+    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    localStorage.setItem('guitarlab.lights.on', 'false');
+    localStorage.setItem('guitarlab.midi.outputId', JSON.stringify('lumi'));
+    localStorage.setItem('guitarlab.midihub.profile', JSON.stringify('yamaha'));
+    const msgs = []; let st = -1;
+    for (let i = 0; i < syx.length; i++) { if (syx[i] === 0xF0) st = i; else if (syx[i] === 0xF7 && st >= 0) { msgs.push(syx.slice(st, i + 1)); st = -1; } }
+    window.__by = { lumi: [], modx1: [] }; window.__params = {};
+    const modxIn = { id: 'mi', name: 'MODX-1', state: 'connected', onmidimessage: null };
+    const lumiIn = { id: 'li', name: 'LUMI Keys BLOCK', state: 'connected', onmidimessage: null };
+    const reply = (b) => setTimeout(() => modxIn.onmidimessage && modxIn.onmidimessage({ data: new Uint8Array(b) }), 2);
+    const modxOut = { id: 'modx1', name: 'MODX-1', state: 'connected', send: b => {
+      const a = Array.from(b); window.__by.modx1.push(a);
+      if (a[0] !== 0xF0 || a[1] !== 0x43) return;
+      if ((a[2] & 0xF0) === 0x20 && a[6] === 0x0E && a[7] === 0x25) { msgs.forEach((m, i) => setTimeout(() => modxIn.onmidimessage({ data: new Uint8Array(m) }), 3 + i * 0.2)); return; }
+      if ((a[2] & 0xF0) === 0x10) { window.__params[a.slice(6, 9).join(',')] = a.slice(9, a.length - 1); return; }
+      if ((a[2] & 0xF0) === 0x30) { const d = window.__params[a.slice(6, 9).join(',')]; if (d) reply([0xF0, 0x43, 0x10, 0x7F, 0x1C, 0x07].concat(a.slice(6, 9), d, [0xF7])); }
+    } };
+    const lumiOut = { id: 'lumi', name: 'LUMI Keys BLOCK', state: 'connected', send: b => { const a = Array.from(b); if (a[0] < 0xF0) window.__by.lumi.push(a); } };
+    const access = { inputs: new Map([['mi', modxIn], ['li', lumiIn]]), outputs: new Map([['lumi', lumiOut], ['modx1', modxOut]]), sysexEnabled: true, onstatechange: null };
+    navigator.requestMIDIAccess = () => Promise.resolve(access);
+    window.__fromModx = (bytes) => modxIn.onmidimessage({ data: new Uint8Array(bytes) });
+    window.__fromLumi = (bytes) => lumiIn.onmidimessage && lumiIn.onmidimessage({ data: new Uint8Array(bytes) });
+    window.__wait = (ms) => new Promise(r => setTimeout(r, ms));
+    window.__q = (s) => document.querySelector(s);
+    window.__clear = () => { __by.modx1.length = 0; __by.lumi.length = 0; };
+    // the musical messages the synth got (notes, bends, pressure, CCs but the panic / cleanup ones)
+    window.__got = () => __by.modx1.filter(b => b[0] >= 0x80 && b[0] < 0xF0 && !((b[0] & 0xF0) === 0xB0 && [120, 123].includes(b[1]))).map(b => b.join(' '));
+    window.__play = async (bytes, ms) => { __fromLumi(bytes); await __wait(ms || 40); };
+  }, { syx: SYX });
+  const page = await ctx.newPage(), errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.goto(env.URL);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+
+  console.log('# the Deck: the LUMI plays the MODX on channel 1');
+  const a = await page.evaluate(async () => {
+    App.switchTo('deck');
+    for (let i = 0; i < 60 && !SLDeckModx.state().perf; i++) await __wait(100);
+    await __wait(300);
+    const o = { perf: !!SLDeckModx.state().perf, heard: App.midi.inputsHeard.map(p => p.name), on: SLMidiHub.api.lumiPlays() };
+    __clear();
+    await __play([0x90, 60, 100]); o.on1 = __got();
+    __clear(); await __play([0x80, 60, 40]); o.off1 = __got();
+    __clear(); await __play([0x92, 62, 90]); await __play([0x93, 66, 80]); o.mpeOn = __got();
+    __clear(); await __play([0x82, 62, 0]); o.mpeOff = __got(); await __play([0x83, 66, 0]);
+    __clear(); await __play([0xB2, 74, 50]); await __play([0xD2, 70]); await __play([0xA2, 62, 30]); await __play([0xB2, 1, 64]); o.heldBack = __got();
+    __clear(); await __play([0xB0, 64, 127]); await __play([0xB0, 64, 0]); o.pedal = __got();
+    o.lumiOut = __by.lumi.slice();
+    return o;
+  });
+  ok(a.perf && a.heard.join('|') === 'MODX-1|LUMI Keys BLOCK', 'the MODX view read the sound, both keyboards are heard: ' + J(a.heard));
+  ok(a.on === true, 'LUMI plays is on by default');
+  ok(J(a.on1) === J(['144 60 100']), 'a LUMI key = a note on channel 1 to the MODX: ' + J(a.on1));
+  ok(J(a.off1) === J(['128 60 40']), 'its release follows (with its release speed): ' + J(a.off1));
+  ok(J(a.mpeOn) === J(['144 62 90', '144 66 80']), 'the LUMI\u2019s MPE channels (one per key) fold onto channel 1: ' + J(a.mpeOn));
+  ok(J(a.mpeOff) === J(['128 62 0']), 'a key\u2019s release stops only that key: ' + J(a.mpeOff));
+  ok(a.heldBack.length === 0, 'slide (CC 74), press, poly press and other controls never reach the MODX: ' + J(a.heldBack));
+  ok(J(a.pedal) === J(['176 64 127', '176 64 0']), 'the hold pedal does (channel 1): ' + J(a.pedal));
+  ok(a.lumiOut.length === 0, 'nothing went back to the LUMI: ' + J(a.lumiOut));
+
+  console.log('# bends only with Key Bend on');
+  const b = await page.evaluate(async () => {
+    const o = {};
+    App.midi.setBendOn(false); __clear();
+    await __play([0x92, 64, 80]); await __play([0xE2, 0, 80]); o.off = __got(); await __play([0x82, 64, 0]);
+    App.midi.setBendOn(true); __clear();
+    await __play([0x93, 65, 80]); await __play([0xE3, 0, 80]); o.on = __got(); await __play([0x83, 65, 0]);
+    App.midi.setBendOn(false); await __wait(60);
+    return o;
+  });
+  ok(J(b.off) === J(['144 64 80']), 'Key Bend off: the note plays, the bend does not: ' + J(b.off));
+  ok(J(b.on) === J(['144 65 80', '224 0 80']), 'Key Bend on: the bend goes too, on channel 1: ' + J(b.on));
+
+  console.log('# other pages; a key held while leaving');
+  const c = await page.evaluate(async () => {
+    const o = {};
+    __clear(); await __play([0x90, 67, 99]); o.held = __got();
+    App.switchTo('quiz'); await __wait(150);
+    __clear(); await __play([0x80, 67, 0]); o.release = __got();
+    __clear(); await __play([0x90, 69, 99]); await __play([0x80, 69, 0]); o.quiz = __got();
+    App.switchTo('piano'); await __wait(150);
+    __clear(); await __play([0x90, 69, 99]); await __play([0x80, 69, 0]); o.piano = __got();
+    App.switchTo('liveset'); await __wait(200);
+    __clear(); await __play([0x90, 70, 99]); await __play([0x80, 70, 0]); o.live = __got();
+    App.switchTo('midihub'); await __wait(250);
+    __clear(); await __play([0x90, 71, 99]); await __play([0x80, 71, 0]); o.hub = __got();
+    o.hubBox = !!(__q('#mh-lumiplays') && __q('#mh-lumiplays').checked);
+    return o;
+  });
+  ok(J(c.held) === J(['144 67 99']) && J(c.release) === J(['128 67 0']), 'a key held on the Deck is released on the MODX after leaving: ' + J([c.held, c.release]));
+  ok(c.quiz.length === 0 && c.piano.length === 0, 'on Exercises and Piano the LUMI does not play the MODX: ' + J([c.quiz, c.piano]));
+  ok(J(c.live) === J(['144 70 99', '128 70 0']), 'on Live it does: ' + J(c.live));
+  ok(J(c.hub) === J(['144 71 99', '128 71 0']) && c.hubBox, 'on the Hub it does, and its LUMI plays box is ticked: ' + J(c.hub));
+
+  console.log('# Thru on: still one note; the MODX\u2019s own keys never come back');
+  const d = await page.evaluate(async () => {
+    const o = {};
+    SLMidiHub.api.set('thru', true); await __wait(50);
+    __clear(); await __play([0x92, 72, 90]); await __play([0x82, 72, 0]); o.thru = __got();
+    SLMidiHub.api.set('thru', false); await __wait(50);
+    __clear(); __fromModx([0x90, 60, 90]); __fromModx([0x80, 60, 0]); await __wait(60); o.modx = __got();
+    return o;
+  });
+  ok(J(d.thru) === J(['144 72 90', '128 72 0']), 'with Thru on the LUMI key still goes once, on channel 1: ' + J(d.thru));
+  ok(d.modx.length === 0, 'the MODX\u2019s own keys are never sent back to it: ' + J(d.modx));
+
+  console.log('# a key split still routes the LUMI\u2019s low keys');
+  const e = await page.evaluate(async () => {
+    const o = {};
+    SLMidiHub.split.set({ at: 60, parts: [2], port: 'LUMI' }); await __wait(50);
+    __clear(); await __play([0x90, 48, 90]); await __play([0x80, 48, 0]); await __play([0x92, 64, 90]); await __play([0x82, 64, 0]); o.split = __got();
+    SLMidiHub.split.set(null); await __wait(50);
+    return o;
+  });
+  ok(J(e.split) === J(['145 48 90', '129 48 0', '144 64 90', '128 64 0']), 'below the split = Part 2 (channel 2), above = channel 1: ' + J(e.split));
+
+  console.log('# the Deck\u2019s Keyboard map: the switch and the band');
+  const f = await page.evaluate(async () => {
+    App.switchTo('deck'); await __wait(400);
+    const btn = __q('#dx-lumibtn'), band = __q('#dx-lumiband'), kb = __q('#panel-deck .dx-kbd');
+    const box = (el) => { const r = el.getBoundingClientRect(); return { l: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height) }; };
+    const keyBox = (n) => { const r = __q('.dx-kbd rect[data-n="' + n + '"]').getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right) }; };
+    const o = { range: App.midi.range() };
+    o.btn = { shown: !!btn && !btn.hidden && btn.offsetParent !== null, text: btn && btn.textContent, pressed: btn && btn.getAttribute('aria-pressed') };
+    o.band = { shown: !!band && !band.hidden, tag: band && band.textContent, label: band && band.getAttribute('aria-label') };
+    o.bandBox = box(band); o.kbBox = box(kb); o.lo = keyBox(o.range.lo); o.hi = keyBox(o.range.hi);
+    // the LUMI's octave buttons move its notes: the first note above the window moves it (the painter says so at once)
+    App.midi.learnRange(o.range.hi + 5); await __wait(400);
+    o.range2 = App.midi.range(); o.tag2 = band.textContent; o.bandBox2 = box(band); o.lo2 = keyBox(o.range2.lo);
+    App.midi.learnRange(o.range.lo); await __wait(400);
+    o.tag3 = band.textContent;
+    // the switch: off = no notes, no band; the Hub's box follows; on again
+    btn.click(); await __wait(80);
+    o.offBtn = { text: btn.textContent, pressed: btn.getAttribute('aria-pressed') }; o.offBand = band.hidden; o.store = App.store.get('midihub.lumiPlays', null);
+    __clear(); await __play([0x90, 60, 90]); await __play([0x80, 60, 0]); o.offNotes = __got();
+    o.hubBox = __q('#mh-lumiplays').checked;
+    btn.click(); await __wait(80);
+    o.onBtn = btn.textContent; o.onBand = !band.hidden;
+    __clear(); await __play([0x90, 60, 90]); await __play([0x80, 60, 0]); o.onNotes = __got();
+    return o;
+  });
+  ok(f.btn.shown && f.btn.text === 'LUMI plays: On' && f.btn.pressed === 'true', 'the Keyboard map shows the switch, on: ' + J(f.btn));
+  ok(f.band.shown && f.range.lumi && f.range.keys === 24, 'the band shows the LUMI\u2019s 24 keys: ' + J([f.band, f.range]));
+  ok(f.band.tag === 'LUMI C2–B3' && /C2 to B3/.test(f.band.label), 'it names them in MODX names (middle C = C3): ' + f.band.tag);
+  ok(Math.abs(f.bandBox.l - f.lo.l) <= 4 && Math.abs((f.bandBox.l + f.bandBox.w) - f.hi.r) <= 4, 'it sits over exactly those keys: ' + J([f.bandBox, f.lo, f.hi]));
+  ok(f.range2.lo === f.range.lo + 12 && f.tag2 === 'LUMI C3–B4' && f.lo2.l - f.lo.l > 50 && Math.abs(f.bandBox2.l - f.lo2.l) <= 4, 'an octave up slides the band one octave right: ' + J([f.tag2, f.bandBox2, f.lo2]));
+  ok(f.tag3 === 'LUMI C2–B3', 'and back down: ' + f.tag3);
+  ok(f.offBtn.text === 'LUMI plays: Off' && f.offBtn.pressed === 'false' && f.offBand && f.store === false, 'tap = off: the switch says Off, the band goes, it is saved: ' + J([f.offBtn, f.offBand, f.store]));
+  ok(f.offNotes.length === 0 && f.hubBox === false, 'off: the LUMI no longer plays the MODX, the Hub\u2019s box is clear too: ' + J([f.offNotes, f.hubBox]));
+  ok(f.onBtn === 'LUMI plays: On' && f.onBand && J(f.onNotes) === J(['144 60 90', '128 60 0']), 'tap again = on: ' + J([f.onBtn, f.onNotes]));
+
+  if (process.env.SL_SHOTS) {
+    await page.evaluate(async () => { __fromLumi([0x90, 52, 90]); __fromLumi([0x90, 55, 90]); __fromLumi([0x90, 59, 90]); await __wait(200); __q('#dx-mapcard').scrollIntoView({ block: 'center' }); await __wait(300); });
+    await page.locator('#dx-mapcard').screenshot({ path: path.join(process.env.SL_SHOTS, 'lumiplays-map.png') });
+    await page.evaluate(async () => { __fromLumi([0x80, 52, 0]); __fromLumi([0x80, 55, 0]); __fromLumi([0x80, 59, 0]); App.midi.learnRange(App.midi.range().hi + 1); await __wait(500); });
+    await page.locator('#dx-mapcard').screenshot({ path: path.join(process.env.SL_SHOTS, 'lumiplays-map-up.png') });
+    await page.evaluate(async () => { App.midi.learnRange(App.midi.range().lo - 1); await __wait(400); });
+  }
+
+  console.log('# the LUMI\u2019s ports and the page');
+  ok(errs.length === 0, 'no page errors: ' + J(errs));
+  await browser.close();
+  console.log(fails ? fails + ' FAILED' : 'ALL PASS');
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
