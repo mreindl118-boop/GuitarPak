@@ -91,6 +91,44 @@ and NOT yet on Matt's real voice + UR24C: check them on the first real session.
   **Save tuned WAV** (the selected take, rendered once per setting, dashed line
   on the graph). The delay readout adds the tuner's delay (~10-30 ms).
 
+## 2.6.3: key changes and a live score (the owner, 2026-12-18)
+
+Asked for: "key changes need to be shown in the vocal trainer", "the trainer stats
+should update live", "based on the key set", and "make key changes not a default".
+
+- **Key changes** (the key can move while you sing: Follow Spotify's Key changes
+  too, a lesson, a pick). Each move while listening goes into `keyLog` (ctx time)
+  and into the take (`rec.keys` -> `take.keys`, `[{t, root, scale}]`, take time).
+  The graph shades each part in its own key, draws an accent dashed line where it
+  changed and the new key's name; the axis labels use the key at the right edge.
+  The note strip gets a "-> E major" divider (live and in a take's notes). A take
+  keeps its own key(s): its lanes, its spelling, its score and its tuning stay in
+  the key it was sung in after you change the key.
+- **The flag** `#vx-kc` under the header (no new picker, no new section):
+  "Key change D major -> E major, up a whole step" for 8 s, only for a change
+  INSIDE the song Follow Spotify plays (`App.nowPlaying.songKey().part`, heard or
+  remembered; a new song, a pick or a jump back in the song is not flagged). When
+  the app already knows the song's changes (`App.nowPlaying.keyParts()`, Key
+  changes too on), the same flag counts in from 30 s ahead ("Key change in 0:12
+  -> E major"), and from 5 s it pulses with whole seconds.
+- **Live score**: the card fills in twice a second while you sing. Listening: your
+  last 30 s, notes found as in Free. Recording: the take so far (the target notes
+  that started, cut at now, the latency applied). After a take: the take. The
+  heading says which ("Live: last 30 seconds", "Live: this take so far", "Your take").
+- **Measured against the key** (`vx.against` 'key' default | 'any', Feedback
+  options > Measure against): with no target notes a sung note is measured
+  against the nearest note OF THE KEY of that moment (`SLVocalAnalysis` opts.keys).
+  A C sung in D major is 100 c off its key note: it counts against In tune %, is
+  "off key" on the strip (with its own name), adds to the card's "N off the key",
+  and the readout says "Not in the key: go to C#4". Average off (sharp / flat)
+  reads only the notes on the key, so a wrong note never reads as "sharp". With
+  target notes the target is the reference, as before. Changing In tune within or
+  Measure against scores the takes again (`vx.hist` keeps the first score).
+- **Auto-tune** of a take uses the take's key(s) (`SLVoiceTune.plan` opts.keys:
+  the key of each moment); live tuning follows the bar's key as it moves.
+- **Key changes too starts Off** (`np.keys`, js/nowplaying.js): it follows a
+  song's key changes only after you turn it on in the key menu.
+
 ## Fits the rest of soundLAB (no separate corner)
 
 - **Same input** as Settings > Sound input, same key/scale/tempo as the context bar,
@@ -120,6 +158,13 @@ Stops on: page leave, app hidden, a foreign `transport:claim`. Remote: NEXT = Re
   a take tuned, the worklet tuning A3 +40 c offline, and Tune what I hear in
   Hear myself.
 
+- 2.6.3: `tests/vocal-analysis.test.js` "measured against the key" (keys, a change
+  inside a take, offKey, the tip, offset from the notes on the key);
+  `tests/voice-dsp.test.js` "a take with a key change"; `tests/vocal.test.js` the
+  flag, the key log, the divider, the count-in, a take across a key change (keys,
+  score, tuning, strip), the live card (listening + recording), Measure against;
+  `tests/keychange.test.js` Off by default, the Voice page's flag + count-in with
+  the fake Spotify Link.
 - `tests/vocal-analysis.test.js` (pure Node): metrics on synthetic frames.
 - `tests/vocal.test.js`: the page on Chromium's fake device (no open by itself,
   side pick, sidetone only while On, take + card + WAV, scale targets, release on leave).
