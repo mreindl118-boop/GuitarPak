@@ -45,8 +45,8 @@ window.App = (function () {
   // page knows only its own pages. Same origin, so the stores (key, tempo,
   // MIDI ports, Hub settings) are shared; each app keeps its own last page.
   var APP_ID = window.SL_APP === 'gear' ? 'gear' : 'practice';
-  var ALL_PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'deck', 'liveset', 'midihub', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
-  var GEAR_PAGES = ['deck', 'liveset', 'midihub', 'helix'];
+  var ALL_PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  var GEAR_PAGES = ['deck', 'liveset', 'midihub', 'helix', 'beatpad']; // beatpad = the Beat Pad tab (js/beatpad.js)
   var PAGES = ALL_PAGES.filter(function (p) { return (GEAR_PAGES.indexOf(p) !== -1) === (APP_ID === 'gear'); });
   var HOME = APP_ID === 'gear' ? 'deck' : PAGES[0];
   // where each app lives, next to this page (the live site, the beta, a test server)
@@ -56,7 +56,7 @@ window.App = (function () {
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
     theory: 'Theory', settings: 'Settings', shed: 'Shed',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI Hub', deck: 'Synth deck', liveset: 'Live sets', practiceplan: 'Practice plan', helix: 'Helix Stadium', chart: 'Chord charts', vocal: 'Voice trainer'
+    quiz: 'Exercises', midihub: 'MIDI Hub', deck: 'Synth deck', liveset: 'Live sets', practiceplan: 'Practice plan', helix: 'Helix Stadium', chart: 'Chord charts', vocal: 'Voice trainer', beatpad: 'Beat Pad'
   };
   // overlays live outside the page list: the metronome opens as a SHEET over
   // whatever page you're on (corner icon), settings toggles in place (gear)
@@ -73,7 +73,8 @@ window.App = (function () {
     { id: 'gplay', label: 'Play', icon: 'note', pages: ['songs', 'jam'] },
     { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'tuner'] }, // 1.3 (primer A1): the tab is called 'Train' // the game first
     { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'], space: 'gear' }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
-    { id: 'ghelix', label: 'Helix', icon: 'guitar', pages: ['helix'], space: 'gear' } // Helix Stadium (js/helix.js)
+    { id: 'ghelix', label: 'Helix', icon: 'guitar', pages: ['helix'], space: 'gear' }, // Helix Stadium (js/helix.js)
+    { id: 'gbeat', label: 'Beat Pad', icon: 'pads', pages: ['beatpad'], space: 'gear' } // the Steam Controller as a beat pad (js/beatpad.js)
   ];
   // SPACES (2.6.2) became the two apps (2.7.0): a group's `space` says which
   // app shows it (none = practice). There is no crossing button any more.
@@ -92,7 +93,7 @@ window.App = (function () {
     chords: 'Chords', theory: 'Circle', songs: 'Songs', jam: 'Jam',
     shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'Hub', deck: 'Deck', liveset: 'Live', practiceplan: 'Plan', helix: 'Helix', chart: 'Charts', vocal: 'Voice'
+    quiz: 'Exercises', midihub: 'Hub', deck: 'Deck', liveset: 'Live', practiceplan: 'Plan', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad'
   };
 
   function groupOf(name) {
@@ -111,7 +112,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.7.8';
+  var APP_VERSION = '2.7.9';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -320,7 +321,18 @@ window.App = (function () {
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
     redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>',
     skipback: '<path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z" fill="currentColor"/><path d="M3 20V4"/>',
-    skipforward: '<path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" fill="currentColor"/>'
+    skipforward: '<path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" fill="currentColor"/>',
+    // Beat Pad (js/beatpad.js; lucide-static 1.94): layout-grid, undo-2, trash-2, repeat, gamepad-2, ellipsis, upload, zoom-in, zoom-out, wand-sparkles
+    pads: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
+    trash: '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+    gamepad: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5"/>',
+    more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+    upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+    zoomin: '<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>',
+    zoomout: '<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>',
+    wand: '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>'
   };
 
   function icon(name, size) {
@@ -849,8 +861,8 @@ window.App = (function () {
   // pages are not in it. A page of the other app says so and the window stays
   // on its page (home at the start: a stored tab from 2.6.x). App.openApp
   // opens the other app when a link means it.
-  if (APP_ID === 'practice') GEAR_PAGES.forEach(function (p) { MOVED[p] = { stay: true, ms: 8000, say: 'The Synth and Helix tools are their own app now: soundLAB Gear (its own icon on your desktop).' }; });
-  else ALL_PAGES.forEach(function (p) { if (GEAR_PAGES.indexOf(p) === -1) MOVED[p] = { stay: true, ms: 6000, say: 'soundLAB Gear holds only the Synth and Helix tools. Practice pages are in soundLAB.' }; });
+  if (APP_ID === 'practice') GEAR_PAGES.forEach(function (p) { MOVED[p] = { stay: true, ms: 8000, say: 'The Synth, Helix and Beat Pad tools are their own app now: soundLAB Gear (its own icon on your desktop).' }; });
+  else ALL_PAGES.forEach(function (p) { if (GEAR_PAGES.indexOf(p) === -1) MOVED[p] = { stay: true, ms: 6000, say: 'soundLAB Gear holds only the Synth, Helix and Beat Pad tools. Practice pages are in soundLAB.' }; });
   // an id that is not a page of this app (an old link, a stored tab) goes
   // where MOVED says, and otherwise to the home page — never to a blank screen
   function resolvePage(name) {
