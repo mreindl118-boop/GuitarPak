@@ -1,13 +1,18 @@
 // LUMI PLAYS THE SYNTH (js/midihub.js, the band in js/synthdeck-modx.js): on the
 // Synth pages (Deck, Live, Hub) a LUMI's keys play the synth on the Hub's output
-// like the synth's own keys: notes on channel 1 (MPE channels fold onto it), the
-// hold pedal, bends only with Key Bend on; slide (CC 74) and press never reach it.
-// Against a fake MODX (answers the dump with Matt's real "Rule" readback) and a
-// fake LUMI (input + output). Checks: notes + releases, MPE fold, what is held
-// back, Key Bend, other pages, a key held while leaving, the switch on the Deck's
-// Keyboard map and on the Hub (one store), Thru on = still one note, the MODX's
-// own keys never loop back, a key split still routes, the band = the LUMI's two
-// octaves and it slides when they move, nothing reaches the LUMI, no errors.
+// like the synth's own keys: since 2.7 each note goes to the channel of every Part
+// with Keyboard Control on (the MODX's Multi mode gives Part N channel N only; the
+// MODX filters by range, mute and Scene), MPE channels fold into them, the hold
+// pedal, bends only with Key Bend on; slide (CC 74) and press never reach it.
+// Against a fake MODX (answers the dump with Matt's real "Rule" readback, here with
+// Part 3's Keyboard Control off and Part 1 muted, as in his ERY-BUDDY) and a fake
+// LUMI (input + output). Checks: before any read (Live first) = channels 1-8 and a
+// read starts; notes + releases, MPE fold, what is held back, Key Bend, other pages,
+// a key held while leaving, a release follows its press when the map changes, a
+// program change, another synth = channel 1, the switch on the Deck's Keyboard map
+// and on the Hub (one store), Thru on = still one note per Part, the MODX's own keys
+// never loop back, a key split still routes, the band = the LUMI's two octaves and
+// it slides when they move, nothing reaches the LUMI, no errors.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const env = require('./env');
@@ -15,6 +20,9 @@ let fails = 0;
 function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console.log('  FAIL', msg); } }
 const J = JSON.stringify;
 const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-rule-readback.syx')));
+// the channels (0-based) of the Parts with Keyboard Control on in the patched readback: 1, 2, 4, 5, 6
+const KEYS = [0, 1, 3, 4, 5], ALL = [0, 1, 2, 3, 4, 5, 6, 7];
+const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' + v);
 
 (async () => {
   const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -26,7 +34,10 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
     localStorage.setItem('guitarlab.midihub.profile', JSON.stringify('yamaha'));
     const msgs = []; let st = -1;
     for (let i = 0; i < syx.length; i++) { if (syx[i] === 0xF0) st = i; else if (syx[i] === 0xF7 && st >= 0) { msgs.push(syx.slice(st, i + 1)); st = -1; } }
-    window.__by = { lumi: [], modx1: [] }; window.__params = {};
+    // Part 3 (Part block 31 02 00): Keyboard Control (data byte 23) off; Part 1 (31 00 00): Mute (byte 24) on
+    const patch = (m, idx, v) => { m[11 + idx] = v; let sum = 0; for (let i = 7; i < m.length - 2; i++) sum += m[i]; m[m.length - 2] = (128 - (sum & 127)) & 127; };
+    msgs.forEach(m => { if (m[8] === 0x31 && m[10] === 0 && m[9] === 2) patch(m, 23, 0); if (m[8] === 0x31 && m[10] === 0 && m[9] === 0) patch(m, 24, 1); });
+    window.__by = { lumi: [], modx1: [], juno: [] }; window.__params = {};
     const modxIn = { id: 'mi', name: 'MODX-1', state: 'connected', onmidimessage: null };
     const lumiIn = { id: 'li', name: 'LUMI Keys BLOCK', state: 'connected', onmidimessage: null };
     const reply = (b) => setTimeout(() => modxIn.onmidimessage && modxIn.onmidimessage({ data: new Uint8Array(b) }), 2);
@@ -38,13 +49,14 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
       if ((a[2] & 0xF0) === 0x30) { const d = window.__params[a.slice(6, 9).join(',')]; if (d) reply([0xF0, 0x43, 0x10, 0x7F, 0x1C, 0x07].concat(a.slice(6, 9), d, [0xF7])); }
     } };
     const lumiOut = { id: 'lumi', name: 'LUMI Keys BLOCK', state: 'connected', send: b => { const a = Array.from(b); if (a[0] < 0xF0) window.__by.lumi.push(a); } };
-    const access = { inputs: new Map([['mi', modxIn], ['li', lumiIn]]), outputs: new Map([['lumi', lumiOut], ['modx1', modxOut]]), sysexEnabled: true, onstatechange: null };
+    const junoOut = { id: 'juno', name: 'JUNO-DS', state: 'connected', send: b => { const a = Array.from(b); if (a[0] < 0xF0) window.__by.juno.push(a); } };
+    const access = { inputs: new Map([['mi', modxIn], ['li', lumiIn]]), outputs: new Map([['lumi', lumiOut], ['modx1', modxOut], ['juno', junoOut]]), sysexEnabled: true, onstatechange: null };
     navigator.requestMIDIAccess = () => Promise.resolve(access);
     window.__fromModx = (bytes) => modxIn.onmidimessage({ data: new Uint8Array(bytes) });
     window.__fromLumi = (bytes) => lumiIn.onmidimessage && lumiIn.onmidimessage({ data: new Uint8Array(bytes) });
     window.__wait = (ms) => new Promise(r => setTimeout(r, ms));
     window.__q = (s) => document.querySelector(s);
-    window.__clear = () => { __by.modx1.length = 0; __by.lumi.length = 0; };
+    window.__clear = () => { __by.modx1.length = 0; __by.lumi.length = 0; __by.juno.length = 0; };
     // the musical messages the synth got (notes, bends, pressure, CCs but the panic / cleanup ones)
     window.__got = () => __by.modx1.filter(b => b[0] >= 0x80 && b[0] < 0xF0 && !((b[0] & 0xF0) === 0xB0 && [120, 123].includes(b[1]))).map(b => b.join(' '));
     window.__play = async (bytes, ms) => { __fromLumi(bytes); await __wait(ms || 40); };
@@ -54,7 +66,23 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   await page.goto(env.GEAR_URL);
   await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
 
-  console.log('# the Deck: the LUMI plays the MODX on channel 1');
+  console.log('# Live first, nothing read yet: channels 1-8, and a read starts');
+  const z = await page.evaluate(async () => {
+    App.switchTo('liveset'); await __wait(250);
+    const o = { before: !!SLDeckModx.state().perf, parts: SLDeckModx.keyParts() };
+    __clear(); await __play([0x90, 60, 100]); await __play([0x80, 60, 40]); o.first = __got();
+    for (let i = 0; i < 60 && !SLDeckModx.state().perf; i++) await __wait(100);
+    o.read = !!SLDeckModx.state().perf; o.keyParts = SLDeckModx.keyParts();
+    o.kbd = SLDeckModx.state().perf && SLDeckModx.state().perf.parts.map(p => p.part + ':' + (p.kbdCtrl ? 'k' : '-') + (p.mute ? 'm' : ''));
+    __clear(); await __play([0x90, 62, 90]); await __play([0x80, 62, 0]); o.next = __got();
+    return o;
+  });
+  ok(!z.before && z.parts === 'all', 'before the MODX is read, the LUMI aims at every keyboard Part (1-8): ' + J(z.parts));
+  ok(J(z.first) === J(fan(144, 60, 100, ALL).concat(fan(128, 60, 40, ALL))), 'so a key goes to channels 1-8 (the MODX sorts out which Parts sound): ' + J(z.first));
+  ok(z.read && J(z.keyParts) === J([1, 2, 4, 5, 6]), 'the key started a read from the Live page; Parts with Keyboard Control on = 1, 2, 4, 5, 6: ' + J([z.keyParts, z.kbd]));
+  ok(J(z.next) === J(fan(144, 62, 90).concat(fan(128, 62, 0))), 'after the read a key goes to exactly those Parts\u2019 channels (muted Part 1 too, Part 3 not): ' + J(z.next));
+
+  console.log('# the Deck: the LUMI plays every Part the MODX\u2019s own keys play');
   const a = await page.evaluate(async () => {
     App.switchTo('deck');
     for (let i = 0; i < 60 && !SLDeckModx.state().perf; i++) await __wait(100);
@@ -72,12 +100,12 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   });
   ok(a.perf && a.heard.join('|') === 'MODX-1|LUMI Keys BLOCK', 'the MODX view read the sound, both keyboards are heard: ' + J(a.heard));
   ok(a.on === true, 'LUMI plays is on by default');
-  ok(J(a.on1) === J(['144 60 100']), 'a LUMI key = a note on channel 1 to the MODX: ' + J(a.on1));
-  ok(J(a.off1) === J(['128 60 40']), 'its release follows (with its release speed): ' + J(a.off1));
-  ok(J(a.mpeOn) === J(['144 62 90', '144 66 80']), 'the LUMI\u2019s MPE channels (one per key) fold onto channel 1: ' + J(a.mpeOn));
-  ok(J(a.mpeOff) === J(['128 62 0']), 'a key\u2019s release stops only that key: ' + J(a.mpeOff));
+  ok(J(a.on1) === J(fan(144, 60, 100)), 'a LUMI key = a note on each keyboard Part\u2019s channel (1, 2, 4, 5, 6): ' + J(a.on1));
+  ok(J(a.off1) === J(fan(128, 60, 40)), 'its release follows on the same channels (with its release speed): ' + J(a.off1));
+  ok(J(a.mpeOn) === J(fan(144, 62, 90).concat(fan(144, 66, 80))), 'the LUMI\u2019s MPE channels (one per key) fold into the same Parts: ' + J(a.mpeOn));
+  ok(J(a.mpeOff) === J(fan(128, 62, 0)), 'a key\u2019s release stops only that key: ' + J(a.mpeOff));
   ok(a.heldBack.length === 0, 'slide (CC 74), press, poly press and other controls never reach the MODX: ' + J(a.heldBack));
-  ok(J(a.pedal) === J(['176 64 127', '176 64 0']), 'the hold pedal does (channel 1): ' + J(a.pedal));
+  ok(J(a.pedal) === J(fan(176, 64, 127).concat(fan(176, 64, 0))), 'the hold pedal does, to every keyboard Part: ' + J(a.pedal));
   ok(a.lumiOut.length === 0, 'nothing went back to the LUMI: ' + J(a.lumiOut));
 
   console.log('# bends only with Key Bend on');
@@ -90,8 +118,8 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
     App.midi.setBendOn(false); await __wait(60);
     return o;
   });
-  ok(J(b.off) === J(['144 64 80']), 'Key Bend off: the note plays, the bend does not: ' + J(b.off));
-  ok(J(b.on) === J(['144 65 80', '224 0 80']), 'Key Bend on: the bend goes too, on channel 1: ' + J(b.on));
+  ok(J(b.off) === J(fan(144, 64, 80)), 'Key Bend off: the note plays, the bend does not: ' + J(b.off));
+  ok(J(b.on) === J(fan(144, 65, 80).concat(fan(224, 0, 80))), 'Key Bend on: the bend goes too, to the same Parts: ' + J(b.on));
 
   console.log('# other pages; a key held while leaving');
   const c = await page.evaluate(async () => {
@@ -109,10 +137,39 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
     o.hubBox = !!(__q('#mh-lumiplays') && __q('#mh-lumiplays').checked);
     return o;
   });
-  ok(J(c.held) === J(['144 67 99']) && J(c.release) === J(['128 67 0']), 'a key held on the Deck is released on the MODX after leaving: ' + J([c.held, c.release]));
+  ok(J(c.held) === J(fan(144, 67, 99)) && J(c.release) === J(fan(128, 67, 0)), 'a key held on the Deck is released on the MODX after leaving: ' + J([c.held, c.release]));
   ok(c.quiz.length === 0 && c.piano.length === 0, 'off the Synth pages (Helix) the LUMI does not play the MODX: ' + J([c.quiz, c.piano]));
-  ok(J(c.live) === J(['144 70 99', '128 70 0']), 'on Live it does: ' + J(c.live));
-  ok(J(c.hub) === J(['144 71 99', '128 71 0']) && c.hubBox, 'on the Hub it does, and its LUMI plays box is ticked: ' + J(c.hub));
+  ok(J(c.live) === J(fan(144, 70, 99).concat(fan(128, 70, 0))), 'on Live it does: ' + J(c.live));
+  ok(J(c.hub) === J(fan(144, 71, 99).concat(fan(128, 71, 0))) && c.hubBox, 'on the Hub it does, and its LUMI plays box is ticked: ' + J(c.hub));
+
+  console.log('# a release follows its press; a program change; another synth');
+  const r = await page.evaluate(async () => {
+    App.switchTo('deck'); await __wait(300);
+    const o = {}, part2 = SLDeckModx.state().perf.parts.filter(p => p.part === 2)[0];
+    __clear(); await __play([0x90, 74, 90]); o.press = __got();
+    part2.kbdCtrl = false;                                   // the map changes while the key is down
+    __clear(); await __play([0x80, 74, 0]); o.release = __got();
+    __clear(); await __play([0x90, 76, 90]); await __play([0x80, 76, 0]); o.after = __got();
+    part2.kbdCtrl = true;
+    __fromModx([0xC0, 4]); await __wait(30);                 // another sound on the MODX: aim at 1-8 until it is read again
+    o.stale = SLDeckModx.keyParts();
+    __clear(); await __play([0x90, 77, 90]); await __play([0x80, 77, 0]); o.during = __got();
+    for (let i = 0; i < 60 && (SLDeckModx.state().reading || SLDeckModx.keyParts() === 'all'); i++) await __wait(100);
+    __clear(); await __play([0x90, 79, 90]); await __play([0x80, 79, 0]); o.reread = __got();
+    SLMidiHub.api.set('outId', 'juno'); await __wait(60);
+    o.junoParts = SLDeckModx.keyParts();
+    __clear(); await __play([0x90, 81, 90]); await __play([0x80, 81, 0]); o.juno = __by.juno.map(b => b.join(' ')); o.junoModx = __got();
+    SLMidiHub.api.set('outId', null); await __wait(60);
+    o.backOut = SLMidiHub.outId;
+    return o;
+  });
+  const NO2 = [0, 3, 4, 5];
+  ok(J(r.press) === J(fan(144, 74, 90)) && J(r.release) === J(fan(128, 74, 0)), 'a key\u2019s release goes to the channels its press went to, even when the Parts change meanwhile: ' + J([r.press, r.release]));
+  ok(J(r.after) === J(fan(144, 76, 90, NO2).concat(fan(128, 76, 0, NO2))), 'the next key follows the new map (Part 2 off): ' + J(r.after));
+  ok(r.stale === 'all' && J(r.during) === J(fan(144, 77, 90, ALL).concat(fan(128, 77, 0, ALL))), 'right after a program change a key goes to 1-8: ' + J([r.stale, r.during]));
+  ok(J(r.reread) === J(fan(144, 79, 90).concat(fan(128, 79, 0))), 'then the MODX is read again and the keys go to its keyboard Parts: ' + J(r.reread));
+  ok(r.junoParts === null && J(r.juno) === J(['144 81 90', '128 81 0']) && r.junoModx.length === 0, 'another synth on the Hub\u2019s output: channel 1 only, as before: ' + J([r.junoParts, r.juno, r.junoModx]));
+  ok(r.backOut === 'modx1', 'the output is back on the MODX: ' + J(r.backOut));
 
   console.log('# Thru on: still one note; the MODX\u2019s own keys never come back');
   const d = await page.evaluate(async () => {
@@ -123,7 +180,7 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
     __clear(); __fromModx([0x90, 60, 90]); __fromModx([0x80, 60, 0]); await __wait(60); o.modx = __got();
     return o;
   });
-  ok(J(d.thru) === J(['144 72 90', '128 72 0']), 'with Thru on the LUMI key still goes once, on channel 1: ' + J(d.thru));
+  ok(J(d.thru) === J(fan(144, 72, 90).concat(fan(128, 72, 0))), 'with Thru on the LUMI key still goes once per Part: ' + J(d.thru));
   ok(d.modx.length === 0, 'the MODX\u2019s own keys are never sent back to it: ' + J(d.modx));
 
   console.log('# a key split still routes the LUMI\u2019s low keys');
@@ -134,7 +191,7 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
     SLMidiHub.split.set(null); await __wait(50);
     return o;
   });
-  ok(J(e.split) === J(['145 48 90', '129 48 0', '144 64 90', '128 64 0']), 'below the split = Part 2 (channel 2), above = channel 1: ' + J(e.split));
+  ok(J(e.split) === J(['145 48 90', '129 48 0', '144 64 90', '128 64 0']), 'a key split on the Hub routes the zones itself: below = Part 2 (channel 2), above = channel 1: ' + J(e.split));
 
   console.log('# the Deck\u2019s Keyboard map: the switch and the band');
   const f = await page.evaluate(async () => {
@@ -169,7 +226,7 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   ok(f.tag3 === 'LUMI C2–B3', 'and back down: ' + f.tag3);
   ok(f.offBtn.text === 'LUMI plays: Off' && f.offBtn.pressed === 'false' && f.offBand && f.store === false, 'tap = off: the switch says Off, the band goes, it is saved: ' + J([f.offBtn, f.offBand, f.store]));
   ok(f.offNotes.length === 0 && f.hubBox === false, 'off: the LUMI no longer plays the MODX, the Hub\u2019s box is clear too: ' + J([f.offNotes, f.hubBox]));
-  ok(f.onBtn === 'LUMI plays: On' && f.onBand && J(f.onNotes) === J(['144 60 90', '128 60 0']), 'tap again = on: ' + J([f.onBtn, f.onNotes]));
+  ok(f.onBtn === 'LUMI plays: On' && f.onBand && J(f.onNotes) === J(fan(144, 60, 90).concat(fan(128, 60, 0))), 'tap again = on: ' + J([f.onBtn, f.onNotes]));
 
   if (process.env.SL_SHOTS) {
     await page.evaluate(async () => { __fromLumi([0x90, 52, 90]); __fromLumi([0x90, 55, 90]); __fromLumi([0x90, 59, 90]); await __wait(200); __q('#dx-mapcard').scrollIntoView({ block: 'center' }); await __wait(300); });

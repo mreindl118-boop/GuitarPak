@@ -21,7 +21,9 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
           if (this.onmidimessage) this.onmidimessage(e); this.dispatchEvent(e);
         }
       }
-      const lumiIn = new Port('L', 'LUMI Keys BLOCK'), out = new Port('sound', 'Yamaha MODX');
+      // a synth that is not a MODX: LUMI plays sends one channel to it (a MODX gets every
+      // keyboard Part's channel since 2.7.0, suite lumiplays)
+      const lumiIn = new Port('L', 'LUMI Keys BLOCK'), out = new Port('sound', 'Roland JUNO-DS');
       const access = { inputs: new Map([['L', lumiIn]]), outputs: new Map([['sound', out]]), sysexEnabled: true };
       navigator.requestMIDIAccess = () => Promise.resolve(access);
       window.__receive = bytes => lumiIn.receive(bytes);
@@ -61,7 +63,7 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       const heard = []; App.on('midi:bend', e => heard.push(e));
       __sent.length = 0; __receive([0xe1, 0, 100]);
       const sent = __bends(), heardN = heard.filter(e => e.chan === 1 && e.semis > 0).length;
-      // 2.6.6: on the Synth pages a LUMI plays the synth on channel 1 (its notes and their bends);
+      // 2.6.6: on the Synth pages a LUMI plays the synth (here on channel 1: not a MODX; its notes and their bends);
       // with LUMI plays off, the Hub's Thru passes the bend exactly as played
       SLMidiHub.api.lumiPlays(false);
       __sent.length = 0; __receive([0xe1, 0, 100]);
