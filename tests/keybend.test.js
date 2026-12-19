@@ -1,6 +1,8 @@
 // Key Bend chip in the top-bar key menu (2.4.5; 2.5.4 strength slider, LUMI-sized default, bend colors): one switch for pitch bend from
 // a LUMI (or any keyboard). Off = notes stay in tune in soundLAB AND on the
-// MIDI Hub's synth; on = bends pass. Actual Hub + MIDI service, fake ports.
+// MIDI Hub's synth; on = bends pass. 2.7.5: the LUMI's bend reaches the synth in the
+// synth's own range, and Scale Lock glides a bend to the next scale note (soundLAB's
+// own sound and Thru) instead of throwing it away. Actual Hub + MIDI service, fake ports.
 const { chromium } = require('playwright');
 const env = require('./env');
 let checks = 0;
@@ -61,7 +63,7 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       document.getElementById('cx-bend').click();
       const b = document.getElementById('cx-bend'), note = document.getElementById('cx-tnote');
       const heard = []; App.on('midi:bend', e => heard.push(e));
-      __sent.length = 0; __receive([0xe1, 0, 100]);
+      __sent.length = 0; __receive([0xe1, 0x2b, 0x41]); // one key of LUMI slide (8192 + 171 at +/-48) = one half step
       const sent = __bends(), heardN = heard.filter(e => e.chan === 1 && e.semis > 0).length;
       // 2.6.6: on the Synth pages a LUMI plays the synth (here on channel 1: not a MODX; its notes and their bends);
       // with LUMI plays off, the Hub's Thru passes the bend exactly as played
@@ -76,7 +78,9 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
     });
     ok(on.pressed === 'true' && on.active && on.stored === true, 'tap turns it on, lit, and remembered');
     ok(on.heard === 1, 'on: soundLAB\'s sound bends');
-    ok(on.sent.length === 1 && on.sent[0].join() === '224,0,100', 'on: the LUMI\u2019s bend reaches the synth with its notes, on channel 1 (LUMI plays): ' + JSON.stringify(on.sent));
+    // 2.7.5: in the synth's own bend range (not a MODX: MIDI's default +/-2), so one half step = half way up
+    const v14 = b => (b[2] << 7) | b[1], half = Math.round(8192 + (171 / 8192 * 48) / 2 * 8191);
+    ok(on.sent.length === 1 && on.sent[0][0] === 224 && v14(on.sent[0]) === half, 'on: one key of LUMI slide bends the synth one half step (in its own range: ' + half + ' of 16383), on channel 1 (LUMI plays): ' + JSON.stringify(on.sent));
     ok(on.thruSent.length === 1 && on.thruSent[0].join() === '225,0,100', 'on, LUMI plays off: Thru passes the bend unchanged: ' + JSON.stringify(on.thruSent));
     ok(/Key Bend on/.test(on.note), 'a one-line note under the chips says it is on');
     ok(on.settings === '48', 'Settings > Pitch bend shows the same choice (±48 = the LUMI by default)');
@@ -120,6 +124,24 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
     ok(amt.semis > 11 && amt.semis < 13, 'a one-key LUMI slide then bends about 12 half steps (' + amt.semis + ')');
     ok(amt.hiddenOff, 'slider hides when Key Bend is off');
 
+    console.log('# Thru with Scale Lock (2.7.5): the bend lands on the scale and glides there, never thrown away');
+    const thru = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), val = () => __bends().filter(b => b[0] === 0xe1).map(b => (b[2] << 7) | b[1]);
+      App.midi.setBendRange(48);
+      App.store.set('fb.root', 0); App.store.set('fb.scale', 'major'); App.emit('fb:set', { source: 't', root: 0, scale: 'major', mode: 1 });
+      SLMidiHub.api.lumiPlays(false); App.scaleLock.set(true); await wait(30);
+      __receive([0x91, 60, 100]); __sent.length = 0;
+      __receive([0xe1, 0, 0x60]); await wait(300);        // 12288 = a half step on a +/-2 synth: C# is not in C major
+      const up = val(); __sent.length = 0;
+      __receive([0xe1, 0, 0x40]); await wait(300);
+      const back = val();
+      __receive([0x81, 60, 0]); App.scaleLock.set(false); SLMidiHub.api.lumiPlays(true);
+      return { up, back };
+    });
+    const rising = a => a.every((v, i) => !i || v > a[i - 1]), falling = a => a.every((v, i) => !i || v < a[i - 1]);
+    ok(thru.up.length >= 2 && rising(thru.up) && thru.up[thru.up.length - 1] === 16383, 'from C a half-step bend skips C# and glides up to D (the top of the synth\u2019s +/-2), step by step: ' + JSON.stringify(thru.up));
+    ok(thru.back.length >= 2 && falling(thru.back) && thru.back[thru.back.length - 1] === 8192, 'letting go glides back to C: ' + JSON.stringify(thru.back));
+
     console.log('# a bent key changes color toward the note it reaches (soundLAB: the Keys page)');
     await page.goto(env.URL);
     await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.bendOn);
@@ -142,12 +164,36 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
     ok(color.bent && !!color.fill, 'the held key on the Keys page takes the bent color');
     ok(color.after, 'letting go puts the key back');
 
-    console.log('# Scale Lock keeps bends in tune and says so');
-    const lock = await page.evaluate(() => {
+    console.log('# Scale Lock (2.7.5): soundLAB\u2019s own bend skips notes outside the scale and glides to the next scale note');
+    const lock = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      App.midi.setBendRange(48);
+      App.store.set('fb.root', 0); App.store.set('fb.scale', 'major'); App.emit('fb:set', { source: 't', root: 0, scale: 'major', mode: 1 });
       App.scaleLock.set(true); App.ctx(true);
-      const note = document.getElementById('cx-tnote').textContent; App.scaleLock.set(false); return note;
+      await wait(250);                                     // the page repaints in the new key first
+      const note = document.getElementById('cx-tnote').textContent, heard = [];
+      App.on('midi:bend', e => { if (e.chan === 1) heard.push(+e.semis.toFixed(3)); });
+      const take = () => heard.splice(0);
+      __receive([0x91, 60, 100]);                          // C on the LUMI's channel 2
+      __receive([0xe1, 0x2b, 0x41]); await wait(250);      // one key of slide = a half step: C# is not in C major
+      const up = take();
+      __receive([0xe1, 0x00, 0x40]); await wait(250);
+      const back = take();
+      __receive([0x81, 60, 0]); __receive([0x91, 64, 100]);   // E: a half step up is F, in the scale
+      __receive([0xe1, 0x2b, 0x41]); await wait(200);
+      const fromE = take();
+      __receive([0xe1, 0x00, 0x40]); await wait(200); __receive([0x81, 64, 0]); take();
+      __receive([0x91, 60, 100]); __receive([0xe1, 0x40, 0x40]); await wait(150);   // 8192 + 64 = 0.375 of a half step
+      const small = take();
+      __receive([0xe1, 0x00, 0x40]); __receive([0x81, 60, 0]);
+      App.scaleLock.set(false); App.ctx(false);
+      return { note, up, back, fromE, small };
     });
-    ok(/Scale Lock is on, so bends stay in tune/.test(lock), 'the note under the switches explains it');
+    ok(/skips the notes outside the scale and glides to the next scale note/.test(lock.note), 'the note under the switches explains it: ' + lock.note);
+    ok(lock.up.length >= 2 && rising(lock.up) && lock.up[lock.up.length - 1] === 2, 'C major, from C: a half-step bend skips C# and glides up to D (2 half steps): ' + JSON.stringify(lock.up));
+    ok(lock.back.length >= 2 && falling(lock.back) && lock.back[lock.back.length - 1] === 0, 'sliding back glides back to C: ' + JSON.stringify(lock.back));
+    ok(lock.fromE.length >= 1 && lock.fromE[lock.fromE.length - 1] === 1, 'from E a half-step bend lands on F, in the scale: ' + JSON.stringify(lock.fromE));
+    ok(lock.small.length === 0, 'a wiggle under half a half step stays on the note, in tune: ' + JSON.stringify(lock.small));
     ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
     console.log(checks + ' checks PASS');
   } catch (e) { console.error('FAIL', e.message); process.exitCode = 1; }

@@ -111,7 +111,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.7.3';
+  var APP_VERSION = '2.7.5';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -1587,7 +1587,7 @@ window.App = (function () {
       var sc = Theory.SCALES[curScale()], name = Theory.pcName(curRoot(), Theory.FLAT_KEYS.has(curRoot())) + ' ' + (sc ? sc.name.replace(/\s*\(.*\)$/, '') : '');
       var msg = [];
       if (led && m && m.displayState) msg.push(m.displayState.reason);
-      if (bd && lk) msg.push('Scale Lock is on, so bends stay in tune. Turn Scale Lock off to bend.');
+      if (bd && lk) msg.push('Key Bend with Scale Lock: a bend skips the notes outside the scale and glides to the next scale note.');
       else if (bd) msg.push('Key Bend on: slide or wiggle a key to bend its pitch. Bend strength = how far one key of sliding goes (up to an octave). A bent key changes color toward the note it reaches.');
       if (lk) msg.push('Only ' + name + ' pitched notes play across tools, playback and MIDI. Drums and recorded/live audio keep their own sound.');
       tnote.textContent = msg.join(' ');

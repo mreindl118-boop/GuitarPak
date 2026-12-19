@@ -16,6 +16,33 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.7.5 (BETA ONLY, 2026-12-19; sw CACHE v48; numbers by merge order): THE LUMI'S BEND REACHES
+THE MODX + SCALE LOCK GLIDES BENDS (the owner: "key bend needs to work in the synth control
+from lumi", "scale lock needs to not interfere with pitch bend, it just needs to make it skip
+the notes that would be out of scale and let the bend glide to the next available note in
+scale"). js/midihub.js lumiBend(): the LUMI's bend = the half steps soundLAB hears
+(App.midi.bendRange x the Bend strength slider) sent to EVERY Part in that Part's own range
+(partBend = SLDeckModx.bendRange(part) from the Deck's read: Part 0x20 / 0x21 Pitch Bend
+Range Upper / Lower, 0x40 bit 6 Receive Pitch Bend, via js/modx-lib.js readPerformance
+bendUp / bendDown / receiveBend; no read or another synth = +/-2), bendValue() clamps at the
+edge. Raw LUMI bytes bent a +/-2 MODX Part 1/24 of a half step: never send a LUMI's bend
+bytes to a synth unscaled again. One bend per Part: the key that bent last wins (lumiBends
+{v, note}); a new key's press first drops the bends of keys no longer down (lumiBendsFresh,
+App.midi.heldNotes), so a slid key let go never leaves the synth bent. js/midi.js SCALE GLIDE: bendSemis() = as played (Scale Lock
+no longer zeroes it); heldNote(port, chan) (rawHeld, raw notes before rules, kept in
+ingressMessage) is the note a bend works on; scaleBend(base, semis, lim?, prev?) = Scale Lock
+off: semis; on: round to the half step, an out-of-scale note goes on to the next scale note
+the same way, never past lim (then the farthest scale note in reach, maybe 0), and a 0.15
+half-step hold band around prev; glide(key, from, to, step) = ONE time-based slide (50 ms per
+half step, 10 ms ticks; to null stops; stopGlides(prefix)); prepareMusical still drops bends
+under Scale Lock unless sent inside App.midi.onScale(fn) (the Hub's placed bends). Users: the
+app's own sound (bendIn -> midi:bend; piano.js bendChan and DAW.guardPitched no longer zero
+bends), the LUMI painter's bend colors, the Hub's LUMI path and Thru under Scale Lock
+(thruBend). Key Bend off, flushHub and a scale boundary stop every 'hub:' glide (stopBends).
+The key menu's note: "Key Bend with Scale Lock: a bend skips the notes outside the scale and
+glides to the next scale note." Suites lumiplays (Part ranges, strength, a released bent key,
+glide, pentatonic out of reach, hold band, Key Bend off mid-glide), keybend (Thru + the app's own sound under
+Scale Lock), sound-lock. docs/SYNTH-TAB.md "The bend" + "Scale Lock".
 2.7.3 (BETA ONLY, 2026-12-19; sw CACHE v46; numbers by merge order): soundLAB GEAR IS ITS
 OWN APP (Matt: "a partition for soundlab gear as a separate app with a unique icon, take it
 out of the main app"; this replaces 2.6.2's Gear space). gear.html = soundLAB Gear: sets
@@ -303,7 +330,9 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   shown only while on; App.midi.bendColor(midi, semis) = gradient from the
                   pitch's App.colors to the next; held+bent keys take it on the Keys page
                   (.pn-bent) and on the LUMI painter (pressed keys keep their channel,
-                  painterBend per channel; unbent = white as before). A failed painter retries by
+                  painterBend per channel; unbent = white as before). 2.7.5 SCALE GLIDE: under
+                  Scale Lock a bend glides to scale notes instead of being dropped (see 2.7.5 at
+                  the top: heldNote / scaleBend / glide / onScale). A failed painter retries by
                   itself 3 s / 10 s / 30 s later (painterAutoRetry; not for old-firmware). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
@@ -993,7 +1022,8 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   midihub; in the Gear space since 2.6.2), no longer under Keys.
                   2.6.6 LUMI PLAYS THE SYNTH on those pages (every keyboard
                   Part's channel since 2.7.0, see 2.6.6 + 2.7.0 at the top;
-                  suite lumiplays).
+                  suite lumiplays). 2.7.5: its bend in each Part's own range
+                  and Scale Lock's glide (see 2.7.5 at the top).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/
