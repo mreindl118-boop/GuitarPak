@@ -232,10 +232,20 @@
   }
 
   function welcome() {
+    // 2.7.4: soundLAB and soundLAB Gear are two apps (2.7.3); each greets with its own tour
+    if (App.appId === 'gear') {
+      openTour(null, [
+        { t: 'Welcome to soundLAB Gear', x: 'Your gear in its own window: the Synth tab (Deck, Live, Hub) for the MODX and the Helix tab for your Helix Stadium. The practice tools are in soundLAB, the other app.' },
+        { t: 'One key, both apps', x: 'The clef at the top shows your key and tempo, the same as in soundLAB: change it in either app and the other follows. Its menu has Follow Spotify too, so the key of the song playing comes here by itself.' },
+        { sel: '#met-btn', t: 'The metronome', x: 'Always one tap away in the top corner: it opens over any page and keeps playing when you close it.' },
+        { t: 'Whenever you’re lost', x: 'Tap the ? in the top bar — it explains whichever page you’re on, step by step.' }
+      ]);
+      return;
+    }
     openTour(null, [
-      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, a jam band, a tuner, and under Gear your synth and Helix. They all share one key and one tempo.' },
+      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, a jam band, a voice trainer and a tuner. They all share one key and one tempo. Your synth and Helix have their own app, soundLAB Gear.' },
       { t: 'One musical brain', x: 'The clef at the top always shows your key and tempo. They are shared by EVERYTHING. Tap it to change them once: the fretboard re-colors, the keys follow, the chords and the jam band move to the new key. Tap any page’s key title to do the same. Its metronome ▶ starts the click from any page.' },
-      { t: 'Sections', x: 'The tabs (along the bottom on phones) are the app’s sections: Learn, Guitar, Keys, Play, Train. The pills at the top of a page switch pages inside a section (Neck / Tab / Notation, Piano / Charts / Pads…). The last tab, Gear, switches to your gear: the Synth tab and Helix. The same spot brings you back.' },
+      { t: 'Sections', x: 'The tabs (along the bottom on phones) are the app’s sections: Learn, Guitar, Keys, Play, Train. The pills at the top of a page switch pages inside a section (Neck / Tab / Notation, Piano / Charts / Pads…).' },
       { sel: '#met-btn', t: 'The metronome', x: 'Always one tap away in the top corner: it opens over any page and keeps playing when you close it.' },
       { t: 'Whenever you’re lost', x: 'Tap the ? in the top bar — it explains whichever page you’re on, step by step. Try it on every page once.' }
     ]);

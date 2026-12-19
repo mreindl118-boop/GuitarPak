@@ -26,7 +26,7 @@ const TAB_C = ['e|--0--1--3--5--|', 'B|--------------|', 'G|--------------|', 'D
 // a song handed over from MIDI (App.songs.load) with an empty bar 2: a loop of bar 2 alone has nothing to play
 const GAP = { name: 'Gap', srcType: 'midi', bars: 3, steps: [{ notes: [{ s: 5, f: 0, midi: 64 }], bar: 0 }, { notes: [{ s: 5, f: 1, midi: 65 }], bar: 2 }] };
 
-async function newPage(browser, seed) {
+async function newPage(browser, seed, gear) { // gear: soundLAB Gear (gear.html, 2.7.0) for the Live set and Deck blocks
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, serviceWorkers: 'block' });
   await ctx.addInitScript((seed) => {
     ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
@@ -61,8 +61,8 @@ async function newPage(browser, seed) {
   }, seed || {});
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz' && App.remote && window.SLSynthLive);
+  await page.goto(gear ? env.GEAR_URL : env.URL);
+  await page.waitForFunction(home => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === home && App.remote, gear ? 'deck' : 'quiz');
   // the key-light guide and the plucked voice: what the runners do, seen from outside
   await page.evaluate(() => {
     const g = App.midi.guide; App.midi.guide = function (now, next) { __guide.push(now == null ? null : [].concat(now).join(',')); return g.apply(this, arguments); };
@@ -236,6 +236,9 @@ async function newPage(browser, seed) {
   ok(tr.pedal[0] === '1' && /Change 1/.test(tr.pedal[1]) && tr.pedal[2].join() === 'next:cc:1', 'CC 86 on a pedal counts a change: ' + J(tr.pedal));
   ok(/Run cancelled/.test(tr.pedalStop[0]) && tr.pedalStop[1].join() === 'stop:cc:1', 'CC 85 ends the run: ' + J(tr.pedalStop));
 
+  ok(!errs.length, 'no page errors (soundLAB): ' + errs.join(' | '));
+  await ctx.close();
+  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'synthtab.live': LIVE }, true));
   console.log('# Live sets');
   const lv = await page.evaluate(async () => {
     const o = {};
@@ -357,6 +360,9 @@ async function newPage(browser, seed) {
   ok(dk.lumi === 0, 'nothing reached the LUMI');
   ok(dk.e2e[0] === dk.pc0 + 1 && dk.e2e[1] && dk.e2e[2] === 'next:cc:1', 'CC 86 on the Deck steps the program: ' + J(dk.e2e));
 
+  ok(!errs.length, 'no page errors (soundLAB Gear): ' + errs.join(' | '));
+  await ctx.close();
+  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'synthtab.live': LIVE }));
   console.log('# double-tap the lowest key on the runner pages (remoteKey: the runner while stopped or the key unlit; never on Chords)');
   const dt = await page.evaluate(async () => {
     const o = {};
@@ -440,7 +446,7 @@ async function newPage(browser, seed) {
   await ctx.close();
 
   console.log('# refused: Synth out is the LUMI');
-  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'synthtab.live': LIVE, 'midihub.outId': 'lumi' }));
+  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'synthtab.live': LIVE, 'midihub.outId': 'lumi' }, true));
   const rf = await page.evaluate(async () => {
     const o = {};
     App.switchTo('deck'); await __wait(400);
@@ -464,7 +470,7 @@ async function newPage(browser, seed) {
   await ctx.close();
 
   console.log('# the Deck while its Map Learn listens');
-  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'synthtab.live': LIVE }));
+  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'synthtab.live': LIVE }, true));
   const ml = await page.evaluate(async () => {
     App.switchTo('deck'); await __wait(400);
     const o = {};

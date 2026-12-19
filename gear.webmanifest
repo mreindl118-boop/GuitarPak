@@ -1,0 +1,17 @@
+{
+  "id": "gear.html",
+  "name": "soundLAB Gear",
+  "short_name": "Gear",
+  "description": "Control your gear: the MODX Synth Deck, Live sets, the MIDI Hub and the Helix Stadium. A soundLAB app.",
+  "start_url": "gear.html",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#131114",
+  "theme_color": "#131114",
+  "icons": [
+    { "src": "icons/gear-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/gear-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/gear.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

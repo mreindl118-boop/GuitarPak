@@ -61,7 +61,7 @@ async function newPage(browser, opts) {
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => d.accept());
-  await page.goto(env.URL);
+  await page.goto(env.GEAR_URL);
   await page.waitForFunction(() => window.App && window.SLHelix && App.midi && App.midi.ready);
   return { ctx, page, errs };
 }
@@ -250,7 +250,7 @@ const armState = (page) => page.evaluate(() => ({ st: document.getElementById('h
   a = await armState(page);
   ok(!a.armed && /focus/i.test(a.msg), 'switching windows disarms: ' + a.msg);
   await page.evaluate(() => SLHelix.arm());
-  a = await page.evaluate(async () => { App.switchTo('quiz'); await new Promise(r => setTimeout(r, 100)); const off = !SLHelix.armed; App.switchTo('helix'); await new Promise(r => setTimeout(r, 300)); return { off, st: document.getElementById('hx-armst').textContent, msg: document.getElementById('hx-armmsg').textContent }; });
+  a = await page.evaluate(async () => { App.switchTo('deck'); await new Promise(r => setTimeout(r, 100)); const off = !SLHelix.armed; App.switchTo('helix'); await new Promise(r => setTimeout(r, 300)); return { off, st: document.getElementById('hx-armst').textContent, msg: document.getElementById('hx-armmsg').textContent }; });
   ok(a.off && a.st === 'DISARMED' && /Press Arm/.test(a.msg), 'leaving the page disarms, and coming back starts disarmed: ' + a.msg);
   r = await page.evaluate(async () => { SLHelix.arm(); const n = window.__sent.length; window.__failNext = true; document.getElementById('hx-tap').click(); const after = SLHelix.armed; return { sent: window.__since(n), after, msg: document.getElementById('hx-armmsg').textContent }; });
   ok(r.sent.length === 0 && !r.after && /send failed/i.test(r.msg), 'a failed send disarms: ' + r.msg);

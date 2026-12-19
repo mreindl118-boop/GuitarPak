@@ -16,7 +16,7 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
-2.7.3 (BETA ONLY, 2026-12-19; sw CACHE v46): THE CHORD LISTENER PICKS THE TUNING SIDE BY THE KEY
+2.7.6 (BETA ONLY, 2026-12-19; sw CACHE v49): THE CHORD LISTENER PICKS THE TUNING SIDE BY THE KEY
 (the owner's Everybody Wants to Rule the World intro read "D# Gm G#" for D F#m G). js/chordtrack.js
 learns the recording's tuning as it plays (atan2 of the peaks' cent offsets, -0.5..0.5); a record
 tuned near half way between two notes could land on either side = every chord one note too high or
@@ -24,6 +24,61 @@ low. Now the estimate is UNWRAPPED (never jumps a half step) and checkSide() (ev
 >= .3, a key set) moves it a whole step when the other reading puts >= .1 more of the sound (kAcc,
 all slices so far) on the key's 7 notes, rotating the buckets with it; the FIRST chord waits 16 slices
 (~0.7 s, dated back) so the side is settled. Suite chordtrack (pure Node: +-45 / 48 / 52 cents).
+2.7.5 (BETA ONLY, 2026-12-19; sw CACHE v48; numbers by merge order): THE LUMI'S BEND REACHES
+THE MODX + SCALE LOCK GLIDES BENDS (the owner: "key bend needs to work in the synth control
+from lumi", "scale lock needs to not interfere with pitch bend, it just needs to make it skip
+the notes that would be out of scale and let the bend glide to the next available note in
+scale"). js/midihub.js lumiBend(): the LUMI's bend = the half steps soundLAB hears
+(App.midi.bendRange x the Bend strength slider) sent to EVERY Part in that Part's own range
+(partBend = SLDeckModx.bendRange(part) from the Deck's read: Part 0x20 / 0x21 Pitch Bend
+Range Upper / Lower, 0x40 bit 6 Receive Pitch Bend, via js/modx-lib.js readPerformance
+bendUp / bendDown / receiveBend; no read or another synth = +/-2), bendValue() clamps at the
+edge. Raw LUMI bytes bent a +/-2 MODX Part 1/24 of a half step: never send a LUMI's bend
+bytes to a synth unscaled again. One bend per Part: the key that bent last wins (lumiBends
+{v, note}); a new key's press first drops the bends of keys no longer down (lumiBendsFresh,
+App.midi.heldNotes), so a slid key let go never leaves the synth bent. js/midi.js SCALE GLIDE: bendSemis() = as played (Scale Lock
+no longer zeroes it); heldNote(port, chan) (rawHeld, raw notes before rules, kept in
+ingressMessage) is the note a bend works on; scaleBend(base, semis, lim?, prev?) = Scale Lock
+off: semis; on: round to the half step, an out-of-scale note goes on to the next scale note
+the same way, never past lim (then the farthest scale note in reach, maybe 0), and a 0.15
+half-step hold band around prev; glide(key, from, to, step) = ONE time-based slide (50 ms per
+half step, 10 ms ticks; to null stops; stopGlides(prefix)); prepareMusical still drops bends
+under Scale Lock unless sent inside App.midi.onScale(fn) (the Hub's placed bends). Users: the
+app's own sound (bendIn -> midi:bend; piano.js bendChan and DAW.guardPitched no longer zero
+bends), the LUMI painter's bend colors, the Hub's LUMI path and Thru under Scale Lock
+(thruBend). Key Bend off, flushHub and a scale boundary stop every 'hub:' glide (stopBends).
+The key menu's note: "Key Bend with Scale Lock: a bend skips the notes outside the scale and
+glides to the next scale note." Suites lumiplays (Part ranges, strength, a released bent key,
+glide, pentatonic out of reach, hold band, Key Bend off mid-glide), keybend (Thru + the app's own sound under
+Scale Lock), sound-lock. docs/SYNTH-TAB.md "The bend" + "Scale Lock".
+2.7.4 (BETA ONLY, 2026-12-19; sw CACHE v47): FOLLOW SPOTIFY IN soundLAB GEAR (the owner: "make sure
+spotify key detection and such makes it into the new gear app"). gear.html loads the key-menu modules
+index.html loads (keyfinder, keytrack, keyfollow, chordtrack, chordfollow, modefinder, activechords,
+songkey, nowplaying, in that order), so its clef menu has #cx-np (Follow Spotify, key changes, Active
+chords, real home note) beside LUMI Display / Scale Lock / Key Bend. Both windows follow on their own
+(np.* is one store); nowplaying's fb:set listener ignores source 'other-app' (the other window's key,
+one storage event per field) for hand-change holds and automatic thumbs-down: only the window where the
+hand change happened judges it. help.js welcome(): one tour per app (App.appId). Suites gear, modes.
+2.7.3 (BETA ONLY, 2026-12-19; sw CACHE v46; numbers by merge order): soundLAB GEAR IS ITS
+OWN APP (Matt: "a partition for soundlab gear as a separate app with a unique icon, take it
+out of the main app"; this replaces 2.6.2's Gear space). gear.html = soundLAB Gear: sets
+window.SL_APP = 'gear' before js/app.js and loads only the shell services + the Synth tab
+(deck, liveset, midihub) and Helix; gear.webmanifest (id gear.html), icons/gear.svg ->
+gear-192/512.png + gear.ico (an amber knob arc around soundLAB's three key stems), a solid
+GEAR badge by the wordmark (.tag-gear, shown at every width). index.html = soundLAB: no Gear
+panels, scripts or button. js/app.js: APP_ID; ALL_PAGES filtered by GEAR_PAGES into PAGES;
+HOME deck | quiz; TAB_KEY per app (app.tab | app.lastTab.gear); no crossing button (setSpace
+= openApp); App.appId / appUrl(id) / openApp(id, page?) (window.open, named window); MOVED rows
+with stay:true for the other app's pages (toast, the window stays; home at boot). Same origin:
+ONE store; a 'storage' listener re-emits fb.root/scale/mode, met.bpm, met.sig changed in the
+other window (fb:set / tempo / sig, source 'other-app'); without a fretboard module (Gear) app.js
+keeps fb:set keys in the store itself. js/score-files.js (SLScoreFiles) = the MIDI / MusicXML /
+.mxl readers + MIDI writers, moved out of midihub.js unchanged (midihub keeps thin wrappers);
+Songs reads MusicXML with it. Songs' "Play on synth" hands the file to Gear over
+BroadcastChannel 'soundlab-gear' (js/gear-inbox.js, gear.html only: hello/here, file -> got |
+error, ready after boot) and opens Gear (openApp 'midihub') when nobody answers in 400 ms.
+Gear suites load env.GEAR_URL; suite `gear` rewritten for the two apps; nav, trim,
+context-global, oneopen (two windows), keybend, lumi-painter, remote-runners split by app.
 2.7.2 (BETA ONLY, 2026-12-19; sw CACHE v45): TAP A PART'S BAR ON THE KEYBOARD MAP (the
 owner: "clicking these bars should do something to help control them?"). js/synthdeck-modx.js
 paintMap: each lane's bar is a button (data-bar; S.mapSel = the open one, others .dim); the
@@ -156,7 +211,7 @@ a flag #vx-kc names a change inside the Spotify song and counts in to a known on
 (App.nowPlaying.keyParts / songKey().part), the score card is live (last 30 s or
 the take so far), no target = measured against the key (vx.against). np.keys
 (Key changes too) is OFF by default now. docs/VOCAL-TRAINER.md "2.6.3".
-2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35): GEAR IS A SECOND SPACE OF THE SAME
+2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35; REPLACED by 2.7.0's separate app): GEAR IS A SECOND SPACE OF THE SAME
 APP (the owner: "build sound lab gear as a separate tab of soundlab? like studio
 used to be"; this replaces the November two-app plan, PRs #101 / #102: there is
 no gear.html). js/app.js SPACES: Practice = Learn | Guitar | Keys | Play | Train,
@@ -255,13 +310,15 @@ one phase per draft PR into `v2`; the owner merges. Beta + live share
 `soundlab2.*` comes in Phase A). Service-worker caches are named by scope
 (`sl2-live-*` / `sl2-next-*`, sw.js) so live and beta never clear each other's.
 The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Gear control
-(the Synth tab + Helix) is the Gear space of the same app since 2.6.2, not a
-separate gear.html (the owner's choice).
+(the Synth tab + Helix) is soundLAB Gear, its own app (gear.html) since 2.7.0
+(the owner's choice, after 2.6.2's Gear space).
 
 ## Layout
 
 ```
 index.html        tab shell; loads theory → app → modules → App.boot()
+gear.html         soundLAB Gear (2.7.0): the same shell, window.SL_APP 'gear', only the
+                  Synth tab + Helix modules (+ js/gear-inbox.js); gear.webmanifest
 css/style.css     design system ("stage gear": #131114 ground, #ffab47 amber,
                   Bebas Neue display + Barlow body from fonts/; chord names
                   use --font-condensed — Bebas is caps-only)
@@ -289,7 +346,9 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   shown only while on; App.midi.bendColor(midi, semis) = gradient from the
                   pitch's App.colors to the next; held+bent keys take it on the Keys page
                   (.pn-bent) and on the LUMI painter (pressed keys keep their channel,
-                  painterBend per channel; unbent = white as before). A failed painter retries by
+                  painterBend per channel; unbent = white as before). 2.7.5 SCALE GLIDE: under
+                  Scale Lock a bend glides to scale notes instead of being dropped (see 2.7.5 at
+                  the top: heldNote / scaleBend / glide / onScale). A failed painter retries by
                   itself 3 s / 10 s / 30 s later (painterAutoRetry; not for old-firmware). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
@@ -979,7 +1038,8 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   midihub; in the Gear space since 2.6.2), no longer under Keys.
                   2.6.6 LUMI PLAYS THE SYNTH on those pages (every keyboard
                   Part's channel since 2.7.0, see 2.6.6 + 2.7.0 at the top;
-                  suite lumiplays).
+                  suite lumiplays). 2.7.5: its bend in each Part's own range
+                  and Scale Lock's glide (see 2.7.5 at the top).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/

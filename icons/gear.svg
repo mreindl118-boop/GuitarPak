@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="soundLAB Gear">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2530"/><stop offset="1" stop-color="#0d0b0f"/></linearGradient>
+    <radialGradient id="kn" cx="0.42" cy="0.35" r="0.75"><stop offset="0" stop-color="#4a4450"/><stop offset="0.55" stop-color="#1e1a22"/><stop offset="1" stop-color="#0a090c"/></radialGradient>
+    <linearGradient id="amb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc97a"/><stop offset="1" stop-color="#e08a20"/></linearGradient>
+    <filter id="gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- the value arc: 270 degrees, lit to about 3/4 -->
+  <path d="M 128.7 383.3 A 180 180 0 1 1 383.3 383.3" fill="none" stroke="#2f2934" stroke-width="30" stroke-linecap="round"/>
+  <path d="M 128.7 383.3 A 180 180 0 1 1 383.3 128.7" fill="none" stroke="#ffab47" stroke-width="30" stroke-linecap="round" filter="url(#gl)" opacity="0.7"/>
+  <path d="M 128.7 383.3 A 180 180 0 1 1 383.3 128.7" fill="none" stroke="url(#amb)" stroke-width="30" stroke-linecap="round"/>
+  <!-- the knob -->
+  <circle cx="256" cy="256" r="132" fill="url(#kn)" stroke="#3d3742" stroke-width="4"/>
+  <!-- soundLAB's three key stems as the knob's grip -->
+  <g transform="translate(0 -14)">
+    <path d="M206 178 H234 V300 A14 14 0 0 1 206 300 Z" fill="url(#amb)"/>
+    <path d="M242 178 H270 V330 A14 14 0 0 1 242 330 Z" fill="url(#amb)"/>
+    <path d="M278 178 H306 V300 A14 14 0 0 1 278 300 Z" fill="url(#amb)"/>
+  </g>
+  <circle cx="330.2" cy="181.8" r="12" fill="#ffab47"/>
+</svg>

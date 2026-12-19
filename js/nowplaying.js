@@ -881,6 +881,10 @@
     // (a key change held for a lesson lands on the next look, see onNow)
     App.on('fb:set', function (d) {
       if (!d || d.source === 'spotify') return;
+      // 2.7.4: soundLAB and soundLAB Gear both follow Spotify; the other window's
+      // key arrives as 'other-app' (one storage event per field). It is never a hand
+      // change here: the window where the hand change happened judges it itself.
+      if (d.source === 'other-app') { paint(); return; }
       if (st.lesson) { if (d.source !== 'kl') st.lesson.follow = false; paint(); return; }   // during a lesson only a hand change counts
       if (FW && st.song && handChanged()) FW.hold(true);     // changed by hand: stop listening for this song
       if (st.on && st.song && st.song.pushed && handChanged() && d.source !== 'kl') {   // a key changed by hand = the shown key was wrong

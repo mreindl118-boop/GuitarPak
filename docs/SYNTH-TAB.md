@@ -105,6 +105,34 @@ from any Synth page). Another synth, or a key split on the Hub (its Rules route 
 channel 1 as before. A release, a pedal-up and a key still held after leaving the page go
 to the channels its press went to (`lumiSent`).
 
+**The bend (2.7.5).** Until 2.7.4 the LUMI's bend bytes went out as they came. A LUMI means
+them as ±48 half steps (soundLAB reads them that way: `App.midi.bendRange`, the key menu's
+Bend strength slider), but a MODX Part plays a full-scale bend as its own Pitch Bend Range,
+±2 in the owner's sounds, so one key of slide bent the MODX 1/24 of a half step: "key bend
+needs to work in the synth control from lumi". Now `lumiBend()` in js/midihub.js turns the
+bend into the half steps soundLAB hears and sends each Part its own 14-bit value
+(`bendValue`) from that Part's range: `SLDeckModx.bendRange(part)` reads Pitch Bend Range
+Upper / Lower (Part block 0x20 / 0x21) and Receive Pitch Bend (0x40 bit 6) from the Deck's
+MODX read; another synth or no read yet = ±2 (MIDI's default and the MODX's). Past a Part's
+range the bend stops at its edge. The synth has one bend per Part, so the LUMI key that
+moved last speaks for every Part (`lumiBends`; its MPE channels fold). A LUMI need not send a
+slid key's bend back to the middle when the key comes up, so before a new key sounds, the
+bends of keys no longer down are dropped (`lumiBendsFresh`): the new key starts in tune, and
+a key still held keeps its bend.
+
+**Scale Lock (2.7.5).** Scale Lock used to throw every bend away (the owner: "scale lock
+needs to not interfere with pitch bend, it just needs to make it skip the notes that would
+be out of scale and let the bend glide to the next available note in scale"). Now a bend
+under Scale Lock lands only on scale notes (`App.midi.scaleBend`, js/midi.js): the half step
+it reaches, or, when that note is outside the scale, the next scale note the same way (C
+major, from C: a half step up = D), never one the Parts cannot reach (the bend then stays on
+the farthest scale note in reach, often the key itself in a pentatonic scale with ±2 Parts).
+`App.midi.glide` slides the sound there, 50 ms per half step, instead of jumping, and a key
+held near the line between two notes stays put (a 0.15 half-step band) so it never warbles.
+Scale Lock's output guard lets these placed bends out (`App.midi.onScale`); every other bend
+is still stopped. The same engine bends soundLAB's own sound and the LUMI's bend colors, and
+the Hub's Thru under Scale Lock (in the synth channel's range).
+
 ## Key splits (Hub › Rules)
 
 A split is a Rule tagged `split` with a **port match**: "notes below C4 on the LUMI → Part 2" (a

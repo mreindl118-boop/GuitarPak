@@ -21,7 +21,7 @@ const read = name => fs.readFileSync(path.join(env.ROOT, name), 'utf8');
 const isFile = name => { try { return fs.statSync(path.join(env.ROOT, name)).isFile(); } catch (e) { return false; } };
 const list = a => a.length ? '\n    ' + a.join('\n    ') : '';
 
-const PAGES = ['index.html'];
+const PAGES = ['index.html', 'gear.html']; // 2.7.0: soundLAB Gear is its own page
 // modules removed from the app: a leftover <script> would print "failed to load" at boot
 const GONE = ['studio', 'arrange', 'plugins'];
 
