@@ -16,6 +16,17 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.7.2 (BETA ONLY, 2026-12-19; sw CACHE v45): TAP A PART'S BAR ON THE KEYBOARD MAP (the
+owner: "clicking these bars should do something to help control them?"). js/synthdeck-modx.js
+paintMap: each lane's bar is a button (data-bar; S.mapSel = the open one, others .dim); the
+open lane gets two handles (.dx-grip data-grip lo|hi, role slider; siblings of the bar, never
+inside the button) and laneEdit() right under it (#dx-ledit: Mute, Keys steppers data-lekey,
+Octave data-oct, Volume = the Parts card's slider twin, check line). Drag: onGripDown/Move/Up
+(pointer capture; noteAtX = the key EDGE nearest the pointer, minus the grab offset; past the
+88 keys = 0 / 127), the bar + cover follow at once, queueEdit sends at most every 40 ms, one
+Ctrl+Z step per drag. Fields noteLow / noteHigh (Part 0x1E / 0x1F) go through the same doEdit
+/ checkEdit / undo as the Parts card (setField keeps noteLowName / noteHighName). Esc, Done,
+the bar again or a new Performance close it. Suite synthdeck-modx (20 checks).
 2.7.1 (BETA ONLY, 2026-12-19; sw CACHE v44): KEYS > CHARTS LIGHTS STEADY + SONG CHARTS BY PART
 (the owner: "this screen makes the lumi spazz out", "chart page linked to the song charting ... pull up
 the songs saved in terms of parts and what things are needed for that song chordwise"). js/chordchart.js
@@ -1032,7 +1043,9 @@ js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.m
                   edit-buffer dump, Scenes card with Part dots, Sound (coach line,
                   touch pads over waveform = Attack/Release and spectrum =
                   Cutoff/Resonance, meters, readouts; App.audioIn 'deck'),
-                  Playing tiles, Keyboard map, Parts strips with read-back
+                  Playing tiles, Keyboard map (2.7.2: tap a Part's bar = its
+                  key-range handles + Mute / Keys / Octave / Volume in place),
+                  Parts strips with read-back
                   checks + Undo. Library js/modx-lib.js (MODX Controller's,
                   vendored). Sends ONLY via App.synthDeck.perform.sysex
                   (allow-list). Suite tests/synthdeck-modx.test.js.
