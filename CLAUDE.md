@@ -16,6 +16,25 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.7.9 (BETA ONLY, 2026-12-19; sw CACHE v52; numbers by merge order): THE BEAT PAD, the third tab of
+soundLAB Gear (the owner: "fold this into sound lab Gear", "new Tab"). His Steam Controller as
+a beat pad: 12 pads x 4 banks, his own sounds dropped on pads, every sound with Clock Sync
+(follows met.bpm, the pitch stays) and a Beat start marker, loops that start on the bar, a
+quantized loop recorder with takes and undo, note repeat, the pad modes Drums / Notes /
+Chords / Clips, the sticks and trackpads as bend, vibrato, filter and room, a LUMI's white
+keys as extra pads (READ ONLY: this tab never sends a LUMI anything). Page 'beatpad' =
+js/beatpad.js + js/beatpad-engine.js + js/beatpad-dsp.js + css/beatpad.css; the controller
+reaches the page through js/controllerlink.js (App.controllerLink: a WebSocket to the small
+Windows program "Controller Link" on the same PC). NOTHING CONNECTS AT BOOT (the Helix /
+Spotify Link rule): the controller only while this tab shows and only after Connect was
+pressed once (bp.linkWanted). A SAMPLER IS BACK, but it is not the Studio's: it is the Beat
+Pad's own, in Gear only, with its own IndexedDB 'soundlab-beatpad' ('guitarlab-daw' is still
+never opened), and of window.DAW it uses only createSynth. Read the js/beatpad.js block in
+Layout and docs/BEAT-PAD.md before touching it. In the same change: App.metronome.sync(at,
+beat), transport owner 'beatpad', and js/daw/synth.js starts every voice silent, has
+cancelScheduled() and a pitchBend() that takes a function per voice (see its Layout entry:
+it is the shared synth of Piano and the Woodshed too). The sticks' bend follows 2.7.5: with
+Scale Lock on a bent note glides to the next scale note. Suites beatpad, controllerlink.
 2.7.8 (BETA ONLY, 2026-12-19; sw CACHE v51; numbers by merge order): AN UNDO BUTTON ON THE SYNTH PAGES (the owner:
 "add a back / undo ctrl z button to the soundlab gear controller and make it undo a previous history
 of changes (single expression changes undone not individual unit changes)"). js/synthdeck.js
@@ -337,7 +356,8 @@ The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Gear control
 ```
 index.html        tab shell; loads theory → app → modules → App.boot()
 gear.html         soundLAB Gear (2.7.0): the same shell, window.SL_APP 'gear', only the
-                  Synth tab + Helix modules (+ js/gear-inbox.js); gear.webmanifest
+                  Synth tab + Helix + Beat Pad modules (+ js/gear-inbox.js,
+                  js/controllerlink.js); gear.webmanifest
 css/style.css     design system ("stage gear": #131114 ground, #ffab47 amber,
                   Bebas Neue display + Barlow body from fonts/; chord names
                   use --font-condensed — Bebas is caps-only)
@@ -1180,6 +1200,125 @@ js/pads.js        drum pads page ('pads', Keys group pill "Pads"; prefix pd-).
                   the 8 mapped keys and flashes them on every hit (pads.leds).
                   Stores pads.mode / base / leds / map ONLY: never st.*,
                   pads.track or app.click.
+js/controllerlink.js CONTROLLER LINK (Gear only; App.controllerLink, hook
+                  window.SLControllerLink; suite controllerlink with
+                  tests/fake-controller-link.js): the page side of the owner's Steam
+                  Controller. A service: no DOM, no sound, no store. A WebSocket to
+                  the Windows helper "Controller Link" on ws://127.0.0.1:4596 (built
+                  on the owner's PC, NOT in this repo); parseState() is the one place
+                  that knows the helper's field names, BIT the one table of button
+                  bits. NOTHING AT BOOT: connect() only when the Beat Pad asks. Bus:
+                  'ctl:link' {linked, conn usb|wireless|none, reason}, 'ctl:pad' {pad
+                  1-12, on, vel, src button|trigger} (1 LT 2 LB 3 L4 4 L5 5 X 6 Y 7 A
+                  8 B 9 RT 10 RB 11 R4 12 R5), 'ctl:press' {pad 1|9, amt} (a held
+                  trigger's pull), 'ctl:stick' / 'ctl:touchpad' {side, x, y, (p,)
+                  touch, click}, 'ctl:btn' {name dup|ddown|dleft|dright|menu|view|qa,
+                  on}. API connect(by) / disconnect() / state() / quiet(on) (Steam lets
+                  go of the controller) / rumble(side, ms, amp) / hit(vel, side) /
+                  tune. Read the file's own header (protocol, Chrome's local network
+                  question, reconnect rules) before changing it.
+js/beatpad.js     BEAT PAD (Gear only; page 'beatpad', its own tab = GROUPS gbeat, icon
+                  'pads'; prefix bp-, store bp.*; docs/BEAT-PAD.md; hook
+                  window.SLBeatPad / App.beatPad). THE PAGE: what is drawn, the
+                  gestures, and what every control does. Pads 1-12 laid out like the
+                  controller (LT LB L4 L5 | X Y A B | RT RB R4 R5), 13-18 = LUMI zones;
+                  banks A-D; modes Drums / Notes / Chords / Clips (Quick Access + X /
+                  Y / A / B). POINTER GESTURES on a pad (no HTML5 dnd for pads): tap =
+                  play + select, hold 480 ms or the "..." = the editor sheet (#bp-ed:
+                  waveform, Beat 1 marker, End handle, Sync, loop length 1/2/4/8,
+                  volume, pitch, Another sound, Remove), drag onto a pad = swap, a
+                  sideways swipe over the grid = bank (the press it began with is taken
+                  back, E.cancelPress). FILES: dragover/drop of real files on a pad,
+                  or the hidden file input (WAV / MP3 / M4A). CONTROLLER: 'ctl:*'
+                  listeners (D-pad left/right bank, up play/stop, down record, Menu
+                  tap tempo, View all sound off; Quick Access held: modes, key +/-1,
+                  scale, Menu = note repeat, View = undo; left stick bend, right stick
+                  wide bend, either up = vibrato; left pad filter, right pad reverb /
+                  echo) + rumble on every hit (hit(vel, side): the hand that played
+                  it), bank change and count-in ticks. COMPUTER KEYS 1QAZ WESD 4RFV,
+                  Space play, Enter record, T tap, [ ] bank, Esc all off, Ctrl+Z undo.
+                  RULES: nothing at boot (init builds DOM only; kit + sounds when
+                  shown); controller only while shown and after Connect once
+                  (bp.linkWanted; quiet(true) on show, quiet(false) 3 s after the tab
+                  or the app is hidden; the link is NOT closed on hide); ONLY WHAT IS
+                  THERE (no controller = one Connect card #bp-connect, the dials +
+                  button list #bp-ctl come with the link, the zones row with a LUMI
+                  input, MIDI rows with a MIDI output: hidden, never greyed); THE LUMI
+                  IS READ ONLY HERE (midi:note from a LUMI-named port -> zones; white
+                  keys only, 4 / 5 / 6 zones, any octave; nothing is ever sent to it, and
+                  it is never offered as an output); key = fb.* (title = data-keylink
+                  door), tempo = met.bpm (never a second store); sound listeners are
+                  registered first. PAINT IS DEFERRED: mark(what) + kick() -> one rAF
+                  frame() (pads / bar / loop / side / dials), rAF only while something
+                  moves; a test awaits the next frame before reading classes or text.
+                  Its two sheets emit 'sheet' {name 'bp-ed' | 'bp-setup', open}.
+                  A browser that keeps sound locked (no click on the page yet; a
+                  controller button is no click): #bp-locked says so, the first hit
+                  is kept, later ones are dropped, nothing plays late. onRemote: next
+                  = play / stop, stop = stop. Help tour TOURS.beatpad. app.js: page in
+                  ALL_PAGES + GEAR_PAGES, ICONS pads / undo / trash / repeat /
+                  gamepad / more / upload / zoomin / zoomout / wand (lucide-static).
+                  Suite tests/beatpad.test.js (env.GEAR_URL; App.emit('ctl:pad', ...)
+                  with a stand-in App.controllerLink; an AnalyserNode on the master
+                  output measures what really sounds; a wrapped AudioContext plays the
+                  locked browser; ends with the real controllerlink.js fed frames).
+js/beatpad-engine.js BEAT PAD ENGINE (window.SLBeatEngine = App.beatEngine; no DOM): the
+                  model (bp.mode / bank / reg / slots / pat / set / midi), the kit (18
+                  drum sounds rendered once in an OfflineAudioContext, no files; bank
+                  A + the six zone sounds), the owner's files in IndexedDB
+                  'soundlab-beatpad' store 'samples' (NEVER 'guitarlab-daw'; 80 MB /
+                  10 min per file; bp.slots says what sits where), voices, CLOCK SYNC
+                  (a Sync sound is stretched to met.bpm by SLBeatDSP.stretchAsync in a
+                  Worker and rendered again 280 ms after the tempo settles; until then
+                  the old render plays at a corrected rate; own tempo = app tempo =
+                  the file as it is), the TRANSPORT (its own beat clock on the
+                  AudioContext clock, 25 ms tick, the loop handed on 110 ms ahead,
+                  repeats 60 ms; transport:claim 'beatpad'; count-in + click =
+                  App.metronome, kept in step with sync(at, beat)), the recorder
+                  (quantize 1/8-1/32, overdub, one undo step per take, loop 1/2/4
+                  bars), loops (start on the next bar or beat, each round its own
+                  voice on the clock, stop at the end of the bar), note repeat, the
+                  undo stack (30), expression (bend / vibrato / filter / reverb /
+                  echo), MIDI out (App.midi.bindMusicalOutput; never a port
+                  lumiName() matches; notes ch 1, drums ch 10 only when asked).
+                  Notes / Chords = DAW.createSynth (bp.set.voice, 'keys' by default)
+                  behind Scale Lock; drums are outside the lock. HITS HANDED ON AHEAD
+                  CAN BE TAKEN BACK: every hit has a log entry (E.log; cancelled =
+                  true = it never sounded: not sent to MIDI, the pad stays dark).
+                  Stop / View kill what has not started (killVoice: a fade would let
+                  the first milliseconds through, the level is set at the start);
+                  a pad let go takes its next repeat back (takeBack: voice, synth
+                  note, MIDI, and the recorded event, with what it had replaced put
+                  back); ONE VOICE PER PAD in fireSlot: a hand hit < FLAM (35 ms)
+                  before the pad's own loop hit replaces it, further apart both sound
+                  and the later one takes over in its time, a choke group cuts only
+                  what sounds by then, a repeat on the loop's own hit stands in for it
+                  (forLoop: letting go does not remove the loop's hit). Synth voice
+                  channels: each pad its own (ch = pad), the loop's notes PAT_CH 31,
+                  so a release or a take-back never hits the same pitch from another
+                  source. THE BEND UNDER SCALE LOCK (the app's 2.7.5 rule, js/midi.js
+                  SCALE GLIDE): lock off = the stick as played; lock on = every
+                  sounding synth note gets ITS OWN bend, from its own pitch to the
+                  scale note that bend reaches (voiceBend -> App.midi.scaleBend, aims
+                  kept per 'channel:pitch'), and glides there (BEND_GLIDE 90 ms): a
+                  chord pushed up moves note by note and stays in the scale. Samples
+                  (drums, one-shots) bend as played, lock or no lock. On the cable
+                  there is ONE bend for channel 1 (a +/-2 synth): under the lock it
+                  works on the note pad played last and still held (bendBase), stays
+                  inside +/-2, glides with App.midi.glide('bp:bend') and is sent
+                  inside App.midi.onScale (the output guard drops any other bend
+                  while the lock is on); a note played by hand takes it over before
+                  its note-on. Bus: bp:model, bp:state, bp:hit {pad, bank, mode, vel, when,
+                  src live|pattern|repeat|clip, note}, bp:up, bp:count, bp:render,
+                  bp:undo. Saves are debounced and flushed on pagehide / hidden.
+js/beatpad-dsp.js BEAT PAD DSP (SLBeatDSP; pure: a <script>, its own Worker, or
+                  require() in Node): stretch (WSOLA with transient lock: every hit
+                  onsets() finds is copied 1:1 to its new place, only the sound
+                  between hits is stretched), onsets, firstOnset (the automatic Beat
+                  start), peaks (waveform overview), guessBars(seconds, bpm) (is this
+                  a loop of 1/2/4/8 bars at 62-190 BPM?), mixMono, stretchAsync.
+css/beatpad.css   the Beat Pad's styles: only --sl-* tokens (suite tokens), dark stage
+                  look, pad colors from the kit family / the sound / App.colors.
 js/daw/engine.js  SOUND LIBRARY: DRUM KIT (2.0 Phase A slimmed the 1.x studio
                   engine to this; the sampler + its IndexedDB, FX slots, WAV
                   export, the loop engine, song mode and DAW.engine are gone
@@ -1202,8 +1341,22 @@ js/daw/synth.js   SOUND LIBRARY: SYNTH VOICES. MPE poly synth ported from the
                   Woodshed and the guided performance player ask for 'keys',
                   so that one stays) + DAW.guardPitched (createSynth
                   returns its instrument behind Scale Lock). The synth voice
-                  of Piano (pn.voice), the Woodshed and the guided
-                  performance player.
+                  of Piano (pn.voice), the Woodshed, the guided
+                  performance player and the Beat Pad's Notes / Chords.
+                  A VOICE STARTS SILENT (amp.gain.value = 0 until its own envelope
+                  begins): a note scheduled a little ahead and then released or
+                  killed BEFORE its start lost that envelope and sounded from a
+                  gain node's own level 1, louder than a played note (measured:
+                  peak 0.55 against 0.16). cancelScheduled(time, pitch?, channel?)
+                  takes back the voices that have not started by `time` (a player
+                  that hands notes on ahead: Stop, a key let go); it returns how
+                  many. noteOff() still ends the FIRST unreleased voice of that
+                  pitch + channel: two sources that play the same pitch need two
+                  channels (the Beat Pad: one per pad, one for its loop).
+                  pitchBend(semis, channel, glide?): semis may be a function
+                  (pitch, channel) -> half steps, so every voice gets its own bend,
+                  and glide = about the seconds a voice takes to get there (the Beat
+                  Pad under Scale Lock); a number and no glide = as before.
 samples/          MIT FluidR3 instrument MP3s (see samples/CREDITS.md)
 android/          APK project — build.ps1 (no Gradle: javac→d8→aapt→zipalign→
                   apksigner); keystore is gitignored, do NOT commit it.
@@ -1277,6 +1430,10 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
   defaultSynth, SYNTH_PRESETS, guardPitched) + js/daw/engine.js (DRUM_LANES,
   createDrums), for Piano, Jam, the Woodshed, the guided performance player
   and Pads. No DAW.engine, sampler, FX, WAV export, loop or song mode.
+  (The Beat Pad tab of Gear has a sampler and a loop recorder of its own in
+  js/beatpad-engine.js, with its own database 'soundlab-beatpad'. It is not
+  window.DAW and not the Studio coming back: it reads and writes none of the
+  Studio's data.)
 - PADS IS PLAY-ONLY until Phase C rebuilds it as rhythm practice: eight pads
   by touch, Z X C V / A S D F and MIDI, both MIDI maps, Remap, key lights. No
   Record, Play loop, Click, Clear or drum-track picker (see js/pads.js above).
@@ -1461,7 +1618,9 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   screen lasts) and THE metronome button (#fs-met, met:toggle). Never build a
   second key or tempo picker for a full-screen view. A practice runner's
   Click is the app metronome: metronome.js App.metronome {running, start(at),
-  stop, nearestBeat(t), link(o)}; link() gives begin/lock/own/end/toggle -
+  stop, nearestBeat(t), link(o), sync(at, beat)}; sync puts the running click's
+  beat number `beat` at audio time `at` (the Beat Pad's count-in and click stay
+  on its own beat clock); link() gives begin/lock/own/end/toggle -
   Play starts the click on the first note (or joins a running one), notes on
   a beat snap to its grid, Pause stops a click Play started, and the click
   switched on/off anywhere during a run ticks/unticks Click. The runner's own
@@ -1477,8 +1636,9 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   notation; 2.6.2: Helix went to Gear), Keys (piano/chart/pads; 2.5.2: the
   Synth page left it, 2.5.3: the LUMI practice page), Play (songs/jam), Train
   (shed/vocal/tuner; 1.3: the Practice tab became Train; 2.5.1: the Trainer
-  page left it). GEAR space (2.6.2): SYNTH (1.3: deck/liveset/midihub), Helix
-  (helix). Only the current space's tabs show; the last button crosses (see
+  page left it). GEAR space (2.6.2; its own app since 2.7.3): SYNTH (1.3:
+  deck/liveset/midihub), Helix (helix), Beat Pad (beatpad). Only the current
+  space's tabs show; the last button crosses (see
   2.6.2 at the top).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed
   along the bottom (<= 900px) — #tabbar-m sits OUTSIDE <header> because the
@@ -1577,7 +1737,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   on an on-screen instrument (piano QWERTY/touch emit it; the Keys lessons,
   the Woodshed and the fretboard listen alongside midi:note).
 - TRANSPORT EXCLUSIVITY (v0.65.0): `transport:claim` {owner: 'met'|'jam'|
-  'keys'|'quiz'|'chart'} — every transport emits it before starting and stops
+  'keys'|'quiz'|'chart'|'songs-tutor'|'beatpad'} — every transport emits it before starting and stops
   itself on any foreign claim (each listener compares only its own owner
   name); #cx-met drives the metronome (`met:toggle`) and pulses on met:beat.
   Jam is 4/4-hardcoded (noted in Settings).
@@ -1638,7 +1798,10 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   (fake media device), btmidi (a fake Android MidiBridge), trim (what left
   the app in 2.5.0 stays gone, older saved data untouched), assets (pure Node:
   index.html scripts <-> disk <-> sw.js ASSETS), bothhands (the Piano hand
-  switch's Both), gear (the Practice and Gear spaces). Run them
+  switch's Both), gear (the Practice and Gear spaces), beatpad (the Beat Pad
+  tab: pads, banks, modes, clock sync, the recorder, what is taken back, the
+  LUMI never sent to) and controllerlink (the Steam Controller service against
+  a fake helper). Run them
   before every release and add a suite or checks for new features.
   A TEST MUST PASS AT ANY TIME OF DAY: the suites run on every pull request
   and again before the beta site is rebuilt, whenever a merge happens. A
