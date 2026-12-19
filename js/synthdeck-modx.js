@@ -36,6 +36,8 @@
  *     read starts, from any Synth page.
  *   - A LUMI'S BEND (2.7.5): bendRange(part) = that Part's own Pitch Bend Range
  *     from the read; js/midihub.js sends a LUMI's bend to each Part in its range.
+ *   - MOVE THE LUMI (2.8.2): the orange LUMI band on the Keyboard map is a slider
+ *     (drag, its arrows, the arrow keys): whole octaves, through SLMidiHub.api.lumiShift.
  * Hook: window.SLDeckModx {mount, state, read, keyParts, bendRange, feedAudio(test)}.
  */
 (function () {
@@ -146,10 +148,14 @@
     '.dx-lane span{display:block;padding:0 6px;font:600 11px/20px var(--sl-font-body);color:#0f0d10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.dx-kbd{display:block;width:100%;height:78px}' +
     '.dx-kwrap{position:relative;margin-bottom:30px}' +
-    '.dx-lumiband{position:absolute;top:-4px;bottom:-4px;border:3px solid var(--sl-accent);border-radius:var(--sl-radius-sm);background:var(--sl-accent-soft);pointer-events:none;transition:left .26s var(--sl-ease),width .26s var(--sl-ease)}' +
-    '.dx-lumiband[hidden]{display:none}' +
-    '.dx-lumiband b{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:6px;padding:2px 10px;border-radius:var(--sl-radius-pill);background:var(--sl-accent);color:#0f0d10;font:600 13px/1.4 var(--sl-font-body);white-space:nowrap}' +
-    '@media (prefers-reduced-motion:reduce){.dx-lumiband{transition:none}}' +
+    '.dx-kwrap.lumi{margin-bottom:62px}' +
+    '.dx-lumiband{position:absolute;top:-4px;bottom:-4px;border:3px solid var(--sl-accent);border-radius:var(--sl-radius-sm);background:var(--sl-accent-soft);cursor:grab;touch-action:none;transition:left .26s var(--sl-ease),width .26s var(--sl-ease)}' +
+    '.dx-lumiband.drag{cursor:grabbing}.dx-lumiband:focus-visible{outline:3px solid var(--sl-focus,var(--sl-ink));outline-offset:3px}' +
+    '.dx-lumiband[hidden],.dx-lumipill[hidden]{display:none}' +
+    '.dx-lumipill{position:absolute;top:100%;margin-top:8px;display:flex;align-items:center;gap:6px;transform:translateX(-50%);transition:left .26s var(--sl-ease)}' +
+    '.dx-lumipill b{padding:3px 12px;border-radius:var(--sl-radius-pill);background:var(--sl-accent);color:#0f0d10;font:600 13px/1.4 var(--sl-font-body);white-space:nowrap}' +
+    '.dx-lumipill .btn.sm{min-width:44px;min-height:44px;padding:0}' +
+    '@media (prefers-reduced-motion:reduce){.dx-lumiband,.dx-lumipill{transition:none}}' +
     '.dx-kw{fill:var(--sl-key-white);stroke:#0f0d10;stroke-width:1}.dx-kb{fill:var(--sl-key-black);stroke:#0f0d10;stroke-width:.6}' +
     '.dx-kw.off{fill:#8f8a84}.dx-kb.off{fill:#3c363e}.dx-kbd rect.lit{stroke:var(--sl-ink);stroke-width:1.5}' +
     '.dx-kl{font:600 7px var(--sl-font-body);fill:#5b5560;text-anchor:middle;pointer-events:none}' +
@@ -280,7 +286,7 @@
       return;
     }
     if (App.active !== 'deck') return;
-    if (t === 0x90 || t === 0x80) { noteIn(b[1], t === 0x90 && b[2] > 0 ? b[2] : 0); return; }
+    if (t === 0x90 || t === 0x80) { var on = t === 0x90 && b[2] > 0; noteIn(lumiAt(d, b[1], on), on ? b[2] : 0); return; }
     if (t === 0xB0) {
       if (b[1] === SCENE_CC && (s & 15) === 0) { S.scene = Math.min(8, Math.floor(b[2] / 16) + 1); paintScenes(); }
       if (b[1] === 1) S.mod = b[2];
@@ -295,6 +301,16 @@
     var t = b[0] & 0xF0;
     if (t === 0xC0) { S.stale = true; autoRead(1300); }
     else if (t === 0xB0 && b[1] === SCENE_CC && (b[0] & 15) === 0) { S.scene = Math.min(8, Math.floor(b[2] / 16) + 1); paintScenes(); }
+  }
+  // a LUMI key lights where it plays on the MODX (the band's octave, 2.8.2); its release
+  // finds the key it lit, even when the band moved while it was down
+  var lumiLit = {};
+  function lumiAt(d, n, on) {
+    if (!/lumi/i.test((d && d.port) || '') || lumiPlays() !== true) return n;
+    var k = String(d.portId) + '|' + n;
+    if (on) return (lumiLit[k] = n + 12 * lumiOct());
+    if (k in lumiLit) { var m = lumiLit[k]; delete lumiLit[k]; return m; }
+    return n + 12 * lumiOct();
   }
   function noteIn(n, vel) {
     if (vel) { S.held[n] = vel; S.vel = vel; S.lastNote = n; } else delete S.held[n];
@@ -492,6 +508,10 @@
     wrap.addEventListener('pointerup', onGripUp);
     wrap.addEventListener('pointercancel', onGripUp);
     wrap.addEventListener('keydown', onMapKey);
+    wrap.addEventListener('pointerdown', onBandDown);
+    wrap.addEventListener('pointermove', onBandMove);
+    wrap.addEventListener('pointerup', onBandUp);
+    wrap.addEventListener('pointercancel', onBandUp);
     wrap.addEventListener('pointerdown', onPadDown);
     wrap.addEventListener('pointermove', onPadMove);
     wrap.addEventListener('pointerup', onPadUp);
@@ -540,7 +560,9 @@
       else blacks += '<rect class="dx-kb" data-n="' + n + '" x="' + kx(n) + '" y="0" width="' + BW + '" height="' + (KH * 0.62) + '" rx="1.5"/>';
     }
     box.innerHTML = '<div class="dx-lanes" id="dx-lanes"></div><div class="dx-kwrap"><svg class="dx-kbd" viewBox="0 0 ' + w + ' ' + KH + '" preserveAspectRatio="none" role="img" aria-label="Keyboard, 88 keys">' + keys + blacks + '</svg>' +
-      '<div class="dx-lumiband" id="dx-lumiband" role="img" hidden><b></b></div></div>';
+      '<div class="dx-lumiband" id="dx-lumiband" role="slider" tabindex="0" aria-orientation="horizontal" title="Drag to move the LUMI’s keys an octave at a time (arrow keys too)" hidden></div>' +
+      '<div class="dx-lumipill" id="dx-lumipill" hidden><button type="button" class="btn sm" data-lumimove="-1" aria-label="Move the LUMI down an octave" title="Down an octave">◀</button><b></b>' +
+      '<button type="button" class="btn sm" data-lumimove="1" aria-label="Move the LUMI up an octave" title="Up an octave">▶</button></div></div>';
     els.mapW = w;
   }
   // a Part's bar in % of the map: x0 = the left edge of its lowest key, x1 = the right edge of its highest
@@ -677,6 +699,7 @@
   function onMapKey(e) {
     var t = e.target, b, p = partOf(S.mapSel);
     if (!t.closest || !t.closest('#dx-mapcard')) return;
+    if (onBandKey(e)) return;
     if ((b = t.closest('[data-grip]')) && p) {
       var end = b.dataset.grip, cur = limitNow(p, end);
       var d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -12, PageUp: 12, Home: -cur, End: 127 - cur }[e.key];
@@ -687,23 +710,74 @@
   }
   // LUMI PLAYS THE MODX (2.6.6; the sending is the MIDI Hub's, js/midihub.js): the switch
   // in this card's head, shown while a LUMI is one of the inputs, and the band over the
-  // keys = the LUMI's two octaves (App.midi.range(): its octave buttons move it; it
-  // slides along on 'midi:range')
+  // keys = where the LUMI's two octaves play on the MODX (App.midi.range(): its octave
+  // buttons move it; it slides along on 'midi:range').
+  // MOVE IT (2.8.2, the owner: "give me key controls here to move it around. snap to Cs"):
+  // the band is a slider. Drag it, tap the arrows beside its name, or use the arrow keys
+  // on it (Home / End = as far as it goes): it moves the LUMI's notes on the MODX a whole
+  // octave at a time, so it always starts on a C. The Hub does the moving
+  // (SLMidiHub.api.lumiShift, midihub.lumiOct): soundLAB never presses the LUMI's own
+  // octave buttons (Gear sends a LUMI nothing, 2.7.6), so the band = range() + that shift.
   function lumiHeard() { var m = App.midi; return !!(m && m.ready && (m.inputsHeard || []).some(function (p) { return /lumi/i.test(p.name || ''); })); }
   function lumiPlays(on) { var a = window.SLMidiHub && SLMidiHub.api; return a && a.lumiPlays ? a.lumiPlays(on) : false; }
+  function hubApi() { return window.SLMidiHub && SLMidiHub.api; }
+  function lumiOct() { var a = hubApi(); return a && a.lumiShift ? a.lumiShift() : 0; }
+  function lumiRoom() { var a = hubApi(); return a && a.lumiShiftRoom ? a.lumiShiftRoom() : { min: 0, max: 0 }; }
+  function moveLumi(oct) { var a = hubApi(); if (a && a.lumiShift) a.lumiShift(oct); }
   function paintLumi() {
     if (!root) return;
-    var btn = root.querySelector('#dx-lumibtn'), band = root.querySelector('#dx-lumiband'), heard = lumiHeard(), on = heard && lumiPlays() === true;
+    var btn = root.querySelector('#dx-lumibtn'), band = root.querySelector('#dx-lumiband'), pill = root.querySelector('#dx-lumipill'), heard = lumiHeard(), on = heard && lumiPlays() === true;
     if (btn) { btn.hidden = !heard; btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', String(on)); btn.textContent = 'LUMI plays: ' + (on ? 'On' : 'Off'); }
     if (!band) return;
-    var r = App.midi && App.midi.range ? App.midi.range() : null, w = els.mapW || 1;
-    var lo = r ? Math.max(KB_LO, r.lo) : 0, hi = r ? Math.min(KB_HI, r.hi) : -1;
+    var r = App.midi && App.midi.range ? App.midi.range() : null, w = els.mapW || 1, oct = lumiOct(), room = lumiRoom();
+    var from = r ? r.lo + 12 * oct : 0, to = r ? r.hi + 12 * oct : -1;
+    var lo = Math.max(KB_LO, from), hi = Math.min(KB_HI, to);
     band.hidden = !(on && r && r.lumi && hi >= lo);
+    if (pill) pill.hidden = band.hidden;
+    band.parentNode.classList.toggle('lumi', !band.hidden);
     if (band.hidden) return;
-    var x0 = kx(lo) / w * 100, x1 = (kx(hi) + (WHITE[hi % 12] ? WW : BW)) / w * 100;
+    var x0 = kx(lo) / w * 100, x1 = (kx(hi) + (WHITE[hi % 12] ? WW : BW)) / w * 100, text = mName(from) + ' to ' + mName(to);
     band.style.left = x0.toFixed(2) + '%'; band.style.width = (x1 - x0).toFixed(2) + '%';
-    band.firstChild.textContent = 'LUMI ' + mName(r.lo) + '–' + mName(r.hi);
-    band.setAttribute('aria-label', 'Your LUMI plays ' + mName(r.lo) + ' to ' + mName(r.hi));
+    band.setAttribute('aria-label', 'Your LUMI plays ' + text + ' on the MODX. Arrow keys move it an octave');
+    band.setAttribute('aria-valuemin', room.min); band.setAttribute('aria-valuemax', room.max); band.setAttribute('aria-valuenow', oct);
+    band.setAttribute('aria-valuetext', text);
+    if (!pill) return;
+    pill.querySelector('b').textContent = 'LUMI ' + mName(from) + '–' + mName(to);
+    pill.querySelector('[data-lumimove="-1"]').disabled = oct <= room.min;
+    pill.querySelector('[data-lumimove="1"]').disabled = oct >= room.max;
+    // the name and its arrows sit under the band, kept inside the card at the ends
+    var mid = (x0 + x1) / 2, pw = pill.offsetWidth, ww = band.parentNode.offsetWidth || 1, half = pw / 2 / ww * 100;
+    if (pw && pw < ww) mid = Math.max(half, Math.min(100 - half, mid));
+    pill.style.left = mid.toFixed(2) + '%';
+  }
+  // drag the band: it moves by whole octaves, so it snaps from C to C under the pointer
+  var bandDrag = null;
+  function octPx() { var svg = root.querySelector('.dx-kbd'); return svg ? svg.getBoundingClientRect().width * 7 * WW / (els.mapW || 1) : 0; }
+  function onBandDown(e) {
+    var band = e.target.closest && e.target.closest('#dx-lumiband'); if (!band || (e.button != null && e.button > 0)) return;
+    e.preventDefault();
+    try { band.focus({ preventScroll: true }); } catch (x) { band.focus(); }
+    bandDrag = { id: e.pointerId, x: e.clientX, oct: lumiOct(), px: octPx(), el: band };
+    try { band.setPointerCapture(e.pointerId); } catch (x) { /* synthetic events */ }
+    band.classList.add('drag');
+  }
+  function onBandMove(e) {
+    var d = bandDrag; if (!d || e.pointerId !== d.id || !d.px) return;
+    var want = d.oct + Math.round((e.clientX - d.x) / d.px);
+    if (want !== lumiOct()) moveLumi(want);
+  }
+  function onBandUp(e) {
+    var d = bandDrag; if (!d || e.pointerId !== d.id) return;
+    bandDrag = null;
+    try { d.el.releasePointerCapture(e.pointerId); } catch (x) { /* synthetic events */ }
+    d.el.classList.remove('drag');
+  }
+  function onBandKey(e) {
+    if (!e.target.closest || !e.target.closest('#dx-lumiband')) return false;
+    var room = lumiRoom(), cur = lumiOct();
+    var to = { ArrowLeft: cur - 1, ArrowDown: cur - 1, PageDown: cur - 1, ArrowRight: cur + 1, ArrowUp: cur + 1, PageUp: cur + 1, Home: room.min, End: room.max }[e.key];
+    if (to == null) return false;
+    e.preventDefault(); e.stopPropagation(); moveLumi(to); return true;
   }
   function keyLight(n, on) {
     var r = root && root.querySelector('.dx-kbd rect[data-n="' + n + '"]'); if (!r) return;
@@ -1028,6 +1102,7 @@
     if (t.closest('#dx-sndgo')) { if (snd.on) sndStop(); else sndStart(); return; }
     if (t.closest('#dx-undo')) { undoAll(); return; }
     if (t.closest('#dx-lumibtn')) { lumiPlays(!lumiPlays()); paintLumi(); return; }
+    if ((b = t.closest('[data-lumimove]'))) { moveLumi(lumiOct() + +b.dataset.lumimove); return; }
     if (t.closest('[data-grip]')) return;
     if ((b = t.closest('[data-bar]'))) { openBar(S.mapSel === +b.dataset.bar ? 0 : +b.dataset.bar); return; }
     if (t.closest('[data-ledone]')) { openBar(0); return; }
@@ -1096,6 +1171,7 @@
   // ------------------------------------------------------------------ wiring
   App.on('midihub:split', function () { paintZones(); });
   App.on('midi:range', function () { paintZones(); paintLumi(); });
+  App.on('midihub:lumishift', function () { paintLumi(); });
   App.on('midihub:lumiplays', function () { paintLumi(); });
   ['lights:master', 'lights:painter'].forEach(function (ev) { App.on(ev, function () { if (zones.owned) relightZones(); }); });
   App.on('midi:raw', onRaw);

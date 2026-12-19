@@ -216,7 +216,7 @@
       m.flushMusicalOutputs(reason);
     }
     else Object.keys(sentSources).forEach(function (key) { releaseSource(key); });
-    sentSources = Object.create(null); sentTargets = Object.create(null); lumiSent = Object.create(null);
+    sentSources = Object.create(null); sentTargets = Object.create(null); lumiSent = Object.create(null); lumiNote = Object.create(null);
   }
   function scaleBoundary() {
     var next = [App.store.get('fb.root', 9), App.store.get('fb.scale', 'minorPent'), !!(App.scaleLock && App.scaleLock.on)];
@@ -647,6 +647,7 @@
     return false;
   }
   var lumiSent = Object.create(null);   // a LUMI key / the hold pedal down -> the channels it went to
+  var lumiNote = Object.create(null);   // a LUMI key down -> the note it went out as (moved by lumiShift)
   function lumiKey(lb, portId) { return (portId == null ? '' : String(portId)) + '|' + ((lb[0] & 0xF0) === 0xB0 ? 'cc' : 'n') + lb[1]; }
   function lumiOff(lb) { var t = lb[0] & 0xF0; return t === 0x80 || (t === 0x90 && lb[2] === 0) || (t === 0xB0 && lb[2] === 0); }
   function lumiHolds(lb, portId) { return !!lb && lumiOff(lb) && !!lumiSent[lumiKey(lb, portId)]; }
@@ -659,17 +660,50 @@
     return parts && parts.length ? parts.map(function (n) { return n - 1; }) : [0];
   }
   function lumiForward(lb, d) {
-    var t = lb[0] & 0xF0, key = lumiKey(lb, d.portId), chs;
+    var t = lb[0] & 0xF0, key = lumiKey(lb, d.portId), chs, n = lb[1];
     if (t === 0xE0) { lumiBend(lb, d); return; }
-    if (lumiOff(lb)) { chs = lumiSent[key] || [0]; delete lumiSent[key]; }
+    if (lumiOff(lb)) {
+      chs = lumiSent[key] || [0]; delete lumiSent[key];
+      // a release goes to the note its press went out as, even after the band moved
+      if (t !== 0xB0) { n = key in lumiNote ? lumiNote[key] : n + 12 * lumiShift(); delete lumiNote[key]; }
+    }
     else {
       chs = lumiChannels(d);
-      if (t === 0x90) lumiBendsFresh(chs, d);
+      if (t === 0x90) {
+        lumiBendsFresh(chs, d);
+        n = key in lumiNote ? lumiNote[key] : n + 12 * lumiShift();
+        lumiNote[key] = n;
+      }
       // a key pressed again before its release (or a pedal pressed twice) keeps every channel it is down on
       if (lumiSent[key]) chs = lumiSent[key].concat(chs.filter(function (c) { return lumiSent[key].indexOf(c) < 0; }));
       lumiSent[key] = chs.slice();
     }
-    chs.forEach(function (c) { forward([t | c, lb[1], lb[2]], d); });
+    if (n < 0 || n > 127) return;
+    chs.forEach(function (c) { forward([t | c, n, lb[2]], d); });
+  }
+  // ---- MOVE THE LUMI (2.8.2, the owner: "give me key controls here to move it around.
+  // snap to Cs"): the orange band on the Deck's Keyboard map moves the LUMI's two octaves on
+  // the synth by whole octaves (C to B, so it always starts on a C). soundLAB never presses
+  // the LUMI's own octave buttons (Gear sends a LUMI nothing, 2.7.6), so the Hub moves the
+  // notes it plays on the synth: every LUMI note goes out lumiShift() octaves away (the hold
+  // pedal and the bend as they are). midihub.lumiOct = the octaves asked for (kept);
+  // lumiShift() = that, held so the LUMI's window now (App.midi.range(), which its own octave
+  // buttons still move) stays inside the synth's notes 0-127. Bus 'midihub:lumishift'
+  // {oct}; SLMidiHub.api.lumiShift(oct?) / lumiShiftRoom().
+  function lumiShiftRoom() {
+    var r = App.midi && App.midi.range ? App.midi.range() : { lo: 48, hi: 71 };
+    return { min: -Math.floor(r.lo / 12), max: Math.floor((127 - r.hi) / 12) };
+  }
+  function lumiShift() {
+    var o = parseInt(g('lumiOct', 0), 10), room = lumiShiftRoom();
+    return Math.max(room.min, Math.min(room.max, isFinite(o) ? o : 0));
+  }
+  function setLumiShift(o) {
+    var room = lumiShiftRoom(), was = lumiShift();
+    o = Math.max(room.min, Math.min(room.max, Math.round(+o || 0)));
+    set('lumiOct', o);
+    if (o !== was) App.emit('midihub:lumishift', { oct: o });
+    return o;
   }
   // ---- THE LUMI'S BEND ON THE SYNTH (2.7.5, the owner: "key bend needs to work in the
   // synth control from lumi"). Until 2.7.4 the LUMI's bend bytes went out as they came.
@@ -1731,6 +1765,9 @@
   // ---- the API the Synth Deck (js/synthdeck.js) drives; also SLMidiHub.api ----
   var HUB_API = {
     lumiPlays: function (on) { return on === undefined ? lumiPlaysOn() : setLumiPlays(on); },
+    // 2.8.2: the octaves the LUMI's notes move on the synth (the Deck's band), and how far they can
+    lumiShift: function (oct) { return oct === undefined ? lumiShift() : setLumiShift(oct); },
+    lumiShiftRoom: lumiShiftRoom,
     // 2.8.0 (js/bind.js): which played notes this Hub sends on to the synth right now, so
     // soundLAB (the other window, or the page beside this panel) keeps its own keyboard
     // sound quiet for them: 'all' = Thru, 'lumi' = LUMI plays on a Synth page, '' = none,

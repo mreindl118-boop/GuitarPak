@@ -13,7 +13,8 @@
 // program change, another synth = channel 1, the switch on the Deck's Keyboard map
 // and on the Hub (one store), Thru on = still one note per Part, the MODX's own keys
 // never loop back, a key split still routes, the band = the LUMI's two octaves and
-// it slides when they move, nothing reaches the LUMI, no errors.
+// it slides when they move; moving the band (2.8.2: arrows, arrow keys, drag) moves the
+// LUMI's notes on the MODX by whole octaves; nothing reaches the LUMI, no errors.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const env = require('./env');
@@ -261,18 +262,18 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
   console.log('# the Deck\u2019s Keyboard map: the switch and the band');
   const f = await page.evaluate(async () => {
     App.switchTo('deck'); await __wait(400);
-    const btn = __q('#dx-lumibtn'), band = __q('#dx-lumiband'), kb = __q('#panel-deck .dx-kbd');
+    const btn = __q('#dx-lumibtn'), band = __q('#dx-lumiband'), kb = __q('#panel-deck .dx-kbd'), pill = __q('#dx-lumipill'), tag = () => pill.querySelector('b').textContent;
     const box = (el) => { const r = el.getBoundingClientRect(); return { l: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height) }; };
     const keyBox = (n) => { const r = __q('.dx-kbd rect[data-n="' + n + '"]').getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right) }; };
     const o = { range: App.midi.range() };
     o.btn = { shown: !!btn && !btn.hidden && btn.offsetParent !== null, text: btn && btn.textContent, pressed: btn && btn.getAttribute('aria-pressed') };
-    o.band = { shown: !!band && !band.hidden, tag: band && band.textContent, label: band && band.getAttribute('aria-label') };
+    o.band = { shown: !!band && !band.hidden && !pill.hidden, tag: tag(), label: band && band.getAttribute('aria-label') };
     o.bandBox = box(band); o.kbBox = box(kb); o.lo = keyBox(o.range.lo); o.hi = keyBox(o.range.hi);
     // the LUMI's octave buttons move its notes: the first note above the window moves it (the painter says so at once)
     App.midi.learnRange(o.range.hi + 5); await __wait(400);
-    o.range2 = App.midi.range(); o.tag2 = band.textContent; o.bandBox2 = box(band); o.lo2 = keyBox(o.range2.lo);
+    o.range2 = App.midi.range(); o.tag2 = tag(); o.bandBox2 = box(band); o.lo2 = keyBox(o.range2.lo);
     App.midi.learnRange(o.range.lo); await __wait(400);
-    o.tag3 = band.textContent;
+    o.tag3 = tag();
     // the switch: off = no notes, no band; the Hub's box follows; on again
     btn.click(); await __wait(80);
     o.offBtn = { text: btn.textContent, pressed: btn.getAttribute('aria-pressed') }; o.offBand = band.hidden; o.store = App.store.get('midihub.lumiPlays', null);
@@ -292,6 +293,48 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
   ok(f.offBtn.text === 'LUMI plays: Off' && f.offBtn.pressed === 'false' && f.offBand && f.store === false, 'tap = off: the switch says Off, the band goes, it is saved: ' + J([f.offBtn, f.offBand, f.store]));
   ok(f.offNotes.length === 0 && f.hubBox === false, 'off: the LUMI no longer plays the MODX, the Hub\u2019s box is clear too: ' + J([f.offNotes, f.hubBox]));
   ok(f.onBtn === 'LUMI plays: On' && f.onBand && J(f.onNotes) === J(fan(144, 60, 90).concat(fan(128, 60, 0))), 'tap again = on: ' + J([f.onBtn, f.onNotes]));
+
+  console.log('# moving the band (2.8.2): drag it, its arrows or the arrow keys move the LUMI an octave at a time');
+  const mv = await page.evaluate(async () => {
+    const band = __q('#dx-lumiband'), pill = __q('#dx-lumipill'), tag = () => pill.querySelector('b').textContent;
+    const down = pill.querySelector('[data-lumimove="-1"]'), up = pill.querySelector('[data-lumimove="1"]');
+    const keyL = (n) => Math.round(__q('.dx-kbd rect[data-n="' + n + '"]').getBoundingClientRect().left);
+    const o = { range: App.midi.range(), role: band.getAttribute('role'), now0: band.getAttribute('aria-valuenow'), room: SLMidiHub.api.lumiShiftRoom() };
+    down.click(); await __wait(400);
+    o.downTag = tag(); o.downStore = App.store.get('midihub.lumiOct', null); o.downL = Math.round(band.getBoundingClientRect().left); o.downKey = keyL(o.range.lo - 12);
+    __clear(); await __play([0x90, 60, 90]); o.lit = !!__q('.dx-kbd rect[data-n="48"].lit') && !__q('.dx-kbd rect[data-n="60"].lit');
+    await __play([0x80, 60, 0]); o.downNotes = __got();
+    // a key held while the band moves: its release goes where its press went
+    __clear(); await __play([0x90, 62, 90]); up.click(); up.click(); await __wait(100); o.upTag = tag();
+    await __play([0x80, 62, 0]); await __play([0x90, 62, 91]); await __play([0x80, 62, 0]); o.heldNotes = __got();
+    o.unlit = !__q('.dx-kbd rect.lit');
+    // the arrow keys on the band; Home / End = as far as it goes; its arrows grey out at the ends
+    band.focus();
+    const key = (k) => band.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('ArrowLeft'); await __wait(60); o.keyLeft = tag();
+    key('End'); await __wait(60); o.endTag = tag(); o.upOff = up.disabled; o.endNow = band.getAttribute('aria-valuenow');
+    key('Home'); await __wait(60); o.homeTag = tag(); o.downOff = down.disabled;
+    // drag: under half an octave of keys = stays, past it = the next C; back the other way
+    SLMidiHub.api.lumiShift(0); await __wait(400);
+    const kb = __q('#panel-deck .dx-kbd').getBoundingClientRect(), oct = kb.width * 7 / 52;   // 52 white keys
+    const b0 = band.getBoundingClientRect(), x = b0.left + b0.width / 2, y = b0.top + b0.height / 2;
+    const pe = (type, cx) => band.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: cx, clientY: y, bubbles: true, cancelable: true, button: 0 }));
+    pe('pointerdown', x); pe('pointermove', x + oct * 0.4); await __wait(30); o.drag04 = tag();
+    pe('pointermove', x + oct * 1.1); await __wait(30); o.drag11 = tag();
+    pe('pointermove', x - oct * 1.6); await __wait(30); o.dragM16 = tag();
+    pe('pointerup', x - oct * 1.6); await __wait(60); o.dragStore = App.store.get('midihub.lumiOct', null);
+    SLMidiHub.api.lumiShift(0); await __wait(400); o.backTag = tag();
+    return o;
+  });
+  ok(mv.role === 'slider' && mv.now0 === '0' && J(mv.room) === J({ min: -4, max: 4 }), 'the band is a slider, at 0, and can go 4 octaves either way from C2: ' + J([mv.role, mv.now0, mv.room]));
+  ok(mv.downTag === 'LUMI C1–B2' && mv.downStore === -1 && Math.abs(mv.downL - mv.downKey) <= 4, 'its left arrow moves it an octave down, onto C1 (kept): ' + J([mv.downTag, mv.downStore, mv.downL, mv.downKey]));
+  ok(J(mv.downNotes) === J(fan(144, 48, 90).concat(fan(128, 48, 0))) && mv.lit, 'the LUMI’s C3 key now plays C2 on the MODX, and the map lights C2: ' + J([mv.downNotes, mv.lit]));
+  ok(mv.upTag === 'LUMI C3–B4' && J(mv.heldNotes) === J(fan(144, 50, 90).concat(fan(128, 50, 0), fan(144, 74, 91), fan(128, 74, 0))) && mv.unlit,
+    'a key held while the band moves is let go where it sounded; the next press plays in the new octave: ' + J([mv.upTag, mv.heldNotes]));
+  ok(mv.keyLeft === 'LUMI C2–B3' && mv.endTag === 'LUMI C6–B7' && mv.endNow === '4' && mv.upOff && mv.homeTag === 'LUMI C-2–B-1' && mv.downOff,
+    'the arrow keys move it an octave, End / Home as far as it goes, and the arrow there greys out: ' + J([mv.keyLeft, mv.endTag, mv.homeTag, mv.upOff, mv.downOff]));
+  ok(mv.drag04 === 'LUMI C2–B3' && mv.drag11 === 'LUMI C3–B4' && mv.dragM16 === 'LUMI C0–B1' && mv.dragStore === -2 && mv.backTag === 'LUMI C2–B3',
+    'dragging snaps it from C to C (less than half an octave stays): ' + J([mv.drag04, mv.drag11, mv.dragM16, mv.dragStore, mv.backTag]));
 
   if (process.env.SL_SHOTS) {
     await page.evaluate(async () => { __fromLumi([0x90, 52, 90]); __fromLumi([0x90, 55, 90]); __fromLumi([0x90, 59, 90]); await __wait(200); __q('#dx-mapcard').scrollIntoView({ block: 'center' }); await __wait(300); });

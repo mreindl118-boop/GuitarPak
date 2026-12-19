@@ -16,6 +16,19 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.2 (BETA ONLY, 2026-12-19; sw CACHE v55; numbers by merge order): MOVE THE LUMI ON THE MODX
+(the owner, on the orange LUMI band of the Deck's Keyboard map: "give me key controls here to
+move it around. snap to Cs"). js/synthdeck-modx.js: #dx-lumiband is a role=slider (drag =
+onBandDown/Move/Up, whole octaves under the pointer; arrow keys / PageUp / PageDown one octave,
+Home / End the ends; onBandKey runs first in onMapKey) and #dx-lumipill under it = ◀ name ▶
+(data-lumimove, greyed at the ends, kept inside the card). js/midihub.js: lumiForward sends
+every LUMI note lumiShift() octaves away (midihub.lumiOct, clamped by lumiShiftRoom() so
+App.midi.range() + the shift stays in 0-127; bus 'midihub:lumishift'; HUB_API.lumiShift(oct?) /
+lumiShiftRoom); lumiNote[key] = the note a key went out as, so its release follows it after a
+move; CC 64 and bends are not moved. The map lights a LUMI key where it sounds (lumiAt). The
+LUMI's own octave buttons still move range(); soundLAB never sets them (2.7.6: Gear sends a
+LUMI nothing). Suite lumiplays (arrows, notes, a held key, keys, drag). docs/SYNTH-TAB.md
+"Moving the band".
 2.8.1 (BETA ONLY, 2026-12-19; sw CACHE v54; numbers by merge order): WARM-UPS, ROUNDS AND MY
 NOTES ON THE VOICE PAGE (the owner: "play and record piano notes on lumi or [MODX] and it keeps
 it in tempo time and do a vocal recording to test accuracy and or do warm-ups ... preset ones
