@@ -191,7 +191,7 @@ const armState = (page) => page.evaluate(() => ({ st: document.getElementById('h
     const cases = { HD2_VolPanVolMono: 'Volume Pedal', HD2_VolPanPanStereo: 'Pan', HD2_VolPanGainMono: 'Gain', HD2_VolPanStereoWidthStereo: 'Stereo Width',
       HD2_ChorusTrinityChorusStereo: 'Trinity Chorus', HD2_TremoloTremoloMono: 'Tremolo', HD2_ChorusMono: 'Chorus', HD2_RingModulatorAMRingModMono: 'AM Ring Mod',
       HD2_Rotary122RotaryStereo: '122 Rotary', HD2_DL4TubeEchoStereo: 'DL4 Tube Echo', HD2_EQGraphic10BandMono: 'Graphic 10 Band', HD2_FXLoopStereo1_2: 'Stereo 1/2',
-      HD2_CabMicIr_1x10USPrincessWithPan: 'Mic Ir 1x10 US Princess With Pan', HX2_CompressorDeluxeCompMono: 'Deluxe Comp', P35_InputInst1: 'Inst 1', SynthLead: 'Synth Lead' };
+      HD2_CabMicIr_1x10USPrincessWithPan: '1x10 US Princess', HX2_CompressorDeluxeCompMono: 'Deluxe Comp', P35_InputInst1: 'Inst 1', SynthLead: 'Synth Lead' };
     return Object.keys(cases).filter(n => SLHelix.shortName(n) !== cases[n]).map(n => n + ' -> ' + SLHelix.shortName(n));
   });
   ok(labelMiss.length === 0, 'model-name shortener: Volume/Pan family, repeated family words, 1x10, digits, acronyms' + (labelMiss.length ? ': ' + labelMiss.join(' | ') : ''));
