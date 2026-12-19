@@ -157,6 +157,14 @@ const look = page => page.evaluate(() => {
   await page.evaluate(() => document.querySelector('[data-npvote="up"]').click());
   ok(await page.evaluate(() => App.store.get('np.votes')['band m|modal song'].v === 'up'), 'a thumbs up undoes it');
   await page.evaluate(() => { SLNowPlaying.clearPick(); App.store.set('np.votes', {}); });
+  // 2.7.4: the other app's window (soundLAB Gear / soundLAB) changing the key is not a hand change here
+  rv = await page.evaluate(() => { const r = App.store.get('fb.root'), s = App.store.get('fb.scale');
+    App.store.set('fb.root', 4); App.emit('fb:set', { source: 'other-app', root: 4 });
+    App.store.set('fb.scale', 'aeolian'); App.emit('fb:set', { source: 'other-app', scale: 'aeolian' });
+    const v = App.store.get('np.votes')['band m|modal song'];
+    App.store.set('fb.root', r); App.store.set('fb.scale', s); App.emit('fb:set', { source: 'spotify', root: r, scale: s });
+    return v || null; });
+  ok(!rv, 'a key change from the other app\'s window is not marked as a hand change: ' + JSON.stringify(rv));
   await page.evaluate(() => { App.store.set('fb.scale', 'majorPent'); App.emit('fb:set', { source: 'user', scale: 'majorPent' }); });
   ok(await page.evaluate(() => !App.store.get('np.votes')['band m|modal song']), 'same home note, pentatonic: practice, not marked');
   await page.evaluate(() => { App.store.set('fb.root', 4); App.store.set('fb.scale', 'aeolian'); App.emit('fb:set', { source: 'user', root: 4, scale: 'aeolian' }); });

@@ -578,6 +578,7 @@
       // a refused send (the deck's funnel, a remote press): repaint and nudge the connect panel
       App.on('synth:conn', function (d) { if (App.active !== 'deck') return; paint(); if (d && d.refused) nudgeConn(); });
       App.on('deck:assignnames', function () { if (App.active === 'deck') render(); }); // the strips take the Performance's knob names
+      App.on('deck:names', function () { if (App.active === 'deck') schedulePaint(); }); // the factory names file arrived: the Now bar and the slots name the sound
       App.on('midihub:split', function () { if (App.active === 'deck') { paintChips(); if (els.sheet && !els.sheet.hidden) paintSplitBox(); } });
       App.on('synthlive:slot', function () { if (App.active === 'deck') schedulePaint(); });
       App.on('synth:undo', function () { if (App.active === 'deck') schedulePaint(); }); // Ctrl+Z put a strip / chip / Scene back (js/synthdeck.js)

@@ -559,8 +559,8 @@
 
   function savePerf() { App.store.set('pn.perf', perf); }
 
+  // semis come from midi:bend: with Scale Lock on, already glided to a scale note (js/midi.js)
   function bendChan(chan, semis) {
-    if (App.scaleLock && App.scaleLock.on) semis = 0;
     if (pnSyn && pnVoice !== 'piano') { try { pnSyn.pitchBend(semis, chan); } catch (e) { /* ok */ } }
     for (var k in heldVoices) {
       var v = heldVoices[k];

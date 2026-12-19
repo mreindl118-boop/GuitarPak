@@ -69,6 +69,7 @@
     vocal: [
       { t: 'Voice trainer', x: 'Sing and see your pitch as a line over the target notes. Green = in tune, yellow = close, red = off.' },
       { sel: '#vx-ch', t: 'Which input', x: 'The UR24C sends input 1 on the Left and input 2 (your Helix XLR mic) on the Right. Pick the side your voice is on; the L and R meters show which one moves.' },
+      { sel: '#vx-mode', t: 'What to sing', x: 'Warm-up: ready-made ones; Rounds moves each round a half step. My notes: press Play it in and play your own on the LUMI or MODX, in time with the clicks, then sing it back.' },
       { sel: '#vx-rec', t: 'Record a take', x: 'Press Record, wait for the 4 clicks, then sing. When it stops you get a score and one tip. Play it back alone or with the notes.' },
       { sel: '#vx-st', t: 'Hear myself', x: 'Plays your voice into your headphones. For zero delay, use the MIX knob on the UR24C instead.' }
     ],
@@ -113,6 +114,14 @@
       { sel: '#hx-armrow', t: 'Nothing sends until you arm', x: 'Output starts disarmed. Arm opens a 90-second window that every command renews; leaving the page, hiding the app or switching windows disarms it again. Reads never need arming.' },
       { sel: '.hxd-bar', t: 'Undo and Save', x: 'Undo (or Ctrl+Z) takes back the last change on the Helix. Nothing is kept on the pedal until you press Save to Helix.' },
       { sel: '#hx-views', t: 'More views', x: 'Rig: favorites, the eight knobs, pedals, tuner. Blocks: every block and setting. Presets: browse and load. Looper & Song, Mixer, and a Monitor of every message.' }
+    ],
+    beatpad: [
+      { t: 'Beat Pad', x: 'Your Steam Controller as a beat pad: twelve pads on the screen where they sit under your fingers. Tap them, use the keys 1 Q A Z, W E S D, 4 R F V, or play them from the controller. Bank A is a drum kit soundLAB makes itself.' },
+      { sel: '#bp-grid', t: 'Your own sounds', x: 'Drag a WAV, MP3 or M4A file from your computer onto a pad. Hold a pad (or tap its three dots) for its editor: move the Beat 1 marker to where the beat starts, turn Sync on so a loop follows the tempo without changing pitch, pick how many bars it is long. Drag a pad onto another to swap them, swipe the pads sideways for the next bank.' },
+      { sel: '.bp-modes', t: 'What the pads play', x: 'Drums: hits play at once. Notes and Chords: the notes and chords of your key, the same key as everywhere in soundLAB. Clips: every pad is a loop that starts on the bar; press it again to stop it.' },
+      { sel: '.bp-transport', t: 'Play, record, repeat, undo', x: 'Record counts one bar in, then keeps your hits in a loop, snapped to the grid. Play it and record again to add more. Repeat plays a held pad again and again in time. Undo takes back the last take or the last edit.' },
+      { sel: '#bp-tap', t: 'One key, one tempo', x: 'Tap here in time to set the tempo for the whole app. The key beside it opens the same key menu as the clef at the top.' },
+      { sel: '#bp-side', t: 'The controller', x: 'Start Controller Link on this PC, then press Connect once. From then on this tab finds the controller by itself, and Steam gets it back when you leave. The triggers play harder the faster you pull, the sticks bend the pitch, the trackpads open the filter and add room. A LUMI adds its white keys as extra pads.' }
     ],
     pads: [
       { t: 'Drum pads', x: 'Finger drums. Eight pads play the drum kit — tap them, use Z X C V / A S D F, or hit them from MIDI keys with real velocity.' },
@@ -232,13 +241,35 @@
   }
 
   function welcome() {
-    openTour(null, [
-      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, a jam band, a tuner, and under Gear your synth and Helix. They all share one key and one tempo.' },
+    // 2.7.4: soundLAB and soundLAB Gear each greet with their own tour.
+    // 2.8.0: Gear is soundLAB's panel too (js/geardock.js): the tours say how the two go together
+    // (the old wording where there is no panel: the claude.ai viewer, the Android / iOS apps).
+    var bound = !!(App.bind && !App.bind.off);
+    if (App.appId === 'gear') {
+      openTour(null, [
+        { t: 'Welcome to soundLAB Gear', x: bound
+          ? 'Your gear: the Synth tab (Deck, Live, Hub) for the MODX, the Helix tab for your Helix Stadium and the Beat Pad tab for your Steam Controller. Gear is a part of soundLAB that can stand alone: opened from its own icon it is this window; with soundLAB on screen it moves in beside the page, as soundLAB’s Gear panel.'
+          : 'Your gear in its own window: the Synth tab (Deck, Live, Hub) for the MODX, the Helix tab for your Helix Stadium and the Beat Pad tab for your Steam Controller. The practice tools are in soundLAB, the other app.' },
+        { t: 'One key, both apps', x: 'The clef at the top shows your key and tempo, the same as in soundLAB: change it in either app and the other follows. Its menu has Follow Spotify too, so the key of the song playing comes here by itself.' },
+        { sel: '#met-btn', t: 'The metronome', x: 'Always one tap away in the top corner: it opens over any page and keeps playing when you close it.' },
+        { t: 'Whenever you’re lost', x: 'Tap the ? in the top bar — it explains whichever page you’re on, step by step.' }
+      ]);
+      return;
+    }
+    var panel = !!(App.gearDock && App.gearDock.can()), gearBtn = null;
+    if (panel) { try { gearBtn = window.matchMedia('(max-width: 900px)').matches ? '#tabbar-m .tabbar-gear' : '#tabbar .tabbar-gear'; } catch (e) { gearBtn = '#tabbar .tabbar-gear'; } }
+    var steps = [
+      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, a jam band, a voice trainer and a tuner. They all share one key and one tempo. ' +
+        (panel ? 'Your synth, Helix and Beat Pad are soundLAB Gear, one press away.' : 'Your synth, Helix and Beat Pad have their own app, soundLAB Gear.') },
       { t: 'One musical brain', x: 'The clef at the top always shows your key and tempo. They are shared by EVERYTHING. Tap it to change them once: the fretboard re-colors, the keys follow, the chords and the jam band move to the new key. Tap any page’s key title to do the same. Its metronome ▶ starts the click from any page.' },
-      { t: 'Sections', x: 'The tabs (along the bottom on phones) are the app’s sections: Learn, Guitar, Keys, Play, Train. The pills at the top of a page switch pages inside a section (Neck / Tab / Notation, Piano / Charts / Pads…). The last tab, Gear, switches to your gear: the Synth tab and Helix. The same spot brings you back.' },
+      { t: 'Sections', x: 'The tabs (along the bottom on phones) are the app’s sections: Learn, Guitar, Keys, Play, Train. The pills at the top of a page switch pages inside a section (Neck / Tab / Notation, Piano / Charts / Pads…).' }
+    ];
+    if (panel) steps.push({ sel: gearBtn, t: 'Gear', x: 'Your synth, Helix and Beat Pad controls. Press Gear and they open here, beside the page, under the same key and tempo. The arrow at the top of the panel pops Gear out into its own window. Gear has its own icon too: open both and they join into one window.' });
+    steps.push(
       { sel: '#met-btn', t: 'The metronome', x: 'Always one tap away in the top corner: it opens over any page and keeps playing when you close it.' },
       { t: 'Whenever you’re lost', x: 'Tap the ? in the top bar — it explains whichever page you’re on, step by step. Try it on every page once.' }
-    ]);
+    );
+    openTour(null, steps);
   }
 
   function init() {
@@ -268,7 +299,8 @@
     }
 
     // fresh install: say hello once
-    if (!store().get('help.seen', false)) {
+    // (not in Gear as soundLAB's panel, 2.8.0: a tour would open inside the panel the moment it opens)
+    if (!store().get('help.seen', false) && !App.docked) {
       store().set('help.seen', true);
       setTimeout(welcome, 700);
     }

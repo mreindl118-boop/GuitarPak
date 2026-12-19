@@ -96,7 +96,8 @@ async function browserRenders() {
     }
     ok(admitted.length === 7 * 16 && admitted.every(a => App.scaleLock.contains(a[0]) && a[1] === 0.7), 'root ' + root + ': all sixteen channels admit exactly seven unchanged pitches');
     ok(released.length === 12 * 16 && released.every(a => a[1] === 6), 'root ' + root + ': note-offs always pass, including notes no longer admitted');
-    inst.pitchBend(2, 7); ok(bends[0][0] === 0 && bends[0][1] === 7, 'root ' + root + ': locked pitch bend is neutral on the original channel');
+    // 2.7.5: bends pass as given; under Scale Lock App.midi glides them onto the scale first (suite keybend)
+    inst.pitchBend(2, 7); ok(bends[0][0] === 2 && bends[0][1] === 7, 'root ' + root + ': a locked pitch bend passes as given on the original channel (App.midi put it on the scale)');
     inst.dispose();
   }
   values['fb.root'] = 0;

@@ -27,11 +27,36 @@
  *   (App.staffSVG from js/quiz.js) on a key-link door (data-keylink: the one
  *   key picker); bass clef for the Low / Mid octave, treble for High.
  * TARGETS (vx.mode): 'free' (the notes you held are found afterwards), 'hold'
- *   (one note, vx.note, 4 beats), 'scale' (degrees 1-2-3-4-5-4-3-2-1 of the
- *   context bar's key/scale from octave vx.oct, one beat each at met.bpm,
- *   clamped 50-140). Scale/hold takes start with a one-bar count-in; the
- *   reference notes play with you (vx.ref 'on') or only before you start
- *   ('first' = hear the first note in the count-in).
+ *   (one note, vx.note, 4 beats), 'scale' = WARM-UP (the button reads
+ *   "Warm-up"; the stored id stays 'scale') and 'mine' = MY NOTES. Times are
+ *   beats at met.bpm (clamped 50-140). Takes with targets start with a
+ *   one-bar count-in; the reference notes play with you (vx.ref 'on') or only
+ *   before you start ('first' = hear the first note in the count-in).
+ * WARM-UPS (2.8.1, the owner: "warm-ups like interval ... preset ones would
+ *   also be good"): WARMUPS (vx.wu) in degrees of the key from octave vx.oct:
+ *   5-note scale 1-2-3-4-5-4-3-2-1 (the key's OWN steps, as before 2.8.1),
+ *   arpeggio, interval ladder, octave + down, long tone, slide (only the
+ *   landing notes are targets; the slide between is free). Every warm-up but
+ *   the 5-note scale reads a 5/6-note key through Theory.parentScale. ROUNDS
+ *   (vx.rounds 1/3/5/8, vx.dir up/down): round r = the pattern r half steps
+ *   higher (lower), GAP_BEATS apart, the next round's first note sounding in
+ *   the gap; only as many rounds as fit in one take (MAX_TAKE). Targets carry
+ *   `round`; makeTargets() also returns rounds [{t, shift, midi}].
+ * MY NOTES (2.8.1, "play and record piano notes on lumi or [the MODX] and it
+ *   keeps it in tempo time ... being able to record my own"): Play it in =
+ *   clicks at met.bpm (one bar to count in), then midi:note from any keyboard
+ *   (never tone-in's silent notes, never a note Scale Lock blocked), snapped
+ *   to 1/8 by quantize() (one note at a time: a chord keeps its top note, a
+ *   note ends where the next one starts), kept in BEATS so a new tempo just
+ *   works: vx.mine [{id, name, notes: [{b, l, m}], beats, bpm, at}] (cap
+ *   MINE_MAX), vx.mineSel. It stops on Stop / Space, after a bar with nothing
+ *   played, or at PIN_MAX beats; it is named in place (#vx-pin, no prompt
+ *   dialogs). Rounds work on these too.
+ * PER ROUND (2.8.1, "keeping that score card going actively giving me
+ *   feedback"): the score card, live and after the take, lists each round's
+ *   in tune % (a missed note counts as 0), marks the round you are on "now",
+ *   says how high (low) you stayed in tune, and a round that stands out gets
+ *   the tip ("Round 4 (C4) went flat ..."). The graph marks each round.
  * HEAR MYSELF (sidetone): the chosen side -> [live auto-tune] -> gain
  *   (vx.stGain) + a small generated room (vx.stVerb) -> the master. Always
  *   starts OFF on each visit. HEADPHONES ONLY: the first On for an output asks
@@ -74,7 +99,7 @@
  *   or "Measure against" scores the takes again (vx.hist keeps the first score).
  * Hook: window.SLVocal (state, frames, feed(frames) for tests, score, takes,
  *   targets(), stop(), keySig(), tuned(id), liveTune(), hp(yes), keyLog(),
- *   kc(), live()). Suites tests/vocal-analysis.test.js (pure) and
+ *   kc(), live(), 2.8.1: warmups, quantize(), pin(), mine(), rounds()). Suites tests/vocal-analysis.test.js (pure) and
  *   tests/vocal.test.js (page, Chromium fake audio device).
  */
 (function () {
@@ -112,6 +137,20 @@
   var keyCur = null;     // the key last seen {root, scale, song}
   var kcFlag = null;     // a key change inside the song {at (ms), from, to}
   var kcHtml = '', kcTimer = 0;
+  // 2.8.1 warm-ups: degrees (8 = the octave), `at` = beat of each note (default
+  // one per beat), `len` = beats (default 1), `own` = the key's own steps
+  var WARMUPS = [
+    { id: 'five', name: '5-note scale', deg: [1, 2, 3, 4, 5, 4, 3, 2, 1], own: true },
+    { id: 'arp', name: 'Arpeggio', deg: [1, 3, 5, 8, 5, 3, 1] },
+    { id: 'ladder', name: 'Interval ladder', deg: [1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 1, 6, 1, 1, 7, 1, 1, 8, 1],
+      at: [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22, 24, 25, 26], end: 28 },
+    { id: 'octave', name: 'Octave + down', deg: [1, 8, 7, 6, 5, 4, 3, 2, 1] },
+    { id: 'long', name: 'Long tone', deg: [1], len: [8] },
+    { id: 'slide', name: 'Slide (lip trill or siren)', deg: [1, 5, 1], at: [0, 2, 4] }
+  ];
+  var ROUNDS = [1, 3, 5, 8], GAP_BEATS = 2, PIN_GRID = 0.5, PIN_MAX = 32, MINE_MAX = 40;
+  var pin = null;        // Play it in: {phase count|play|done|rename, ...}
+  var pinHtml = '', patHtml = '', delArm = 0;
   var DEG = ['1', '♭2', '2', '♭3', '3', '4', '♯4', '5', '♭6', '6', '♭7', '7'];
   var SOL = ['Do', 'Ra', 'Re', 'Me', 'Mi', 'Fa', 'Fi', 'Sol', 'Le', 'La', 'Te', 'Ti'];
   var MODE_OFF = { major: 0, dorian: 2, phrygian: 4, lydian: 5, mixolydian: 7, aeolian: 9, locrian: 11, harmonicMinor: 9, melodicMinor: 9 };
@@ -129,7 +168,19 @@
   }
   function forget() { memo = {}; }
   function chSide() { var v = store('ch', 'right'); return v === 'left' || v === 'both' ? v : 'right'; }
-  function mode() { var v = store('mode', 'scale'); return v === 'free' || v === 'hold' ? v : 'scale'; }
+  function mode() { var v = store('mode', 'scale'); return v === 'free' || v === 'hold' || v === 'mine' ? v : 'scale'; }
+  function warmup() { var id = store('wu', 'five'); for (var i = 0; i < WARMUPS.length; i++) if (WARMUPS[i].id === id) return WARMUPS[i]; return WARMUPS[0]; }
+  function roundsN() { var v = parseInt(store('rounds', 1), 10); return ROUNDS.indexOf(v) >= 0 ? v : 1; }
+  function dirSign() { return store('dir', 'up') === 'down' ? -1 : 1; }
+  function mineList() {
+    var l = store('mine', []);
+    return Array.isArray(l) ? l.filter(function (x) { return x && x.id && Array.isArray(x.notes) && x.notes.length; }) : [];
+  }
+  function mineSel() {
+    var l = mineList(), id = store('mineSel', '');
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+    return l.length ? l[l.length - 1] : null;
+  }
   function oct() { var v = parseInt(store('oct', 3), 10); return v >= 2 && v <= 5 ? v : 3; }
   function holdNote() { var v = parseInt(store('note', 57), 10); return v >= 36 && v <= 84 ? v : 57; }
   function bpm() { var v = parseInt(App.store.get('met.bpm', 90), 10) || 90; return Math.max(50, Math.min(140, v)); }
@@ -211,6 +262,12 @@
   // a take is tuned to the key(s) it was sung in (a key change inside it: each part its own key)
   function takeTuneOpts(tk) {
     var o = tuneOpts(), T = window.SLVoiceTune;
+    if (T && tk && tk.rounds && tk.rounds.length > 1 && tk.keys && tk.keys.length && atScale() === 'key') {
+      var k0 = tk.keys[0], gap = GAP_BEATS * (tk.beat || 0.5) / 2;
+      o.keys = tk.rounds.map(function (r, i) { return { t: i ? r.t - gap : 0, mask: T.allowed(mod12(k0.root + r.shift), stepsOf(k0.scale)) }; });
+      o.mask = o.keys[0].mask;
+      return o;
+    }
     if (T && tk && tk.keys && tk.keys.length && atScale() === 'key') {
       o.keys = tk.keys.map(function (k) { return { t: k.t, mask: T.allowed(k.root, stepsOf(k.scale)) }; });
       o.mask = o.keys[0].mask;
@@ -230,12 +287,44 @@
     for (var i = 0; i < 5; i++) up.push(base + (i < steps.length ? steps[i] : 12 + steps[i - steps.length]));
     return up.concat(up.slice(0, 4).reverse());
   }
+  // degree d (1-based, 8 = the octave) in half steps above the root
+  function degSemis(d, steps) { var i = d - 1, n = steps.length; return 12 * Math.floor(i / n) + steps[((i % n) + n) % n]; }
+  // ONE round of a warm-up or of My notes: notes in beats {b, l, midi} + its length in beats
+  function exercise(m) {
+    if (m === 'mine') {
+      var ex = mineSel();
+      if (!ex) return { notes: [], beats: 0 };
+      return { notes: ex.notes.map(function (n) { return { b: n.b, l: n.l, midi: n.m }; }), beats: ex.beats, name: ex.name };
+    }
+    // the key read fresh from the store (as scaleMidis does), never the 250 ms memo
+    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'major');
+    r = typeof r === 'number' && r >= 0 && r < 12 ? r : 9;
+    if (!Theory.SCALES[sc]) sc = 'major';
+    var w = warmup(), base = 12 * (oct() + 1) + r;
+    var steps = w.own ? stepsOf(sc) : stepsOf(Theory.parentScale ? Theory.parentScale(sc) : sc);
+    var notes = w.deg.map(function (d, i) { return { b: w.at ? w.at[i] : i, l: w.len ? w.len[i] : 1, midi: base + degSemis(d, steps) }; });
+    var last = notes[notes.length - 1];
+    return { notes: notes, beats: w.end || last.b + last.l, name: w.name };
+  }
+  // rounds that fit in one take (MAX_TAKE), at least one
+  function fitRounds(want, beats, beat, lead) {
+    var room = MAX_TAKE - 1.5 - lead - beats * beat;
+    return Math.max(1, Math.min(want, 1 + Math.floor(room / ((beats + GAP_BEATS) * beat))));
+  }
   // targets in seconds from the take's start: one bar count-in, then notes
   function makeTargets(m) {
-    var beat = 60 / bpm(), lead = 4 * beat, out = [];
+    var beat = 60 / bpm(), lead = 4 * beat, out = [], rounds = [];
     if (m === 'hold') out.push({ t: lead, d: 4 * beat, midi: holdNote() });
-    else if (m === 'scale') scaleMidis().forEach(function (n, i) { out.push({ t: lead + i * beat, d: beat * 0.92, midi: n }); });
-    return { list: out, lead: m === 'free' ? 0 : lead, beat: beat, end: out.length ? out[out.length - 1].t + out[out.length - 1].d + 0.6 : 0 };
+    else if (m === 'scale' || m === 'mine') {
+      var ex = exercise(m), n = ex.notes.length ? fitRounds(roundsN(), ex.beats, beat, lead) : 0, sg = dirSign();
+      for (var r = 0; r < n; r++) {
+        var at = lead + r * (ex.beats + GAP_BEATS) * beat, sh = r * sg;
+        rounds.push({ t: at, shift: sh, midi: ex.notes[0].midi + sh });
+        ex.notes.forEach(function (x) { out.push({ t: at + x.b * beat, d: x.l * beat * (x.l >= 2 ? 0.96 : 0.92), midi: x.midi + sh, round: r }); });
+      }
+    }
+    return { list: out, lead: out.length || m === 'hold' ? lead : 0, beat: beat, rounds: rounds, want: m === 'scale' || m === 'mine' ? roundsN() : 1,
+      end: out.length ? out[out.length - 1].t + out[out.length - 1].d + 0.6 : 0 };
   }
   function latency() {
     var c = ctx(), s = 0;
@@ -282,6 +371,8 @@
       nodes.push(tone(tg.list[0].midi, t0 + tg.beat * 0.0 + 0.01, tg.beat * 1.8, 0.6));
     }
     if (withNotes) tg.list.forEach(function (n) { nodes.push(tone(n.midi, t0 + n.t, n.d, 0.55)); });
+    // rounds: the next round's first note sounds in the gap before it
+    (tg.rounds || []).forEach(function (r, i) { if (i) nodes.push(tone(r.midi, t0 + r.t - GAP_BEATS * tg.beat, tg.beat * 1.6, 0.6)); });
     return nodes.filter(Boolean);
   }
   function cancel(nodes) { (nodes || []).forEach(function (o) { try { o.stop(); } catch (e) { /* done */ } }); }
@@ -609,12 +700,15 @@
     if (rec) return;
     stopPlay();
     showTake = false;
+    if (pin) { status('Save or cancel your played-in notes first.', true); paint(); return; }
+    if (mode() === 'mine' && !mineSel()) { status('Play your notes in first: press Play it in.', true); paint(); return; }
     var go = function () {
       if (!listening) return;
       var m = mode(), tg = makeTargets(m);
       App.emit('transport:claim', { owner: 'vocal' });
       var c = ctx(), t0 = c.currentTime + 0.12;
-      rec = { t0: null, plannedT0: t0, chunks: [], n: 0, frames: [], targets: tg, mode: m, sr: c.sampleRate, at: Date.now(),
+      rec = { t0: null, plannedT0: t0, chunks: [], n: 0, frames: [], targets: tg, mode: m, ex: m === 'scale' ? warmup().id : m === 'mine' ? (mineSel() || {}).id : null,
+        exName: m === 'scale' ? warmup().name : m === 'mine' ? (mineSel() || {}).name : null, sr: c.sampleRate, at: Date.now(),
         keys: [{ t: 0, root: keyRoot(), scale: keyScale() }] };
       liveCard = null; liveAt = 0;
       // the take's clock starts at the first captured block; targets are
@@ -648,9 +742,10 @@
     r.frames.sort(byTime);   // in time order (they always are from the input; a test may feed some)
     // targets in the take's own clock (t = 0 = first captured sample)
     var shift = r.plannedT0 - (r.t0 == null ? r.plannedT0 : r.t0);
-    var tl = r.targets.list.map(function (n) { return { t: n.t + shift, d: n.d, midi: n.midi }; });
-    var take = { id: 'tk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: r.at, mode: r.mode, sr: r.sr, pcm: pcm,
-      frames: r.frames, targets: tl, beat: r.targets.beat, kept: false, keys: r.keys, lag: latency() };
+    var tl = r.targets.list.map(function (n) { var o = { t: n.t + shift, d: n.d, midi: n.midi }; if (n.round != null) o.round = n.round; return o; });
+    var take = { id: 'tk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: r.at, mode: r.mode, ex: r.ex, exName: r.exName, sr: r.sr, pcm: pcm,
+      frames: r.frames, targets: tl, beat: r.targets.beat, kept: false, keys: r.keys, lag: latency(),
+      rounds: (r.targets.rounds || []).map(function (x) { return { t: x.t + shift, shift: x.shift, midi: x.midi }; }) };
     take.card = scoreTake(take);
     take.done = !!r.finished || !tl.length;
     addTake(take);
@@ -672,7 +767,8 @@
     var h = store('hist', []);
     if (!Array.isArray(h)) h = [];
     var c = take.card;
-    h.push({ at: take.at, mode: take.mode, grade: c.grade, inTune: c.inTune, offset: c.offset, landing: c.landing, wobble: c.wobble, notes: c.notes });
+    h.push({ at: take.at, mode: take.mode, ex: take.ex || undefined, rounds: take.rounds && take.rounds.length > 1 ? take.rounds.length : undefined,
+      grade: c.grade, inTune: c.inTune, offset: c.offset, landing: c.landing, wobble: c.wobble, notes: c.notes });
     if (h.length > 200) h = h.slice(-200);
     put('hist', h);
   }
@@ -686,7 +782,80 @@
   }
   function scoreTake(tk) {
     var tl = tk.targets;
-    return A().score(tk.frames, tl, { lag: tk.lag != null ? tk.lag : latency(), timed: tl.length > 1, tol: tol(), keys: tl.length ? null : keysFor(tk.keys) });
+    var c = A().score(tk.frames, tl, { lag: tk.lag != null ? tk.lag : latency(), timed: tl.length > 1, tol: tol(), keys: tl.length ? null : keysFor(tk.keys) });
+    return withRounds(c, tl, tk.rounds || [], null, tk.keys && tk.keys[0]);
+  }
+  // ---------- rounds (2.8.1) ----------
+  // each round's notes from the card (perNote lines up with the targets scored)
+  function roundsOf(c, tl, plan) {
+    if (!c || !c.perNote || !tl || !tl.length || tl[0].round == null) return [];
+    var by = [];
+    c.perNote.forEach(function (s, i) {
+      var tg = tl[i];
+      if (!tg || tg.round == null) return;
+      var R = by[tg.round] || (by[tg.round] = { r: tg.round, midi: tg.midi, top: tg.midi, bot: tg.midi, notes: 0, sung: 0, w: 0, fr: 0, ow: 0, of: 0 });
+      R.notes++; R.top = Math.max(R.top, tg.midi); R.bot = Math.min(R.bot, tg.midi);
+      if (!s.sung) return;
+      R.sung++;
+      if (s.inTune != null && isFinite(s.inTune)) { R.w += s.inTune * s.frames; R.fr += s.frames; }
+      if (s.offset != null && isFinite(s.offset)) { R.ow += s.offset * s.frames; R.of += s.frames; }
+    });
+    return by.filter(Boolean).map(function (R) {
+      var it = R.fr ? R.w / R.fr : null;
+      return { r: R.r, midi: R.midi, top: R.top, bot: R.bot, notes: R.notes, sung: R.sung, shift: plan && plan[R.r] ? plan[R.r].shift || 0 : 0,
+        pct: R.sung ? (it == null ? 0 : it) * R.sung / R.notes : 0, offset: R.of ? R.ow / R.of : null };
+    });
+  }
+  function withRounds(c, tl, plan, now, k0) {
+    if (!c) return c;
+    c.rounds = roundsOf(c, tl, plan);
+    c.roundsPlanned = plan ? plan.length : 0;
+    c.roundNow = now;
+    c.roundKey = k0 ? { root: k0.root, scale: k0.scale } : null;
+    var t = roundTip(c);
+    if (t) c.tip = t;
+    return c;
+  }
+  // a round that stands out names itself in the tip (not over an input problem)
+  function roundTip(c) {
+    var rs = (c.rounds || []).filter(function (r) { return r.r !== c.roundNow && r.notes; });
+    if (rs.length < 2 || !c.voicedSec || c.voicedSec < 0.3 || c.clipped > 3 || (c.snr != null && c.snr < 18)) return null;
+    var best = rs[0], worst = rs[0];
+    rs.forEach(function (r) { if (r.pct > best.pct) best = r; if (r.pct <= worst.pct) worst = r; });
+    if (best.pct - worst.pct < 0.15) return null;
+    var nm = 'Round ' + (worst.r + 1) + ' (' + rname(c, worst) + ')';
+    if (worst.sung < worst.notes / 2) return nm + ' was mostly not sung. Take a breath in the gap, then come in on its first note.';
+    if (worst.offset != null && worst.offset < -15) return nm + ' went flat. Take a breath before it and think of the notes a little higher.';
+    if (worst.offset != null && worst.offset > 15) return nm + ' went sharp. Relax your throat there and do not push.';
+    return nm + ' was the hardest one. Sing that round again, slower, before going on.';
+  }
+  // a note of round r, spelled in that round's own key (a half step up from A major = B♭ major)
+  function rname(c, r, m) {
+    var k = c.roundKey;
+    return name(m == null ? r.midi : m, k ? { root: mod12(k.root + (r.shift || 0)), scale: k.scale } : null);
+  }
+  // how far the rounds that went well reach: up to the top note, or down to the bottom note
+  function reach(c) {
+    var good = (c.rounds || []).filter(function (r) { return r.r !== c.roundNow && r.pct >= 0.7; });
+    if (!good.length || (c.rounds || []).length < 2) return '';
+    var down = (c.rounds[1] && c.rounds[1].midi < c.rounds[0].midi), pick = good[0];
+    good.forEach(function (r) { if (down ? r.bot < pick.bot : r.top > pick.top) pick = r; });
+    return 'In tune (70%+) ' + (down ? 'down to ' : 'up to ') + rname(c, pick, down ? pick.bot : pick.top) + '.';
+  }
+  function roundsHtml(c) {
+    var rs = c.rounds || [], planned = c.roundsPlanned || 0;
+    if (planned < 2 && rs.length < 2) return '';
+    var html = rs.map(function (r) {
+      var now = r.r === c.roundNow, p = Math.round(r.pct * 100), b = r.pct >= 0.8 ? 'good' : r.pct >= 0.6 ? 'ok' : 'bad';
+      return '<div class="vx-rd' + (now ? ' now' : ' ' + b) + '" data-round="' + r.r + '"><span class="vx-rdn">' + (r.r + 1) + ' · ' + esc(rname(c, r)) + '</span>' +
+        '<span class="vx-rdt"><i style="width:' + (now ? 0 : Math.max(2, p)) + '%"></i></span><b>' + (now ? 'now' : p + '%') + '</b></div>';
+    }).join('');
+    if (c.roundNow != null && !rs.some(function (r) { return r.r === c.roundNow; })) {
+      html += '<div class="vx-rd now" data-round="' + c.roundNow + '"><span class="vx-rdn">' + (c.roundNow + 1) + '</span><span class="vx-rdt"><i></i></span><b>now</b></div>';
+    }
+    var rc = reach(c);
+    return '<div class="vx-rounds"><span class="vx-sl">Rounds' + (planned > 1 ? ' · ' + planned : '') + '</span>' + html +
+      (rc ? '<p class="vx-reach">' + esc(rc) + '</p>' : '') + '</div>';
   }
   // the settings changed: every take is scored again (vx.hist keeps the first score)
   function rescore() {
@@ -712,10 +881,13 @@
       var tl = [];
       rec.targets.list.forEach(function (n) {
         var t = n.t + sh, d = Math.min(n.d, now - lag - t);
-        if (d >= 0.25) tl.push({ t: t, d: d, midi: n.midi });
+        if (d >= 0.25) { var o = { t: t, d: d, midi: n.midi }; if (n.round != null) o.round = n.round; tl.push(o); }
       });
       if (rec.targets.list.length && !tl.length) return null;   // the count-in
-      return An.score(rec.frames.slice().sort(byTime), tl, { lag: lag, timed: tl.length > 1, tol: tol(), keys: tl.length ? null : keysFor(rec.keys) });
+      var rn = null, rs = rec.targets.rounds || [];
+      for (var i = 0; i < rs.length; i++) if (now - lag >= rs[i].t + sh - GAP_BEATS * rec.targets.beat) rn = i;
+      return withRounds(An.score(rec.frames.slice().sort(byTime), tl, { lag: lag, timed: tl.length > 1, tol: tol(), keys: tl.length ? null : keysFor(rec.keys) }),
+        tl, rs, rs.length > 1 ? rn : null, rec.keys && rec.keys[0]);
     }
     if (!stats.length) return null;
     var base = Infinity;
@@ -734,6 +906,110 @@
     return { c: card, head: 'Your take' };
   }
 
+
+  // ---------- My notes: Play it in (2.8.1) ----------
+  // the click is heard this late: a note played with it lands this late too
+  function outLag() { var c = ctx(); return (c.baseLatency || 0) + (c.outputLatency || 0); }
+  // raw notes {on, off (s, null = still held), m} -> one round in beats:
+  // snapped to PIN_GRID, one note at a time (the same start keeps the top
+  // note, a note ends where the next one starts), whole empty beats before
+  // the first note dropped, the length rounded up to whole bars
+  function quantize(raw, beat, t0, endAt) {
+    var G = PIN_GRID, out = [];
+    (raw || []).forEach(function (n) {
+      if (!n || !isFinite(n.on) || !isFinite(n.m)) return;
+      var b = (n.on - t0) / beat, e = ((n.off != null && isFinite(n.off) ? n.off : endAt) - t0) / beat;
+      var qb = Math.max(0, Math.round(b / G) * G), qe = Math.round(e / G) * G;
+      out.push({ b: qb, l: Math.max(G, qe - qb), m: Math.round(n.m) });
+    });
+    out.sort(function (x, y) { return x.b - y.b || y.m - x.m; });
+    var mono = [];
+    out.forEach(function (n) { if (!mono.length || mono[mono.length - 1].b !== n.b) mono.push(n); });
+    if (!mono.length) return { notes: [], beats: 0 };
+    for (var i = 0; i + 1 < mono.length; i++) mono[i].l = Math.min(mono[i].l, mono[i + 1].b - mono[i].b);
+    var lead = Math.floor(mono[0].b);
+    mono.forEach(function (n) { n.b -= lead; });
+    var last = mono[mono.length - 1];
+    return { notes: mono, beats: Math.max(4, Math.ceil((last.b + last.l) / 4 - 1e-9) * 4) };
+  }
+  function startPin() {
+    if (rec) return;
+    cancelPin(); stopPlay();
+    App.emit('transport:claim', { owner: 'vocal' });
+    var c = ctx();
+    try { c.resume(); } catch (e) { /* ok */ }
+    var beat = 60 / bpm(), at = c.currentTime + 0.15;
+    pin = { phase: 'count', t0: at + 4 * beat, beat: beat, notes: [], held: {}, nextClick: at, n: 0, last: null, result: null, name: '' };
+    pin.timer = setInterval(pinTick, 25);
+    status('');
+    paint();
+  }
+  function pinTick() {
+    if (!pin || !pin.timer) return;
+    var real = ctx().currentTime;
+    if (pin.nextClick < real - 0.05) { var k = Math.ceil((real - pin.nextClick) / pin.beat); pin.nextClick += k * pin.beat; pin.n += k; } // a stall: never click in the past
+    while (pin.nextClick < real + 0.1) { click(pin.nextClick, pin.n % 4 === 0); pin.nextClick += pin.beat; pin.n++; }
+    var now = real - outLag();
+    if (pin.phase === 'count' && now >= pin.t0) { pin.phase = 'play'; paintPin(); }
+    if (pin.phase !== 'play') return;
+    var beats = (now - pin.t0) / pin.beat, held = Object.keys(pin.held).length;
+    if (!pin.notes.length && beats > 8) endPin('none');
+    else if (pin.notes.length && !held && pin.last != null && (now - pin.last) / pin.beat > 4) endPin();
+    else if (beats >= PIN_MAX) endPin();
+  }
+  // a key on the LUMI / MODX / any keyboard while playing in
+  function pinNote(d) {
+    if (!pin || (pin.phase !== 'count' && pin.phase !== 'play') || !d || d.silent || typeof d.midi !== 'number') return;
+    var now = ctx().currentTime - outLag();
+    if (d.on) {
+      if (d.blocked) return;                                   // Scale Lock kept it silent: not in the exercise either
+      if (now < pin.t0 - PIN_GRID * pin.beat / 2) return;      // still counting in
+      pin.held[d.midi] = pin.notes.length;
+      pin.notes.push({ on: now, off: null, m: d.midi });
+      pin.last = now;
+    } else {
+      var i = pin.held[d.midi];
+      if (i == null) return;
+      delete pin.held[d.midi];
+      pin.notes[i].off = now;
+      pin.last = now;
+    }
+    paintPin();
+  }
+  function endPin(why) {
+    if (!pin || (pin.phase !== 'count' && pin.phase !== 'play')) return;
+    clearInterval(pin.timer); pin.timer = 0;
+    var r = quantize(pin.notes, pin.beat, pin.t0, ctx().currentTime - outLag());
+    if (!r.notes.length) {
+      pin = null;
+      status(why === 'none' ? 'Nothing played. Press Play it in, wait for the 4 clicks, then play your notes.' : 'Nothing played in.', true);
+      paint();
+      return;
+    }
+    pin.result = r; pin.phase = 'done'; pin.name = 'My notes ' + (mineList().length + 1);
+    paint();
+    try { var inp = els.pin.querySelector('#vx-pinname'); if (inp) inp.focus({ preventScroll: true }); } catch (e) { /* ok */ }
+  }
+  function cancelPin() {
+    if (!pin) return;
+    if (pin.timer) clearInterval(pin.timer);
+    pin = null;
+  }
+  function savePin() {
+    if (!pin || (pin.phase !== 'done' && pin.phase !== 'rename')) return;
+    var inp = els.pin.querySelector('#vx-pinname'), nm = String(inp ? inp.value : '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    var list = mineList();
+    if (pin.phase === 'rename') {
+      list.forEach(function (x) { if (x.id === pin.id && nm) x.name = nm; });
+      put('mine', list);
+    } else {
+      var ex = { id: 'ex' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: nm || pin.name, notes: pin.result.notes, beats: pin.result.beats, bpm: bpm(), at: Date.now() };
+      list.push(ex);
+      if (list.length > MINE_MAX) list = list.slice(-MINE_MAX);
+      put('mine', list); put('mineSel', ex.id); put('mode', 'mine');
+    }
+    pin = null;
+  }
 
   // ---------- fits the rest of the app ----------
   // LUMI / key lights: the sounding target + the next one, through the ONE
@@ -874,9 +1150,9 @@
     x2.clearRect(0, 0, w, h);
     // what to show: the selected take (review / playback) or the live line
     var review = reviewing();
-    var frames, tlist, t0, t1, now = null, tnow = 0;
+    var frames, tlist, t0, t1, now = null, tnow = 0, marks = [], mk0 = null;
     if (review) {
-      frames = review.frames; tlist = review.targets;
+      frames = review.frames; tlist = review.targets; marks = review.rounds || []; mk0 = review.keys && review.keys[0];
       t0 = 0; t1 = Math.max(1, review.pcm.length / review.sr);
       if (play) now = ctx().currentTime - play.t0;
     } else if (rec && rec.t0 != null) {
@@ -886,6 +1162,12 @@
       now = ctx().currentTime - rec.t0;
       t1 = Math.max(LIVE_SEC, now + 0.5); t0 = t1 - LIVE_SEC;
       if (tlist.length) { t0 = Math.max(0, Math.min(t0, tlist[0].t - 0.5)); t1 = Math.max(t1, tlist[tlist.length - 1].t + tlist[tlist.length - 1].d + 0.5); }
+      // a long take (rounds, a long warm-up): the graph follows you, 40 % back and 60 %
+      // ahead, about 40 px a second (a phone shows 6 s, a wide window up to 16 s)
+      var span = Math.max(6, Math.min(16, (w - 44) / 40));
+      if (tlist.length && t1 - t0 > span + 2) { t0 = Math.max(0, now - span * 0.4); t1 = t0 + span; }
+      marks = (rec.targets.rounds || []).map(function (r) { return { t: r.t + sh, midi: r.midi, shift: r.shift }; });
+      mk0 = rec.keys && rec.keys[0];
     } else {
       tnow = listening ? ctx().currentTime : 0;
       frames = live.map(function (f) { return { t: f.t - tnow + LIVE_SEC, midi: f.midi, clarity: f.clarity, rms: f.rms }; });
@@ -898,7 +1180,7 @@
     var ms = tlist.map(function (n) { return n.midi; }).concat(sung.map(function (f) { return f.midi; }));
     var lo, hi;
     if (ms.length) { lo = Math.min.apply(null, ms); hi = Math.max.apply(null, ms); }
-    else { lo = mode() === 'scale' ? scaleMidis()[0] : holdNote(); hi = lo + 7; }
+    else { var ex0 = mode() === 'scale' || mode() === 'mine' ? exercise(mode()).notes : []; lo = ex0.length ? ex0[0].midi : holdNote(); hi = lo + 7; }
     lo = Math.floor(lo) - 3; hi = Math.ceil(hi) + 3;
     if (hi - lo < 10) { var mid = (hi + lo) / 2; lo = Math.floor(mid - 5); hi = lo + 10; }
     var padL = 38;
@@ -950,16 +1232,50 @@
       x2.fillText(txt, tx, 12);
       x2.restore();
     });
-    // target bars
+    // rounds (2.8.1): a dashed line before each round after the first + its name,
+    // as long as the room up to the next round allows ("Round 3 · B3", "3 · B3", "3",
+    // or none): two names never cover each other
+    if (marks.length > 1) {
+      x2.save();
+      x2.font = '600 12px ' + css('--sl-font-body', 'sans-serif'); x2.textBaseline = 'middle';
+      var mx = marks.map(function (r, i) { var gx = i ? r.t - 0.3 : r.t; return gx < t0 - 1 || gx > t1 ? null : X(Math.max(t0, gx)); });
+      var labEnd = -1;
+      marks.forEach(function (r, i) {
+        var x = mx[i];
+        if (x == null) return;
+        if (i) {
+          x2.strokeStyle = css('--sl-ink-muted', '#999'); x2.lineWidth = 1.5; x2.setLineDash([4, 4]);
+          x2.beginPath(); x2.moveTo(x, 0); x2.lineTo(x, h); x2.stroke(); x2.setLineDash([]);
+        }
+        var nx = w - 2;
+        for (var j = i + 1; j < mx.length; j++) if (mx[j] != null) { nx = mx[j]; break; }
+        var nm = name(r.midi, mk0 ? { root: mod12(mk0.root + (r.shift || 0)), scale: mk0.scale } : null);
+        var opts = ['Round ' + (i + 1) + ' · ' + nm, (i + 1) + ' · ' + nm, String(i + 1)], tx = Math.max(x + 3, labEnd + 3), txt = null, tw = 0;
+        for (var k = 0; k < opts.length && !txt; k++) { tw = x2.measureText(opts[k]).width; if (tx + tw + 6 <= nx - 3) txt = opts[k]; }
+        if (!txt) return;
+        x2.fillStyle = css('--sl-bg-raised', '#1c1a1f'); x2.globalAlpha = 0.85;
+        x2.fillRect(tx, h - 24, tw + 6, 18);
+        x2.globalAlpha = 1; x2.fillStyle = css('--sl-ink', '#f4efe8');
+        x2.fillText(txt, tx + 3, h - 15);
+        labEnd = tx + tw + 6;
+      });
+      x2.restore();
+    }
+    // target bars, inside the plot (a graph that follows you cuts them at its left edge,
+    // never over the note names)
     var bh = Math.max(6, (h - 12) / (hi - lo) * 0.8);
+    x2.save();
+    x2.beginPath(); x2.rect(padL, 0, w - padL, h); x2.clip();
     x2.fillStyle = css('--sl-accent-soft', 'rgba(255,171,71,.18)');
     x2.strokeStyle = css('--sl-accent-line', 'rgba(255,171,71,.5)');
     tlist.forEach(function (n) {
+      if (n.t + n.d < t0 - 0.2 || n.t > t1) return;
       var xa = X(n.t), xb = X(n.t + n.d), y = Y(n.midi) - bh / 2;
       x2.beginPath();
       if (x2.roundRect) x2.roundRect(xa, y, Math.max(3, xb - xa), bh, 4); else x2.rect(xa, y, Math.max(3, xb - xa), bh);
       x2.fill(); x2.stroke();
     });
+    x2.restore();
     // the sung line, colored by how far from the target (or nearest note);
     // dimmed while the tuned line is drawn over it
     var tn = review && review.tuned && review.tuned.key === JSON.stringify(takeTuneOpts(review)) ? review.tuned.plan : null;
@@ -1133,11 +1449,17 @@
         '</div>' +
         '<div class="muted small" id="vx-status" role="status"></div>' +
         '<div class="row tight vx-modes">' +
-          '<label class="field">Sing to' + seg('vx-mode', [['scale', '5-note scale'], ['hold', 'Hold a note'], ['free', 'Free']]) + '</label>' +
+          '<label class="field">Sing to' + seg('vx-mode', [['scale', 'Warm-up'], ['mine', 'My notes'], ['hold', 'Hold a note'], ['free', 'Free']]) + '</label>' +
+          '<label class="field" id="vx-wuf">Warm-up<select id="vx-wu">' + WARMUPS.map(function (w) { return '<option value="' + w.id + '">' + esc(w.name) + '</option>'; }).join('') + '</select></label>' +
+          '<label class="field" id="vx-minef">Exercise<select id="vx-mine"></select></label>' +
           '<label class="field" id="vx-octf">Start octave' + seg('vx-oct', [['2', 'Low'], ['3', 'Mid'], ['4', 'High']]) + '</label>' +
           '<label class="field" id="vx-notef">Note<select id="vx-note">' + noteOptions() + '</select></label>' +
+          '<label class="field" id="vx-roundsf" title="Each round starts a half step higher (or lower)">Rounds' + seg('vx-rounds', ROUNDS.map(function (n) { return [String(n), String(n)]; })) + '</label>' +
+          '<label class="field" id="vx-dirf">Go' + seg('vx-dir', [['up', 'Up'], ['down', 'Down']]) + '</label>' +
           '<label class="field">Guide notes' + seg('vx-ref', [['on', 'Play along'], ['first', 'First note only']]) + '</label>' +
         '</div>' +
+        '<div class="vx-pat" id="vx-pat" hidden></div>' +
+        '<div class="vx-pin" id="vx-pin" role="status" aria-live="polite" hidden></div>' +
         '<div class="vx-stage">' +
           '<div class="vx-read">' +
             '<div class="vx-target muted small" id="vx-target"></div>' +
@@ -1252,7 +1574,7 @@
       row('Clipping', c.clipped ? c.clipped + ' spots' : 'none', c.clipped ? 'turn the gain down' : 'level is safe', c.clipped > 3 ? 'bad' : 'good') +
       row('Noise', c.snr == null ? '—' : Math.round(c.snr) + ' dB under you', 'hum / hiss below your voice', band(c.snr, 30, 18, false)) +
       toneRows(c, An) +
-      '</div>';
+      '</div>' + roundsHtml(c);
   }
   // ---------- key changes: the flag + the count-in ----------
   // the next key change of the song Follow Spotify plays, when the app knows it
@@ -1325,7 +1647,9 @@
     if (!el) return;
     if (!takes.length) { el.innerHTML = '<p class="muted small">No takes yet. They stay here until you leave soundLAB; press ★ to keep one, or save it as a WAV.</p>'; return; }
     el.innerHTML = takes.map(function (t, i) {
-      var d = new Date(t.at), lbl = { scale: '5-note scale', hold: 'Hold ' + (t.targets[0] ? name(t.targets[0].midi) : ''), free: 'Free' }[t.mode];
+      var d = new Date(t.at), nr = t.rounds && t.rounds.length > 1 ? ' · ' + t.rounds.length + ' rounds' : '';
+      var lbl = t.mode === 'scale' || t.mode === 'mine' ? (t.exName || (t.mode === 'scale' ? 'Warm-up' : 'My notes')) + nr
+        : { hold: 'Hold ' + (t.targets[0] ? name(t.targets[0].midi) : ''), free: 'Free' }[t.mode];
       return '<div class="vx-take' + (t.id === sel ? ' sel' : '') + '" data-id="' + t.id + '">' +
         '<button type="button" class="vx-tsel" data-act="sel">' +
           '<b>' + (t.card.grade == null ? '—' : t.card.grade) + '</b>' +
@@ -1337,6 +1661,59 @@
         '<button type="button" class="btn sm danger" data-act="del" title="Delete">' + App.icon('close', 13) + '</button>' +
         '</div>';
     }).join('');
+  }
+  function bars(beats) { var b = beats / 4; return b === 1 ? '1 bar' : (Math.round(b * 10) / 10) + ' bars'; }
+  // notes as chips, in the app's note colors (the LUMI's), named as the readouts name them
+  function chipsHtml(midis) {
+    return midis.map(function (m) {
+      var col = null;
+      try { col = App.colors && App.colors.forPitch ? App.colors.forPitch(m) : null; } catch (e) { /* no colors */ }
+      return '<span class="vx-pc"' + (col ? ' style="--c:' + col + '"' : '') + '>' + esc(label(m)) + '</span>';
+    }).join('');
+  }
+  // the warm-up / My notes pattern under the Sing to row
+  function paintPat() {
+    var m = mode(), html = '';
+    if (m === 'scale' || m === 'mine') {
+      var ex = exercise(m), tg = makeTargets(m), n = tg.rounds.length, want = roundsN();
+      if (ex.notes.length) {
+        var words = ex.notes.length + (ex.notes.length === 1 ? ' note' : ' notes') + (m === 'mine' ? ' in ' + bars(ex.beats) : '') +
+          (n > 1 ? ' · ' + n + ' rounds, each a half step ' + (dirSign() < 0 ? 'lower' : 'higher') : ' · 1 round') +
+          (n < want ? ' (' + n + ' fit in one take at ' + bpm() + ' BPM)' : '');
+        html = '<div class="vx-pcs">' + chipsHtml(ex.notes.map(function (x) { return x.midi; })) + '</div><p class="muted small vx-patw">' + esc(words) + '</p>';
+      } else {
+        html = '<p class="muted small vx-patw">Nothing played in yet. Press <b>Play it in</b>, wait for the 4 clicks, then play your notes on the LUMI or MODX.</p>';
+      }
+      if (m === 'mine') {
+        var armed = Date.now() - delArm < 4000;
+        html += '<div class="row tight vx-minebtns"><button type="button" class="btn' + (ex.notes.length ? '' : ' primary') + '" data-mine="play">' + App.icon('keys', 14) + ' Play it in</button>' +
+          (ex.notes.length ? '<button type="button" class="btn sm" data-mine="rename">Rename</button>' +
+          '<button type="button" class="btn sm danger" data-mine="del">' + App.icon('trash', 13) + ' ' + (armed ? 'Delete? Tap again' : 'Delete') + '</button>' : '') + '</div>';
+      }
+    }
+    if (html !== patHtml) { patHtml = html; els.pat.innerHTML = html; }
+    els.pat.hidden = !html;
+  }
+  // Play it in: count-in, the notes as they come, then name + save
+  function paintPin() {
+    var html = '', p = pin;
+    if (p && (p.phase === 'count' || p.phase === 'play')) {
+      var raw = p.notes.map(function (x) { return x.m; });
+      html = '<p class="vx-pinst"><b>' + (p.phase === 'count' ? 'Get ready: 4 clicks, then play.' : 'Play your notes on the LUMI or MODX.') + '</b> ' +
+        '<span class="muted small">' + (raw.length ? raw.length + ' so far. It stops by itself after a bar with nothing played.' : 'Tempo ' + bpm() + ' BPM. The clicks keep going while you play.') + '</span></p>' +
+        (raw.length ? '<div class="vx-pcs">' + chipsHtml(raw) + '</div>' : '') +
+        '<div class="row tight"><button type="button" class="btn primary" data-pin="stop">' + App.icon('stop', 14) + ' Stop</button></div>';
+    } else if (p && (p.phase === 'done' || p.phase === 'rename')) {
+      var r = p.phase === 'done' ? p.result : null;
+      html = (r ? '<p class="vx-pinst"><b>Got ' + r.notes.length + (r.notes.length === 1 ? ' note' : ' notes') + ' in ' + bars(r.beats) + '</b>, snapped to the beat.</p>' +
+          '<div class="vx-pcs">' + chipsHtml(r.notes.map(function (x) { return x.m; })) + '</div>' : '<p class="vx-pinst"><b>Rename</b></p>') +
+        '<div class="row tight"><label class="field">Name<input type="text" id="vx-pinname" maxlength="40" value="' + esc(p.name) + '"></label>' +
+        '<button type="button" class="btn primary" data-pin="save">' + App.icon('check', 14) + ' Save</button>' +
+        (r ? '<button type="button" class="btn" data-pin="again">' + App.icon('restart', 14) + ' Again</button>' : '') +
+        '<button type="button" class="btn" data-pin="cancel">Cancel</button></div>';
+    }
+    if (html !== pinHtml) { pinHtml = html; els.pin.innerHTML = html; }
+    els.pin.hidden = !html;
   }
   function paint() {
     if (!root) return;
@@ -1388,8 +1765,23 @@
     var spell = keySig() < 0 ? 'b' : '#';
     if (els.noteSel.getAttribute('data-sp') !== spell) { els.noteSel.innerHTML = noteOptions(); els.noteSel.setAttribute('data-sp', spell); }
     els.noteSel.value = String(holdNote());
-    els.octF.hidden = mode() !== 'scale';
-    els.noteF.hidden = mode() !== 'hold';
+    var md = mode(), mine = mineList(), ex = mineSel();
+    els.wuF.hidden = md !== 'scale';
+    els.mineF.hidden = md !== 'mine' || !mine.length;
+    els.octF.hidden = md !== 'scale';
+    els.noteF.hidden = md !== 'hold';
+    els.roundsF.hidden = els.dirF.hidden = !(md === 'scale' || md === 'mine');
+    setSeg(els.roundsSeg, String(roundsN()));
+    setSeg(els.dirSeg, dirSign() < 0 ? 'down' : 'up');
+    if (els.wu.value !== warmup().id) els.wu.value = warmup().id;
+    var mk = mine.map(function (x) { return x.id + ':' + x.name; }).join('|');
+    if (els.mine.getAttribute('data-k') !== mk) {
+      els.mine.innerHTML = mine.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('');
+      els.mine.setAttribute('data-k', mk);
+    }
+    if (ex && els.mine.value !== ex.id) els.mine.value = ex.id;
+    els.rec.disabled = !!pin;
+    paintPat(); paintPin();
     els.stGain.value = store('stGain', 80);
     els.stVerb.value = store('stVerb', 15);
     var lat = Math.round(latency() * 1000);
@@ -1408,10 +1800,13 @@
     els.listen.addEventListener('click', function () { if (listening) stop(); else start(); });
     els.rec.addEventListener('click', function () { if (rec) stopRec(); else startRec(); });
     els.hear.addEventListener('click', function () {
+      if (pin && (pin.phase === 'count' || pin.phase === 'play')) return;
       var tg = makeTargets(mode() === 'free' ? 'hold' : mode()), t0 = ctx().currentTime + 0.05;
+      if (!tg.list.length) { status('Play your notes in first: press Play it in.', true); return; }
       try { ctx().resume(); } catch (e) { /* ok */ }
       App.emit('transport:claim', { owner: 'vocal' });
-      tg.list.forEach(function (n) { tone(n.midi, t0 + n.t - tg.lead, n.d, 0.6); });
+      // one round: hear the pattern (Record sings every round)
+      tg.list.forEach(function (n) { if (!n.round) tone(n.midi, t0 + n.t - tg.lead, n.d, 0.6); });
     });
     els.play.addEventListener('click', function () { if (play) { stopPlay(); paint(); } else playTake(sel, false); });
     els.playn.addEventListener('click', function () { playTake(sel, true); });
@@ -1421,6 +1816,37 @@
     segClick(els.chSeg, function (v) { put('ch', v); routeSide(); });
     segClick(els.modeSeg, function (v) { if (!rec) put('mode', v); });
     segClick(els.octSeg, function (v) { put('oct', parseInt(v, 10)); });
+    segClick(els.roundsSeg, function (v) { if (!rec) put('rounds', parseInt(v, 10)); });
+    segClick(els.dirSeg, function (v) { if (!rec) put('dir', v); });
+    els.wu.addEventListener('change', function () { if (!rec) put('wu', els.wu.value); paint(); });
+    els.mine.addEventListener('change', function () { if (!rec) put('mineSel', els.mine.value); paint(); });
+    els.pat.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mine]');
+      if (!b || rec) return;
+      var act = b.getAttribute('data-mine'), ex = mineSel();
+      if (act === 'play') { startPin(); return; }
+      if (act === 'rename' && ex) { cancelPin(); pin = { phase: 'rename', id: ex.id, name: ex.name }; }
+      else if (act === 'del' && ex) {
+        if (Date.now() - delArm < 4000) { delArm = 0; put('mine', mineList().filter(function (x) { return x.id !== ex.id; })); status('Deleted "' + ex.name + '".'); }
+        else { delArm = Date.now(); setTimeout(function () { if (visible) paint(); }, 4100); }
+      }
+      paint();
+      if (pin && pin.phase === 'rename') { try { els.pin.querySelector('#vx-pinname').select(); } catch (er) { /* ok */ } }
+    });
+    els.pin.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pin]');
+      if (!b) return;
+      var act = b.getAttribute('data-pin');
+      if (act === 'stop') { endPin(); return; }
+      if (act === 'save') savePin();
+      else if (act === 'again') { startPin(); return; }
+      else if (act === 'cancel') cancelPin();
+      paint();
+    });
+    els.pin.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target && e.target.id === 'vx-pinname') { e.preventDefault(); savePin(); paint(); }
+      else if (e.key === 'Escape') { cancelPin(); paint(); }
+    });
     segClick(els.refSeg, function (v) { put('ref', v); });
     els.noteSel.addEventListener('change', function () { put('note', parseInt(els.noteSel.value, 10)); paint(); });
     segClick(els.stSeg, function (v) {
@@ -1477,6 +1903,8 @@
     els = {
       listen: q('vx-listen'), status: q('vx-status'), ml: q('vx-ml'), mr: q('vx-mr'), chSeg: q('vx-ch'),
       modeSeg: q('vx-mode'), octSeg: q('vx-oct'), octF: q('vx-octf'), noteF: q('vx-notef'), noteSel: q('vx-note'), refSeg: q('vx-ref'),
+      wuF: q('vx-wuf'), wu: q('vx-wu'), mineF: q('vx-minef'), mine: q('vx-mine'), roundsF: q('vx-roundsf'), roundsSeg: q('vx-rounds'),
+      dirF: q('vx-dirf'), dirSeg: q('vx-dir'), pat: q('vx-pat'), pin: q('vx-pin'),
       note: q('vx-note-now'), cents: q('vx-cents'), graph: q('vx-graph'),
       target: q('vx-target'), needle: q('vx-needle'), hint: q('vx-hint'), sub: q('vx-sub'), tone: q('vx-tone'), strip: q('vx-strip'),
       keyName: q('vx-keyname'), sig: q('vx-sig'), staff: q('vx-staff'),
@@ -1491,7 +1919,8 @@
     els.stOn = els.stSeg.querySelector('[data-v="on"]');
     setSeg(els.stSeg, 'off');
     wire();
-    App.on('transport:claim', function (d) { if (d && d.owner !== 'vocal') { stopRec(); stopPlay(); stopPattern(); paint(); } });
+    App.on('transport:claim', function (d) { if (d && d.owner !== 'vocal') { stopRec(); stopPlay(); stopPattern(); if (pin && pin.phase !== 'done' && pin.phase !== 'rename') cancelPin(); paint(); } });
+    App.on('midi:note', pinNote);   // Play it in (does nothing unless a play-in runs)
     App.on('audioin:state', function () {
       if (!listening) return;
       var t = App.audioIn.tap('vocal');
@@ -1523,6 +1952,7 @@
   }
   function onHide() {
     visible = false; stop();
+    if (pin && pin.phase !== 'done' && pin.phase !== 'rename') cancelPin();
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (kcTimer) { clearInterval(kcTimer); kcTimer = 0; }
   }
@@ -1530,13 +1960,18 @@
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     var t = e.target && e.target.tagName;
     if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
-    if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); els.rec.click(); }
+    if (pin && (pin.phase === 'count' || pin.phase === 'play')) {
+      if (e.key === ' ' || e.code === 'Space' || e.key === 'Escape') { e.preventDefault(); if (e.key === 'Escape') { cancelPin(); paint(); } else endPin(); }
+      return;
+    }
+    if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); if (!pin) els.rec.click(); }
     else if (e.key === 'h' || e.key === 'H') els.hear.click();
     else if (e.key === 'p' || e.key === 'P') { if (!els.play.disabled) els.play.click(); }
   }
   // controller remote: NEXT = record / stop (exactly the Record button), STOP = stop
   function onRemote(action) {
-    if (action === 'next') { els.rec.click(); return rec ? 'Recording' : 'Take scored'; }
+    if (action === 'next' && pin && (pin.phase === 'count' || pin.phase === 'play')) { endPin(); return 'Notes in'; }
+    if (action === 'next') { if (pin) return false; els.rec.click(); return rec ? 'Recording' : 'Take scored'; }
     if (action === 'stop') { if (!rec && !play) return false; stopRec(); stopPlay(); paint(); return 'Stopped'; }
     return false;
   }
@@ -1572,6 +2007,18 @@
     keyLog: function () { return keyLog.map(function (k) { return { t: k.t, root: k.root, scale: k.scale }; }); },
     kc: function () { paintKc(); return { hidden: els.kc.hidden, text: els.kc.textContent, cls: els.kc.className }; },
     live: function () { liveCard = liveScore(); liveAt = Date.now(); paintCard(); return liveCard; },
-    view: function () { var v = cardView(); return { head: v.head, live: !!v.live, card: v.c }; }
+    view: function () { var v = cardView(); return { head: v.head, live: !!v.live, card: v.c }; },
+    // 2.8.1: warm-ups, rounds, My notes (Play it in)
+    warmups: WARMUPS.map(function (w) { return { id: w.id, name: w.name, deg: w.deg.slice() }; }),
+    quantize: quantize,
+    rounds: function (c) { return (c || card || {}).rounds || []; },
+    mine: function () { return mineList(); },
+    pin: function () { return pin ? { phase: pin.phase, notes: pin.notes.map(function (n) { return n.m; }), result: pin.result, name: pin.name, t0: pin.t0, beat: pin.beat } : null; },
+    recInfo: function () { return rec ? { plannedT0: rec.plannedT0, t0: rec.t0, targets: rec.targets } : null; },
+    takeTune: function (id) { return takeTuneOpts(takeById(id || sel)); },
+    pinStart: function () { startPin(); },
+    pinStop: function () { endPin(); },
+    // test hook: a key as the play-in hears it, `beats` after the count-in (no waiting for the clock)
+    pinKey: function (on, midi, beats) { if (!pin) return; var t = pin.t0 + beats * pin.beat; if (on) { pin.held[midi] = pin.notes.length; pin.notes.push({ on: t, off: null, m: midi }); } else { var i = pin.held[midi]; if (i != null) { delete pin.held[midi]; pin.notes[i].off = t; } } pin.last = t; if (pin.phase === 'count') pin.phase = 'play'; paintPin(); }
   };
 })();

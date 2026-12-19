@@ -1,9 +1,11 @@
 # Voice trainer (page `vocal`, Train > Voice)
 
 Plan and research: Music-Studio/soundlab/VOCAL-TRAINER-PLAN.md (project files).
-Built: **part A, Sing & see** (2.x beta) and, in 2.6.0, **listening + feedback +
-auto-tune** (below). Parts B (range + warm-ups), C (harmony finder), D (band
-three-part), E (progress) are planned, not built.
+Built: **part A, Sing & see** (2.x beta), in 2.6.0 **listening + feedback +
+auto-tune**, in 2.6.3 **key changes + a live score**, and in 2.8.1 the warm-ups of
+part B with **rounds** and **My notes** (played in on the keys) (all below). Range
+(the rest of B), C (harmony finder), D (band three-part), E (progress) are planned,
+not built.
 
 ## What it does
 
@@ -11,10 +13,11 @@ three-part), E (progress) are planned, not built.
    device picked in Settings. Nothing opens by itself.
 2. **My voice is on**: Left (input 1) / Right (input 2, default) / Both. A UR24C
    arrives as one stereo input; the L/R meters show which side moves.
-3. **Sing to**: 5-note scale (1-2-3-4-5-4-3-2-1 of the context bar's key and scale,
-   from the Low/Mid/High octave, one beat each at the shared tempo, 50-140 bpm),
-   Hold a note (4 beats), or Free (the held notes are found afterwards).
-   Guide notes: play along, or only the first note in the count-in.
+3. **Sing to**: Warm-up (a ready-made pattern in the context bar's key, from the
+   Low/Mid/High octave, at the shared tempo, 50-140 bpm; see 2.8.1), My notes (your
+   own, played in on the keys; see 2.8.1), Hold a note (4 beats), or Free (the held
+   notes are found afterwards). Guide notes: play along, or only the first note in
+   the count-in. Only the fields of the chosen mode show.
 4. **Pitch line** (`#vx-graph`): your voice over the target bars; green within
    25 cents, yellow within 50, red past that. After a take the graph shows the take
    (tap it to go back to live).
@@ -129,6 +132,61 @@ should update live", "based on the key set", and "make key changes not a default
 - **Key changes too starts Off** (`np.keys`, js/nowplaying.js): it follows a
   song's key changes only after you turn it on in the key menu.
 
+## 2.8.1: warm-ups, rounds and My notes (the owner, 2026-12-19)
+
+Asked for: "I can play and record piano notes on lumi or [MODX] and it keeps it in
+tempo time and do a vocal recording to test accuracy and or do warm-ups like
+interval, practice warm-ups etc. Preset ones would also be good but being able to
+[record] my own is useful as well", "All while keeping that score card going
+actively giving me feedback on my accuracy, tone etc". All of it is on Train >
+Voice, in the Sing to row: no new page, no new section.
+
+- **Warm-ups** (`WARMUPS` in js/vocal.js, `vx.wu`), written in scale DEGREES of the
+  app key, so they follow the key and its scale (`exercise()` reads fb.root /
+  fb.scale fresh): 5-note scale 1 2 3 4 5 4 3 2 1 (the key's own steps, so a
+  pentatonic key walks its own five notes), Arpeggio 1 3 5 8 5 3 1, Interval ladder
+  1-x-1 for x = 2..8, Octave + down 1 8 7 ... 1, Long tone (1, 8 beats), Slide 1 up
+  5 down 1 (lip trill or siren; only the landing notes are targets). Every one but
+  the 5-note scale reads the 7-note parent of a 5/6-note scale
+  (`Theory.parentScale`). The old `vx.mode` 'scale' IS Warm-up (5-note scale by
+  default), so nothing saved changes.
+- **Rounds** (`vx.rounds` 1 | 3 | 5 | 8, `vx.dir` 'up' | 'down'): each round is the
+  pattern a half step higher (lower), with GAP_BEATS (2) between rounds; the next
+  round's first note sounds in that gap. `fitRounds` caps the rounds so a take stays
+  under MAX_TAKE (90 s) at the tempo ("N fit in one take at X BPM"). Targets carry
+  `round`; `targets.rounds` = `[{t, shift, midi}]`; a take keeps `rounds` (take
+  time) and `ex` / `exName`; `vx.hist` gets `ex` and `rounds`.
+- **My notes** (`vx.mine`, cap 40; `vx.mineSel`): **Play it in** counts in 4 clicks
+  at met.bpm (the transport is claimed by 'vocal'), then takes `midi:note` from any
+  keyboard (LUMI, MODX, ...; tone-in's silent notes and Scale-Lock-blocked notes are
+  not keys; a note before the first beat is ignored). It stops by itself after a
+  quiet bar (4 beats with no key down), after 8 beats with nothing played at all, or
+  at 32 beats; or on Stop / Space / the remote's NEXT (Esc cancels).
+  `quantize()` snaps starts and lengths to half beats (a chord keeps its top note, a
+  note ends where the next begins, empty whole beats before the first note go), and
+  the exercise is stored in BEATS `{b, l, m}` with its own bpm for reference, so it
+  plays at any later tempo. Name it in place (no prompt dialogs), Save / Again /
+  Cancel; Rename and Delete (tap twice) on the saved one. Rounds work for it too.
+  Record waits while a play-in is open.
+- **Live score per round**: the score card (live while you sing, as in 2.6.3) adds a
+  Rounds list: each round's in-tune % (a missed note counts as 0; good >= 80 %, ok
+  >= 60 %), the round you are on marked "now", and how high (low) you stayed in tune
+  ("In tune (70%+) up to B4."). The tip names a round that stands out (by 15 points
+  or more), skipping the one still sounding: "Round 3 (B3) went flat. Take a breath
+  before it and think of the notes a little higher." Round notes are spelled in the
+  round's own key (B♭3 in a round of B♭ major).
+- **Auto-tune** of a take in rounds tunes each round in its own key (`takeTuneOpts`:
+  the keys move half way through each gap).
+- **The graph**: a dashed line before each round and its name ("Round 3 · B3", or
+  shorter when the room is short: names never cover each other). A long take
+  follows you: about 40 px a second, 40 % back and 60 % ahead (6 s on a phone, up to
+  16 s on a wide window); target bars never draw over the note names.
+- **LUMI**: the next target lights as before (`App.midi.guide`), rounds and My notes
+  included.
+- Fixed on the way: `label.field` is `inline-flex`, which beats the `hidden`
+  attribute, so the Sing to row always showed Start octave AND Note (and would have
+  shown every new field). `.vx-modes > label.field[hidden]` hides them now.
+
 ## Fits the rest of soundLAB (no separate corner)
 
 - **Same input** as Settings > Sound input, same key/scale/tempo as the context bar,
@@ -165,6 +223,13 @@ Stops on: page leave, app hidden, a foreign `transport:claim`. Remote: NEXT = Re
   score, tuning, strip), the live card (listening + recording), Measure against;
   `tests/keychange.test.js` Off by default, the Voice page's flag + count-in with
   the fake Spotify Link.
+- 2.8.1: `tests/vocal.test.js` "warm-ups (degrees of the key) and rounds" (every
+  pattern, rounds up and down, what fits in a take, a pentatonic key, each mode's
+  fields), "a take in rounds, scored live per round" (the live rows, per-round
+  scores, the tip, the reach, tuning per round, the history, the graph's round
+  names at 600 and 232 px), "My notes, played in on the keys" (count-in, keys in
+  real time, tone-in and Scale Lock notes left out, a chord, the auto stop,
+  snapping, naming, beats at another tempo, Rename, Delete).
 - `tests/vocal-analysis.test.js` (pure Node): metrics on synthetic frames.
 - `tests/vocal.test.js`: the page on Chromium's fake device (no open by itself,
   side pick, sidetone only while On, take + card + WAV, scale targets, release on leave).

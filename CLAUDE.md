@@ -16,6 +16,168 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.1 (BETA ONLY, 2026-12-19; sw CACHE v54; numbers by merge order): WARM-UPS, ROUNDS AND MY
+NOTES ON THE VOICE PAGE (the owner: "play and record piano notes on lumi or [MODX] and it keeps
+it in tempo time and do a vocal recording to test accuracy and or do warm-ups ... preset ones
+... my own", "keeping that score card going"). Train > Voice's Sing to = Warm-up | My notes |
+Hold a note | Free (vx.mode 'scale' IS Warm-up; vx.wu = WARMUPS id, patterns in scale DEGREES of
+the app key), Rounds vx.rounds 1|3|5|8 + Go vx.dir (each round a half step up / down, GAP_BEATS
+2, fitRounds keeps a take <= 90 s), My notes vx.mine = played in on any keyboard after 4 clicks
+(midi:note; not tone-in's silent notes, not Scale-Lock-blocked ones), quantize() to half beats,
+stored in BEATS. The live score card lists each round (roundsOf / withRounds / roundTip / reach),
+a take in rounds is tuned per round, the graph names rounds (shorter when short of room) and
+follows a long take. label.field is inline-flex and beats [hidden]: .vx-modes > label.field
+[hidden] hides the Sing to fields (Start octave and Note always showed before). Read the js/vocal.js
+block in Layout ("2.8.1") and docs/VOCAL-TRAINER.md "2.8.1". Suite vocal.
+2.8.0 (BETA ONLY, 2026-12-19; sw CACHE v53; numbers by merge order): soundLAB GEAR IS soundLAB's PANEL
+(the owner: "Gear needs to be a panel extension of soundLAB, not a whole separate app ... a detachable
+thing where I can open and close each from their own source, they bind together when both open ... and
+work together without structural overlap"). Read docs/GEAR-PANEL.md before touching js/bind.js,
+js/geardock.js, App.docked or gear.html's header. In short: gear.html stays its own page with its own
+icon (2.7.3), and soundLAB can HOLD it: the last button of soundLAB's tab bar (.tabbar-gear "Gear",
+not a section tab) opens an iframe of gear.html under the ONE top bar (js/geardock.js, App.gearDock):
+beside the page from 1280 px (divider, gear.dock.frac), a 480 px drawer below that, over the page on a
+phone. Closing removes the frame. Docked (App.docked, html.sl-docked) Gear has a slim header only; the
+key menu, Settings and the sheets it asks for are soundLAB's. js/bind.js (App.bind, both pages: a
+BroadcastChannel + one Web Lock per document) tells who is open: a Gear WINDOW that starts while
+soundLAB is on screen (or is found when soundLAB starts or comes back on screen) closes itself and
+becomes the panel, when the browser lets it close (one history entry: an app window from its icon, a
+pop-up; so a fresh Gear window on a computer has NO Back guard); the panel's arrow pops Gear out
+(gear.html#float, noopener = its own process), "Dock in soundLAB" or the Gear button puts it back.
+NEVER STOP THE MUSIC BY ITSELF: moving Gear starts it again, so a BUSY Gear (Hub Player playing, MIDI
+clock, Go Live, or a module's App.bind.busy(tag, true)) is never moved or closed by a rule, and a press
+that would move one asks once more first. A new Gear module with a transport calls App.bind.busy.
+NOTHING DOUBLED when both are open: one sound per key (SLMidiHub.api.forwarding() ->
+App.midi.muteFrom / mute, owner 'gear'), the pedal fires where the hand was last (App.bind.mine()),
+Hear input sounds in soundLAB only, a docked Gear does not follow Spotify by itself, and theme, accent,
+volume, Scale Lock, Help level, note colors, Key Bend and the keyboard input sync by storage events.
+In soundLAB App.openApp('gear', page) and App.switchTo(<a Gear page>) open the panel (MOVED rows
+dock: true); "Play on synth" too. Blur rails (Helix disarm, held-note flush) are NOT changed: a click
+in the other half blurs this one. Off with window.SL_BIND === false (suite gear), in the claude.ai
+viewer and in the Android / iOS apps. Suites geardock (new), oneopen, nav, gear. The Beat Pad (2.7.9, below) is the panel's third tab:
+in soundLAB App.switchTo('beatpad') opens the panel there, and the slim docked header stays one row
+with three tabs (a fourth needs a look at the 380 px panel: docs/GEAR-PANEL.md).
+2.7.9 (BETA ONLY, 2026-12-19; sw CACHE v52; numbers by merge order): THE BEAT PAD, the third tab of
+soundLAB Gear (the owner: "fold this into sound lab Gear", "new Tab"). His Steam Controller as
+a beat pad: 12 pads x 4 banks, his own sounds dropped on pads, every sound with Clock Sync
+(follows met.bpm, the pitch stays) and a Beat start marker, loops that start on the bar, a
+quantized loop recorder with takes and undo, note repeat, the pad modes Drums / Notes /
+Chords / Clips, the sticks and trackpads as bend, vibrato, filter and room, a LUMI's white
+keys as extra pads (READ ONLY: this tab never sends a LUMI anything). Page 'beatpad' =
+js/beatpad.js + js/beatpad-engine.js + js/beatpad-dsp.js + css/beatpad.css; the controller
+reaches the page through js/controllerlink.js (App.controllerLink: a WebSocket to the small
+Windows program "Controller Link" on the same PC). NOTHING CONNECTS AT BOOT (the Helix /
+Spotify Link rule): the controller only while this tab shows and only after Connect was
+pressed once (bp.linkWanted). A SAMPLER IS BACK, but it is not the Studio's: it is the Beat
+Pad's own, in Gear only, with its own IndexedDB 'soundlab-beatpad' ('guitarlab-daw' is still
+never opened), and of window.DAW it uses only createSynth. Read the js/beatpad.js block in
+Layout and docs/BEAT-PAD.md before touching it. In the same change: App.metronome.sync(at,
+beat), transport owner 'beatpad', and js/daw/synth.js starts every voice silent, has
+cancelScheduled() and a pitchBend() that takes a function per voice (see its Layout entry:
+it is the shared synth of Piano and the Woodshed too). The sticks' bend follows 2.7.5: with
+Scale Lock on a bent note glides to the next scale note. Suites beatpad, controllerlink.
+2.7.8 (BETA ONLY, 2026-12-19; sw CACHE v51; numbers by merge order): AN UNDO BUTTON ON THE SYNTH PAGES (the owner:
+"add a back / undo ctrl z button to the soundlab gear controller and make it undo a previous history
+of changes (single expression changes undone not individual unit changes)"). js/synthdeck.js
+mountUndoBar() / paintUndoBar(): #sdk-undobar (fixed bottom right; above the phone tab bar at
+<= 900 px) with Undo (amber, names the step, count badge) + Redo, shown only while a Synth page is
+active (MutationObserver on panel-deck / -liveset / -midihub), greyed when empty. It walks the SAME
+history as Ctrl+Z (undoStep): one step = one gesture (a drag, or a run on one control within
+JOIN_MS 900 ms). remember / forget / undoStep / init repaint it. Icons undo / redo (Lucide undo-2 /
+redo-2) in app.js ICONS. Never a second history. Suite synthundo.
+2.7.7 (BETA ONLY, 2026-12-19; sw CACHE v50): THE CHORD LISTENER PICKS THE TUNING SIDE BY THE KEY
+(the owner's Everybody Wants to Rule the World intro read "D# Gm G#" for D F#m G). js/chordtrack.js
+learns the recording's tuning as it plays (atan2 of the peaks' cent offsets, -0.5..0.5); a record
+tuned near half way between two notes could land on either side = every chord one note too high or
+low. Now the estimate is UNWRAPPED (never jumps a half step) and checkSide() (every 8 slices, |tuning|
+>= .3, a key set) moves it a whole step when the other reading puts >= .1 more of the sound (kAcc,
+all slices so far) on the key's 7 notes, rotating the buckets with it; the FIRST chord waits 16 slices
+(~0.7 s, dated back) so the side is settled. Suite chordtrack (pure Node: +-45 / 48 / 52 cents).
+2.7.6 (BETA ONLY, 2026-12-19; sw CACHE v49): ONLY soundLAB LIGHTS THE LUMI (the owner:
+"make sure lumi keys are only lit by soundlab main source. gear doesnt need it and they appear to
+be conflicting. flashing white resetting"). Two windows each ran the keybed engine + the BLOCKS
+painter on the same LUMI. js/midi.js NO_LUMI_OUT (window.SL_APP === 'gear'): lightOutputRoute()
+= null (no paint, no painter, no light/dark, no Synth zone colors), rawOutput() refuses any
+knownLumi port (no music, no cleanup, no endAPIMode), painterSend() refuses, setDisplayEnabled()
+is a no-op (the shared lights.displayEnabled stays the main app's). js/app.js hides #cx-led in
+Gear. Gear still READS the LUMI (LUMI plays, Key Bend, range from played notes; the painter's
+octave-button event does not exist there). Never let Gear send to a LUMI again. Suites gear,
+lumi-painter.
+2.7.5 (BETA ONLY, 2026-12-19; sw CACHE v48; numbers by merge order): THE LUMI'S BEND REACHES
+THE MODX + SCALE LOCK GLIDES BENDS (the owner: "key bend needs to work in the synth control
+from lumi", "scale lock needs to not interfere with pitch bend, it just needs to make it skip
+the notes that would be out of scale and let the bend glide to the next available note in
+scale"). js/midihub.js lumiBend(): the LUMI's bend = the half steps soundLAB hears
+(App.midi.bendRange x the Bend strength slider) sent to EVERY Part in that Part's own range
+(partBend = SLDeckModx.bendRange(part) from the Deck's read: Part 0x20 / 0x21 Pitch Bend
+Range Upper / Lower, 0x40 bit 6 Receive Pitch Bend, via js/modx-lib.js readPerformance
+bendUp / bendDown / receiveBend; no read or another synth = +/-2), bendValue() clamps at the
+edge. Raw LUMI bytes bent a +/-2 MODX Part 1/24 of a half step: never send a LUMI's bend
+bytes to a synth unscaled again. One bend per Part: the key that bent last wins (lumiBends
+{v, note}); a new key's press first drops the bends of keys no longer down (lumiBendsFresh,
+App.midi.heldNotes), so a slid key let go never leaves the synth bent. js/midi.js SCALE GLIDE: bendSemis() = as played (Scale Lock
+no longer zeroes it); heldNote(port, chan) (rawHeld, raw notes before rules, kept in
+ingressMessage) is the note a bend works on; scaleBend(base, semis, lim?, prev?) = Scale Lock
+off: semis; on: round to the half step, an out-of-scale note goes on to the next scale note
+the same way, never past lim (then the farthest scale note in reach, maybe 0), and a 0.15
+half-step hold band around prev; glide(key, from, to, step) = ONE time-based slide (50 ms per
+half step, 10 ms ticks; to null stops; stopGlides(prefix)); prepareMusical still drops bends
+under Scale Lock unless sent inside App.midi.onScale(fn) (the Hub's placed bends). Users: the
+app's own sound (bendIn -> midi:bend; piano.js bendChan and DAW.guardPitched no longer zero
+bends), the LUMI painter's bend colors, the Hub's LUMI path and Thru under Scale Lock
+(thruBend). Key Bend off, flushHub and a scale boundary stop every 'hub:' glide (stopBends).
+The key menu's note: "Key Bend with Scale Lock: a bend skips the notes outside the scale and
+glides to the next scale note." Suites lumiplays (Part ranges, strength, a released bent key,
+glide, pentatonic out of reach, hold band, Key Bend off mid-glide), keybend (Thru + the app's own sound under
+Scale Lock), sound-lock. docs/SYNTH-TAB.md "The bend" + "Scale Lock".
+2.7.4 (BETA ONLY, 2026-12-19; sw CACHE v47): FOLLOW SPOTIFY IN soundLAB GEAR (the owner: "make sure
+spotify key detection and such makes it into the new gear app"). gear.html loads the key-menu modules
+index.html loads (keyfinder, keytrack, keyfollow, chordtrack, chordfollow, modefinder, activechords,
+songkey, nowplaying, in that order), so its clef menu has #cx-np (Follow Spotify, key changes, Active
+chords, real home note) beside LUMI Display / Scale Lock / Key Bend. Both windows follow on their own
+(np.* is one store); nowplaying's fb:set listener ignores source 'other-app' (the other window's key,
+one storage event per field) for hand-change holds and automatic thumbs-down: only the window where the
+hand change happened judges it. help.js welcome(): one tour per app (App.appId). Suites gear, modes.
+2.7.3 (BETA ONLY, 2026-12-19; sw CACHE v46; numbers by merge order): soundLAB GEAR IS ITS
+OWN APP (Matt: "a partition for soundlab gear as a separate app with a unique icon, take it
+out of the main app"; this replaces 2.6.2's Gear space). gear.html = soundLAB Gear: sets
+window.SL_APP = 'gear' before js/app.js and loads only the shell services + the Synth tab
+(deck, liveset, midihub) and Helix; gear.webmanifest (id gear.html), icons/gear.svg ->
+gear-192/512.png + gear.ico (an amber knob arc around soundLAB's three key stems), a solid
+GEAR badge by the wordmark (.tag-gear, shown at every width). index.html = soundLAB: no Gear
+panels, scripts or button. js/app.js: APP_ID; ALL_PAGES filtered by GEAR_PAGES into PAGES;
+HOME deck | quiz; TAB_KEY per app (app.tab | app.lastTab.gear); no crossing button (setSpace
+= openApp); App.appId / appUrl(id) / openApp(id, page?) (window.open, named window); MOVED rows
+with stay:true for the other app's pages (toast, the window stays; home at boot). Same origin:
+ONE store; a 'storage' listener re-emits fb.root/scale/mode, met.bpm, met.sig changed in the
+other window (fb:set / tempo / sig, source 'other-app'); without a fretboard module (Gear) app.js
+keeps fb:set keys in the store itself. js/score-files.js (SLScoreFiles) = the MIDI / MusicXML /
+.mxl readers + MIDI writers, moved out of midihub.js unchanged (midihub keeps thin wrappers);
+Songs reads MusicXML with it. Songs' "Play on synth" hands the file to Gear over
+BroadcastChannel 'soundlab-gear' (js/gear-inbox.js, gear.html only: hello/here, file -> got |
+error, ready after boot) and opens Gear (openApp 'midihub') when nobody answers in 400 ms.
+Gear suites load env.GEAR_URL; suite `gear` rewritten for the two apps; nav, trim,
+context-global, oneopen (two windows), keybend, lumi-painter, remote-runners split by app.
+2.7.2 (BETA ONLY, 2026-12-19; sw CACHE v45): TAP A PART'S BAR ON THE KEYBOARD MAP (the
+owner: "clicking these bars should do something to help control them?"). js/synthdeck-modx.js
+paintMap: each lane's bar is a button (data-bar; S.mapSel = the open one, others .dim); the
+open lane gets two handles (.dx-grip data-grip lo|hi, role slider; siblings of the bar, never
+inside the button) and laneEdit() right under it (#dx-ledit: Mute, Keys steppers data-lekey,
+Octave data-oct, Volume = the Parts card's slider twin, check line). Drag: onGripDown/Move/Up
+(pointer capture; noteAtX = the key EDGE nearest the pointer, minus the grab offset; past the
+88 keys = 0 / 127), the bar + cover follow at once, queueEdit sends at most every 40 ms, one
+Ctrl+Z step per drag. Fields noteLow / noteHigh (Part 0x1E / 0x1F) go through the same doEdit
+/ checkEdit / undo as the Parts card (setField keeps noteLowName / noteHighName). Esc, Done,
+the bar again or a new Performance close it. Suite synthdeck-modx (20 checks).
+2.7.1 (BETA ONLY, 2026-12-19; sw CACHE v44): KEYS > CHARTS LIGHTS STEADY + SONG CHARTS BY PART
+(the owner: "this screen makes the lumi spazz out", "chart page linked to the song charting ... pull up
+the songs saved in terms of parts and what things are needed for that song chordwise"). js/chordchart.js
+lightLumi sends App.midi.guide(now, []) ONLY when the keys change (lastLit): no blinking "next" layer on
+this page (the guide's 320 ms blink repainted the LUMI 3x a second). A chart with `song` is drawn by part
+(partsOf: cards' {part, times}, or an older chart's "Verse ×3 · i" text): .cc-song head (chart.key, Chords
+you need chips data-ccgo, chart.order) + .cc-parth per part. songtutor chartFor writes card.part/times,
+chart.order/key; "Open in Charts" (data-sgt chart, App.songTutor.openChart) and Charts' #cc-tosong
+(App.songTutor.load + switchTo songs). Suites chordchart, songtutor.
 2.7.0 (BETA ONLY, 2026-12-19; sw CACHE v43): THE LUMI PLAYS EVERY KEYBOARD PART (the
 owner: "it registers and shows I'm in the right zones and reads inputs but no sound from
 mod"). 2.6.6 sent LUMI notes on channel 1 only, believing the MODX's Multi mode plays every
@@ -128,7 +290,7 @@ a flag #vx-kc names a change inside the Spotify song and counts in to a known on
 (App.nowPlaying.keyParts / songKey().part), the score card is live (last 30 s or
 the take so far), no target = measured against the key (vx.against). np.keys
 (Key changes too) is OFF by default now. docs/VOCAL-TRAINER.md "2.6.3".
-2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35): GEAR IS A SECOND SPACE OF THE SAME
+2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35; REPLACED by 2.7.0's separate app): GEAR IS A SECOND SPACE OF THE SAME
 APP (the owner: "build sound lab gear as a separate tab of soundlab? like studio
 used to be"; this replaces the November two-app plan, PRs #101 / #102: there is
 no gear.html). js/app.js SPACES: Practice = Learn | Guitar | Keys | Play | Train,
@@ -227,13 +389,27 @@ one phase per draft PR into `v2`; the owner merges. Beta + live share
 `soundlab2.*` comes in Phase A). Service-worker caches are named by scope
 (`sl2-live-*` / `sl2-next-*`, sw.js) so live and beta never clear each other's.
 The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Gear control
-(the Synth tab + Helix) is the Gear space of the same app since 2.6.2, not a
-separate gear.html (the owner's choice).
+(the Synth tab + Helix) is soundLAB Gear, its own page (gear.html) since 2.7.0
+(the owner's choice, after 2.6.2's Gear space) and, since 2.8.0, soundLAB's
+detachable side panel (docs/GEAR-PANEL.md).
 
 ## Layout
 
 ```
 index.html        tab shell; loads theory → app → modules → App.boot()
+gear.html         soundLAB Gear (2.7.0): the same shell, window.SL_APP 'gear', only the
+                  Synth tab + Helix + Beat Pad modules (+ js/gear-inbox.js,
+                  js/controllerlink.js); gear.webmanifest.
+                  2.8.0: also runs as an iframe inside index.html (the Gear panel);
+                  a head script sets html.sl-docked before the first paint
+js/bind.js        THE BIND (2.8.0, both pages, right after js/app.js; App.bind,
+                  docs/GEAR-PANEL.md): who else is open (BroadcastChannel + one
+                  Web Lock per document), which Gear window may close itself,
+                  busy(tag?, on?), owner() / mine() / leader(), the Gear window's
+                  "Dock in soundLAB" button and the docked panel's pop-out / close
+js/geardock.js    THE GEAR PANEL (2.8.0, index.html only; App.gearDock): the
+                  iframe, its three layouts, the divider, the stand-in scrollbar,
+                  pop out, and the rules that move a Gear window into the panel
 css/style.css     design system ("stage gear": #131114 ground, #ffab47 amber,
                   Bebas Neue display + Barlow body from fonts/; chord names
                   use --font-condensed — Bebas is caps-only)
@@ -261,7 +437,9 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   shown only while on; App.midi.bendColor(midi, semis) = gradient from the
                   pitch's App.colors to the next; held+bent keys take it on the Keys page
                   (.pn-bent) and on the LUMI painter (pressed keys keep their channel,
-                  painterBend per channel; unbent = white as before). A failed painter retries by
+                  painterBend per channel; unbent = white as before). 2.7.5 SCALE GLIDE: under
+                  Scale Lock a bend glides to scale notes instead of being dropped (see 2.7.5 at
+                  the top: heldNote / scaleBend / glide / onScale). A failed painter retries by
                   itself 3 s / 10 s / 30 s later (painterAutoRetry; not for old-firmware). + THE KEYBED (v0.74.0):
                   ONE lighting engine for every page. Legacy layout follows
                   App.help (>=3 scale, 1-2 tonic, 0 dark); explicit LUMI Display
@@ -551,6 +729,24 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   readout: stats = last 30 s, or rec so far with started targets cut
                   at now). vx.against 'key' | 'any' (refNote = SLVocalAnalysis.keyNote);
                   vx.tol / vx.against changes rescore() the takes.
+                  2.8.1 WARM-UPS + ROUNDS + MY NOTES (docs/VOCAL-TRAINER.md "2.8.1"):
+                  exercise(m) builds the pattern (WARMUPS in degrees: degSemis; 'five'
+                  walks the key's own steps, the rest Theory.parentScale; 'mine' =
+                  vx.mine {b, l, m} in beats); makeTargets(m) lays the rounds out
+                  (targets.rounds [{t, shift, midi}], each target .round); schedule()
+                  sounds each later round's first note in the gap. Play it in = pin
+                  {phase count|play|done|rename, t0, beat, raw, result}: startPin /
+                  pinTick (25 ms clicks + auto stop) / pinNote (App.on midi:note) /
+                  endPin -> quantize(raw, beat, t0, end) / savePin; Record refuses while
+                  a pin is open; a foreign transport:claim or leaving cancels it. A take
+                  keeps rounds + ex/exName; scoreTake and liveScore -> withRounds(c, tl,
+                  plan, now, k0) = c.rounds (roundsOf: in-tune % x sung/notes, offset),
+                  roundNow, roundTip, reach; roundsHtml() under the stats. takeTuneOpts
+                  gives a take in rounds one key per round. draw(): round lines + names
+                  (no overlap), a follow window when the take is longer than the plot's
+                  span ((w - 44) / 40 s, 6-16 s), target bars clipped to the plot.
+                  Hooks warmups, quantize, rounds(c), mine(), pin(), recInfo(),
+                  takeTune(id), pinStart / pinStop / pinKey(on, midi, beats).
 js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
                   REMOTE.md): practice moves on from the instrument. Actions
                   next / back / stop, each bound in Settings › Hands-free
@@ -951,7 +1147,8 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   midihub; in the Gear space since 2.6.2), no longer under Keys.
                   2.6.6 LUMI PLAYS THE SYNTH on those pages (every keyboard
                   Part's channel since 2.7.0, see 2.6.6 + 2.7.0 at the top;
-                  suite lumiplays).
+                  suite lumiplays). 2.7.5: its bend in each Part's own range
+                  and Scale Lock's glide (see 2.7.5 at the top).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/
@@ -995,7 +1192,10 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   then paced values; recallPlan(id) feeds the byte preview and
                   the tests; bank browser with MSB 63 'Into this Part' /
                   64 'Whole performance' and the MODX factory names from
-                  data/modx-performances.json; Read name from synth = Yamaha
+                  data/modx-performances.json (fetched once, after the page is
+                  up; bus 'deck:names' when it arrives: whatever shows a program
+                  name repaints on it, as the Deck face does; suite synthtab
+                  "the factory names arrive late"); Read name from synth = Yamaha
                   bulk request 0E 25 00, name block 30 40 00), Scope
                   (js/synthdeck-scope.js, window.SLSynthScope: canvas note
                   roll per channel + CC lanes + clock from incoming F8 / the
@@ -1023,7 +1223,9 @@ js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.m
                   edit-buffer dump, Scenes card with Part dots, Sound (coach line,
                   touch pads over waveform = Attack/Release and spectrum =
                   Cutoff/Resonance, meters, readouts; App.audioIn 'deck'),
-                  Playing tiles, Keyboard map, Parts strips with read-back
+                  Playing tiles, Keyboard map (2.7.2: tap a Part's bar = its
+                  key-range handles + Mute / Keys / Octave / Volume in place),
+                  Parts strips with read-back
                   checks + Undo. Library js/modx-lib.js (MODX Controller's,
                   vendored). Sends ONLY via App.synthDeck.perform.sysex
                   (allow-list). Suite tests/synthdeck-modx.test.js.
@@ -1071,6 +1273,125 @@ js/pads.js        drum pads page ('pads', Keys group pill "Pads"; prefix pd-).
                   the 8 mapped keys and flashes them on every hit (pads.leds).
                   Stores pads.mode / base / leds / map ONLY: never st.*,
                   pads.track or app.click.
+js/controllerlink.js CONTROLLER LINK (Gear only; App.controllerLink, hook
+                  window.SLControllerLink; suite controllerlink with
+                  tests/fake-controller-link.js): the page side of the owner's Steam
+                  Controller. A service: no DOM, no sound, no store. A WebSocket to
+                  the Windows helper "Controller Link" on ws://127.0.0.1:4596 (built
+                  on the owner's PC, NOT in this repo); parseState() is the one place
+                  that knows the helper's field names, BIT the one table of button
+                  bits. NOTHING AT BOOT: connect() only when the Beat Pad asks. Bus:
+                  'ctl:link' {linked, conn usb|wireless|none, reason}, 'ctl:pad' {pad
+                  1-12, on, vel, src button|trigger} (1 LT 2 LB 3 L4 4 L5 5 X 6 Y 7 A
+                  8 B 9 RT 10 RB 11 R4 12 R5), 'ctl:press' {pad 1|9, amt} (a held
+                  trigger's pull), 'ctl:stick' / 'ctl:touchpad' {side, x, y, (p,)
+                  touch, click}, 'ctl:btn' {name dup|ddown|dleft|dright|menu|view|qa,
+                  on}. API connect(by) / disconnect() / state() / quiet(on) (Steam lets
+                  go of the controller) / rumble(side, ms, amp) / hit(vel, side) /
+                  tune. Read the file's own header (protocol, Chrome's local network
+                  question, reconnect rules) before changing it.
+js/beatpad.js     BEAT PAD (Gear only; page 'beatpad', its own tab = GROUPS gbeat, icon
+                  'pads'; prefix bp-, store bp.*; docs/BEAT-PAD.md; hook
+                  window.SLBeatPad / App.beatPad). THE PAGE: what is drawn, the
+                  gestures, and what every control does. Pads 1-12 laid out like the
+                  controller (LT LB L4 L5 | X Y A B | RT RB R4 R5), 13-18 = LUMI zones;
+                  banks A-D; modes Drums / Notes / Chords / Clips (Quick Access + X /
+                  Y / A / B). POINTER GESTURES on a pad (no HTML5 dnd for pads): tap =
+                  play + select, hold 480 ms or the "..." = the editor sheet (#bp-ed:
+                  waveform, Beat 1 marker, End handle, Sync, loop length 1/2/4/8,
+                  volume, pitch, Another sound, Remove), drag onto a pad = swap, a
+                  sideways swipe over the grid = bank (the press it began with is taken
+                  back, E.cancelPress). FILES: dragover/drop of real files on a pad,
+                  or the hidden file input (WAV / MP3 / M4A). CONTROLLER: 'ctl:*'
+                  listeners (D-pad left/right bank, up play/stop, down record, Menu
+                  tap tempo, View all sound off; Quick Access held: modes, key +/-1,
+                  scale, Menu = note repeat, View = undo; left stick bend, right stick
+                  wide bend, either up = vibrato; left pad filter, right pad reverb /
+                  echo) + rumble on every hit (hit(vel, side): the hand that played
+                  it), bank change and count-in ticks. COMPUTER KEYS 1QAZ WESD 4RFV,
+                  Space play, Enter record, T tap, [ ] bank, Esc all off, Ctrl+Z undo.
+                  RULES: nothing at boot (init builds DOM only; kit + sounds when
+                  shown); controller only while shown and after Connect once
+                  (bp.linkWanted; quiet(true) on show, quiet(false) 3 s after the tab
+                  or the app is hidden; the link is NOT closed on hide); ONLY WHAT IS
+                  THERE (no controller = one Connect card #bp-connect, the dials +
+                  button list #bp-ctl come with the link, the zones row with a LUMI
+                  input, MIDI rows with a MIDI output: hidden, never greyed); THE LUMI
+                  IS READ ONLY HERE (midi:note from a LUMI-named port -> zones; white
+                  keys only, 4 / 5 / 6 zones, any octave; nothing is ever sent to it, and
+                  it is never offered as an output); key = fb.* (title = data-keylink
+                  door), tempo = met.bpm (never a second store); sound listeners are
+                  registered first. PAINT IS DEFERRED: mark(what) + kick() -> one rAF
+                  frame() (pads / bar / loop / side / dials), rAF only while something
+                  moves; a test awaits the next frame before reading classes or text.
+                  Its two sheets emit 'sheet' {name 'bp-ed' | 'bp-setup', open}.
+                  A browser that keeps sound locked (no click on the page yet; a
+                  controller button is no click): #bp-locked says so, the first hit
+                  is kept, later ones are dropped, nothing plays late. onRemote: next
+                  = play / stop, stop = stop. Help tour TOURS.beatpad. app.js: page in
+                  ALL_PAGES + GEAR_PAGES, ICONS pads / undo / trash / repeat /
+                  gamepad / more / upload / zoomin / zoomout / wand (lucide-static).
+                  Suite tests/beatpad.test.js (env.GEAR_URL; App.emit('ctl:pad', ...)
+                  with a stand-in App.controllerLink; an AnalyserNode on the master
+                  output measures what really sounds; a wrapped AudioContext plays the
+                  locked browser; ends with the real controllerlink.js fed frames).
+js/beatpad-engine.js BEAT PAD ENGINE (window.SLBeatEngine = App.beatEngine; no DOM): the
+                  model (bp.mode / bank / reg / slots / pat / set / midi), the kit (18
+                  drum sounds rendered once in an OfflineAudioContext, no files; bank
+                  A + the six zone sounds), the owner's files in IndexedDB
+                  'soundlab-beatpad' store 'samples' (NEVER 'guitarlab-daw'; 80 MB /
+                  10 min per file; bp.slots says what sits where), voices, CLOCK SYNC
+                  (a Sync sound is stretched to met.bpm by SLBeatDSP.stretchAsync in a
+                  Worker and rendered again 280 ms after the tempo settles; until then
+                  the old render plays at a corrected rate; own tempo = app tempo =
+                  the file as it is), the TRANSPORT (its own beat clock on the
+                  AudioContext clock, 25 ms tick, the loop handed on 110 ms ahead,
+                  repeats 60 ms; transport:claim 'beatpad'; count-in + click =
+                  App.metronome, kept in step with sync(at, beat)), the recorder
+                  (quantize 1/8-1/32, overdub, one undo step per take, loop 1/2/4
+                  bars), loops (start on the next bar or beat, each round its own
+                  voice on the clock, stop at the end of the bar), note repeat, the
+                  undo stack (30), expression (bend / vibrato / filter / reverb /
+                  echo), MIDI out (App.midi.bindMusicalOutput; never a port
+                  lumiName() matches; notes ch 1, drums ch 10 only when asked).
+                  Notes / Chords = DAW.createSynth (bp.set.voice, 'keys' by default)
+                  behind Scale Lock; drums are outside the lock. HITS HANDED ON AHEAD
+                  CAN BE TAKEN BACK: every hit has a log entry (E.log; cancelled =
+                  true = it never sounded: not sent to MIDI, the pad stays dark).
+                  Stop / View kill what has not started (killVoice: a fade would let
+                  the first milliseconds through, the level is set at the start);
+                  a pad let go takes its next repeat back (takeBack: voice, synth
+                  note, MIDI, and the recorded event, with what it had replaced put
+                  back); ONE VOICE PER PAD in fireSlot: a hand hit < FLAM (35 ms)
+                  before the pad's own loop hit replaces it, further apart both sound
+                  and the later one takes over in its time, a choke group cuts only
+                  what sounds by then, a repeat on the loop's own hit stands in for it
+                  (forLoop: letting go does not remove the loop's hit). Synth voice
+                  channels: each pad its own (ch = pad), the loop's notes PAT_CH 31,
+                  so a release or a take-back never hits the same pitch from another
+                  source. THE BEND UNDER SCALE LOCK (the app's 2.7.5 rule, js/midi.js
+                  SCALE GLIDE): lock off = the stick as played; lock on = every
+                  sounding synth note gets ITS OWN bend, from its own pitch to the
+                  scale note that bend reaches (voiceBend -> App.midi.scaleBend, aims
+                  kept per 'channel:pitch'), and glides there (BEND_GLIDE 90 ms): a
+                  chord pushed up moves note by note and stays in the scale. Samples
+                  (drums, one-shots) bend as played, lock or no lock. On the cable
+                  there is ONE bend for channel 1 (a +/-2 synth): under the lock it
+                  works on the note pad played last and still held (bendBase), stays
+                  inside +/-2, glides with App.midi.glide('bp:bend') and is sent
+                  inside App.midi.onScale (the output guard drops any other bend
+                  while the lock is on); a note played by hand takes it over before
+                  its note-on. Bus: bp:model, bp:state, bp:hit {pad, bank, mode, vel, when,
+                  src live|pattern|repeat|clip, note}, bp:up, bp:count, bp:render,
+                  bp:undo. Saves are debounced and flushed on pagehide / hidden.
+js/beatpad-dsp.js BEAT PAD DSP (SLBeatDSP; pure: a <script>, its own Worker, or
+                  require() in Node): stretch (WSOLA with transient lock: every hit
+                  onsets() finds is copied 1:1 to its new place, only the sound
+                  between hits is stretched), onsets, firstOnset (the automatic Beat
+                  start), peaks (waveform overview), guessBars(seconds, bpm) (is this
+                  a loop of 1/2/4/8 bars at 62-190 BPM?), mixMono, stretchAsync.
+css/beatpad.css   the Beat Pad's styles: only --sl-* tokens (suite tokens), dark stage
+                  look, pad colors from the kit family / the sound / App.colors.
 js/daw/engine.js  SOUND LIBRARY: DRUM KIT (2.0 Phase A slimmed the 1.x studio
                   engine to this; the sampler + its IndexedDB, FX slots, WAV
                   export, the loop engine, song mode and DAW.engine are gone
@@ -1093,8 +1414,22 @@ js/daw/synth.js   SOUND LIBRARY: SYNTH VOICES. MPE poly synth ported from the
                   Woodshed and the guided performance player ask for 'keys',
                   so that one stays) + DAW.guardPitched (createSynth
                   returns its instrument behind Scale Lock). The synth voice
-                  of Piano (pn.voice), the Woodshed and the guided
-                  performance player.
+                  of Piano (pn.voice), the Woodshed, the guided
+                  performance player and the Beat Pad's Notes / Chords.
+                  A VOICE STARTS SILENT (amp.gain.value = 0 until its own envelope
+                  begins): a note scheduled a little ahead and then released or
+                  killed BEFORE its start lost that envelope and sounded from a
+                  gain node's own level 1, louder than a played note (measured:
+                  peak 0.55 against 0.16). cancelScheduled(time, pitch?, channel?)
+                  takes back the voices that have not started by `time` (a player
+                  that hands notes on ahead: Stop, a key let go); it returns how
+                  many. noteOff() still ends the FIRST unreleased voice of that
+                  pitch + channel: two sources that play the same pitch need two
+                  channels (the Beat Pad: one per pad, one for its loop).
+                  pitchBend(semis, channel, glide?): semis may be a function
+                  (pitch, channel) -> half steps, so every voice gets its own bend,
+                  and glide = about the seconds a voice takes to get there (the Beat
+                  Pad under Scale Lock); a number and no glide = as before.
 samples/          MIT FluidR3 instrument MP3s (see samples/CREDITS.md)
 android/          APK project — build.ps1 (no Gradle: javac→d8→aapt→zipalign→
                   apksigner); keystore is gitignored, do NOT commit it.
@@ -1168,6 +1503,10 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
   defaultSynth, SYNTH_PRESETS, guardPitched) + js/daw/engine.js (DRUM_LANES,
   createDrums), for Piano, Jam, the Woodshed, the guided performance player
   and Pads. No DAW.engine, sampler, FX, WAV export, loop or song mode.
+  (The Beat Pad tab of Gear has a sampler and a loop recorder of its own in
+  js/beatpad-engine.js, with its own database 'soundlab-beatpad'. It is not
+  window.DAW and not the Studio coming back: it reads and writes none of the
+  Studio's data.)
 - PADS IS PLAY-ONLY until Phase C rebuilds it as rhythm practice: eight pads
   by touch, Z X C V / A S D F and MIDI, both MIDI maps, Remap, key lights. No
   Record, Play loop, Click, Clear or drum-track picker (see js/pads.js above).
@@ -1352,7 +1691,9 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   screen lasts) and THE metronome button (#fs-met, met:toggle). Never build a
   second key or tempo picker for a full-screen view. A practice runner's
   Click is the app metronome: metronome.js App.metronome {running, start(at),
-  stop, nearestBeat(t), link(o)}; link() gives begin/lock/own/end/toggle -
+  stop, nearestBeat(t), link(o), sync(at, beat)}; sync puts the running click's
+  beat number `beat` at audio time `at` (the Beat Pad's count-in and click stay
+  on its own beat clock); link() gives begin/lock/own/end/toggle -
   Play starts the click on the first note (or joins a running one), notes on
   a beat snap to its grid, Pause stops a click Play started, and the click
   switched on/off anywhere during a run ticks/unticks Click. The runner's own
@@ -1368,9 +1709,11 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   notation; 2.6.2: Helix went to Gear), Keys (piano/chart/pads; 2.5.2: the
   Synth page left it, 2.5.3: the LUMI practice page), Play (songs/jam), Train
   (shed/vocal/tuner; 1.3: the Practice tab became Train; 2.5.1: the Trainer
-  page left it). GEAR space (2.6.2): SYNTH (1.3: deck/liveset/midihub), Helix
-  (helix). Only the current space's tabs show; the last button crosses (see
-  2.6.2 at the top).
+  page left it). GEAR space (2.6.2; its own app since 2.7.3): SYNTH (1.3:
+  deck/liveset/midihub), Helix (helix), Beat Pad (beatpad). Each app shows
+  only its own tabs (2.7.3). 2.8.0: soundLAB's tab bar ends with the Gear
+  button (.tabbar-gear, after .tabbar-sep): it opens the Gear panel and is
+  NOT a .tabbar-btn (see 2.8.0 at the top).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed
   along the bottom (<= 900px) — #tabbar-m sits OUTSIDE <header> because the
   header's backdrop-filter / auto-hide transform would trap a fixed child.
@@ -1468,7 +1811,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   on an on-screen instrument (piano QWERTY/touch emit it; the Keys lessons,
   the Woodshed and the fretboard listen alongside midi:note).
 - TRANSPORT EXCLUSIVITY (v0.65.0): `transport:claim` {owner: 'met'|'jam'|
-  'keys'|'quiz'|'chart'} — every transport emits it before starting and stops
+  'keys'|'quiz'|'chart'|'songs-tutor'|'beatpad'} — every transport emits it before starting and stops
   itself on any foreign claim (each listener compares only its own owner
   name); #cx-met drives the metronome (`met:toggle`) and pulses on met:beat.
   Jam is 4/4-hardcoded (noted in Settings).
@@ -1529,7 +1872,10 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   (fake media device), btmidi (a fake Android MidiBridge), trim (what left
   the app in 2.5.0 stays gone, older saved data untouched), assets (pure Node:
   index.html scripts <-> disk <-> sw.js ASSETS), bothhands (the Piano hand
-  switch's Both), gear (the Practice and Gear spaces). Run them
+  switch's Both), gear (the Practice and Gear spaces), beatpad (the Beat Pad
+  tab: pads, banks, modes, clock sync, the recorder, what is taken back, the
+  LUMI never sent to) and controllerlink (the Steam Controller service against
+  a fake helper). Run them
   before every release and add a suite or checks for new features.
   A TEST MUST PASS AT ANY TIME OF DAY: the suites run on every pull request
   and again before the beta site is rebuilt, whenever a merge happens. A

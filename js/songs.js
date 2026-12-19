@@ -560,7 +560,7 @@
           '<button type="button" class="btn sm" id="sg-scanstop" hidden>Stop</button>' +
         '</div>' +
         '<div class="row tight sg-opendest" id="sg-opendest" hidden>' +
-          '<button type="button" class="btn sm primary" id="sg-opensynth" title="Play it on your synth from the MIDI Hub Player (tempo, key shifter, loop)">Play on synth</button>' +
+          '<button type="button" class="btn sm primary" id="sg-opensynth" title="Play it on your synth in the MIDI Hub Player of soundLAB Gear (tempo, key shifter, loop); opens Gear if it is closed">Play on synth</button>' +
           '<button type="button" class="btn sm" id="sg-openpractice" title="Practice it in the Woodshed (Wait for me / Play at tempo)">Practice</button>' +
           '<button type="button" class="btn sm" id="sg-opentab" title="Show it as guitar tab on this page">Open as tab</button>' +
           '<button type="button" class="btn sm" id="sg-openkeep" title="Keep it in My library (below), to open again any time">Keep in my library</button>' +
@@ -800,24 +800,42 @@
         renderLib();
       }).catch(function (e) { openSay(e && e.message ? e.message : 'Could not keep that file.'); });
     });
-    // the Hub Player reads MIDI and MusicXML; a tab becomes a score at the shared tempo
-    function openedAsPlayer() {
-      var hub = window.SLMidiHub && SLMidiHub.player; if (!hub) return Promise.reject(new Error('The MIDI Hub is not loaded'));
-      if (opened.kind !== 'tab') return hub.loadFile(opened.name, opened.buf);
-      var song = parseAsciiTab(opened.text); if (!song) return Promise.reject(new Error('No six-line tab found in that file'));
+    // a tab becomes a score at the shared tempo (for the Hub Player in soundLAB Gear)
+    function tabScore() {
+      var song = parseAsciiTab(opened.text); if (!song) throw new Error('No six-line tab found in that file');
       var bpm = parseInt(App.store.get('met.bpm', 100), 10) || 100, notes = [];
       song.steps.forEach(function (s, i) { (s.notes || []).forEach(function (n) { if (typeof n.midi === 'number') notes.push({ t: i / 4, d: 0.25, m: n.midi, partId: 'tab', v: 100 }); }); });
-      return Promise.resolve(hub.loadScore({ title: opened.name.replace(/\.txt$/i, ''), bpm: bpm, len: song.steps.length / 4, rhythmKnown: true, notes: notes }));
+      return { title: opened.name.replace(/\.txt$/i, ''), bpm: bpm, len: song.steps.length / 4, rhythmKnown: true, notes: notes };
     }
-    function openedAsMidiBytes() { // MIDI as is; MusicXML through the Player's reader; a tab is parsed here
+    function openedAsMidiBytes() { // MIDI as is; MusicXML through the shared reader (js/score-files.js); a tab is parsed here
       if (opened.kind === 'midi') return Promise.resolve(new Uint8Array(opened.buf));
-      if (opened.kind === 'xml') return openedAsPlayer().then(function () { return SLMidiHub.player.toMidiBytes(); });
+      if (opened.kind === 'xml') {
+        var SF = window.SLScoreFiles; if (!SF) return Promise.reject(new Error('The score reader is not loaded'));
+        return SF.load(opened.name, opened.buf).then(function (song) { return SF.songToMidi(song); });
+      }
       return Promise.resolve(null);
     }
+    // PLAY ON SYNTH (2.7.0): the MIDI Hub Player is in soundLAB Gear. The file
+    // goes there over a BroadcastChannel (same site, another document: Gear as
+    // this window's side panel since 2.8.0, or Gear in its own window): an open
+    // Gear answers at once; else Gear opens (App.openApp: the panel) and asks for it.
     document.getElementById('sg-opensynth').addEventListener('click', function () {
       if (!opened) return;
-      openedAsPlayer().then(function (sum) { SLMidiHub.player.show(); openSay('Playing on the synth: ' + ((sum && sum.title) || opened.name)); })
-        .catch(function (e) { openSay(e && e.message ? e.message : 'Could not open that file.'); });
+      var msg = { type: 'file', name: opened.name };
+      try { if (opened.kind === 'tab') msg.score = tabScore(); else msg.buf = opened.buf.slice(0); } catch (e) { openSay(e.message); return; }
+      if (typeof BroadcastChannel === 'undefined') { openSay('This browser cannot hand files to soundLAB Gear.'); return; }
+      var ch = new BroadcastChannel('soundlab-gear'), id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sent = false, opening = false;
+      msg.id = id;
+      var stop = setTimeout(function () { ch.close(); if (!sent) openSay(App.gearDock && App.gearDock.can() ? 'soundLAB Gear did not answer. Press Gear in the tab bar and try again.' : 'soundLAB Gear did not answer. Open it from its desktop shortcut and try again.'); }, 20000);
+      ch.onmessage = function (e) {
+        var d = e.data || {};
+        if ((d.type === 'here' && d.id === id) || d.type === 'ready') { if (!sent) { sent = true; ch.postMessage(msg); } return; }
+        if (d.id !== id) return;
+        if (d.type === 'got') { clearTimeout(stop); ch.close(); var here = !!(App.gearDock && App.gearDock.state().open); openSay('Playing on the synth in soundLAB Gear: ' + (d.title || opened.name) + (here ? ' (the Gear panel)' : opening ? '' : ' (switch to its window)')); }
+        else if (d.type === 'error') { clearTimeout(stop); ch.close(); openSay(d.message || 'soundLAB Gear could not open that file.'); }
+      };
+      ch.postMessage({ type: 'hello', id: id });
+      setTimeout(function () { if (!sent) { opening = true; openSay('Opening soundLAB Gear…'); App.openApp('gear', 'midihub'); } }, 400);
     });
     document.getElementById('sg-openpractice').addEventListener('click', function () {
       if (!opened) return;

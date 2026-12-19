@@ -431,6 +431,7 @@
     for (var pk in persistT) if (persistT[pk]) { clearTimeout(persistT[pk]); persistT[pk] = 0; }
     dirty = {};
     undos.length = 0; redos.length = 0; undoGone = '';
+    paintUndoBar();
     loadAll();
     injectStyles();
     cancelLoad(true); drainHeld('remount'); learnOff(true);
@@ -526,6 +527,7 @@
     // undo: the keys (before the page's own key handling), a drag held down joins one step,
     // any Program Change - sent or received, on any page - starts a fresh history
     document.addEventListener('keydown', undoKey, true);
+    mountUndoBar();
     window.addEventListener('pointerdown', function () { ptrDown = true; }, true);
     ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { window.addEventListener(ev, function () { ptrDown = false; }, true); });
     var newSound = function (d) { var b = d && d.bytes; if (b && (b[0] & 0xF0) === 0xC0 && d.kind !== 'led') forget('the sound changed'); };
@@ -601,7 +603,14 @@
         if (x.readyState !== 4) return;
         try {
           var o = JSON.parse(x.responseText);
-          if (isObj(o) && isObj(o.banks)) { factory = o; factoryState = 'ok'; if (mounted) { paintNow(); renderBankGrid(); renderTiles(); } return; }
+          if (isObj(o) && isObj(o.banks)) {
+            factory = o; factoryState = 'ok';
+            if (mounted) { paintNow(); renderBankGrid(); renderTiles(); }
+            // the Deck face (js/synthtab.js) shows these names too: without this it kept
+            // "Program 1 · Bank 63/0" whenever the file arrived after its last repaint
+            if (App.emit) App.emit('deck:names', {});
+            return;
+          }
         } catch (e) { /* fall through */ }
         factoryState = 'fail';
       };
@@ -1666,6 +1675,16 @@
   // ============================================================ CSS ====
   function injectStyles() {
     App.injectCSS('synthdeck',
+      '.sdk-ub{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:55;display:flex;gap:6px;align-items:stretch;padding:6px;border-radius:var(--sl-radius-pill,999px);background:var(--sl-bg-raised,#161317);border:1px solid var(--sl-line-strong,#302a32);box-shadow:var(--sl-shadow-2)}' +
+      '.sdk-ub[hidden]{display:none}html.sdk-ub-on main{padding-bottom:84px}' +
+      '.sdk-ub-btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:6px 18px 6px 14px;border:0;border-radius:var(--sl-radius-pill,999px);background:var(--sl-accent,#ffab47);color:var(--sl-accent-ink,#1a1206);font:600 15px/1.1 var(--sl-font-body,inherit);cursor:pointer;touch-action:manipulation}' +
+      '.sdk-ub-redo{padding:6px 14px;background:var(--sl-surface-2,#262128);color:var(--sl-ink,#f6f1ea)}' +
+      '.sdk-ub-btn:disabled{background:var(--sl-surface-2,#262128);color:var(--sl-ink-faint,#6a6168);cursor:default}' +
+      '.sdk-ub-btn:not(:disabled):active{transform:scale(.97)}.sdk-ub-btn:focus-visible{outline:2px solid var(--sl-accent-line);outline-offset:2px}' +
+      '.sdk-ub-txt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0}.sdk-ub-txt b{font-size:16px}' +
+      '.sdk-ub-what{font-weight:500;font-size:12px;opacity:.8;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.sdk-ub-n{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:rgba(0,0,0,.18);font-size:12px;line-height:22px;text-align:center}.sdk-ub-n:empty{display:none}' +
+      '@media (max-width:900px){.sdk-ub{bottom:calc(76px + env(safe-area-inset-bottom,0px));right:calc(10px + env(safe-area-inset-right,0px))}.sdk-ub-what{max-width:130px}}' +
       '.sdk-now{padding:16px 18px}.sdk-now-main{display:flex;flex-direction:column;gap:2px;margin-bottom:12px;min-width:0}' +
       '.sdk-name{background:none;border:0;padding:0;text-align:left;color:var(--text);font:600 30px/1.1 var(--font-condensed);cursor:pointer;letter-spacing:.2px;overflow-wrap:anywhere;max-width:100%}' +
       '@media (hover:hover){.sdk-name:hover{color:var(--accent-ink)}}#sdk-nowsub{overflow-wrap:anywhere}#sdk-nowsub.bad{color:var(--red)}' +
@@ -1748,10 +1767,12 @@
       if (same) same.to = c.to; else top.changes.push(c);
       top.changes = top.changes.filter(function (x) { return x.from !== x.to; });
       if (!top.changes.length) undos.pop();
+      paintUndoBar();
       return;
     }
     undos.push({ key: key, label: label || '', t: now, changes: list });
     if (undos.length > UNDO_CAP) undos.shift();
+    paintUndoBar();
   }
   // forget(why): a new sound. forget(why, prefix): drop only the changes whose id
   // starts with prefix (the MODX view's "Undo my changes" put those back itself)
@@ -1763,6 +1784,7 @@
       }
     });
     if (!prefix && why) undoGone = why;
+    paintUndoBar();
   }
   function undoStep(redo) {
     var src = redo ? redos : undos, dst = redo ? undos : redos, e = src[src.length - 1];
@@ -1778,7 +1800,57 @@
     toast((redo ? 'Redo: ' : 'Undo: ') + (one && one.text ? one.text(redo ? one.to : one.from, redo) : e.label));
     if (mounted) { paintPageKnobs(); paintButtons(); }
     App.emit('synth:undo', { redo: !!redo, label: e.label });
+    paintUndoBar();
     return true;
+  }
+  // 2.7.8 THE UNDO BAR (the owner: "add a back / undo ctrl z button to the soundlab gear
+  // controller ... single expression changes undone not individual unit changes"): Undo and
+  // Redo buttons on every Synth page (Deck, Live, Hub), floating at the bottom right. One
+  // tap = one STEP of the same history Ctrl+Z walks: a whole knob turn, drag, slider move or
+  // run of wheel / arrow clicks on one control, never one notch of it. The Undo button names
+  // what it puts back; both grey out when there is nothing to take back.
+  var undoBar = null;
+  function stepName(e, redo) {
+    if (!e) return '';
+    var one = e.changes.length === 1 && e.changes[0], t = '';
+    try { t = one && one.text ? one.text(redo ? one.to : one.from, redo) : ''; } catch (err) { t = ''; }
+    return e.label || t || 'last change';
+  }
+  function paintUndoBar() {
+    if (!undoBar) return;
+    var show = !!api && active();
+    undoBar.hidden = !show;
+    document.documentElement.classList.toggle('sdk-ub-on', show);   // room at the page's foot so the bar never covers the last row
+    if (!show) return;
+    var u = undos[undos.length - 1], r = redos[redos.length - 1];
+    var ub = undoBar.querySelector('[data-undo="undo"]'), rb = undoBar.querySelector('[data-undo="redo"]');
+    ub.disabled = !u; rb.disabled = !r;
+    undoBar.querySelector('.sdk-ub-what').textContent = u ? stepName(u) : (undoGone ? 'Nothing to undo since ' + undoGone : 'Nothing to undo');
+    ub.title = u ? 'Undo: ' + stepName(u) + ' (Ctrl+Z)' : 'Nothing to undo';
+    rb.title = r ? 'Redo: ' + stepName(r, true) + ' (Ctrl+Shift+Z)' : 'Nothing to redo';
+    undoBar.querySelector('.sdk-ub-n').textContent = undos.length ? String(undos.length) : '';
+  }
+  function mountUndoBar() {
+    if (undoBar || !document.body) return;
+    undoBar = el('div', 'sdk-ub');
+    undoBar.id = 'sdk-undobar'; undoBar.setAttribute('role', 'toolbar'); undoBar.setAttribute('aria-label', 'Undo synth changes'); undoBar.hidden = true;
+    var ic = function (n) { return App.icon ? App.icon(n, 20) : ''; };
+    undoBar.innerHTML =
+      '<button type="button" class="sdk-ub-btn sdk-ub-undo" data-undo="undo">' + ic('undo') + '<span class="sdk-ub-txt"><b>Undo</b><span class="sdk-ub-what"></span></span><span class="sdk-ub-n" aria-hidden="true"></span></button>' +
+      '<button type="button" class="sdk-ub-btn sdk-ub-redo" data-undo="redo" aria-label="Redo">' + ic('redo') + '</button>';
+    undoBar.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-undo]');
+      if (!b || b.disabled) return;
+      undoStep(b.getAttribute('data-undo') === 'redo');
+      paintUndoBar();
+    });
+    document.body.appendChild(undoBar);
+    // show it only on the Synth pages: watch their panels' class (App has no page event)
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(paintUndoBar);
+      ['panel-deck', 'panel-liveset', 'panel-midihub'].forEach(function (id) { var p = document.getElementById(id); if (p) mo.observe(p, { attributes: true, attributeFilter: ['class'] }); });
+    }
+    paintUndoBar();
   }
   // the keys: only on the Synth pages, never while typing in a text box, a
   // sheet / help tour / dialog is open, or Map Learn is listening

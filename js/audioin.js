@@ -66,7 +66,17 @@
   }
   function supported() { var m = md(); return !!(m && typeof m.getUserMedia === 'function') && !policyBlocks(); }
   function wantId() { var v = App.store.get('audio.inId', ''); return typeof v === 'string' ? v : ''; }
-  function wantMonitor() { return App.store.get('audio.monitor', false) === true; }
+  // 2.8.0 (js/bind.js): while soundLAB is open too - Gear as its panel, or both in
+  // their own windows - Hear input sounds in soundLAB ONLY. The same input through
+  // both would be twice as loud and hollow. Gear's meters and pictures (holds) go
+  // on; only its route to the speakers yields, and the stored choice is not touched.
+  function yields() {
+    if (App.appId !== 'gear') return false;
+    var b = App.bind;
+    return !!App.docked || !!(b && !b.off && !b.owner());
+  }
+  function storedMonitor() { return App.store.get('audio.monitor', false) === true; }
+  function wantMonitor() { return storedMonitor() && !yields(); }
   function gainPct() {
     var v = parseInt(App.store.get('audio.inGain', 100), 10);
     return v >= 0 && v <= 200 ? v : 100;
@@ -218,6 +228,7 @@
     if (want && st.mic) {
       st.warn = 'This input looks like a microphone: through speakers it can feed back (howl). Use headphones, or turn Hear input off.';
     }
+    if (!st.msg && storedMonitor() && yields()) st.msg = 'Hear input plays in soundLAB while soundLAB is open: one sound, not two.';
     route(want);
     st.monitor = want;
     if (want) watchCtx(); else { st.paused = false; dropHint(); }
@@ -586,6 +597,23 @@
       });
     } catch (e) { /* fail soft */ }
   }, 500);
+
+  // soundLAB came or went (bus 'bind'): Gear lets go of the route, or takes it back
+  var yielded = yields();
+  App.on('bind', function () {
+    var y = yields();
+    if (y === yielded) return;
+    yielded = y;
+    if (y) {
+      route(false);
+      st.monitor = false; st.warn = ''; st.held = false; st.why = ''; st.paused = false;
+      dropHint();
+      if (!needed()) { close(); st.msg = ''; } else applyMonitor();
+      emit();
+    } else if (storedMonitor() && !stream && !opening) {
+      if (supported() && !document.hidden) open();
+    } else if (stream) { applyMonitor(); emit(); }
+  });
 
   App.audioIn = {
     start: start,
