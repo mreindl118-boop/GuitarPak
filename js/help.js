@@ -69,6 +69,7 @@
     vocal: [
       { t: 'Voice trainer', x: 'Sing and see your pitch as a line over the target notes. Green = in tune, yellow = close, red = off.' },
       { sel: '#vx-ch', t: 'Which input', x: 'The UR24C sends input 1 on the Left and input 2 (your Helix XLR mic) on the Right. Pick the side your voice is on; the L and R meters show which one moves.' },
+      { sel: '#vx-mode', t: 'What to sing', x: 'Warm-up: ready-made ones; Rounds moves each round a half step. My notes: press Play it in and play your own on the LUMI or MODX, in time with the clicks, then sing it back.' },
       { sel: '#vx-rec', t: 'Record a take', x: 'Press Record, wait for the 4 clicks, then sing. When it stops you get a score and one tip. Play it back alone or with the notes.' },
       { sel: '#vx-st', t: 'Hear myself', x: 'Plays your voice into your headphones. For zero delay, use the MIX knob on the UR24C instead.' }
     ],
