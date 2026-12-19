@@ -20,6 +20,14 @@ Live screen (Music-Studio/MODX-Controller), blended into Synth > Deck (Perform).
 4. **Playing**: chord + held notes (MODX names, middle C = C3), velocity, the
    Parts a key plays, mod wheel, pitch bend, last control, MIDI clock tempo.
 5. **Keyboard map**: Part lanes over 88 keys, played keys lit in Part colour.
+   TAP A PART'S BAR (2.7.2, Matt 2026-12-19: "clicking these bars should do
+   something to help control them?"): the bar opens IN PLACE (the others step
+   back): white handles on its two ends (drag = Note Limit Low / High, the key
+   edge nearest the finger, past the 88 keys = C-2 / G8; arrow keys = one key,
+   PageUp/Down = an octave, Home/End) and a row right under it: Mute, Keys
+   (◀ ▶ per end), Octave (− / + = Note Shift ±12) and Volume (the Parts card's
+   twin). The same doEdit / read-back / Ctrl+Z step as the Parts card (a drag =
+   one step); tap the bar again, Done or Esc closes it, a new Performance too.
    The LUMI shows the same zones on the Synth pages (Deck, Live set, Hub) when
    the keyboard is split (the Hub's key split, or Parts covering different
    keys): each key in its Part's colour, through the keybed engine

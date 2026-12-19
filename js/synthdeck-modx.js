@@ -9,7 +9,12 @@
  *   - PLAYING: held notes + chord, velocity, the Parts each key plays, mod
  *     wheel, pitch bend, last controller, incoming MIDI clock tempo
  *   - KEYBOARD MAP: each Part's key range over 88 keys; played keys light in
- *     their Part's colour
+ *     their Part's colour. TAP A PART'S BAR (2.7, the owner: "clicking these
+ *     bars should do something to help control them?") = it opens in place:
+ *     its two ends become white handles to drag (the Part's lowest and highest
+ *     key = Note Limit Low / High), and a row under it holds Mute, Keys (step
+ *     each end by a key), Octave and Volume. Same edits, read-back checks and
+ *     Ctrl+Z steps as the Parts card; tap the bar again, Done or Esc closes.
  *   - PARTS: one strip per Part (sound name, engine, range) with Volume, Pan,
  *     Mute and Shape (Cutoff, Resonance, Attack, Release, Reverb, Variation),
  *     plus Performance volume + tempo; each edit is read back from the MODX
@@ -56,9 +61,10 @@
 
   var S = {
     perf: null, readAt: 0, readFail: '', reading: false, scene: 0, original: {}, checks: {}, sent: {},
-    target: 0, held: {}, vel: 0, lastNote: null, bend: 0, mod: 0, lastCC: null, clock: [], clockBpm: 0
+    target: 0, held: {}, vel: 0, lastNote: null, bend: 0, mod: 0, lastCC: null, clock: [], clockBpm: 0,
+    mapSel: 0                                            // the Part whose bar is open on the Keyboard map (0 = none)
   };
-  var collector = null, pending = {}, ctl = {}, autoT = 0, root = null, els = {}, dragging = false;
+  var collector = null, pending = {}, ctl = {}, autoT = 0, root = null, els = {}, dragging = false, gripDrag = null;
   var snd = { on: false, nodes: null, raf: 0, peak: [-100, -100], hold: [-100, -100], holdT: [0, 0], clipT: 0, msg: '', fake: null, last: null };
 
 
@@ -118,6 +124,23 @@
     '.dx-map{display:grid;gap:4px}.dx-lanes{display:grid;gap:3px}' +
     '.dx-lane{position:relative;height:20px}.dx-lane i{position:absolute;top:0;bottom:0;border-radius:6px;opacity:.9;overflow:hidden}' +
     '.dx-lane.muted i{opacity:.25}' +
+    '.dx-lane i{cursor:pointer;transition:opacity var(--sl-dur-fast) var(--sl-ease),box-shadow var(--sl-dur-fast) var(--sl-ease)}' +
+    '.dx-lane i:hover{opacity:1;box-shadow:0 0 0 2px rgba(255,255,255,.5)}.dx-lane.muted i:hover{opacity:.5}' +
+    '.dx-lane i:focus-visible{outline:2px solid var(--sl-focus);outline-offset:2px}' +
+    '.dx-lane.dim i{opacity:.45}.dx-lane.dim.muted i{opacity:.18}' +
+    '.dx-lane.sel{height:30px}.dx-lane.sel i{opacity:1;box-shadow:0 0 0 2px #fff}.dx-lane.sel.muted i{opacity:.6}' +
+    '.dx-lane.sel span{padding:0 22px;font-size:13px;line-height:30px}' +
+    '.dx-grip{position:absolute;top:-5px;bottom:-5px;width:16px;border-radius:5px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.55);cursor:ew-resize;touch-action:none;z-index:1}' +
+        '.dx-grip:before{content:"";position:absolute;top:-10px;bottom:-10px;left:-14px;right:-14px}' +
+    '.dx-grip:after{content:"";position:absolute;left:5px;right:5px;top:9px;bottom:9px;border-left:2px solid #0f0d10;border-right:2px solid #0f0d10;opacity:.55}' +
+    '.dx-grip:focus-visible{outline:2px solid var(--sl-focus);outline-offset:2px}.dx-grip.drag{background:var(--sl-accent)}' +
+    '.dx-ledit{display:grid;gap:10px;margin:10px 0 8px;padding:12px 14px;border-radius:var(--sl-radius-md);background:var(--sl-surface-2);border:1px solid var(--sl-line);border-left:4px solid var(--pc)}' +
+    '.dx-ledit .dx-ptop .btn.sm{min-height:44px}' +
+    '.dx-lerow{display:grid;grid-template-columns:auto auto minmax(180px,1fr);gap:10px 28px;align-items:center}' +
+    '@media (max-width:820px){.dx-lerow{grid-template-columns:1fr}}' +
+    '.dx-lekeys{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.dx-lekeys .btn.sm{min-width:44px;min-height:44px;padding:0}' +
+    '.dx-lekeys b,.dx-octv{min-width:50px;text-align:center;font:600 22px/1 var(--sl-font-cond);font-variant-numeric:tabular-nums;color:var(--sl-ink)}' +
+    '.dx-lekeys em{font-style:normal;font-size:13px;color:var(--sl-ink-muted)}' +
     '.dx-lane span{display:block;padding:0 6px;font:600 11px/20px var(--sl-font-body);color:#0f0d10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.dx-kbd{display:block;width:100%;height:78px}' +
     '.dx-kwrap{position:relative;margin-bottom:30px}' +
@@ -177,8 +200,9 @@
         S.reading = false;
         if (perf) {
           // another Performance: the old edits (and the Ctrl+Z steps) belonged to the old sound
-          if (S.perf && S.perf.name !== perf.name) undoForget('the sound changed');
+          if (S.perf && S.perf.name !== perf.name) { undoForget('the sound changed'); S.mapSel = 0; }
           if (!S.perf || S.perf.name !== perf.name) { S.original = {}; S.checks = {}; }
+          if (S.mapSel && !perf.parts.some(function (q) { return q.part === S.mapSel; })) S.mapSel = 0;
           S.sent = {};                                   // what the MODX says now is the truth
           S.perf = perf; S.readAt = Date.now(); S.readFail = ''; S.stale = false;
           if (perf.sceneSelect) S.scene = perf.sceneSelect;
@@ -214,7 +238,7 @@
   function autoRead(ms) {
     clearTimeout(autoT);
     autoT = setTimeout(function () {
-      if (dragging || S.reading) { autoRead(1500); return; }
+      if (dragging || gripDrag || S.reading) { autoRead(1500); return; }
       if (App.active === 'deck') read();
     }, ms);
   }
@@ -302,6 +326,12 @@
     if (!c.timer) { var w = Math.max(0, SEND_EVERY_MS - (Date.now() - c.last)); if (w === 0) go(); else c.timer = setTimeout(go, w); }
     if (final) { clearTimeout(c.check); c.check = setTimeout(function () { checkEdit(part, field); }, 260); }
   }
+  // the screen's copy of one value; a key limit keeps its MODX name in step
+  var MAPF = { mute: 1, noteShift: 1, noteLow: 1, noteHigh: 1 };   // fields the Keyboard map draws
+  function setField(obj, field, v) {
+    obj[field] = field === 'mute' ? !!v : v;
+    if (field === 'noteLow' || field === 'noteHigh') obj[field + 'Name'] = mName(v);
+  }
   function tweak(part, field, v) { var lib = L(); return part === 0 ? lib.commonTweak(field, v) : lib.partTweak(part, field, field === 'mute' ? (v ? 1 : 0) : v); }
   function doEdit(part, field, value) {
     var lib = L(), p = P(), obj = part === 0 ? S.perf : partOf(part);
@@ -315,22 +345,22 @@
     var lastC = ctl[okey] && ctl[okey].coachV != null ? ctl[okey].coachV : obj[field]; if (ctl[okey]) ctl[okey].coachV = value;
     if ((value !== lastC || field === 'mute') && !(ctl[okey] && ctl[okey].pad)) coach(part, field, value, lastC);
     if (!p.sysex(t.message)) { setCheck(part, 'bad', 'Not sent'); return; }
-    obj[field] = field === 'mute' ? !!value : value;
+    setField(obj, field, value);
     S.sent[okey] = obj[field];
     undoRemember(part, field, was, obj[field], ctl[okey] && ctl[okey].step);
     setCheck(part, 'busy', 'Sending…');
-    if (field === 'mute' || field === 'noteShift') { paintMap(); paintParts(); }
+    if (MAPF[field]) { if (!gripDrag) paintMap(); paintParts(); }
     paintUndo();
   }
   // ---- Ctrl+Z (the history is js/synthdeck.js's, App.synthDeck.undo) ----
-  var FIELD = { volume: 'Volume', pan: 'Pan', mute: 'Mute', noteShift: 'Octave', tempo: 'Tempo' };
+  var FIELD = { volume: 'Volume', pan: 'Pan', mute: 'Mute', noteShift: 'Octave', tempo: 'Tempo', noteLow: 'Lowest key', noteHigh: 'Highest key' };
   SHAPE.forEach(function (x) { FIELD[x[0]] = x[1]; });
   function U() { return App.synthDeck && App.synthDeck.undo; }
   function undoForget(why, prefix) { var u = U(); if (u) u.forget(why, prefix); }
   function fieldText(part, field, v, redo) {
     var who = part === 0 ? (field === 'volume' ? 'Performance volume' : FIELD[field] || field) : 'Part ' + part + ' ' + (FIELD[field] || field);
     if (field === 'mute') return 'Part ' + part + (v ? ' muted' : ' unmuted');
-    var shown = field === 'pan' ? (v === 0 ? 'center' : v < 0 ? 'L' + (-v) : 'R' + v) : field === 'noteShift' ? (v > 0 ? '+' : '') + v + ' semitones' : String(v);
+    var shown = field === 'pan' ? (v === 0 ? 'center' : v < 0 ? 'L' + (-v) : 'R' + v) : field === 'noteShift' ? (v > 0 ? '+' : '') + v + ' semitones' : field === 'noteLow' || field === 'noteHigh' ? mName(v) : String(v);
     return who + (redo ? ' to ' : ' back to ') + shown;
   }
   function undoRemember(part, field, was, now, padKey) {
@@ -349,13 +379,13 @@
     if (!p.sysex(t.message)) { setCheck(part, 'bad', 'Not sent'); return false; }
     var okey = part + '.' + field;
     if (!(okey in S.original)) S.original[okey] = obj[field];
-    obj[field] = field === 'mute' ? !!v : v; S.sent[okey] = obj[field];
+    setField(obj, field, v); S.sent[okey] = obj[field];
     if (ctl[okey]) { ctl[okey].sent = obj[field]; ctl[okey].coachV = obj[field]; }
     if (S.original[okey] === obj[field]) delete S.original[okey];
     setCheck(part, 'busy', 'Sending…');
     var c = ctl[okey] || (ctl[okey] = { timer: 0, last: 0, value: null, sent: obj[field], check: 0 });
     clearTimeout(c.check); c.check = setTimeout(function () { checkEdit(part, field); }, 260);
-    if (field === 'mute' || field === 'noteShift') paintMap();
+    if (MAPF[field]) paintMap();
     paintParts(); paintPads();
     return true;
   }
@@ -370,15 +400,15 @@
   }
   function setCheck(part, kind, text) {
     S.checks[part] = { kind: kind, text: text };
-    var el = root && root.querySelector('[data-dxcheck="' + part + '"]');
-    if (el) { el.className = 'dx-check ' + kind; el.textContent = text; }
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('[data-dxcheck="' + part + '"]'), function (el) { el.className = 'dx-check ' + kind; el.textContent = text; });
   }
   function undoAll() {
     var back = S.original, keys = Object.keys(back); if (!keys.length) return;
     keys.forEach(function (k) {
       var bits = k.split('.'), part = +bits[0], field = bits[1], obj = part === 0 ? S.perf : partOf(part);
       if (!obj) return;
-      try { var t = tweak(part, field, back[k]); if (P().sysex(t.message)) { obj[field] = field === 'mute' ? !!back[k] : back[k]; S.sent[k] = obj[field]; } } catch (e) { /* skip */ }
+      try { var t = tweak(part, field, back[k]); if (P().sysex(t.message)) { setField(obj, field, back[k]); S.sent[k] = obj[field]; } } catch (e) { /* skip */ }
     });
     S.original = {}; S.checks = {};
     undoForget('', 'modx:');                             // its Ctrl+Z steps are put back too
@@ -446,6 +476,11 @@
     wrap.addEventListener('input', onInput);
     wrap.addEventListener('change', onChange);
     wrap.addEventListener('pointerdown', function (e) { if (e.target.type === 'range') dragging = true; });
+    wrap.addEventListener('pointerdown', onGripDown);
+    wrap.addEventListener('pointermove', onGripMove);
+    wrap.addEventListener('pointerup', onGripUp);
+    wrap.addEventListener('pointercancel', onGripUp);
+    wrap.addEventListener('keydown', onMapKey);
     wrap.addEventListener('pointerdown', onPadDown);
     wrap.addEventListener('pointermove', onPadMove);
     wrap.addEventListener('pointerup', onPadUp);
@@ -497,20 +532,147 @@
       '<div class="dx-lumiband" id="dx-lumiband" role="img" hidden><b></b></div></div>';
     els.mapW = w;
   }
+  // a Part's bar in % of the map: x0 = the left edge of its lowest key, x1 = the right edge of its highest
+  // (a range past the 88 keys stops at the end key)
+  function laneX(p, w) {
+    var lo = Math.max(KB_LO, Math.min(KB_HI, p.noteLow)), hi = Math.min(KB_HI, Math.max(KB_LO, p.noteHigh));
+    var x0 = kx(lo) / w * 100, x1 = (kx(hi) + (WHITE[hi % 12] ? WW : BW)) / w * 100;
+    return { x0: x0, x1: Math.max(x0 + 1.5, x1) };
+  }
+  function laneGeom(p, w) { var g = laneX(p, w); return 'left:' + g.x0.toFixed(2) + '%;width:' + (g.x1 - g.x0).toFixed(2) + '%'; }
+  function gripLeft(g, end) { return 'left:calc(' + (end === 'lo' ? g.x0 : g.x1).toFixed(2) + '% - 8px)'; }
   function paintMap() {
     var lanes = root && root.querySelector('#dx-lanes'); if (!lanes) return;
-    var perf = S.perf, w = els.mapW || 1;
+    var perf = S.perf, w = els.mapW || 1, sel = perf && partOf(S.mapSel) ? S.mapSel : 0, fk = focusKey();
+    S.mapSel = sel;
     lanes.innerHTML = perf ? perf.parts.map(function (p) {
-      var x0 = kx(Math.max(KB_LO, p.noteLow)) / w * 100, x1 = (kx(Math.min(KB_HI, p.noteHigh)) + (WHITE[Math.min(KB_HI, p.noteHigh) % 12] ? WW : BW)) / w * 100;
-      return '<div class="dx-lane' + (p.mute ? ' muted' : '') + '"><i style="left:' + x0.toFixed(2) + '%;width:' + Math.max(1.5, x1 - x0).toFixed(2) + '%;background:' + partColor(p.part) + '"><span>' + p.part + ' · ' + esc(p.name) + (p.noteShift ? ' (' + (p.noteShift > 0 ? '+' : '') + p.noteShift + ')' : '') + '</span></i></div>';
+      var on = sel === p.part;
+      return '<div class="dx-lane' + (p.mute ? ' muted' : '') + (on ? ' sel' : sel ? ' dim' : '') + '">' +
+        '<i data-bar="' + p.part + '" role="button" tabindex="0" aria-expanded="' + on + '" aria-label="' + esc('Part ' + p.part + ', ' + p.name + ', keys ' + mName(p.noteLow) + ' to ' + mName(p.noteHigh) + (p.mute ? ', muted' : '') + '. ' + (on ? 'Close it' : 'Change it')) + '" title="' + (on ? 'Tap to close' : 'Tap to change this Part') + '" style="' + laneGeom(p, w) + ';background:' + partColor(p.part) + '">' +
+          '<span>' + p.part + ' · ' + esc(p.name) + (p.noteShift ? ' (' + (p.noteShift > 0 ? '+' : '') + p.noteShift + ')' : '') + '</span></i>' +
+        (on ? grip(p, 'lo', w) + grip(p, 'hi', w) : '') + '</div>' + (on ? laneEdit(p) : '');
     }).join('') : '';
-    Array.prototype.forEach.call(root.querySelectorAll('.dx-kbd rect'), function (r) {
-      var n = +r.getAttribute('data-n'), covered = !perf || perf.parts.some(function (p) { return !p.mute && n >= p.noteLow && n <= p.noteHigh; });
-      r.classList.toggle('off', !covered);
-    });
+    paintCover();
+    if (fk) { var f = root.querySelector('#dx-mapcard ' + fk); if (f) f.focus(); }
     Object.keys(S.held).forEach(function (k) { keyLight(+k, true); });
     paintZones();                                        // Part ranges / mutes changed: the LUMI follows
     paintLumi();
+  }
+  // keys no unmuted Part plays go grey; `over` = a Part's range while its handle is dragged
+  function paintCover(over) {
+    var perf = S.perf; if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('.dx-kbd rect'), function (r) {
+      var n = +r.getAttribute('data-n'), covered = !perf || perf.parts.some(function (p) {
+        var lo = over && over.part === p.part ? over.noteLow : p.noteLow, hi = over && over.part === p.part ? over.noteHigh : p.noteHigh;
+        return !p.mute && n >= lo && n <= hi;
+      });
+      r.classList.toggle('off', !covered);
+    });
+  }
+  // ---- THE OPEN BAR (2.7): handles on its ends + its row of controls ----
+  function grip(p, end, w) {
+    var v = end === 'lo' ? p.noteLow : p.noteHigh;
+    return '<b class="dx-grip ' + end + '" data-grip="' + end + '" style="' + gripLeft(laneX(p, w), end) + '" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="' + (end === 'lo' ? 'Lowest' : 'Highest') + ' key of Part ' + p.part + '" aria-valuemin="0" aria-valuemax="127" aria-valuenow="' + v + '" aria-valuetext="' + mName(v) + '"></b>';
+  }
+  function octText(sh) { sh = sh || 0; return sh % 12 ? (sh > 0 ? '+' : '−') + Math.abs(sh) + ' st' : sh ? (sh > 0 ? '+' : '−') + Math.abs(sh / 12) : '0'; }
+  function stepBtn(end, d) { return '<button type="button" class="btn sm" data-lekey="' + end + '" data-d="' + d + '" aria-label="' + (end === 'lo' ? 'Lowest' : 'Highest') + ' key ' + (d < 0 ? 'down' : 'up') + ' one key">' + (d < 0 ? '◀' : '▶') + '</button>'; }
+  function laneEdit(p) {
+    var ch = S.checks[p.part] || {};
+    return '<div class="dx-ledit" id="dx-ledit" role="group" aria-label="Part ' + p.part + '" style="--pc:' + partColor(p.part) + '">' +
+      '<div class="dx-ptop"><span class="dx-pnum">' + p.part + '</span><div class="dx-pname"><b>' + esc(p.name) + '</b><span>' + esc(p.engine || '') + (p.engine ? ' · ' : '') + 'drag the white ends of its bar to change its keys</span></div>' +
+        '<button type="button" class="btn sm dx-mute' + (p.mute ? ' active' : '') + '" data-mute="' + p.part + '" aria-pressed="' + p.mute + '">' + (p.mute ? 'Muted' : 'Mute') + '</button>' +
+        '<button type="button" class="btn sm" data-ledone="1">Done</button></div>' +
+      '<div class="dx-lerow">' +
+        '<div class="dx-lekeys"><span class="dx-sllab">Keys</span>' + stepBtn('lo', -1) + '<b data-lev="lo">' + mName(p.noteLow) + '</b>' + stepBtn('lo', 1) +
+          '<em>to</em>' + stepBtn('hi', -1) + '<b data-lev="hi">' + mName(p.noteHigh) + '</b>' + stepBtn('hi', 1) + '</div>' +
+        '<div class="dx-oct"><span class="dx-sllab">Octave</span><button type="button" class="btn sm" data-oct="' + p.part + '" data-d="-12" aria-label="One octave down">−</button><b class="dx-octv">' + octText(p.noteShift) + '</b><button type="button" class="btn sm" data-oct="' + p.part + '" data-d="12" aria-label="One octave up">+</button></div>' +
+        slider(p.part, 'volume', p.volume, 0, 127, 'Volume') +
+      '</div>' +
+      '<span class="dx-check ' + (ch.kind || '') + '" data-dxcheck="' + p.part + '">' + esc(ch.text || '') + '</span>' +
+    '</div>';
+  }
+  // the focused control of the open bar, to find it again after a repaint
+  function focusKey() {
+    var a = document.activeElement, card = root && root.querySelector('#dx-mapcard');
+    if (!a || !card || !card.contains(a) || !a.dataset) return null;
+    var ks = ['grip', 'lekey', 'oct', 'mute', 'bar', 'ledone'];
+    for (var i = 0; i < ks.length; i++) if (a.dataset[ks[i]] != null) return '[data-' + ks[i] + '="' + a.dataset[ks[i]] + '"]' + (a.dataset.d ? '[data-d="' + a.dataset.d + '"]' : '');
+    return null;
+  }
+  function openBar(n) {
+    S.mapSel = n; paintMap();
+    if (!n && S.lastBar) { var b = root.querySelector('[data-bar="' + S.lastBar + '"]'); if (b) b.focus(); }
+    if (n) S.lastBar = n;
+  }
+  // a key limit as it will be: one still waiting for its 40 ms turn counts (a held arrow key or fast taps)
+  function limitNow(p, end) {
+    var f = end === 'lo' ? 'noteLow' : 'noteHigh', c = ctl[p.part + '.' + f];
+    return c && c.timer && c.value != null ? c.value : p[f];
+  }
+  // a key limit: lowest never above highest; 0-127 (C-2 to G8)
+  function setLimit(p, end, v, final) {
+    var f = end === 'lo' ? 'noteLow' : 'noteHigh';
+    v = end === 'lo' ? Math.max(0, Math.min(limitNow(p, 'hi'), v)) : Math.max(limitNow(p, 'lo'), Math.min(127, v));
+    if (v === limitNow(p, end)) { if (final) paintMap(); return; }
+    queueEdit(p.part, f, v, final);
+  }
+  // where a handle lands: the key edge nearest the pointer (the left edge of a lowest key, the
+  // right edge of a highest), so it moves one key at a time, black keys included. Pulled past
+  // the end of the 88 keys = the MODX's very bottom (C-2) or top (G8).
+  function noteAtX(clientX, end) {
+    var svg = root.querySelector('.dx-kbd'), r = svg.getBoundingClientRect(), w = els.mapW || 1;
+    if (clientX < r.left - 6) return end === 'lo' ? 0 : KB_LO;
+    if (clientX > r.right + 6) return end === 'hi' ? 127 : KB_HI;
+    var x = (clientX - r.left) / r.width * w, best = KB_LO, bd = Infinity;
+    for (var n = KB_LO; n <= KB_HI; n++) {
+      var dd = Math.abs(x - (end === 'lo' ? kx(n) : kx(n) + (WHITE[n % 12] ? WW : BW)));
+      if (dd < bd) { bd = dd; best = n; }
+    }
+    return best;
+  }
+  function onGripDown(e) {
+    var g = e.target.closest && e.target.closest('[data-grip]'), p = g && partOf(S.mapSel);
+    if (!p) return;
+    e.preventDefault(); e.stopPropagation();
+    var gr = g.getBoundingClientRect();                  // where in the handle it was taken: no jump on the first move
+    gripDrag = { part: p.part, end: g.dataset.grip, id: e.pointerId, v: g.dataset.grip === 'lo' ? p.noteLow : p.noteHigh, el: g, off: e.clientX - (gr.left + gr.width / 2) };
+    try { g.setPointerCapture(e.pointerId); } catch (x) { /* synthetic events */ }
+    g.classList.add('drag');
+  }
+  function onGripMove(e) {
+    var d = gripDrag; if (!d || e.pointerId !== d.id) return;
+    var p = partOf(d.part); if (!p) return;
+    var v = noteAtX(e.clientX - (d.off || 0), d.end);
+    v = d.end === 'lo' ? Math.min(v, p.noteHigh) : Math.max(v, p.noteLow);
+    if (v === d.v) return;
+    d.v = v;
+    // the bar follows at once; the MODX gets it at most every 40 ms (queueEdit)
+    var q = { part: p.part, noteLow: d.end === 'lo' ? v : p.noteLow, noteHigh: d.end === 'hi' ? v : p.noteHigh };
+    var g = laneX(q, els.mapW || 1), bar = root.querySelector('[data-bar="' + p.part + '"]');
+    if (bar) bar.setAttribute('style', laneGeom(q, els.mapW || 1) + ';background:' + partColor(p.part));
+    ['lo', 'hi'].forEach(function (end) { var h = root.querySelector('#dx-lanes [data-grip="' + end + '"]'); if (h) h.setAttribute('style', gripLeft(g, end)); });
+    var lab = root.querySelector('[data-lev="' + d.end + '"]'); if (lab) lab.textContent = mName(v);
+    d.el.setAttribute('aria-valuenow', v); d.el.setAttribute('aria-valuetext', mName(v));
+    paintCover(q);
+    queueEdit(p.part, d.end === 'lo' ? 'noteLow' : 'noteHigh', v, false);
+  }
+  function onGripUp(e) {
+    var d = gripDrag; if (!d || e.pointerId !== d.id) return;
+    gripDrag = null;
+    try { d.el.releasePointerCapture(e.pointerId); } catch (x) { /* synthetic events */ }
+    queueEdit(d.part, d.end === 'lo' ? 'noteLow' : 'noteHigh', d.v, true);
+    paintMap();
+  }
+  function onMapKey(e) {
+    var t = e.target, b, p = partOf(S.mapSel);
+    if (!t.closest || !t.closest('#dx-mapcard')) return;
+    if ((b = t.closest('[data-grip]')) && p) {
+      var end = b.dataset.grip, cur = limitNow(p, end);
+      var d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -12, PageUp: 12, Home: -cur, End: 127 - cur }[e.key];
+      if (d) { e.preventDefault(); e.stopPropagation(); setLimit(p, end, cur + d, true); return; }
+    }
+    if ((b = t.closest('[data-bar]')) && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); openBar(S.mapSel === +b.dataset.bar ? 0 : +b.dataset.bar); return; }
+    if (e.key === 'Escape' && S.mapSel) { e.preventDefault(); e.stopPropagation(); openBar(0); }
   }
   // LUMI PLAYS THE MODX (2.6.6; the sending is the MIDI Hub's, js/midihub.js): the switch
   // in this card's head, shown while a LUMI is one of the inputs, and the band over the
@@ -855,6 +1017,10 @@
     if (t.closest('#dx-sndgo')) { if (snd.on) sndStop(); else sndStart(); return; }
     if (t.closest('#dx-undo')) { undoAll(); return; }
     if (t.closest('#dx-lumibtn')) { lumiPlays(!lumiPlays()); paintLumi(); return; }
+    if (t.closest('[data-grip]')) return;
+    if ((b = t.closest('[data-bar]'))) { openBar(S.mapSel === +b.dataset.bar ? 0 : +b.dataset.bar); return; }
+    if (t.closest('[data-ledone]')) { openBar(0); return; }
+    if ((b = t.closest('[data-lekey]'))) { var pk = partOf(S.mapSel); if (pk) setLimit(pk, b.dataset.lekey, limitNow(pk, b.dataset.lekey) + +b.dataset.d, true); return; }
     if ((b = t.closest('[data-target]'))) { S.target = +b.dataset.target; paintPads(); return; }
     if ((b = t.closest('[data-mute]'))) { var p = partOf(+b.dataset.mute); if (p) { doEdit(p.part, 'mute', !p.mute); setTimeout(function () { checkEdit(p.part, 'mute'); }, 260); paintParts(); } return; }
     if ((b = t.closest('[data-shape]'))) { var n = +b.dataset.shape; S.openPart = S.openPart === n ? 0 : n; paintParts(); return; }
@@ -867,6 +1033,9 @@
     if (lab) lab.textContent = f === 'pan' ? (v === 0 ? 'C' : v < 0 ? 'L' + (-v) : 'R' + v) : (+r.min < 0 && v > 0 ? '+' + v : String(v));
     queueEdit(+r.dataset.part, f, v, false);
     var pp = partOf(+r.dataset.part); if (pp) { pp[f] = v; paintPads(); }
+    Array.prototype.forEach.call(root.querySelectorAll('input[type=range][data-part="' + r.dataset.part + '"][data-field="' + f + '"]'), function (o) {
+      if (o === r) return; o.value = v; var l2 = o.parentNode.querySelector('.dx-slv'); if (l2 && lab) l2.textContent = lab.textContent;
+    });
   }
   function onChange(e) {
     var r = e.target;
