@@ -34,7 +34,9 @@
  *     notes to each of their channels (the MODX's Multi mode gives Part N
  *     channel N only). Not read yet, or a program change since: 'all' and a
  *     read starts, from any Synth page.
- * Hook: window.SLDeckModx {mount, state, read, keyParts, feedAudio(test)}.
+ *   - A LUMI'S BEND (2.7.5): bendRange(part) = that Part's own Pitch Bend Range
+ *     from the read; js/midihub.js sends a LUMI's bend to each Part in its range.
+ * Hook: window.SLDeckModx {mount, state, read, keyParts, bendRange, feedAudio(test)}.
  */
 (function () {
   'use strict';
@@ -234,6 +236,15 @@
     if ((!S.perf || S.stale) && !S.reading && Date.now() - keyReadAt > 4000) { keyReadAt = Date.now(); read(); }
     if (!S.perf || S.stale) return 'all';
     return S.perf.parts.filter(function (p) { return p.part <= 8 && p.kbdCtrl; }).map(function (p) { return p.part; });
+  }
+  // a Part's own pitch bend range {up, down (half steps, down <= 0), on = Receive Pitch
+  // Bend}, from the read: js/midihub.js sizes a LUMI's bend to it (2.7.5). null = not a
+  // MODX, not read yet, or a program change since (the Hub then takes the MODX's +/-2)
+  function bendRange(part) {
+    if (!isModx() || !S.perf || S.stale) return null;
+    var p = S.perf.parts.filter(function (q) { return q.part === part; })[0];
+    if (!p || p.bendUp == null || p.bendDown == null) return null;
+    return { up: p.bendUp, down: p.bendDown, on: p.receiveBend !== false };
   }
   function autoRead(ms) {
     clearTimeout(autoT);
@@ -1101,6 +1112,7 @@
     zones: function (show) { paintZones(show); return zones.owned ? JSON.parse(JSON.stringify(zones.lit)) : null; },
     read: read,
     keyParts: keyParts,
+    bendRange: bendRange,
     name: function () { return S.perf && !S.stale && isModx() ? (S.perf.name || null) : null; },
     undo: undoAll,
     state: function () { return { coach: coachMsg, target: S.target, perf: S.perf, reading: S.reading, readFail: S.readFail, scene: S.scene, held: Object.keys(S.held).map(Number), chord: chordOf(Object.keys(S.held).map(Number)), clockBpm: S.clockBpm, original: Object.keys(S.original), checks: S.checks, snd: { on: snd.on, wired: !!snd.nodes, last: snd.last, msg: snd.msg }, modx: isModx() }; },

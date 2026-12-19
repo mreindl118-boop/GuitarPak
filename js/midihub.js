@@ -205,6 +205,7 @@
     return ok;
   }
   function flushHub(reason) {
+    stopBends();
     var m = midi();
     if (m && typeof m.flushMusicalOutputs === 'function') {
       // Note→CC rules also have a paired zero release. The shared musical
@@ -557,6 +558,7 @@
   var thruBends = {};
   App.on('midi:bendon', function (e) {
     if (e && e.on) return;
+    stopBends();
     Object.keys(thruBends).forEach(function (c) { if (hasOut()) send([0xE0 | +c, 0, 64], 'raw'); });
     thruBends = {};
   });
@@ -594,6 +596,7 @@
     // from any page
     var lb = lumiMsg(d, b);
     if (lb !== null && (lumiPlays() || lumiHolds(lb, d.portId))) { if (lb && free) lumiForward(lb, d); }
+    else if (free && g('thru', false) && t === 0xE0 && App.scaleLock && App.scaleLock.on) thruBend(b, d);
     else if (free && g('thru', false) && b[0] !== 0xFE) forward(b, d);
   }
   function forward(b, d) {
@@ -657,15 +660,92 @@
   }
   function lumiForward(lb, d) {
     var t = lb[0] & 0xF0, key = lumiKey(lb, d.portId), chs;
-    if (t === 0xE0) chs = lumiChannels(d);
-    else if (lumiOff(lb)) { chs = lumiSent[key] || [0]; delete lumiSent[key]; }
+    if (t === 0xE0) { lumiBend(lb, d); return; }
+    if (lumiOff(lb)) { chs = lumiSent[key] || [0]; delete lumiSent[key]; }
     else {
       chs = lumiChannels(d);
+      if (t === 0x90) lumiBendsFresh(chs, d);
       // a key pressed again before its release (or a pedal pressed twice) keeps every channel it is down on
       if (lumiSent[key]) chs = lumiSent[key].concat(chs.filter(function (c) { return lumiSent[key].indexOf(c) < 0; }));
       lumiSent[key] = chs.slice();
     }
     chs.forEach(function (c) { forward([t | c, lb[1], lb[2]], d); });
+  }
+  // ---- THE LUMI'S BEND ON THE SYNTH (2.7.5, the owner: "key bend needs to work in the
+  // synth control from lumi"). Until 2.7.4 the LUMI's bend bytes went out as they came.
+  // A LUMI means them as +/-48 half steps (soundLAB hears them that way: App.midi.
+  // bendRange, x the Bend strength slider), but a MODX Part plays a full-scale bend as its
+  // own Pitch Bend Range, +/-2 in his sounds: one key of slide bent the MODX 1/24 of a half
+  // step, nothing to hear. Now the half steps soundLAB hears go to every Part in that
+  // Part's own range (SLDeckModx.bendRange, from the Deck's MODX read; another synth or no
+  // read yet: +/-2, MIDI's default), and past it the bend stops at the Part's edge. Scale
+  // Lock on: the bend lands only on scale notes and glides there (App.midi.scaleBend +
+  // glide, js/midi.js), never to one the Parts cannot reach. The synth has one bend per
+  // Part: the LUMI key that moved last speaks for all of them (its MPE channels fold).
+  var lumiBends = new Map(), lumiAims = {}, lumiBendNow = 0, lumiWant = 0, thruNow = {}, thruAims = {};
+  function partBend(c) {
+    var dm = window.SLDeckModx, r = dm && typeof dm.bendRange === 'function' ? dm.bendRange(c + 1) : null;
+    return r || { up: 2, down: -2 };
+  }
+  // how far every Part that hears bends can go (the scale glide stays inside it)
+  function bendRoom(chs) {
+    var up = 24, down = -48;
+    chs.forEach(function (c) { var r = partBend(c); if (r.on === false) return; up = Math.min(up, r.up); down = Math.max(down, r.down); });
+    return { up: up, down: down };
+  }
+  // half steps -> the 14-bit bend a synth with range r plays them at (clamped to it)
+  function bendValue(s, r) {
+    var v = s > 0 ? (r.up > 0 ? 8192 + s / r.up * 8191 : 8192) : s < 0 ? (r.down < 0 ? 8192 - s / r.down * 8192 : 8192) : 8192;
+    return Math.max(0, Math.min(16383, Math.round(v)));
+  }
+  function bendParts(chs, s, d) {
+    lumiBendNow = s;
+    App.midi.onScale(function () { chs.forEach(function (c) { var v = bendValue(s, partBend(c)); forward([0xE0 | c, v & 127, v >> 7], d); }); });
+  }
+  function lumiBend(lb, d) {
+    var m = App.midi, ch = d.bytes[0] & 15, src = String(d.portId) + '|' + ch, chs = lumiChannels(d);
+    var semis = ((((lb[2] << 7) | lb[1]) - 8192) / 8192) * m.bendRange;
+    var note = m.heldNote(d.portId, ch), to = lumiAims[src] = m.scaleBend(note, semis, bendRoom(chs), lumiAims[src]);
+    lumiBends.delete(src);
+    if (to !== 0) lumiBends.set(src, { v: to, note: note });
+    var want = lumiWant = lumiBendWant();
+    if (App.scaleLock && App.scaleLock.on) m.glide('hub:lumi', lumiBendNow, want, function (v) { bendParts(chs, v, d); });
+    else { m.glide('hub:lumi', 0, null); bendParts(chs, want, d); }
+  }
+  function lumiBendWant() { var want = 0; lumiBends.forEach(function (b) { want = b.v; }); return want; }   // the key that moved last
+  // a new key starts in tune: a key let go no longer bends the synth (a LUMI need not
+  // send its bend back to the middle when a slid key comes up, and its next key may
+  // reuse that channel), so before the next key sounds that bend goes, at once (no
+  // glide); a key still held keeps its own
+  function lumiBendsFresh(chs, d) {
+    if (!lumiBends.size) return;
+    var m = App.midi;
+    lumiBends.forEach(function (b, src) {
+      var i = src.lastIndexOf('|');
+      if (b.note == null || m.heldNotes(src.slice(0, i), +src.slice(i + 1)).indexOf(b.note) < 0) { lumiBends.delete(src); delete lumiAims[src]; }
+    });
+    var want = lumiBendWant();
+    if (want === lumiWant) return;
+    lumiWant = want; m.glide('hub:lumi', 0, null); bendParts(chs, want, d);
+  }
+  // Thru under Scale Lock: a bend is not thrown away any more; what it plays on the synth
+  // (in that channel's range) lands on the scale and glides there. Lock off: as it came.
+  function thruBend(b, d) {
+    var m = App.midi, c = b[0] & 15, r = partBend(c), raw = ((b[2] << 7) | b[1]) - 8192;
+    var semis = raw >= 0 ? raw / 8191 * r.up : -raw / 8192 * r.down;
+    var to = thruAims[c] = m.scaleBend(m.heldNote(d.portId, c), semis, r, thruAims[c]);
+    m.glide('hub:thru' + c, thruNow[c] || 0, to, function (v) {
+      thruNow[c] = v;
+      var x = bendValue(v, r);
+      m.onScale(function () { forward([0xE0 | c, x & 127, x >> 7], d); });
+    });
+  }
+  // Key Bend off, a flush, a new scale: no glide keeps bending after the synth was reset
+  function stopBends() {
+    var m = App.midi;
+    if (m && m.stopGlides) m.stopGlides('hub:');
+    if (lumiBends) lumiBends.clear();
+    lumiAims = {}; lumiBendNow = 0; lumiWant = 0; thruNow = {}; thruAims = {};
   }
   function setLumiPlays(on) {
     on = !!on;
