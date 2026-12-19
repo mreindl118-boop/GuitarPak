@@ -16,6 +16,14 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.7.4 (BETA ONLY, 2026-12-19; sw CACHE v47): FOLLOW SPOTIFY IN soundLAB GEAR (the owner: "make sure
+spotify key detection and such makes it into the new gear app"). gear.html loads the key-menu modules
+index.html loads (keyfinder, keytrack, keyfollow, chordtrack, chordfollow, modefinder, activechords,
+songkey, nowplaying, in that order), so its clef menu has #cx-np (Follow Spotify, key changes, Active
+chords, real home note) beside LUMI Display / Scale Lock / Key Bend. Both windows follow on their own
+(np.* is one store); nowplaying's fb:set listener ignores source 'other-app' (the other window's key,
+one storage event per field) for hand-change holds and automatic thumbs-down: only the window where the
+hand change happened judges it. help.js welcome(): one tour per app (App.appId). Suites gear, modes.
 2.7.3 (BETA ONLY, 2026-12-19; sw CACHE v46; numbers by merge order): soundLAB GEAR IS ITS
 OWN APP (Matt: "a partition for soundlab gear as a separate app with a unique icon, take it
 out of the main app"; this replaces 2.6.2's Gear space). gear.html = soundLAB Gear: sets
