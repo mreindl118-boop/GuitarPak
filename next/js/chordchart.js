@@ -58,6 +58,9 @@
     var out = { v: 1, id: typeof c.id === 'string' && c.id ? c.id.slice(0, 20) : uid(),
       title: String(c.title || 'Chart').slice(0, 80), lo: lo, oct: c.oct === 3 ? 3 : 2, cards: [] };
     if (typeof c.song === 'string' && c.song) out.song = c.song.slice(0, 200);   // a saved song's chart (js/songtutor.js)
+    if (Array.isArray(c.order)) out.order = c.order.slice(0, 40).filter(function (o) { return o && typeof o.name === 'string' && o.name; })
+      .map(function (o) { var tm = parseInt(o.times, 10); return { name: o.name.slice(0, 24), times: tm >= 1 && tm <= 99 ? tm : 1 }; });
+    if (typeof c.key === 'string' && c.key) out.key = c.key.slice(0, 40);
     c.cards.slice(0, 200).forEach(function (k) {
       if (!k || typeof k !== 'object') return;
       var notes = [];
@@ -68,6 +71,8 @@
       out.cards.push({ id: typeof k.id === 'string' && k.id ? k.id.slice(0, 20) : uid(), name: String(k.name || '').slice(0, 40),
         hand: k.hand === 'L' ? 'L' : k.hand === '' ? '' : 'R', kind: k.kind === 'line' ? 'line' : 'chord',
         text: String(k.text || '').slice(0, 120), notes: notes });
+      var last = out.cards[out.cards.length - 1];   // a song chart's part (2.7.1)
+      if (typeof k.part === 'string' && k.part) { last.part = k.part.slice(0, 24); var tm = parseInt(k.times, 10); last.times = tm >= 1 && tm <= 99 ? tm : 1; }
     });
     if (!out.cards.length) out.cards.push(blankCard());
     return out;
@@ -181,8 +186,57 @@
         '<span class="cc-hand" title="Which hand">' + (card.hand === 'L' ? 'L hand' : card.hand === 'R' ? 'R hand' : '') + '</span>' +
       '</div>' +
       diagram(card, ci) +
-      (card.text ? '<div class="cc-text">' + esc(card.text) + '</div>' : '') +
+      (card.text ? '<div class="cc-text">' + esc(chart.song ? romanOf(card) : card.text) + '</div>' : '') +
     '</div>';
+  }
+
+  // ---------- a saved song's chart, part by part (2.7.1) ----------
+  // groups of cards in a row that share a part. Song charts made before 2.7.1
+  // carry the part only in the first card's text ("Verse ×4 · I").
+  var PART_RE = /^(.+?)(?: ×(\d+))? · (.*)$/;
+  function partsOf(c) {
+    if (!c || !c.song) return null;
+    var out = [], g = null;
+    c.cards.forEach(function (k, ci) {
+      var name = k.part, times = k.times || 1, m;
+      if (!name && (m = PART_RE.exec(k.text || ''))) { name = m[1]; times = +m[2] || 1; }
+      if (name && (!g || g.name !== name || k.part == null)) { g = { name: name, times: times, cards: [] }; out.push(g); }
+      else if (!g) { g = { name: '', times: 1, cards: [] }; out.push(g); }
+      g.cards.push(ci);
+    });
+    return out.length && out.some(function (x) { return x.name; }) ? out : null;
+  }
+  function romanOf(k) { var m = PART_RE.exec(k.text || ''); return m ? m[3] : (k.text || ''); }
+  function cardChord(k) { return k.name || detect(k.notes.map(function (n) { return n.m; })); }
+  function lowPc(k) { var lo = null; k.notes.forEach(function (n) { if (lo == null || n.m < lo) lo = n.m; }); return lo == null ? null : mod12(lo); }
+  function songHead(parts) {
+    var need = [], seen = {};
+    parts.forEach(function (p) {
+      p.cards.forEach(function (ci) {
+        var k = chart.cards[ci], nm = cardChord(k); if (!nm || !k.notes.length) return;
+        if (!seen[nm]) { seen[nm] = { name: nm, ci: ci, roman: romanOf(k), pc: lowPc(k), parts: [] }; need.push(seen[nm]); }
+        if (p.name && seen[nm].parts.indexOf(p.name) < 0) seen[nm].parts.push(p.name);
+      });
+    });
+    var order = (chart.order && chart.order.length ? chart.order : parts.filter(function (p) { return p.name; }))
+      .map(function (o) { return '<span class="cc-o">' + esc(o.name) + (o.times > 1 ? ' ×' + o.times : '') + '</span>'; }).join('<span class="cc-arrow">→</span>');
+    return '<div class="cc-song">' +
+      '<div class="cc-songtop"><span class="ctl-label">' + (chart.key ? 'Key' : 'Song') + '</span>' + (chart.key ? '<b class="cc-skey">' + esc(chart.key) + '</b>' : '') +
+        '<span class="cc-sub">' + parts.filter(function (p) { return p.name; }).length + ' parts · ' + need.length + ' chords</span>' +
+        (App.songTutor && App.songTutor.load ? '<button type="button" class="btn sm" id="cc-tosong">Open on Songs</button>' : '') + '</div>' +
+      '<div class="cc-need"><span class="ctl-label">Chords you need</span>' + need.map(function (c) {
+        var col = c.pc != null && App.colors ? App.colors.forPitch(c.pc) : 'var(--accent)';
+        return '<button type="button" class="cc-chip" data-ccgo="' + c.ci + '" style="--cc-c:' + col + '" title="In ' + esc(c.parts.join(', ')) + '">' +
+          '<b>' + esc(c.name) + '</b>' + (c.roman ? '<i>' + esc(c.roman) + '</i>' : '') + '</button>';
+      }).join('') + '</div>' +
+      (order ? '<div class="cc-order"><span class="ctl-label">Song order</span>' + order + '</div>' : '') +
+    '</div>';
+  }
+  function partHead(p) {
+    var ch = p.cards.map(function (ci) { return cardChord(chart.cards[ci]); }).filter(Boolean);
+    var ro = p.cards.map(function (ci) { return romanOf(chart.cards[ci]); }).filter(Boolean);
+    return '<div class="cc-parth"><span class="cc-pname">' + esc(p.name || 'More') + '</span>' + (p.times > 1 ? '<span class="cc-ptimes">×' + p.times + '</span>' : '') +
+      '<span class="cc-pchords">' + esc(ch.join(' – ')) + (ro.length ? ' <i>' + esc(ro.join(' – ')) + '</i>' : '') + '</span></div>';
   }
 
   function paint() {
@@ -193,8 +247,11 @@
     var mine = all.filter(function (c) { return !c.song; }), songs = all.filter(function (c) { return c.song; });
     pick.innerHTML = songs.length ? (mine.length ? '<optgroup label="My charts">' + mine.map(opt).join('') + '</optgroup>' : '') +
       '<optgroup label="Saved songs">' + songs.map(opt).join('') + '</optgroup>' : all.map(opt).join('');
+    var parts = partsOf(chart);
+    sheetEl.classList.toggle('cc-bysong', !!parts);
     sheetEl.innerHTML = '<h2 class="cc-ptitle">' + esc(chart.title) + '</h2>' +
-      chart.cards.map(cardHtml).join('') +
+      (parts ? songHead(parts) + parts.map(function (p) { return partHead(p) + p.cards.map(function (ci) { return cardHtml(chart.cards[ci], ci); }).join(''); }).join('') :
+        chart.cards.map(cardHtml).join('')) +
       '<button type="button" class="cc-add" id="cc-add">' + App.icon('plus', 18) + ' Add a keyboard</button>';
     paintTools();
     lightLumi();
@@ -222,15 +279,23 @@
     if (!card) return [];
     return card.notes.map(function (n) { return n.m; });
   }
+  var lastLit = null;
   function lightLumi(now, next) {
     if (!App.midi || typeof App.midi.guide !== 'function') return;
-    if (!visible || !lumiOn) { App.midi.guide([], []); return; }
+    if (!visible || !lumiOn) { lastLit = null; App.midi.guide([], []); return; }
     if (now === undefined) {
       var card = chart.cards[sel];
       now = card && card.kind === 'line' ? notesOf(card).slice(0, 1) : notesOf(card);
       next = card && card.kind === 'line' ? notesOf(card).slice(1, 2) : notesOf(chart.cards[sel + 1]);
     }
-    App.midi.guide(now, next || []);
+    // 2.7.1: the chart lights the chord shown STEADY. The guide's blinking
+    // "next" layer repainted the LUMI three times a second here (the owner: "this
+    // screen makes the lumi spazz out"), and paint() re-sent the same keys on
+    // every tap; send only when the keys change.
+    var key = now.slice().sort().join(',');
+    if (key === lastLit) return;
+    lastLit = key;
+    App.midi.guide(now, []);
   }
   function hear(card, when) {
     if (!App.keys || !card) return;
@@ -454,6 +519,9 @@
     });
     sheetEl.addEventListener('click', function (e) {
       if (e.target.closest('#cc-add')) { change(function () { chart.cards.push(blankCard()); sel = chart.cards.length - 1; }); return; }
+      var go = e.target.closest('[data-ccgo]');
+      if (go) { sel = +go.getAttribute('data-ccgo'); markSel(); var ce = sheetEl.querySelector('.cc-card[data-ci="' + sel + '"]'); if (ce && ce.scrollIntoView) ce.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      if (e.target.closest('#cc-tosong')) { stopPlay(); App.songTutor.load(chart.song); App.switchTo('songs'); return; }
       var cardEl = e.target.closest('.cc-card'); if (!cardEl) return;
       var ci = +cardEl.getAttribute('data-ci');
       var key = e.target.closest('.cc-k');
@@ -504,6 +572,19 @@
       '.chip.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink,var(--accent))}' +
       '.cc-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px}' +
       '.cc-ptitle{display:none}' +
+      // a saved song's chart, part by part (2.7.1)
+      '.cc-song,.cc-parth{grid-column:1/-1}' +
+      '.cc-song{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}' +
+      '.cc-songtop,.cc-need,.cc-order{display:flex;flex-wrap:wrap;align-items:center;gap:8px}' +
+      '.cc-skey{font:400 26px var(--font-display);letter-spacing:.5px;color:var(--accent-ink)}' +
+      '.cc-sub{color:var(--muted);font-size:14px;margin-right:auto}' +
+      '.cc-chip{display:inline-flex;align-items:baseline;gap:6px;border:2px solid var(--cc-c);border-left-width:8px;background:var(--card2);color:var(--text);border-radius:10px;padding:5px 11px;cursor:pointer;font:600 17px var(--font-body)}' +
+      '.cc-chip i{font-style:normal;color:var(--muted);font-size:13px}' +
+      '.cc-o{border:1px solid var(--line);border-radius:8px;padding:2px 9px;font-weight:600}.cc-arrow{color:var(--muted)}' +
+      '.cc-parth{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:8px;padding-top:12px}' +
+      '.cc-pname{font:400 30px var(--font-display);letter-spacing:.5px;color:var(--accent-ink)}' +
+      '.cc-ptimes{font-weight:700;color:var(--text);background:var(--accent-soft);border-radius:8px;padding:1px 8px}' +
+      '.cc-pchords{color:var(--muted);font-size:15px}.cc-pchords i{font-style:normal;opacity:.8;margin-left:6px}' +
       '.cc-card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px 12px;cursor:pointer}' +
       '.cc-card.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}' +
       '.cc-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}' +
@@ -526,7 +607,7 @@
         '#cc-sheet{position:absolute;left:0;top:0;width:100%;grid-template-columns:1fr 1fr;gap:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
         '.cc-ptitle{display:block!important;grid-column:1/-1;color:#000;font:400 28px var(--font-display);margin:0}' +
         '.cc-card{background:#fff;border:0;box-shadow:none;padding:4px;break-inside:avoid}.cc-name{color:#c0262d;border:0}.cc-name:placeholder-shown{color:transparent}' +
-        '.cc-hand,.cc-text{color:#333}.cc-add{display:none!important}}';
+        '.cc-hand,.cc-text,.cc-pchords,.cc-sub{color:#333}.cc-pname,.cc-skey{color:#000}.cc-add,#cc-tosong{display:none!important}}';
   }
 
   App.register('chart', {

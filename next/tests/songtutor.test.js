@@ -246,11 +246,15 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   await page.evaluate(() => { const np = App.nowPlaying, real = np.chordList; np.chordList = function () { const c = real.call(np); c.pos = 0; return c; }; App.songTutor.track(); np.chordList = real; });
   await fullPlay();
   const saved = await page.evaluate(() => { const f = App.store.get('sgt.songs') || {}, ids = Object.keys(f), ch = (App.store.get('cc.charts') || []).filter(c => c.song);
-    return { n: ids.length, passes: ids.length && f[ids[0]].passes, charts: ch.length, title: ch[0] && ch[0].title, first: ch[0] && ch[0].cards.slice(0, 5).map(c => c.name).join(' '), text: ch[0] && ch[0].cards[0].text, f: ch[0] && ch[0].cards[0].notes.map(n => n.f).join() }; });
+    return { n: ids.length, passes: ids.length && f[ids[0]].passes, charts: ch.length, title: ch[0] && ch[0].title, first: ch[0] && ch[0].cards.slice(0, 5).map(c => c.name).join(' '), text: ch[0] && (ch[0].cards[0].part + ' ×' + ch[0].cards[0].times + ' · ' + ch[0].cards[0].text), order: ch[0] && ch[0].order && ch[0].order.length, f: ch[0] && ch[0].cards[0].notes.map(n => n.f).join() }; });
   ok(saved.n === 1 && saved.passes === 1 && saved.charts === 1, 'one full play = one song file + one chart ' + JSON.stringify(saved));
-  ok(saved.title === 'Chord Song – Band C' && saved.first === 'Gm Eb Bb F D' && /^Verse ×3 · i/.test(saved.text), 'the chart: the song in sections, one keyboard per chord: ' + saved.text);
+  ok(saved.title === 'Chord Song – Band C' && saved.first === 'Gm Eb Bb F D' && /^Verse ×3 · i/.test(saved.text) && saved.order > 0, 'the chart: the song in sections (part + repeats + song order), one keyboard per chord: ' + saved.text);
   ok(saved.f === '2,3,5', 'the chart has the fingering you changed');
   ok(await page.evaluate(() => /Saved · 1 full play/.test(document.querySelector('#sgt-card .sgt-st').textContent)), 'the top says Saved · 1 full play');
+  const oc = await page.evaluate(() => { document.querySelector('#sgt-card [data-sgt="chart"]').click();
+    const r = { page: App.active, active: App.store.get('cc.active'), parts: document.querySelectorAll('#cc-sheet .cc-parth').length, need: document.querySelectorAll('#cc-sheet .cc-chip').length };
+    App.switchTo('songs'); return r; });
+  ok(oc.page === 'chart' && /^song-/.test(oc.active) && oc.parts > 1 && oc.need > 2, 'Open in Charts: Keys > Charts with this song, part by part ' + JSON.stringify(oc));
   // a second play: checked against the file, the same file + chart updated, never a second one
   await page.evaluate(() => { const np = App.nowPlaying, real = np.chordList; np.chordList = function () { const c = real.call(np); c.pos = 0; return c; }; App.songTutor.track(); np.chordList = real; });
   await fullPlay();
@@ -265,7 +269,7 @@ const until = async (page, fn, arg, ms) => { try { await page.waitForFunction(fn
   // part names: a guess you can change
   await page.evaluate(() => { const s = document.querySelector('#sgt-card .sgt-pnsel'); s.value = 'Chorus'; s.dispatchEvent(new Event('change', { bubbles: true })); });
   ok(await page.evaluate(() => document.querySelector('#sgt-card .sgt-pnsel').value === 'Chorus' && /Chorus/.test(document.querySelector('#sgt-card .sgt-order').textContent)), 'a part renamed to Chorus (song order too)');
-  ok(await page.evaluate(() => /^Chorus/.test((App.store.get('cc.charts') || []).filter(c => c.song)[0].cards[0].text)), 'the song chart follows the new name');
+  ok(await page.evaluate(() => (App.store.get('cc.charts') || []).filter(c => c.song)[0].cards[0].part === 'Chorus'), 'the song chart follows the new name');
 
   // Keys > Charts: tidy (doubles gone, songs grouped)
   await page.evaluate(() => { const a = App.store.get('cc.charts') || []; a.unshift({ v: 1, id: 'old1', title: 'Mine', lo: 48, oct: 2, cards: [{ id: 'x', name: 'C', hand: 'R', kind: 'chord', text: '', notes: [{ m: 60, f: 1 }] }] });
