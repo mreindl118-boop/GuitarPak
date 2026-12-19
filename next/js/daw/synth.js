@@ -46,12 +46,8 @@
     instrument.noteOff = function (pitch, time, channel, meta) {
       return noteOff.call(instrument, pitch, time, channel, meta);
     };
-    if (instrument.pitchBend) {
-      var bend = instrument.pitchBend;
-      instrument.pitchBend = function (semis, channel) {
-        return bend.call(instrument, App.scaleLock && App.scaleLock.on ? 0 : semis, channel);
-      };
-    }
+    // Bends pass as given: under Scale Lock App.midi already glides them to scale
+    // notes (js/midi.js, SCALE GLIDE, 2.7.5); until then the lock zeroed them here.
     instrument.dispose = function () {
       var i = pitchedInstruments.indexOf(entry);
       if (i !== -1) pitchedInstruments.splice(i, 1);

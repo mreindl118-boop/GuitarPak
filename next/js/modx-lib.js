@@ -2,7 +2,9 @@
  * (Music-Studio/MODX-Controller, TypeScript source in code/modx-controller.bundle,
  * 430 checks on real MODX captures). Vendored here unchanged except: readPerformance
  * also returns each Part's tone values (cutoff, resonance, attack, release, dry
- * level, velocity limits) so the Synth Deck can show them. Every address is cited
+ * level, velocity limits) so the Synth Deck can show them, and (2.7.5) its pitch
+ * bend range (bendUp / bendDown, Part 0x20 / 0x21) and Receive Pitch Bend (0x40
+ * bit 6) so a LUMI's bend can be sized to it (js/midihub.js). Every address is cited
  * to the MODX Data List (DL p.n). Used by js/synthdeck-modx.js. */
 var MODXLib = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
@@ -757,6 +759,8 @@ var MODXLib = (function(exports) {
 		velocityHigh: 29,
 		noteLow: 30,
 		noteHigh: 31,
+		bendUpper: 32,
+		bendLower: 33,
 		volume: 36,
 		pan: 37,
 		reverbSend: 41,
@@ -769,7 +773,8 @@ var MODXLib = (function(exports) {
 		aegRelease: 73,
 		fegDepth: 78,
 		cutoff: 80,
-		resonance: 81
+		resonance: 81,
+		receiveSwitches: 64
 	};
 	/** Arpeggio Part, block 31 6p 00 (92 bytes) - DL p.210 */
 	const ARP_PART = {
@@ -2304,6 +2309,10 @@ var MODXLib = (function(exports) {
 			m[10]
 		] : null;
 	}
+	/** A Part's Pitch Bend Range Upper / Lower (DL p.207: 10-58 = -48..+24 half steps); null outside it. */
+	function bendRange(v) {
+		return Number.isInteger(v) && v >= 16 && v <= 88 ? v - 64 : null;
+	}
 	/** Reads a whole edit-buffer readback (header ... footer) into what the screen shows. */
 	function readPerformance(messages) {
 		const parsed = parseDump(concat(messages));
@@ -2339,7 +2348,10 @@ var MODXLib = (function(exports) {
 				cutoff: d[PART.cutoff] - 64,
 				resonance: d[PART.resonance] - 64,
 				attack: d[PART.aegAttack] - 64,
-				release: d[PART.aegRelease] - 64
+				release: d[PART.aegRelease] - 64,
+				bendUp: bendRange(d[PART.bendUpper]),
+				bendDown: bendRange(d[PART.bendLower]),
+				receiveBend: d[PART.receiveSwitches] === void 0 ? true : !!(d[PART.receiveSwitches] & 64)
 			};
 		});
 		const common = findBlock(blocks, PERF_COMMON.ADDRESS[0], PERF_COMMON.ADDRESS[1]);
