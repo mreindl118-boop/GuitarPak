@@ -12,8 +12,9 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
 const CLEAN = /^(17[6-9]|18\d|19[01]) 64 0$/;
 const nonClean = a => a.filter(b => !CLEAN.test(b));
 
-async function newPage(browser, seed, viewport) {
+async function newPage(browser, seed, viewport, prep) {
   const ctx = await browser.newContext({ viewport: viewport || { width: 1200, height: 900 }, hasTouch: !!(viewport && viewport.width < 800) });
+  if (prep) await prep(ctx);
   await ctx.addInitScript((seed) => {
     ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
     localStorage.setItem('guitarlab.lights.on', 'false');
@@ -39,8 +40,8 @@ async function newPage(browser, seed, viewport) {
   }, seed || {});
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+  await page.goto(env.GEAR_URL);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
   return { ctx, page, errs };
 }
 
@@ -51,8 +52,14 @@ async function newPage(browser, seed, viewport) {
   console.log('# the Synth tab and the Deck face');
   const nav = await page.evaluate(async () => {
     App.switchTo('deck'); await __wait(400);
+    // A loaded machine (a hosted run of 2026-12-19) is slower than both timers behind the two checks
+    // below: the factory names file is fetched after the page is up, and the MODX view asks the synth
+    // for its sound once, 500 ms after the Deck opens (one read-only dump request). So the names are
+    // waited for, and that one request is not counted as a send, as in the strip checks further down.
+    for (let i = 0; i < 80 && !/CFX/.test(__q('#st-nowname').textContent); i++) await __wait(100);
+    const READ = '240 67 32 127 28 7 14 37 0 247';
     const o = { active: App.active, group: (__q('#tabbar .tabbar-btn.active') || {}).textContent, pills: __qa('#subnav .subtab').map(b => b.textContent).join('|'), mode: SLSynthTab.mode(), borrowed: SLSynthTab.borrowed() };
-    o.sent = __nonClean(__bytes()).length; o.lumi = __by.lumi.length;
+    o.sent = __nonClean(__bytes()).filter(b => b !== READ).length; o.lumi = __by.lumi.length;
     o.now = __q('#st-nowname').textContent; o.sub = __q('#st-nowsub').textContent;
     o.strips = __qa('#panel-deck .st-strip').length; o.labels = __qa('#panel-deck .st-lab').map(x => x.textContent);
     o.chips = __qa('#panel-deck .st-chip').map(b => b.textContent); o.scenes = __qa('#panel-deck .st-scene').length;
@@ -60,7 +67,7 @@ async function newPage(browser, seed, viewport) {
     return o;
   });
   ok(nav.active === 'deck' && nav.group === 'Synth' && nav.pills === 'Deck|Live|Hub', 'the Synth tab opens on the Deck with pills Deck|Live|Hub: ' + nav.group + ' / ' + nav.pills);
-  ok(nav.sent === 0 && nav.lumi === 0, 'opening the Deck sends nothing to the synth and nothing to the LUMI');
+  ok(nav.sent === 0 && nav.lumi === 0, 'opening the Deck sends nothing to the synth (but the MODX view’s one read request) and nothing to the LUMI');
   ok(/CFX \+ FM EP/.test(nav.now) && /Part 1/.test(nav.sub), 'the Now bar names the factory sound and the Part: ' + nav.now + ' · ' + nav.sub);
   ok(nav.strips === 5 && nav.labels.join('|') === 'Super Knob|Cutoff|Reverb|Attack|Assign knob 1', 'a Super Knob strip and four Favourites strips: ' + nav.labels.join('|'));
   ok(nav.chips.join('|') === 'Arpeggiator|Motion sequencer|Split|Assign Sw 1|Assign Sw 2|Sustain' && nav.scenes === 8, 'chips for arp, motion seq, split, the two Assign switches, sustain, and eight Scenes');
@@ -321,8 +328,22 @@ async function newPage(browser, seed, viewport) {
     const small = vis.filter(b => b.getBoundingClientRect().height < 40).map(b => (b.textContent || b.className).trim().slice(0, 14) + ':' + Math.round(b.getBoundingClientRect().height));
     return { scrollW: document.documentElement.scrollWidth, w: innerWidth, small, caps: __qa('#panel-deck .st-cap').length, nowSize: parseFloat(getComputedStyle(__q('#st-nowname')).fontSize), tabs: __qa('#tabbar-m .tabbar-btn').length };
   });
-  ok(ph.scrollW <= ph.w && ph.small.length === 0 && ph.nowSize >= 30 && ph.caps >= 5 && ph.tabs === 3, 'no horizontal scroll, every target ≥ 40 px, the sound name ≥ 30 px, the bottom bar of Gear (Synth, Helix, Practice; 2.6.2): ' + JSON.stringify([ph.small, ph.tabs]));
+  ok(ph.scrollW <= ph.w && ph.small.length === 0 && ph.nowSize >= 30 && ph.caps >= 5 && ph.tabs === 3, 'no horizontal scroll, every target ≥ 40 px, the sound name ≥ 30 px, the bottom bar of soundLAB Gear (Synth, Helix, Beat Pad): ' + JSON.stringify([ph.small, ph.tabs]));
   ok(errs.length === 0, 'no page errors on the phone' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+
+  // The factory names file comes after the page is up. Nothing repainted the Deck face when it
+  // arrived, so on a loaded machine (the beta deploy of 2026-12-19, 09:09 UTC) the Now bar kept
+  // "Program 1 · Bank 63/0" for good. Here the file is held back until every repaint of the start
+  // is over, then let go: the name must come by itself.
+  console.log('# the factory names arrive late');
+  let letGo; const held = new Promise(r => { letGo = r; });
+  ({ ctx, page, errs } = await newPage(browser, null, null, c => c.route('**/data/modx-performances.json', async r => { await held; await r.continue(); })));
+  const lateA = await page.evaluate(async () => { App.switchTo('deck'); await __wait(1200); return __q('#st-nowname').textContent; });
+  letGo();
+  const lateB = await page.evaluate(async () => { for (let i = 0; i < 80 && !/CFX/.test(__q('#st-nowname').textContent); i++) await __wait(100); return __q('#st-nowname').textContent; });
+  ok(/^Program 1 · Bank 63\/0/.test(lateA) && /CFX \+ FM EP/.test(lateB), 'the Now bar names the sound when the names file arrives, with nothing else to repaint it: ' + JSON.stringify([lateA, lateB]));
+  ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close(); await browser.close();
   console.log(fails ? 'FAILED ' + fails : 'ALL PASS');
   process.exit(fails ? 1 : 0);

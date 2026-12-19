@@ -53,8 +53,8 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   }, { syx: SYX });
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+  await page.goto(env.GEAR_URL);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
   const press = async (combo, ms) => { await page.keyboard.press(combo); await page.waitForTimeout(ms || 150); };
   const look = (cc) => page.evaluate((cc) => ({ knob: SLMidiHub.knob(cc), cc: __cc(), sx: __sx(), size: App.synthDeck.undo.size, toast: __toast() }), cc);
 
@@ -166,12 +166,12 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   console.log('# typing keeps its own Ctrl+Z; other pages ignore it');
   await page.evaluate(() => { const U = App.synthDeck.undo; U.forget(); App.synthDeck.perform.turn(74, 70); const i = document.createElement('input'); i.type = 'text'; i.id = 'zz-text'; __q('#panel-deck').appendChild(i); i.focus(); __clear(); });
   await press('Control+z');
-  const tx = await page.evaluate(() => { const o = { size: App.synthDeck.undo.size.undo, knob: SLMidiHub.knob(74), cc: __cc().length }; __q('#zz-text').remove(); App.switchTo('quiz'); return o; });
+  const tx = await page.evaluate(() => { const o = { size: App.synthDeck.undo.size.undo, knob: SLMidiHub.knob(74), cc: __cc().length }; __q('#zz-text').remove(); App.switchTo('helix'); return o; });
   ok(tx.size === 1 && tx.knob === 70 && tx.cc === 0, 'Ctrl+Z in a text box is the text box\'s own');
   await page.waitForTimeout(150);
   await press('Control+z');
   const other = await page.evaluate(() => ({ size: App.synthDeck.undo.size.undo, cc: __cc().length, active: App.active }));
-  ok(other.active === 'quiz' && other.size === 1 && other.cc === 0, 'on Exercises Ctrl+Z does nothing to the synth');
+  ok(other.active === 'helix' && other.size === 1 && other.cc === 0, 'on Helix (not a Synth page) Ctrl+Z does nothing to the synth');
 
   console.log('# the Hub: knobs, Reset knobs, CC sliders; Ctrl+Z is not octave down');
   const h = await page.evaluate(async () => {
@@ -286,6 +286,33 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   await press('Control+z', 500);
   const mu2 = await page.evaluate(() => ({ muted: SLDeckModx.state().perf.parts[4].mute, sx: __sx().filter(x => x.startsWith('F0 43 10')), btn: __q('[data-mute="5"]').textContent, toast: __toast(), lumi: __by.lumi.length }));
   ok(mu.muted && mu.size === 1 && !mu2.muted && mu2.sx.join('|') === 'F0 43 10 7F 1C 07 31 04 18 00 F7' && mu2.btn === 'Mute' && mu2.toast === 'Undo: Part 5 unmuted', 'Mute Part 5, then Ctrl+Z unmutes it: ' + mu2.toast);
+
+  console.log('# 2.7.8 the Undo bar: one tap = one whole move, on every Synth page');
+  const ub = await page.evaluate(async () => {
+    App.switchTo('deck'); await __wait(250);
+    const U = App.synthDeck.undo; U.forget();
+    const bar = __q('#sdk-undobar'), btn = __q('#sdk-undobar [data-undo="undo"]'), rb = __q('#sdk-undobar [data-undo="redo"]');
+    const o = { shown: !!bar && !bar.hidden, emptyOff: btn.disabled && rb.disabled };
+    const s = __q('#panel-deck .st-strip[data-cc="74"]'), start = SLMidiHub.knob(74);
+    s.focus();
+    for (let i = 0; i < 6; i++) { s.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await __wait(60); } // six notches, one move
+    s.blur(); await __wait(50);
+    o.moved = SLMidiHub.knob(74) !== start; o.size = U.size; o.label = __q('#sdk-undobar .sdk-ub-what').textContent; o.on = !btn.disabled;
+    __clear(); btn.click(); await __wait(80);
+    o.back = SLMidiHub.knob(74) === start; o.after = U.size; o.redoOn = !rb.disabled; o.undoOff = btn.disabled;
+    rb.click(); await __wait(80);
+    o.redone = SLMidiHub.knob(74) !== start;
+    App.switchTo('liveset'); await __wait(150); o.live = !bar.hidden;
+    App.switchTo('midihub'); await __wait(150); o.hub = !bar.hidden;
+    App.switchTo('helix'); await __wait(150); o.helix = bar.hidden;
+    App.switchTo('deck'); await __wait(150);
+    return o;
+  });
+  ok(ub.shown && ub.emptyOff, 'the Undo bar shows on the Deck, greyed out with nothing to undo');
+  ok(ub.moved && ub.size.undo === 1 && ub.on && ub.label.length > 0, 'six arrow notches on one strip = ONE step, named on the button: ' + J([ub.size, ub.label]));
+  ok(ub.back && ub.after.undo === 0 && ub.redoOn && ub.undoOff, 'one tap on Undo puts the whole move back; Redo lights up');
+  ok(ub.redone, 'Redo puts it again');
+  ok(ub.live && ub.hub && ub.helix, 'the bar is on Live and the Hub too, not on Helix');
 
   console.log('# nothing reached the LUMI, no page errors');
   const lumi = await page.evaluate(() => __by.lumi.filter(b => (b[0] & 0xF0) !== 0x90 && (b[0] & 0xF0) !== 0x80).length);

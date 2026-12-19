@@ -337,6 +337,174 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await page.click('#vx-rec');
   ok(RV2.head === 'Live: this take so far' && RV2.notes >= 1 && RV2.rows >= 10, 'recording: the card is the take so far (' + RV2.head + ', ' + RV2.notes + ' note)');
 
+  console.log('# 2.8.1: warm-ups (degrees of the key) and rounds');
+  await setKeyNow(9, 'major');
+  const WU = await page.evaluate(() => {
+    App.store.set('vx.oct', 3); App.store.set('met.bpm', 120); App.store.set('vx.rounds', 1); App.store.set('vx.dir', 'up');
+    const out = { ids: SLVocal.warmups.map(w => w.id) }, beatsOf = t => t.list.map(n => Math.round((n.t - t.lead) / t.beat * 100) / 100);
+    for (const id of out.ids) { App.store.set('vx.wu', id); const t = SLVocal.targets('scale'); out[id] = { m: t.list.map(n => n.midi).join(' '), b: beatsOf(t).join(','), d: t.list.map(n => +(n.d / t.beat).toFixed(2)) }; }
+    App.store.set('vx.wu', 'arp'); App.store.set('vx.rounds', 5);
+    let t = SLVocal.targets('scale');
+    out.r5 = t.rounds.map(r => r.midi).join(' '); out.r5t = t.rounds.map(r => +((r.t - t.lead) / t.beat).toFixed(2)).join(',');
+    out.r5round = t.list.filter(n => n.round === 4).map(n => n.midi).join(' ');
+    App.store.set('vx.dir', 'down'); App.store.set('vx.rounds', 3);
+    out.down = SLVocal.targets('scale').rounds.map(r => r.midi).join(' ');
+    App.store.set('vx.dir', 'up'); App.store.set('vx.wu', 'ladder'); App.store.set('vx.rounds', 8);
+    out.fit120 = SLVocal.targets('scale').rounds.length;
+    App.store.set('met.bpm', 60); out.fit60 = SLVocal.targets('scale').rounds.length; out.end60 = SLVocal.targets('scale').end;
+    App.store.set('met.bpm', 120); App.store.set('vx.rounds', 1); App.store.set('vx.wu', 'five');
+    return out;
+  });
+  ok(WU.ids.join() === 'five,arp,ladder,octave,long,slide', 'six warm-ups: ' + WU.ids.join(', '));
+  ok(WU.five.m === '57 59 61 62 64 62 61 59 57' && WU.five.b === '0,1,2,3,4,5,6,7,8', '5-note scale in A major from A3, one per beat (as before): ' + WU.five.m);
+  ok(WU.arp.m === '57 61 64 69 64 61 57', 'arpeggio 1-3-5-8-5-3-1: ' + WU.arp.m);
+  ok(WU.ladder.m.split(' ').length === 21 && /^57 59 57 57 61 57 .* 57 69 57$/.test(WU.ladder.m) && WU.ladder.b.startsWith('0,1,2,4,5,6,8'), 'interval ladder 1-x-1 for x = 2..8, one bar each: ' + WU.ladder.m);
+  ok(WU.octave.m === '57 69 68 66 64 62 61 59 57', 'octave + down: ' + WU.octave.m);
+  ok(WU.long.m === '57' && WU.long.d[0] > 7.5, 'long tone: one note held ' + WU.long.d[0] + ' beats');
+  ok(WU.slide.m === '57 64 57' && WU.slide.b === '0,2,4', 'slide: only the landing notes 1, 5, 1 (beats ' + WU.slide.b + ')');
+  ok(WU.r5 === '57 58 59 60 61' && WU.r5t === '0,9,18,27,36' && WU.r5round === '61 65 68 73 68 65 61', 'five rounds up, a half step each, 2 beats apart: ' + WU.r5 + ' at beats ' + WU.r5t);
+  ok(WU.down === '57 56 55', 'Go Down: ' + WU.down);
+  ok(WU.fit120 === 5 && WU.fit60 === 2 && WU.end60 < 89, 'rounds that fit one take: the ladder ×8 = ' + WU.fit120 + ' at 120 BPM, ' + WU.fit60 + ' at 60 (ends at ' + WU.end60.toFixed(1) + ' s)');
+  await setKeyNow(9, 'minorPent');
+  const PT = await page.evaluate(() => { const a = SLVocal.targets('scale').list.map(n => n.midi).join(' '); App.store.set('vx.wu', 'arp'); const b = SLVocal.targets('scale').list.map(n => n.midi).join(' '); App.store.set('vx.wu', 'five'); return [a, b]; });
+  ok(PT[0] === '57 60 62 64 67 64 62 60 57' && PT[1] === '57 60 64 69 64 60 57', 'A minor pentatonic: the 5-note scale walks its own 5 notes, the arpeggio reads A minor: ' + PT.join(' / '));
+  await setKeyNow(9, 'major');
+  await page.click('#vx-mode [data-v="scale"]');
+  const WUI = await page.evaluate(() => ({
+    modes: [...document.querySelectorAll('#vx-mode button')].map(b => b.textContent + (b.classList.contains('active') ? '*' : '')).join('|'),
+    wu: !document.getElementById('vx-wuf').hidden, rounds: !document.getElementById('vx-roundsf').hidden, oct: !document.getElementById('vx-octf').hidden,
+    chips: document.querySelectorAll('#vx-pat .vx-pc').length, colored: [...document.querySelectorAll('#vx-pat .vx-pc')].every(c => /--c:/.test(c.getAttribute('style') || '')),
+    words: document.querySelector('#vx-pat .vx-patw').textContent
+  }));
+  ok(WUI.modes === 'Warm-up*|My notes|Hold a note|Free' && WUI.wu && WUI.rounds && WUI.oct, 'Sing to: ' + WUI.modes + ' (a stored 5-note scale = Warm-up), warm-up + rounds + octave shown');
+  ok(WUI.chips === 9 && WUI.colored && /9 notes · 1 round/.test(WUI.words), 'the pattern as 9 note chips in the LUMI colors: ' + WUI.words);
+  // what really shows (label.field is inline-flex: the hidden attribute alone did not hide it)
+  const shownIn = async m => { await page.click('#vx-mode [data-v="' + m + '"]'); return page.evaluate(() => [...document.querySelectorAll('.vx-modes > label.field')].filter(l => getComputedStyle(l).display !== 'none').map(l => l.firstChild.textContent.trim()).join(', ')); };
+  const SH = { hold: await shownIn('hold'), free: await shownIn('free'), scale: await shownIn('scale') };
+  ok(SH.scale === 'Sing to, Warm-up, Start octave, Rounds, Go, Guide notes' && SH.hold === 'Sing to, Note, Guide notes' && SH.free === 'Sing to, Guide notes', 'each mode shows only its own fields: ' + JSON.stringify(SH));
+  await page.click('#vx-rounds [data-v="5"]');
+  ok(await page.evaluate(() => App.store.get('vx.rounds') === 5 && /5 rounds, each a half step higher/.test(document.querySelector('#vx-pat .vx-patw').textContent)), 'Rounds 5: "5 rounds, each a half step higher"');
+
+  console.log('# 2.8.1: a take in rounds, scored live per round');
+  await page.evaluate(() => { App.store.set('met.bpm', 140); App.store.set('vx.wu', 'arp'); App.store.set('vx.rounds', 3); App.store.set('vx.ref', 'first'); });
+  await page.click('#vx-rounds [data-v="3"]');
+  await page.click('#vx-rec');
+  await page.waitForFunction(() => { const r = SLVocal.recInfo(); return r && r.t0 != null; }, null, { timeout: 3000 });
+  await pauseInput();
+  const RI = await page.evaluate(() => {
+    const r = SLVocal.recInfo(), fr = [];
+    // rounds 1 + 2 sung in tune, round 3 45 cents flat: every target from 60 ms in to its end
+    r.targets.list.forEach(n => {
+      const off = n.round === 2 ? -0.45 : 0.02;
+      for (let t = 0.06; t < n.d; t += 0.01) fr.push({ t: r.plannedT0 + n.t + t, midi: n.midi + off + 0.02 * Math.sin(t * 30), clarity: 0.97, rms: 0.3, peak: 0.5 });
+      fr.push({ t: r.plannedT0 + n.t + n.d + 0.005, midi: NaN, clarity: 0, rms: 0.0005, peak: 0 });
+    });
+    SLVocal.feed(fr);
+    return { rounds: r.targets.rounds.map(x => x.t), p0: r.plannedT0, n: r.targets.list.length };
+  });
+  ok(RI.rounds.length === 3 && RI.n === 21, 'the take plans 3 rounds of 7 notes');
+  // wait until round 2 is sounding
+  await page.waitForFunction(([p0, t1]) => App.getAudio().currentTime > p0 + t1 + 0.9, [RI.p0, RI.rounds[1]], { timeout: 12000 });
+  const RL = await page.evaluate(() => {
+    const c = SLVocal.live();
+    return { head: document.getElementById('vx-cardh').textContent, now: c && c.roundNow, rounds: c ? c.rounds.map(r => r.r + ':' + Math.round(r.pct * 100)) : [],
+      rows: [...document.querySelectorAll('#vx-card .vx-rd')].map(d => d.className.replace('vx-rd ', '') + ' ' + d.textContent) };
+  });
+  ok(RL.head === 'Live: this take so far' && RL.now === 1, 'live: the card knows round 2 is sounding (now = ' + RL.now + ')');
+  ok(/^0:(9\d|100)$/.test(RL.rounds[0]) && RL.rows.length >= 2 && /^good 1 · A3.*%$/.test(RL.rows[0]) && /^now 2 · /.test(RL.rows[1]) && /now$/.test(RL.rows[1]), 'live rounds: ' + RL.rows.join(' | '));
+  await page.click('#vx-rec');
+  await resumeInput();
+  await wait(150);
+  const RT = await page.evaluate(() => {
+    const tk = SLVocal.takes[0], c = tk.card, tt = SLVocal.takeTune(tk.id);
+    return { rounds: c.rounds.map(r => r.r + ':' + Math.round(r.pct * 100) + ':' + (r.offset == null ? '' : Math.round(r.offset))), tip: c.tip, planned: c.roundsPlanned,
+      rows: [...document.querySelectorAll('#vx-card .vx-rd')].map(d => d.className.replace('vx-rd ', '') + ' ' + d.textContent),
+      reach: (document.querySelector('#vx-card .vx-reach') || {}).textContent || '', takeRounds: tk.rounds.map(r => r.shift).join(','),
+      tune: tt.keys ? tt.keys.map(k => k.mask.map((b, i) => b ? i : '').filter(x => x !== '').join('.')) : null, head: document.getElementById('vx-cardh').textContent,
+      hist: (App.store.get('vx.hist') || []).slice(-1)[0] };
+  });
+  ok(RT.head === 'Your take' && RT.planned === 3 && RT.rounds.length === 3 && RT.takeRounds === '0,1,2', 'the take keeps its 3 rounds: ' + RT.rounds.join(' '));
+  ok(/^0:(9\d|100):/.test(RT.rounds[0]) && /^1:(9\d|100):/.test(RT.rounds[1]) && /^2:\d:-4\d$/.test(RT.rounds[2]), 'per round: rounds 1-2 in tune, round 3 low and 45 cents flat: ' + RT.rounds.join(' '));
+  ok(/^Round 3 \(B3\) went flat/.test(RT.tip), 'the tip names the round: ' + RT.tip);
+  ok(RT.rows.length === 3 && /^bad 3 · B3/.test(RT.rows[2]) && /^good 2 · B♭3/.test(RT.rows[1]) && /up to B♭4/.test(RT.reach), 'the card lists the rounds and how high you stayed in tune: ' + RT.rows.join(' | ') + ' · ' + RT.reach);
+  ok(RT.tune && RT.tune.length === 3 && RT.tune[0] === '1.2.4.6.8.9.11' && RT.tune[1] === '0.2.3.5.7.9.10', 'auto-tune follows each round\'s key: A major, then B♭ major');
+  ok(RT.hist && RT.hist.ex === 'arp' && RT.hist.rounds === 3, 'the score history names the warm-up and its rounds');
+  // the graph names each round as far as the room allows: never one name over another
+  const GL = await page.evaluate(() => {
+    // the test held the input during the take: give the take its full length of sound
+    const tk = SLVocal.takes[0], pcm = tk.pcm; tk.pcm = new Float32Array(Math.ceil(tk.sr * (tk.rounds[2].t + 4.5)));
+    const cv = document.getElementById('vx-graph'), x2 = cv.getContext('2d'), keep = cv.style.width, res = {};
+    [600, 232].forEach(wd => {
+      cv.style.width = wd + 'px';
+      const labs = [], y0 = cv.clientHeight - 15;
+      x2.fillText = function (t, x, y) { if (y === y0) labs.push({ t: String(t), x, w: this.measureText(t).width }); return CanvasRenderingContext2D.prototype.fillText.apply(this, arguments); };
+      SLVocal.draw();
+      delete x2.fillText;
+      labs.sort((a, b) => a.x - b.x);
+      res[wd] = { names: labs.map(l => l.t), clash: labs.some((l, i) => i && labs[i - 1].x + labs[i - 1].w + 3 > l.x) };
+    });
+    cv.style.width = keep; tk.pcm = pcm; SLVocal.draw();
+    return res;
+  });
+  ok(GL[600].names.join(' | ') === 'Round 1 · A3 | Round 2 · B♭3 | Round 3 · B3' && !GL[600].clash, 'the graph names the rounds: ' + GL[600].names.join(' | '));
+  ok(GL[232].names.length >= 2 && !GL[232].clash && GL[232].names.every(n => !/^Round/.test(n) || GL[232].names.length < 3), 'on a phone-wide graph the names get shorter and never cover each other: ' + GL[232].names.join(' | '));
+
+  console.log('# 2.8.1: My notes, played in on the keys');
+  await page.evaluate(() => { App.store.set('met.bpm', 120); App.store.set('vx.rounds', 1); App.store.set('vx.mine', []); });
+  await page.click('#vx-mode [data-v="mine"]');
+  const M0 = await page.evaluate(() => ({ text: document.getElementById('vx-pat').textContent, sel: document.getElementById('vx-minef').hidden, play: !!document.querySelector('[data-mine="play"]') }));
+  ok(/Nothing played in yet/.test(M0.text) && M0.sel && M0.play, 'My notes with nothing saved: a Play it in button and a hint');
+  await page.click('#vx-hear');
+  ok(await page.evaluate(() => /Play your notes in first/.test(document.getElementById('vx-status').textContent)), 'Hear the notes with nothing played in says so');
+  await page.click('[data-mine="play"]');
+  const PIN = await page.evaluate(() => new Promise(res => {
+    const p = SLVocal.pin(), c = App.getAudio(), lag = (c.baseLatency || 0) + (c.outputLatency || 0), at = b => (p.t0 + lag + b * p.beat - c.currentTime) * 1000;
+    const key = (on, midi, extra) => App.emit('midi:note', Object.assign({ on, midi, vel: 90, chan: 1, port: 'LUMI Keys BLOCK' }, extra || {}));
+    const first = { phase: p.phase, rec: document.getElementById('vx-rec').disabled, text: document.getElementById('vx-pin').textContent };
+    setTimeout(() => key(true, 48), at(-2));                       // during the count-in: not part of it
+    setTimeout(() => key(false, 48), at(-1.5));
+    [[0, 60], [1, 64], [2, 67], [3, 72]].forEach(([b, m]) => { setTimeout(() => key(true, m), at(b + 0.04)); setTimeout(() => key(false, m), at(b + 0.8)); });
+    setTimeout(() => key(true, 55), at(2.03)); setTimeout(() => key(false, 55), at(2.7));   // a chord: G4 over G3 keeps the G4
+    setTimeout(() => key(true, 61, { silent: true }), at(1.5));    // tone-in hears the voice: never a key
+    setTimeout(() => key(true, 63, { blocked: true, mute: true }), at(2.5));   // Scale Lock blocked it
+    setTimeout(() => res(Object.assign(first, { mid: SLVocal.pin(), chips: document.querySelectorAll('#vx-pin .vx-pc').length })), at(3.5));
+  }));
+  ok(PIN.phase === 'count' && PIN.rec && /4 clicks/.test(PIN.text), 'Play it in: counts in first (Record waits): ' + PIN.text.slice(0, 40));
+  ok(PIN.mid.phase === 'play' && PIN.mid.notes.join(' ') === '60 64 55 67 72' && PIN.chips === 5, 'the keys as they come (not the count-in, not tone-in, not a blocked key): ' + PIN.mid.notes.join(' '));
+  await page.waitForFunction(() => { const p = SLVocal.pin(); return p && p.phase === 'done'; }, null, { timeout: 6000 });
+  const PD = await page.evaluate(() => ({ r: SLVocal.pin().result, text: document.getElementById('vx-pin').textContent, name: document.getElementById('vx-pinname').value }));
+  ok(PD.r.notes.map(n => n.m + '@' + n.b + '/' + n.l).join(' ') === '60@0/1 64@1/1 67@2/1 72@3/1' && PD.r.beats === 4, 'it stops by itself after a quiet bar, snapped to the beat: ' + PD.r.notes.map(n => n.m + '@' + n.b + '/' + n.l).join(' '));
+  ok(/Got 4 notes in 1 bar/.test(PD.text) && PD.name === 'My notes 1', 'named in place: ' + PD.name);
+  await page.fill('#vx-pinname', 'C major arpeggio');
+  await page.press('#vx-pinname', 'Enter');
+  const MS = await page.evaluate(() => {
+    const t = SLVocal.targets('mine');
+    return { mine: SLVocal.mine().map(x => x.name + ':' + x.beats), mode: App.store.get('vx.mode'), opt: [...document.querySelectorAll('#vx-mine option')].map(o => o.textContent),
+      shown: !document.getElementById('vx-minef').hidden, pin: SLVocal.pin(), rec: document.getElementById('vx-rec').disabled, chips: document.querySelectorAll('#vx-pat .vx-pc').length,
+      tg: t.list.map(n => n.midi + '@' + Math.round((n.t - t.lead) / t.beat * 100) / 100).join(' ') };
+  });
+  ok(MS.mine.join() === 'C major arpeggio:4' && MS.mode === 'mine' && MS.opt.join() === 'C major arpeggio' && MS.shown && !MS.pin && !MS.rec && MS.chips === 4, 'saved in My notes and picked: ' + MS.opt.join());
+  ok(MS.tg === '60@0 64@1 67@2 72@3', 'sung as targets in beats: ' + MS.tg);
+  await page.evaluate(() => App.store.set('met.bpm', 60));
+  ok(await page.evaluate(() => { const t = SLVocal.targets('mine'); return Math.abs(t.list[1].t - t.list[0].t - 1) < 1e-9; }), 'a new tempo just works (kept in beats): one beat = 1 s at 60 BPM');
+  await page.evaluate(() => App.store.set('met.bpm', 120));
+  const QZ = await page.evaluate(() => {
+    const q = SLVocal.quantize([{ on: 10.55, off: 10.8, m: 62 }, { on: 10.76, off: 11.3, m: 65 }, { on: 10.78, off: 11.2, m: 69 }, { on: 11.27, off: null, m: 64 }], 0.5, 10, 12.4);
+    return q.notes.map(n => n.m + '@' + n.b + '/' + n.l).join(' ') + ' | ' + q.beats;
+  });
+  ok(QZ === '62@0/0.5 69@0.5/1 64@1.5/2.5 | 4', 'quantize: eighths, an empty beat dropped, a chord keeps its top note, a held note ends at Stop: ' + QZ);
+  await page.click('[data-mine="rename"]');
+  await page.fill('#vx-pinname', 'Arp in C');
+  await page.click('[data-pin="save"]');
+  ok(await page.evaluate(() => SLVocal.mine()[0].name === 'Arp in C' && document.querySelector('#vx-mine option').textContent === 'Arp in C'), 'Rename');
+  await page.click('[data-mine="del"]');
+  const D1 = await page.evaluate(() => ({ n: SLVocal.mine().length, txt: document.querySelector('[data-mine="del"]').textContent }));
+  await page.click('[data-mine="del"]');
+  const D2 = await page.evaluate(() => SLVocal.mine().length);
+  ok(D1.n === 1 && /Tap again/.test(D1.txt) && D2 === 0, 'Delete asks for a second tap, then deletes');
+  await page.click('#vx-mode [data-v="scale"]');
+  await page.evaluate(() => App.store.set('vx.ref', 'on'));
+
   console.log('# leaving releases everything');
   await page.click('#vx-st [data-v="on"]');
   await page.evaluate(() => App.switchTo('tuner'));

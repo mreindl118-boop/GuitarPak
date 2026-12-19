@@ -55,7 +55,9 @@
   var BADGES = { sure: 'Sure ✓✓', likely: 'Pretty sure ✓', guess: 'Good guess', unsure: 'Not sure – check by ear', you: 'Set by you ★', none: 'No key found', busy: 'Finding the key…' };
 
   var st = {
-    on: store.get('np.on', false) === true,
+    // 2.8.0: Gear as soundLAB's panel (App.docked) never follows by itself. soundLAB's one key
+    // menu does, and the key arrives here through the store, like any key set in the other app
+    on: !App.docked && store.get('np.on', false) === true,
     tempo: store.get('np.tempo', true) !== false,
     keys: store.get('np.keys', false) === true,   // key changes inside the song (keyfollow.js); OFF unless turned on (owner, 2026-12-18)
     chords: store.get('np.chords', false) === true, // ACTIVE CHORDS: the chord playing now (chordfollow.js)
@@ -881,6 +883,10 @@
     // (a key change held for a lesson lands on the next look, see onNow)
     App.on('fb:set', function (d) {
       if (!d || d.source === 'spotify') return;
+      // 2.7.4: soundLAB and soundLAB Gear both follow Spotify; the other window's
+      // key arrives as 'other-app' (one storage event per field). It is never a hand
+      // change here: the window where the hand change happened judges it itself.
+      if (d.source === 'other-app') { paint(); return; }
       if (st.lesson) { if (d.source !== 'kl') st.lesson.follow = false; paint(); return; }   // during a lesson only a hand change counts
       if (FW && st.song && handChanged()) FW.hold(true);     // changed by hand: stop listening for this song
       if (st.on && st.song && st.song.pushed && handChanged() && d.source !== 'kl') {   // a key changed by hand = the shown key was wrong

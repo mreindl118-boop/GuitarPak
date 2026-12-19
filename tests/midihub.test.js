@@ -24,8 +24,8 @@ async function newPage(browser, seed) {
   }, seed || {});
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+  await page.goto(env.GEAR_URL);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
   return { ctx, page, errs };
 }
 const J = JSON.stringify;
@@ -62,7 +62,7 @@ const J = JSON.stringify;
     __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
     const hear = notes.slice(2);
     document.getElementById('mh-hear').checked = false; document.getElementById('mh-hear').dispatchEvent(new Event('change'));
-    App.switchTo('piano');
+    App.switchTo('helix');
     __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
     const piano = notes.slice(4);
     App.midi.setAppSound(false);
@@ -215,7 +215,7 @@ const J = JSON.stringify;
       document.getElementById('mh-start').click(); document.getElementById('mh-stop').click();
       const tr = __since(from2).map(b => b[0]);
       document.querySelector('#mh-kb [data-note="60"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 1, clientY: 1 }));
-      const from3 = __sent.length; App.switchTo('piano');
+      const from3 = __sent.length; App.switchTo('helix');
       r({ n, label: document.getElementById('mh-clock').textContent, tr, left: __since(from3).map(b => b.join(' ')) });
     }, 520);
   }));
@@ -245,8 +245,8 @@ const J = JSON.stringify;
     });
     const pg = await c2.newPage(), er = [];
     pg.on('pageerror', e => er.push(e.message));
-    await pg.goto(env.URL);
-    await pg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+    await pg.goto(env.GEAR_URL);
+    await pg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
     return { ctx: c2, page: pg, errs: er };
   })());
   const sc = await page.evaluate(async () => {
@@ -310,7 +310,7 @@ const J = JSON.stringify;
   ok(sc.two.cut === 20 && sc.two.label === '20' && sc.two.prog === '10' && sc.otherPart === 20, 'two-way: the MODX\u2019s own cutoff and program on Part 3 move the screen; other parts don\u2019t: ' + JSON.stringify(sc.two));
   ok(sc.next.join('|') === '178 0 63|178 32 0|194 10' && sc.pnum === '11', 'Next program: bank 63/0 then program 11 on Part 3: ' + sc.next.join('|'));
   ok(sc.sendAll === 17 && sc.reset === 64, 'Send all sends every knob (17); double-tap resets a knob to its start value');
-  ok(sc.shared.lumi === 1 && sc.shared.modx === 0 && sc.back === 'modx1', 'Same as key lights is a deliberate choice; picking MODX-1 again goes back');
+  ok(sc.shared.lumi === 0 && sc.shared.modx === 0 && sc.back === 'modx1', 'Same as key lights is a deliberate choice (Gear still sends the LUMI nothing, 2.7.6); picking MODX-1 again goes back: ' + JSON.stringify(sc.shared));
 
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();

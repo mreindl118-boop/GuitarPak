@@ -278,27 +278,10 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   box-shadow: 0 0 0 2px var(--bg);
 }
 
-/* TWO SPACES (2.6.2, js/app.js SPACES): the tab bar's last button crosses
-   between Practice and Gear (the Synth tab + Helix). A thin line sets it
-   apart from the tabs: it changes the whole bar, not the page. */
-.tabbar-btn.tabbar-space { margin-left: 13px; }
-.tabbar-space::before {
-  content: '';
-  position: absolute;
-  left: -8px;
-  top: 7px;
-  bottom: 7px;
-  width: 1px;
-  background: var(--line);
-}
-/* crossing slides the new page and the tab bar in from that space's side
-   (Gear sits to the right); reduced motion drops it with every animation */
-@keyframes space-in-r { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
-@keyframes space-in-l { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
-html.space-in-r main > .panel.active, html.space-in-r .tabbar { animation: space-in-r 260ms ease-out; }
-html.space-in-l main > .panel.active, html.space-in-l .tabbar { animation: space-in-l 260ms ease-out; }
-/* the slide never widens the page: no sideways scroll on a phone while it runs */
-html.space-in-r main, html.space-in-l main { overflow-x: clip; }
+/* soundLAB GEAR (2.7.0, gear.html): its own app. The "GEAR" tag by the
+   wordmark is a solid amber badge and stays on at every width: it is how the
+   two windows tell apart at a glance. */
+.brand .tag.tag-gear { display: inline-block; background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); border-color: transparent; letter-spacing: 2.4px; }
 
 /* corner tools: help, settings, the clef, lights, metronome — the five
    icons are quiet borderless squares (one size, one icon size), so the
@@ -985,8 +968,6 @@ button .ic, .chip .ic { display: inline-block; }
   }
   .tabbar-bottom .tabbar-btn.active .ic { background: var(--accent-soft); }
   .goal-due .tabbar-bottom .tabbar-btn[data-group="gtheory"]::after { top: 4px; right: calc(50% - 30px); }
-  .tabbar-bottom .tabbar-btn.tabbar-space { margin-left: 9px; }
-  .tabbar-bottom .tabbar-space::before { left: -5px; top: 10px; bottom: 12px; }
   main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   .foot { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
   #snd-hint, #back-hint, #app-toast, #app-update { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
@@ -1090,6 +1071,33 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-at summary .muted { font-weight: 400; }
 .vx-hp { margin: var(--sl-space-2) 0; padding: 10px 12px; border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-accent-line); background: var(--sl-accent-soft); }
 .vx-hp p { margin: 0 0 8px; }
+/* 2.8.1 warm-ups, rounds and My notes (Play it in) */
+.vx-pat { margin: calc(var(--sl-space-2) * -1) 0 var(--sl-space-3); }
+/* label.field is inline-flex, which beats the hidden attribute: the Sing to row hides its fields here */
+.vx-modes > label.field[hidden], .vx-pat[hidden], .vx-pin[hidden] { display: none; }
+.vx-pcs { display: flex; flex-wrap: wrap; gap: 4px; }
+.vx-pc { min-width: 30px; padding: 3px 7px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--c, var(--sl-line-strong)); color: var(--sl-ink); font-size: 13px; font-weight: 700; text-align: center; }
+.vx-patw { margin: 4px 0 0; }
+.vx-minebtns { margin-top: 6px; }
+.vx-pin { margin: 0 0 var(--sl-space-3); padding: 10px 12px; border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-accent-line); background: var(--sl-accent-soft); }
+.vx-pin .row { margin-top: 8px; align-items: flex-end; }
+.vx-pinst { margin: 0 0 6px; color: var(--sl-ink); }
+.vx-pin input[type=text] { width: 190px; max-width: 100%; }
+.vx-rounds { display: grid; gap: 5px; margin-top: var(--sl-space-3); }
+.vx-rd { display: grid; grid-template-columns: 74px minmax(0, 1fr) 46px; align-items: center; gap: 8px; font-size: 13px; }
+.vx-rdn { color: var(--sl-ink); font-weight: 600; white-space: nowrap; }
+.vx-rdt { height: 10px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); overflow: hidden; }
+.vx-rdt i { display: block; height: 100%; border-radius: var(--sl-radius-pill); background: var(--sl-ink-muted); }
+.vx-rd b { text-align: right; font-variant-numeric: tabular-nums; color: var(--sl-ink); }
+.vx-rd.good .vx-rdt i { background: var(--sl-ok); }
+.vx-rd.ok .vx-rdt i { background: var(--sl-warn); }
+.vx-rd.bad .vx-rdt i { background: var(--sl-bad); }
+.vx-rd.good b { color: var(--sl-ok); }
+.vx-rd.ok b { color: var(--sl-warn); }
+.vx-rd.bad b { color: var(--sl-bad); }
+.vx-rd.now .vx-rdt { background: repeating-linear-gradient(90deg, var(--sl-surface-2) 0 8px, var(--sl-line-strong) 8px 16px); }
+.vx-rd.now b { color: var(--sl-accent-text); }
+.vx-reach { margin: 4px 0 0; font-size: 13px; color: var(--sl-ink); }
 @media (max-width: 640px) {
   .vx-stage { grid-template-columns: minmax(0, 1fr); }
   .vx-graph { height: 220px; }
@@ -1221,3 +1229,161 @@ html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #131114; } /* the full-sc
   .np-ctl { flex-basis: 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .np-track, .np-knob, .np-ico { transition: none; } }
+
+/* ---------- soundLAB GEAR AS soundLAB's SIDE PANEL (2.8.0; js/geardock.js + js/bind.js) ----------
+   In soundLAB (the host): the Gear button ends the tab bar, the panel (#gd-dock,
+   an iframe of gear.html) sits under the ONE top bar. html.gd-open while it is
+   there; gd-split = beside the page (window >= 1280 px), gd-over = a drawer over
+   the page, gd-full = it covers the page (phones). --gd-w / --gd-top / --gd-bot
+   are set by geardock.js layout(). */
+.tabbar-sep { flex: 0 0 auto; width: 1px; height: 22px; margin: 0 7px 0 5px; background: var(--line); }
+.tabbar-gear {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid var(--ctl-border);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--label);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+@media (hover: hover) { .tabbar-gear:hover { color: var(--text); background: var(--card2); } }
+.tabbar-gear:focus-visible { outline: none; box-shadow: var(--sl-focus, 0 0 0 3px var(--accent-soft)); }
+/* open: the solid amber of the GEAR badge on the panel it opened */
+.tabbar-gear.on { background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); border-color: transparent; }
+@media (hover: hover) { .tabbar-gear.on:hover { background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); filter: brightness(1.06); } }
+/* out: Gear is in its own window */
+.tabbar-gear.out { color: var(--accent-ink); border-style: dashed; border-color: var(--accent-line); }
+
+.gd-dock {
+  position: fixed;
+  top: var(--gd-top, 0px);
+  right: 0;
+  bottom: var(--gd-bot, 0px);
+  width: var(--gd-w, 440px);
+  z-index: 45;
+  background: var(--bg);
+  border-left: 1px solid var(--line);
+  transform: translateX(102%);
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.gd-dock[hidden] { display: none; }
+.gd-dock.in { transform: none; }
+.gd-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); opacity: 0; transition: opacity 160ms ease; }
+.gd-frame.ready { opacity: 1; }
+.gd-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--muted); font-size: 14px; pointer-events: none; }
+.gd-wait[hidden] { display: none; }
+.gd-wait-tag { font-size: 11px; font-weight: 600; letter-spacing: 2.4px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); }
+.gd-shield { position: absolute; inset: 0; z-index: 3; cursor: col-resize; }
+.gd-shield[hidden] { display: none; }
+/* the divider between the page and the panel */
+.gd-grip { position: absolute; top: 0; bottom: 0; left: -1px; width: 10px; z-index: 4; cursor: col-resize; touch-action: none; outline: none; }
+.gd-grip[hidden] { display: none; }
+.gd-grip::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: transparent; transition: background 120ms ease; }
+.gd-grip::after { content: ''; position: absolute; top: 50%; left: -2px; width: 6px; height: 46px; margin-top: -23px; border-radius: 6px; background: var(--ctl-border); border: 1px solid var(--bg); box-sizing: border-box; transition: background 120ms ease; }
+@media (hover: hover) { .gd-grip:hover::before { background: var(--accent-line); } .gd-grip:hover::after { background: var(--accent); } }
+.gd-grip:focus-visible::before, html.gd-drag .gd-grip::before { background: var(--accent-line); }
+.gd-grip:focus-visible::after, html.gd-drag .gd-grip::after { background: var(--accent); }
+html.gd-drag, html.gd-drag * { cursor: col-resize !important; -webkit-user-select: none !important; user-select: none !important; }
+
+/* the ONE top bar spans both halves and stays put while the panel is open */
+html.gd-open .topbar.bar-hidden { transform: none; }
+html.gd-split { --gd-pad: var(--gd-w); }
+html.gd-split body { padding-right: var(--gd-pad); }
+html.gd-split .topbar { margin-right: calc(-1 * var(--gd-pad)); }
+/* the page's scrollbar stands at the divider (geardock.js sbSync), not beyond the panel */
+html.gd-sb-on { --gd-pad: calc(var(--gd-w) + 10px); scrollbar-width: none; }
+html.gd-sb-on::-webkit-scrollbar { display: none; }
+.gd-sb { position: fixed; top: var(--gd-top, 0px); bottom: 0; right: var(--gd-w, 0px); width: 10px; z-index: 44; overflow-x: hidden; overflow-y: scroll; overscroll-behavior: contain; }
+.gd-sb[hidden] { display: none; }
+.gd-sb.idle { visibility: hidden; }
+.gd-sb > div { width: 1px; }
+html.gd-over .gd-dock { box-shadow: -18px 0 50px rgba(0, 0, 0, 0.45); }
+html.gd-full .gd-dock { border-left: 0; }
+/* a phone: the panel covers the page, so the page's own row of buttons and its lit tab step back */
+html.gd-full .topbar .subnav { display: none; }
+html.gd-full .tabbar-bottom .tabbar-btn.active { color: var(--label); }
+html.gd-full .tabbar-bottom .tabbar-btn.active .ic { background: transparent; }
+/* things fixed to the window keep to the page's half */
+html.gd-split #snd-hint, html.gd-split #back-hint, html.gd-split #app-toast, html.gd-split #app-update, html.gd-split #ws-flash { left: calc((100vw - var(--gd-w)) / 2); }
+html.gd-split #remote-hud { right: calc(16px + var(--gd-w)); }
+/* a full-screen neck or keyboard takes the page's half; the panel then runs the full height beside it */
+html.gd-split .fb-board.fb-max, html.gd-split .pn-card.pn-max { right: var(--gd-w); }
+html.gd-split.fs-on .gd-dock { top: 0; z-index: 201; }
+@media (prefers-reduced-motion: reduce) { .gd-dock, .gd-frame { transition: none; } }
+/* paper has no panel: a printed page (a chord chart) gets the whole sheet */
+@media print { .gd-dock, .gd-sb { display: none !important; } html.gd-split body { padding-right: 0; } html.gd-split .topbar { margin-right: 0; } }
+
+@media (max-width: 900px) {
+  .tabbar-bottom .tabbar-sep { align-self: center; height: 30px; margin: 0 2px; }
+  .tabbar-bottom .tabbar-gear { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 2px 4px; border: 0; border-radius: 10px; font-size: 11px; letter-spacing: 0.3px; }
+  .tabbar-bottom .tabbar-gear .ic { box-sizing: content-box; width: 22px; height: 22px; padding: 4px 18px; border-radius: 999px; transition: background 150ms ease, color 150ms ease; }
+  .tabbar-bottom .tabbar-gear.on { background: transparent; color: var(--accent-ink); filter: none; }
+  .tabbar-bottom .tabbar-gear.on .ic { background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); }
+  .tabbar-bottom .tabbar-gear.out .ic { box-shadow: inset 0 0 0 1px var(--accent-line); }
+}
+/* six buttons on a narrow phone: slimmer icon pills */
+@media (max-width: 430px) {
+  .tabbar-bottom .tabbar-gear .ic, .tabbar-bottom:has(.tabbar-gear) .tabbar-btn .ic { padding: 4px 11px; }
+  .goal-due .tabbar-bottom:has(.tabbar-gear) .tabbar-btn[data-group="gtheory"]::after { right: calc(50% - 24px); }
+}
+
+/* IN GEAR, DOCKED (html.sl-docked, set by gear.html before the first paint; App.docked):
+   soundLAB's bar is the one bar. Gear keeps a slim header - its GEAR badge, its
+   tabs, Help, pop out, close - and its page buttons under it. No wordmark, key
+   chip, Settings, Lights or metronome button, no bottom tab bar, no footer. */
+html.sl-docked .topbar { padding: 7px 8px 7px 12px; gap: 6px 8px; background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.sl-docked .topbar.bar-hidden { transform: none; }
+html.sl-docked .brand { gap: 0; }
+html.sl-docked .brand .wordmark { display: none; }
+html.sl-docked .brand .tag.tag-gear { margin-left: 0; font-size: 11px; padding: 4px 10px; transition: box-shadow 160ms ease; }
+html.sl-docked.gd-focus .brand .tag.tag-gear { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 16px var(--accent-glow); }
+html.sl-docked #settings-btn, html.sl-docked #ctx-btn, html.sl-docked #lights-btn, html.sl-docked #met-btn, html.sl-docked #ctxbar { display: none !important; }
+/* ONE ROW at every panel width, for any number of Gear tabs: the badge and the three
+   buttons keep their size and the tabs share what is left. A narrower panel first
+   drops the names of the tabs that are not open (two tabs: from 470 px down; three or
+   more, when the Beat Pad comes: from 540), then tightens the row (430), and before
+   anything would wrap, the tabs scroll sideways. A tab shown without its name keeps
+   it as title and aria-label (js/app.js populateNav). */
+html.sl-docked .tabbar-top { display: flex; flex: 1 1 0; min-width: 0; margin: -4px 0; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+html.sl-docked .tabbar-top::-webkit-scrollbar { display: none; }
+html.sl-docked .tabbar-bottom { display: none; }
+html.sl-docked .tabbar-btn { flex: 0 0 auto; padding: 7px 11px; font-size: 13.5px; }
+html.sl-docked .tb-tools { flex: 0 0 auto; gap: 2px; }
+html.sl-docked .tb-tools .icon-btn { width: 36px; height: 36px; }
+html.sl-docked .subnav { padding-top: 0; }
+html.sl-docked main { padding: 16px 14px 40px; }
+html.sl-docked .foot { display: none; }
+html.sl-docked #snd-hint, html.sl-docked #back-hint, html.sl-docked #app-toast, html.sl-docked #app-update { bottom: 18px; }
+/* the bars two Gear pages pin above a phone's bottom tab bar: there is none here */
+html.sl-docked .sdk-ub { bottom: 14px; right: 12px; }
+html.sl-docked .hxd-bar { bottom: 8px; }
+html.sl-docked .hx-toast, html.sl-docked .mh-toast { bottom: 22px; }
+@media (max-width: 470px) {
+  html.sl-docked .tabbar-btn:not(.active) span { display: none; }
+  html.sl-docked .tabbar-btn { padding: 7px 9px; }
+}
+@media (max-width: 540px) {
+  html.sl-docked .tabbar-top:has(.tabbar-btn:nth-child(3)) .tabbar-btn:not(.active) span { display: none; }
+  html.sl-docked .tabbar-top:has(.tabbar-btn:nth-child(3)) .tabbar-btn { padding: 7px 9px; }
+}
+@media (max-width: 430px) {
+  html.sl-docked .topbar:has(.tabbar-btn:nth-child(3)) { padding-left: 10px; padding-right: 6px; column-gap: 4px; }
+  html.sl-docked .topbar:has(.tabbar-btn:nth-child(3)) .brand .tag.tag-gear { padding: 4px 7px; }
+  html.sl-docked .topbar:has(.tabbar-btn:nth-child(3)) .tabbar-btn { padding: 7px; gap: 5px; }
+  html.sl-docked .topbar:has(.tabbar-btn:nth-child(3)) .tb-tools .icon-btn { width: 32px; }
+}
+/* a Gear WINDOW while soundLAB is on screen: one button puts it back */
+.gd-dockin { gap: 7px; white-space: nowrap; border-color: var(--accent-line); color: var(--accent-ink); }
+.gd-dockin[hidden], .gd-tool[hidden] { display: none; }
+@media (max-width: 760px) { .gd-dockin span { display: none; } .tb-tools .gd-dockin { width: var(--h-ctl); padding: 0; justify-content: center; } }
+/* that window, taken by soundLAB as its panel: a word before it closes */
+.gd-moving { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--bg); color: var(--text); font-size: 17px; }
+.gd-moving b { font-size: 11px; font-weight: 600; letter-spacing: 2.4px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); }

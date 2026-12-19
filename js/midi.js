@@ -76,10 +76,96 @@
     App.store.set('midi.bend48.v1', true);
   }
   var chanBend = {};                    // channel -> semitones the last bend reached
-  function bendSemis(d) { return lockEnabled() ? 0 : ((((d[2] << 7) | d[1]) - 8192) / 8192) * bendRange; }
+  // the half steps a bend message means, as played (Scale Lock: scaleBend below)
+  function bendSemis(d) { return ((((d[2] << 7) | d[1]) - 8192) / 8192) * bendRange; }
   // pitch bend is OFF unless switched on in Settings (midi.bendOn): a LUMI's
   // key-wiggle bends every note out of tune while you practice
   function bendOn() { return App.store.get('midi.bendOn', false) === true; }
+
+  // ---- SCALE GLIDE (2.7.5, the owner: "scale lock needs to not interfere with pitch
+  // bend, it just needs to make it skip the notes that would be out of scale and let the
+  // bend glide to the next available note in scale"). Until 2.7.4 Scale Lock threw every
+  // bend away. Now a bend under Scale Lock lands on scale notes only: scaleBend() takes
+  // the half step the bend reaches and, when that note is not in the scale, goes on to
+  // the next scale note the same way (C major, from C: a half step up = D); glide()
+  // slides the sound there (GLIDE_MS per half step) instead of jumping. Scale Lock off =
+  // the bend as played. Used by soundLAB's own sound (midi:bend), the LUMI's bend colors
+  // and the MIDI Hub's synth (js/midihub.js: the LUMI on the Synth pages, Thru). The note
+  // a bend works on = the key held on that port + channel (heldNote: a LUMI gives each key
+  // its own channel; on one channel, the key pressed last).
+  var GLIDE_MS = 50, GLIDE_TICK = 10, glides = {}, rawHeld = {}, chanAim = {};
+  function heldKey(id, chan) { return String(id) + '|' + chan; }
+  function noteHeld(id, m) {                       // every key as played, before any rule
+    var t = m[0] & 0xf0;
+    if (t !== 0x80 && t !== 0x90) return;
+    var k = heldKey(id, m[0] & 15), list = rawHeld[k] || [], i = list.indexOf(m[1]);
+    if (i >= 0) list.splice(i, 1);
+    if (t === 0x90 && m[2] > 0) list.push(m[1]);
+    if (list.length) rawHeld[k] = list; else delete rawHeld[k];
+  }
+  function heldNote(id, chan) { var l = rawHeld[heldKey(id, chan)]; return l ? l[l.length - 1] : null; }
+  function heldNotes(id, chan) { return (rawHeld[heldKey(id, chan)] || []).slice(); }
+  // lim = how far the synth can bend {up, down} (half steps, down <= 0): a scale note
+  // past it is out of reach, so the bend stops on the farthest scale note it can reach.
+  // prev = where this bend rests now: a bend held near the line between two notes stays
+  // (0.15 of a half step), so a key held half bent never warbles between them
+  function scaleBend(base, semis, lim, prev) {
+    if (!lockEnabled()) return semis;
+    var to = scaleStep(base, semis, lim);
+    if (prev != null && to !== prev && scaleStep(base, semis + (prev > to ? 0.15 : -0.15), lim) === prev) return prev;
+    return to;
+  }
+  function scaleStep(base, semis, lim) {
+    var r = Math.round(semis);
+    if (base == null || !r || !App.scaleLock.contains) return 0;
+    var dir = r > 0 ? 1 : -1, to = null;
+    for (var i = r, k = 0; k < 12 && to === null; i += dir, k++) if (App.scaleLock.contains(base + i)) to = i;
+    if (to === null) return 0;
+    if (lim) {
+      var edge = dir > 0 ? Math.max(0, Math.floor(lim.up)) : Math.min(0, Math.ceil(lim.down));
+      if (dir * to > dir * edge) for (to = edge; to !== 0 && !App.scaleLock.contains(base + to); to -= dir) { /* back toward the key */ }
+    }
+    return to;
+  }
+  // glide(key, from, to, step): moves one value from `from` (or from where this key's
+  // glide is now) to `to`, calling step(v) every GLIDE_TICK ms and with `to` last.
+  // A new `to` for a running glide turns it there; to null stops it where it is.
+  function glide(key, from, to, step) {
+    var g = glides[key];
+    if (to == null) { if (g) { clearTimeout(g.t); delete glides[key]; } return; }
+    if (g) { g.to = to; g.step = step; return; }
+    if (from === to) return;
+    g = glides[key] = { v: from, to: to, step: step, at: performance.now(), t: 0 };
+    (function tick() {
+      g.t = setTimeout(function () {
+        if (glides[key] !== g) return;
+        var now = performance.now(), max = (now - g.at) / GLIDE_MS, d = g.to - g.v;
+        g.at = now;
+        g.v = Math.abs(d) <= max ? g.to : g.v + (d > 0 ? max : -max);
+        if (g.v === g.to) delete glides[key];
+        try { g.step(g.v); } catch (e) { console.error('glide', e); }
+        if (glides[key] === g) tick();
+      }, GLIDE_TICK);
+    })();
+  }
+  function stopGlides(prefix) { Object.keys(glides).forEach(function (k) { if (k.indexOf(prefix) === 0) glide(k, 0, null); }); }
+  // soundLAB's own sound and the keys on screen: the bend as played, or under Scale
+  // Lock glided to the scale note it reaches
+  function bendIn(chan, semis) {
+    if (!lockEnabled()) {
+      glide('in' + chan, 0, null); delete chanAim[chan];
+      chanBend[chan] = semis; App.emit('midi:bend', { chan: chan, semis: semis });
+      return;
+    }
+    var to = chanAim[chan] = scaleBend(heldNote(srcId, chan), semis, null, chanAim[chan]);
+    glide('in' + chan, chanBend[chan] || 0, to, function (v) {
+      chanBend[chan] = v; App.emit('midi:bend', { chan: chan, semis: v });
+    });
+  }
+  // a sender whose bends scaleBend + glide placed (the MIDI Hub) sends them inside
+  // onScale(fn): Scale Lock's output guard (prepareMusical) lets those bends out
+  var placedBends = 0;
+  function onScale(fn) { placedBends++; try { return fn(); } finally { placedBends--; } }
 
   function post(msg) {
     try {
@@ -143,7 +229,11 @@
   }
   var muteOwners = {};
   function muted() { return voiceMode() === 'off' || Object.keys(muteOwners).length > 0; }
-  function mutedFrom(name) { return muted() || (voiceMode() === 'auto' && selfSounding(name)); }
+  // 2.8.0: an owner may also mute only the keyboards whose port name matches (js/bind.js:
+  // the LUMI while soundLAB Gear sends its keys to the synth, so a key plays ONE sound)
+  var portMutes = {};
+  function portMuted(name) { for (var k in portMutes) { if (portMutes[k].test(name || '')) return true; } return false; }
+  function mutedFrom(name) { return muted() || (voiceMode() === 'auto' && selfSounding(name)) || portMuted(name); }
 
   // one complete channel message -> app events
   function dispatch(d) {
@@ -157,7 +247,7 @@
       delete held[d[1]];
       App.emit('midi:note', { on: false, midi: d[1], vel: 0, chan: chan, port: srcName, portId: srcId, mute: mute });
     } else if (st === 0xe0) {
-      if (bendOn()) { var semis = bendSemis(d); chanBend[chan] = semis; App.emit('midi:bend', { chan: chan, semis: semis }); }
+      if (bendOn()) bendIn(chan, bendSemis(d));
     } else if (st === 0xd0) {
       App.emit('midi:pressure', { chan: chan, val: d[1] });
     } else if (st === 0xa0) { // poly aftertouch -> pressure for that channel
@@ -205,6 +295,7 @@
   }
   function releaseIngress(state) {
     state.disposed = true;
+    Object.keys(rawHeld).forEach(function (k) { if (k.indexOf(String(state.id) + '|') === 0) delete rawHeld[k]; });
     var notes = state.notes; state.notes = {};
     // These are app releases, not new physical/raw input or MIDI-output sends.
     // Keep the original source/channel even if another device now has its ID.
@@ -317,6 +408,7 @@
       if (claimedByRemote(state, message)) { App.emit('midi:remote', { bytes: message.slice(), portId: state.id, port: state.name }); return; }
       // Complete logical frames retain the pre-rule pitches/channels. One tap
       // per frame lets Hub learn/Thru and performance grading share raw input.
+      noteHeld(state.id, message);
       App.emit('midi:raw', { bytes: message.slice(), portId: state.id, port: state.name });
       if (state.disposed || message[0] >= 0xf0) return;
       var filtered = message.slice();
@@ -470,7 +562,14 @@
     var route = selectedOutputRoute();
     return route && knownLumi(route.name) ? route : null;
   }
+  // 2.7.6: soundLAB Gear (gear.html) never lights the LUMI. Only the main
+  // soundLAB app paints it; two windows painting the same LUMI made it flash
+  // white and reset (the owner, 2026-12-19). Gear still READS the LUMI (LUMI
+  // plays the synth, Key Bend, the range band), but sends it nothing: no light
+  // notes, no BLOCKS painter, no endAPIMode, no music bytes.
+  var NO_LUMI_OUT = window.SL_APP === 'gear';
   function lightOutputRoute() {
+    if (NO_LUMI_OUT) return null;
     return pinnedDisplayId() != null ? configuredLumiRoute() : selectedOutputRoute();
   }
   function hasLightOutput() { return !!lightOutputRoute(); }
@@ -493,6 +592,7 @@
         !enabled ? 'LUMI Display is off.' : 'LUMI Display is on: ' + route.name + '.' };
   }
   function setDisplayEnabled(on) {
+    if (NO_LUMI_OUT) return displayState();   // Gear has no LUMI lights: the main app's switch stays as it is
     var current = configuredLumiRoute();
     if (on !== false && current && pinnedDisplayId() == null) App.store.set('lights.outputId', String(current.id));
     App.store.set('lights.displayEnabled', on !== false);
@@ -707,7 +807,8 @@
     var allowed = [], dropped = false;
     messages.forEach(function (b) {
       var type = b[0] & 0xf0;
-      if (lockEnabled() && ((type === 0x90 && b[2] > 0 && !App.scaleLock.contains(b[1])) || (type === 0xe0 && (b[1] !== 0 || b[2] !== 64)))) dropped = true;
+      // a bend under Scale Lock leaves only placed on the scale by its sender (onScale)
+      if (lockEnabled() && ((type === 0x90 && b[2] > 0 && !App.scaleLock.contains(b[1])) || (type === 0xe0 && (b[1] !== 0 || b[2] !== 64) && !placedBends))) dropped = true;
       else allowed.push(b);
     });
     if (!allowed.length) return null;
@@ -741,6 +842,7 @@
   }
   function rawOutput(route, bytes, kind) {
     if (!route || !originalOutput(route)) return false;
+    if (NO_LUMI_OUT && knownLumi(route.name)) return false;   // Gear: never a byte to the LUMI
     if (route.native) { if (!post({ cmd: 'send', data: bytes })) return false; }
     else { try { route.port.send(bytes); } catch (e) { return false; } }
     App.emit('midi:out', { bytes: bytes, portId: route.id, port: route.name || '', kind: kind });
@@ -881,6 +983,7 @@
   function painterOwns() { return !!(painter.sess && painter.answered); }
   function painterNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   function painterSend(route, bytes) {
+    if (NO_LUMI_OUT) return false;
     if (!route || route.native || !originalOutput(route)) return false;
     try { route.port.send(bytes); return true; } catch (e) { return false; }   // no 'midi:out': the painter's pings are not music
   }
@@ -1073,16 +1176,17 @@
     var s = bendOn() ? painterBend[painter.pressed[m] - 1] || 0 : 0;
     return Math.abs(s) < 0.05 ? 0xffffff : hexInt(bendColor(m, s));
   }
-  function painterPressed(b) {
+  function painterPressed(b, portId) {
     if (!painterOwns() || !b || b.length < 3) return;
     var t = b[0] & 0xf0, n = b[1];
-    if (t === 0xe0) { painterBend[b[0] & 15] = bendOn() ? bendSemis(b) : 0; painterRender(); return; }
+    // Scale Lock on: the color of the scale note the bend glides to (scaleBend)
+    if (t === 0xe0) { painterBend[b[0] & 15] = bendOn() ? scaleBend(heldNote(portId, b[0] & 15), bendSemis(b), null, painterBend[b[0] & 15]) : 0; painterRender(); return; }
     if (t === 0x90 && b[2] > 0) painter.pressed[n] = (b[0] & 15) + 1;
     else if (t === 0x80 || t === 0x90) delete painter.pressed[n];
     else return;
     painterRender();
   }
-  App.on('midi:raw', function (d) { if (d && d.bytes && knownLumi(d.port)) painterPressed(d.bytes); });
+  App.on('midi:raw', function (d) { if (d && d.bytes && knownLumi(d.port)) painterPressed(d.bytes, d.portId); });
   window.addEventListener && window.addEventListener('pagehide', function () { stopPainter(true, 'close'); });
 
   // ---- THE KEYBED: one lighting engine for every page ----
@@ -1343,6 +1447,28 @@
     setTimeout(function () { enable().catch(function () { /* prompt needed again */ }); }, 50);
   }
 
+  function bendSwitched(on) {
+    // switching off lets go of any bend still applied (or gliding), on every channel
+    if (!on) { stopGlides('in'); chanBend = {}; chanAim = {}; painterBend = {}; for (var c = 0; c < 16; c++) App.emit('midi:bend', { chan: c, semis: 0 }); painterRender(); }
+    // the top-bar Key Bend chip, Settings and the MIDI Hub repaint / let go on this
+    App.emit('midi:bendon', { on: on, range: bendRange });
+  }
+  // 2.8.0: Key Bend and its strength are set in ONE key menu (soundLAB's) while Gear
+  // is its panel: a change in the other document (a storage event) applies here too
+  window.addEventListener && window.addEventListener('storage', function (e) {
+    if (!e || e.newValue == null) return;
+    if (e.key === 'guitarlab.midi.bendOn') bendSwitched(bendOn());
+    else if (e.key === 'guitarlab.midi.bendRange') { bendRange = bendClamp(App.store.get('midi.bendRange', 48)); App.emit('midi:bendon', { on: bendOn(), range: bendRange }); }
+    // ... and the keyboard to listen to: Settings > MIDI keyboard is soundLAB's while Gear is its
+    // panel, so the choice made there is this document's too (a port this one does not have
+    // falls back as at start, and the two settle on one value)
+    else if (e.key === 'guitarlab.midi.inputId' && !native && access) {
+      var want = App.store.get('midi.inputId', null);
+      if (want == null) want = ALL;
+      if (want !== (allIn ? ALL : (input ? input.id : null))) setInput(want);
+    }
+  });
+
   App.midi = {
     get supported() { return supported(); },
     get native() { return native; },
@@ -1356,13 +1482,19 @@
     get held() { return Object.keys(held).map(Number); },
     get bendRange() { return bendRange; },
     bendColor: bendColor,
+    // SCALE GLIDE (2.7.5, see bendIn): the note a bend works on (heldNotes = every key
+    // down on that port + channel), the half steps it reaches on the scale, the shared
+    // glide, and the send that lets placed bends out
+    heldNote: heldNote,
+    heldNotes: heldNotes,
+    scaleBend: scaleBend,
+    glide: glide,
+    stopGlides: stopGlides,
+    onScale: onScale,
     get bendOn() { return bendOn(); },
     setBendOn: function (on) {
       App.store.set('midi.bendOn', !!on);
-      // switching off lets go of any bend still applied, on every channel
-      if (!on) { chanBend = {}; for (var c = 0; c < 16; c++) App.emit('midi:bend', { chan: c, semis: 0 }); painterRender(); }
-      // the top-bar Key Bend chip, Settings and the MIDI Hub repaint / let go on this
-      App.emit('midi:bendon', { on: !!on, range: bendRange });
+      bendSwitched(!!on);
     },
     setBendRange: function (r) {
       bendRange = bendClamp(r);
@@ -1388,6 +1520,8 @@
     setVoice: function (m) { App.store.set('midi.appSound', m === 'off' ? false : m === 'on' ? true : 'auto'); App.emit('midi:voice', { mode: voiceMode() }); },
     selfSounding: selfSounding,
     mute: function (owner, on) { if (on) muteOwners[owner] = true; else delete muteOwners[owner]; },
+    muteFrom: function (owner, re) { if (re && typeof re.test === 'function') portMutes[owner] = re; else delete portMutes[owner]; },
+    mutedFrom: mutedFrom,
     get muted() { return muted(); },
     setInputFilter: function (fn) { inputFilter = typeof fn === 'function' ? fn : null; },
     get inputFilter() { return inputFilter; },

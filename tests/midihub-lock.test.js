@@ -32,7 +32,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     });
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(env.URL);
+    await page.goto(env.GEAR_URL);
     await page.waitForFunction(() => window.App && App.midi.ready && typeof App.midi.flushMusicalOutputs === 'function');
     await page.evaluate(() => {
       App.switchTo('midihub'); App.store.set('midihub.outId', 'sound');
@@ -54,7 +54,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     ok(ons.every(b => [0, 2, 4, 5, 7, 9, 11].includes(b[1] % 12) && b[2] === 87), 'disallowed pitches never reach selected synth; allowed pitch/velocity unchanged');
     ok(offs.every(b => b[2] === 23), 'forwarded physical Note Off release velocities survive post-rule pairing');
     const outsidePage = await page.evaluate(() => {
-      App.switchTo('quiz'); __clearSound(); __receive([0x90, 61, 87]); __receive([0x80, 61, 0]);
+      App.switchTo('helix'); __clearSound(); __receive([0x90, 61, 87]); __receive([0x80, 61, 0]);
       const sent = __sound(); App.switchTo('midihub'); return { sent, on: App.scaleLock.on, active: App.scaleLock.active };
     });
     ok(outsidePage.on && outsidePage.active && outsidePage.sent.length === 0, 'global scale lock has no Exercises-page forwarding exception');
