@@ -51,8 +51,14 @@ async function newPage(browser, seed, viewport) {
   console.log('# the Synth tab and the Deck face');
   const nav = await page.evaluate(async () => {
     App.switchTo('deck'); await __wait(400);
+    // A loaded machine (a hosted run of 2026-12-19) is slower than both timers behind the two checks
+    // below: the factory names file is fetched after the page is up, and the MODX view asks the synth
+    // for its sound once, 500 ms after the Deck opens (one read-only dump request). So the names are
+    // waited for, and that one request is not counted as a send, as in the strip checks further down.
+    for (let i = 0; i < 80 && !/CFX/.test(__q('#st-nowname').textContent); i++) await __wait(100);
+    const READ = '240 67 32 127 28 7 14 37 0 247';
     const o = { active: App.active, group: (__q('#tabbar .tabbar-btn.active') || {}).textContent, pills: __qa('#subnav .subtab').map(b => b.textContent).join('|'), mode: SLSynthTab.mode(), borrowed: SLSynthTab.borrowed() };
-    o.sent = __nonClean(__bytes()).length; o.lumi = __by.lumi.length;
+    o.sent = __nonClean(__bytes()).filter(b => b !== READ).length; o.lumi = __by.lumi.length;
     o.now = __q('#st-nowname').textContent; o.sub = __q('#st-nowsub').textContent;
     o.strips = __qa('#panel-deck .st-strip').length; o.labels = __qa('#panel-deck .st-lab').map(x => x.textContent);
     o.chips = __qa('#panel-deck .st-chip').map(b => b.textContent); o.scenes = __qa('#panel-deck .st-scene').length;
@@ -60,7 +66,7 @@ async function newPage(browser, seed, viewport) {
     return o;
   });
   ok(nav.active === 'deck' && nav.group === 'Synth' && nav.pills === 'Deck|Live|Hub', 'the Synth tab opens on the Deck with pills Deck|Live|Hub: ' + nav.group + ' / ' + nav.pills);
-  ok(nav.sent === 0 && nav.lumi === 0, 'opening the Deck sends nothing to the synth and nothing to the LUMI');
+  ok(nav.sent === 0 && nav.lumi === 0, 'opening the Deck sends nothing to the synth (but the MODX view’s one read request) and nothing to the LUMI');
   ok(/CFX \+ FM EP/.test(nav.now) && /Part 1/.test(nav.sub), 'the Now bar names the factory sound and the Part: ' + nav.now + ' · ' + nav.sub);
   ok(nav.strips === 5 && nav.labels.join('|') === 'Super Knob|Cutoff|Reverb|Attack|Assign knob 1', 'a Super Knob strip and four Favourites strips: ' + nav.labels.join('|'));
   ok(nav.chips.join('|') === 'Arpeggiator|Motion sequencer|Split|Assign Sw 1|Assign Sw 2|Sustain' && nav.scenes === 8, 'chips for arp, motion seq, split, the two Assign switches, sustain, and eight Scenes');
