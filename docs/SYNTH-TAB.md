@@ -81,15 +81,29 @@ switches a split off). Slots show their data: colour bar, bank/program, Scene, k
 ## The LUMI plays the synth (2.6.6)
 
 While a Synth page shows (Deck, Live, Hub), a LUMI's keys play the synth on the Hub's
-output, like the synth's own keys: note on/off on **channel 1** (in the MODX's Multi mode
-that plays every Part with Keyboard Control on, so its layers and splits), the LUMI's MPE
-channels folded onto it, the hold pedal, and a bend only while Key Bend is on. Slide
+output, like the synth's own keys: note on/off on the channel of **every Part with
+Keyboard Control on** (2.7.0; see below), the LUMI's MPE channels folded into them, the
+hold pedal, and a bend only while Key Bend is on. Slide
 (CC 74, the MODX's cutoff) and press (aftertouch) never reach the synth. It never doubles
 with Thru (a LUMI message takes this path only), Rules and a key split still apply, and a
 key still sounding is released after leaving the page. `midihub.lumiPlays` (default on):
 the *LUMI plays* switch in the Deck's Keyboard map head and the *LUMI plays* box on the
 Hub. The Keyboard map draws an orange band over the LUMI's two octaves
 (`App.midi.range()`, MODX names) that slides when its octave buttons move them.
+
+**Which channels (2.7.0).** 2.6.6 sent channel 1 only, on the belief that the MODX's Multi
+mode plays every Keyboard Control Part from it. It does not: over USB in Multi mode (the
+MODX's default) Part N hears only channel N, Keyboard Control or not (Yamaha's Bad Mister
+on yamahasynth.com: "each KBD CTRL will receive MIDI In on the Channel corresponding to
+its Part Number"; only the MODX's own keys and its USB TO DEVICE port play them all). With
+Part 1 muted (the owner's ERY-BUDDY) the LUMI made no sound. Now `lumiChannels()` in
+js/midihub.js sends each message to the channel of every Part the MODX's own keys play,
+`SLDeckModx.keyParts()` (Keyboard Control on, Parts 1-8, from the Deck's MODX read), and
+the MODX filters by each Part's key range, Note Shift, mute and Scene as for its keys. A
+MODX not read yet, or after a program change: channels 1-8 while a read runs (it starts
+from any Synth page). Another synth, or a key split on the Hub (its Rules route the zones):
+channel 1 as before. A release, a pedal-up and a key still held after leaving the page go
+to the channels its press went to (`lumiSent`).
 
 ## Key splits (Hub › Rules)
 
