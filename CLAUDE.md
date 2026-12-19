@@ -16,6 +16,14 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.7.7 (BETA ONLY, 2026-12-19; sw CACHE v50): THE CHORD LISTENER PICKS THE TUNING SIDE BY THE KEY
+(the owner's Everybody Wants to Rule the World intro read "D# Gm G#" for D F#m G). js/chordtrack.js
+learns the recording's tuning as it plays (atan2 of the peaks' cent offsets, -0.5..0.5); a record
+tuned near half way between two notes could land on either side = every chord one note too high or
+low. Now the estimate is UNWRAPPED (never jumps a half step) and checkSide() (every 8 slices, |tuning|
+>= .3, a key set) moves it a whole step when the other reading puts >= .1 more of the sound (kAcc,
+all slices so far) on the key's 7 notes, rotating the buckets with it; the FIRST chord waits 16 slices
+(~0.7 s, dated back) so the side is settled. Suite chordtrack (pure Node: +-45 / 48 / 52 cents).
 2.7.6 (BETA ONLY, 2026-12-19; sw CACHE v49): ONLY soundLAB LIGHTS THE LUMI (the owner:
 "make sure lumi keys are only lit by soundlab main source. gear doesnt need it and they appear to
 be conflicting. flashing white resetting"). Two windows each ran the keybed engine + the BLOCKS
