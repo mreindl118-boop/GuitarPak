@@ -12,8 +12,9 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
 const CLEAN = /^(17[6-9]|18\d|19[01]) 64 0$/;
 const nonClean = a => a.filter(b => !CLEAN.test(b));
 
-async function newPage(browser, seed, viewport) {
+async function newPage(browser, seed, viewport, prep) {
   const ctx = await browser.newContext({ viewport: viewport || { width: 1200, height: 900 }, hasTouch: !!(viewport && viewport.width < 800) });
+  if (prep) await prep(ctx);
   await ctx.addInitScript((seed) => {
     ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
     localStorage.setItem('guitarlab.lights.on', 'false');
@@ -327,8 +328,22 @@ async function newPage(browser, seed, viewport) {
     const small = vis.filter(b => b.getBoundingClientRect().height < 40).map(b => (b.textContent || b.className).trim().slice(0, 14) + ':' + Math.round(b.getBoundingClientRect().height));
     return { scrollW: document.documentElement.scrollWidth, w: innerWidth, small, caps: __qa('#panel-deck .st-cap').length, nowSize: parseFloat(getComputedStyle(__q('#st-nowname')).fontSize), tabs: __qa('#tabbar-m .tabbar-btn').length };
   });
-  ok(ph.scrollW <= ph.w && ph.small.length === 0 && ph.nowSize >= 30 && ph.caps >= 5 && ph.tabs === 2, 'no horizontal scroll, every target ≥ 40 px, the sound name ≥ 30 px, the bottom bar of soundLAB Gear (Synth, Helix; 2.7.0): ' + JSON.stringify([ph.small, ph.tabs]));
+  ok(ph.scrollW <= ph.w && ph.small.length === 0 && ph.nowSize >= 30 && ph.caps >= 5 && ph.tabs === 3, 'no horizontal scroll, every target ≥ 40 px, the sound name ≥ 30 px, the bottom bar of soundLAB Gear (Synth, Helix, Beat Pad): ' + JSON.stringify([ph.small, ph.tabs]));
   ok(errs.length === 0, 'no page errors on the phone' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await ctx.close();
+
+  // The factory names file comes after the page is up. Nothing repainted the Deck face when it
+  // arrived, so on a loaded machine (the beta deploy of 2026-12-19, 09:09 UTC) the Now bar kept
+  // "Program 1 · Bank 63/0" for good. Here the file is held back until every repaint of the start
+  // is over, then let go: the name must come by itself.
+  console.log('# the factory names arrive late');
+  let letGo; const held = new Promise(r => { letGo = r; });
+  ({ ctx, page, errs } = await newPage(browser, null, null, c => c.route('**/data/modx-performances.json', async r => { await held; await r.continue(); })));
+  const lateA = await page.evaluate(async () => { App.switchTo('deck'); await __wait(1200); return __q('#st-nowname').textContent; });
+  letGo();
+  const lateB = await page.evaluate(async () => { for (let i = 0; i < 80 && !/CFX/.test(__q('#st-nowname').textContent); i++) await __wait(100); return __q('#st-nowname').textContent; });
+  ok(/^Program 1 · Bank 63\/0/.test(lateA) && /CFX \+ FM EP/.test(lateB), 'the Now bar names the sound when the names file arrives, with nothing else to repaint it: ' + JSON.stringify([lateA, lateB]));
+  ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close(); await browser.close();
   console.log(fails ? 'FAILED ' + fails : 'ALL PASS');
   process.exit(fails ? 1 : 0);
