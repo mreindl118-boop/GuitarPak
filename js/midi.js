@@ -558,7 +558,14 @@
     var route = selectedOutputRoute();
     return route && knownLumi(route.name) ? route : null;
   }
+  // 2.7.6: soundLAB Gear (gear.html) never lights the LUMI. Only the main
+  // soundLAB app paints it; two windows painting the same LUMI made it flash
+  // white and reset (the owner, 2026-12-19). Gear still READS the LUMI (LUMI
+  // plays the synth, Key Bend, the range band), but sends it nothing: no light
+  // notes, no BLOCKS painter, no endAPIMode, no music bytes.
+  var NO_LUMI_OUT = window.SL_APP === 'gear';
   function lightOutputRoute() {
+    if (NO_LUMI_OUT) return null;
     return pinnedDisplayId() != null ? configuredLumiRoute() : selectedOutputRoute();
   }
   function hasLightOutput() { return !!lightOutputRoute(); }
@@ -581,6 +588,7 @@
         !enabled ? 'LUMI Display is off.' : 'LUMI Display is on: ' + route.name + '.' };
   }
   function setDisplayEnabled(on) {
+    if (NO_LUMI_OUT) return displayState();   // Gear has no LUMI lights: the main app's switch stays as it is
     var current = configuredLumiRoute();
     if (on !== false && current && pinnedDisplayId() == null) App.store.set('lights.outputId', String(current.id));
     App.store.set('lights.displayEnabled', on !== false);
@@ -830,6 +838,7 @@
   }
   function rawOutput(route, bytes, kind) {
     if (!route || !originalOutput(route)) return false;
+    if (NO_LUMI_OUT && knownLumi(route.name)) return false;   // Gear: never a byte to the LUMI
     if (route.native) { if (!post({ cmd: 'send', data: bytes })) return false; }
     else { try { route.port.send(bytes); } catch (e) { return false; } }
     App.emit('midi:out', { bytes: bytes, portId: route.id, port: route.name || '', kind: kind });
@@ -970,6 +979,7 @@
   function painterOwns() { return !!(painter.sess && painter.answered); }
   function painterNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   function painterSend(route, bytes) {
+    if (NO_LUMI_OUT) return false;
     if (!route || route.native || !originalOutput(route)) return false;
     try { route.port.send(bytes); return true; } catch (e) { return false; }   // no 'midi:out': the painter's pings are not music
   }
