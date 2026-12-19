@@ -29,7 +29,13 @@ REMOVES the frame (Gear is closed, its MIDI ports are free), it is not hidden.
 `html.sl-docked` in a head script, before the first paint. Docked, Gear has:
 
 - a slim header: the GEAR badge, its tabs, Help, pop out (`#gd-pop`), close (`#gd-close`),
-  and its page buttons under it;
+  and its page buttons under it. The header is ONE row at every panel width, for two Gear
+  tabs or more (css/style.css, the `html.sl-docked` block): the badge and the buttons keep
+  their size and the tabs share what is left. A narrower panel first shows the tabs that
+  are not open by their icon alone (two tabs: from 470 px down; three or more: from 540),
+  then tightens the row (430), and before anything would wrap, the tab strip scrolls
+  sideways. A tab keeps its name as `title` and `aria-label` (populateNav). Three tabs fit
+  the narrowest panel (380 px) with a few pixels to spare; a fourth needs a new look at it;
 - no wordmark, key chip, Settings, Lights, metronome button, context bar, bottom tab bar
   or footer, no Back guard (its entries would land in soundLAB's history), no update
   banner and no welcome tour of its own;
@@ -183,3 +189,6 @@ Suite `geardock` (tests/geardock.test.js). Notes for whoever extends it:
 - Wait for what must happen (`waitForFunction`, the window's close event); a fixed pause is
   only for what must NOT happen.
 - Suites that test the two apps apart set `window.SL_BIND = false` (suite `gear`).
+- The header checks ("ONE row") add a stand-in third tab to the docked tab bar by hand:
+  `App.addPage` makes a soundLAB tab, never a Gear one. No check counts the Gear tabs, so a
+  new Gear tab (the Beat Pad) does not break this suite.

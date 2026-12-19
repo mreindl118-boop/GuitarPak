@@ -798,8 +798,9 @@ window.App = (function () {
     GROUPS.forEach(function (g) {
       if ((g.space || 'practice') !== space) return;
       var on = cur === g;
+      // (docked, a narrow Gear panel shows a tab by its icon alone: its name stays as title and label)
       h += '<button type="button" class="tabbar-btn' + (on ? ' active' : '') + '" data-group="' + g.id + '"' +
-        (on ? ' aria-current="page"' : '') + '>' + icon(g.icon || 'plus', 20) + '<span>' + g.label + '</span></button>';
+        (on ? ' aria-current="page"' : '') + (DOCKED ? ' title="' + g.label + '" aria-label="' + g.label + '"' : '') + '>' + icon(g.icon || 'plus', 20) + '<span>' + g.label + '</span></button>';
     });
     h += gearHandle();
     ['tabbar', 'tabbar-m'].forEach(function (id) {

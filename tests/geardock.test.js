@@ -102,7 +102,7 @@ const J = JSON.stringify;
   const f1 = await fr.evaluate(() => { const vis = s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; };
     return { docked: App.docked, cls: document.documentElement.classList.contains('sl-docked'), active: App.active, tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'), topTabs: vis('#tabbar'), bottomTabs: vis('#tabbar-m'),
       own: ['.wordmark', '#settings-btn', '#ctx-btn', '#lights-btn', '#met-btn', '.foot'].filter(vis), kept: ['.tag-gear', '#help-btn', '#gd-pop', '#gd-close', '#subnav'].filter(vis), peers: App.bind._t().peers.map(p => p.role + (p.top ? '' : ':framed')), handle: !!document.querySelector('.tabbar-gear'), guard: history.state }; });
-  ok(f1.docked && f1.cls && f1.active === 'deck' && f1.tabs === 'Synth|Helix' && f1.topTabs && !f1.bottomTabs, 'inside: Gear knows it is docked, on the Synth Deck, its two tabs along the top: ' + J([f1.active, f1.tabs]));
+  ok(f1.docked && f1.cls && f1.active === 'deck' && f1.tabs.indexOf('Synth|Helix') === 0 && f1.topTabs && !f1.bottomTabs, 'inside: Gear knows it is docked, on the Synth Deck, its tabs along the top: ' + J([f1.active, f1.tabs]));
   ok(f1.own.length === 0 && f1.kept.length === 5, 'a slim header: the GEAR badge, Help, pop out, close and its page buttons; no wordmark, key chip, Settings, Lights, metronome or footer of its own: ' + J([f1.own, f1.kept]));
   ok(J(f1.peers) === '["practice"]' && !f1.handle && !(f1.guard && f1.guard.sl), 'the two documents know each other; no Gear button and no Back guard inside the panel');
   const p1 = await sl.evaluate(() => App.bind._t().peers.map(p => p.role + ':' + (p.docked ? 'docked' : 'window')));
@@ -436,6 +436,40 @@ const J = JSON.stringify;
   await ctx.close();
 
   // ------------------------------------------------------------------ sizes
+  console.log('# the panel’s slim header is ONE row, at every panel width and for any number of Gear tabs');
+  // 1280 px wide: the page keeps its 900 px, so the panel is as narrow as a panel gets (380 px)
+  ctx = await mk(1280, 800);
+  sl = await goto(ctx, env.URL, 'soundLAB 1280');
+  await sl.click('#tabbar .tabbar-gear'); fr = await docked(sl);
+  const head = async () => Object.assign(await headIn(), { dock: await sl.evaluate(() => Math.round(__q('#gd-dock').getBoundingClientRect().width)) });
+  const headIn = () => fr.evaluate(() => { const R = e => e.getBoundingClientRect(), mid = e => { const r = R(e); return (r.top + r.bottom) / 2; }, shown = e => getComputedStyle(e).display !== 'none';
+    const strip = document.getElementById('tabbar'), tabs = [...strip.querySelectorAll('.tabbar-btn')], close = document.getElementById('gd-close');
+    const row = [document.querySelector('.tag-gear')].concat(tabs, [...document.querySelectorAll('.tb-tools > *')].filter(shown));
+    return { n: tabs.length, h: Math.round(R(document.querySelector('.topbar')).height), off: Math.round(Math.max.apply(null, row.map(e => Math.abs(mid(e) - mid(close))))),
+      scroll: strip.scrollWidth - strip.clientWidth, spare: Math.round(R(strip).right - parseFloat(getComputedStyle(strip).paddingRight) - R(tabs[tabs.length - 1]).right), edge: Math.round(document.documentElement.clientWidth - R(close).right),
+      names: tabs.map(b => shown(b.querySelector('span')) ? b.querySelector('span').textContent : '-').join('|'), said: tabs.every(b => { const t = b.querySelector('span').textContent; return b.title === t && b.getAttribute('aria-label') === t; }) }; });
+  const size = async (w) => { await sl.setViewportSize({ width: w, height: 800 }); await sl.waitForTimeout(300); return head(); };
+  const oneRow = (x, h0) => x.off <= 1 && x.h === h0 && x.scroll <= 0 && x.spare >= 0 && x.edge >= 0;
+  const named = x => x.names.split('|').filter(n => n !== '-');   // the tabs that show their name
+  const h380 = await head(), h480 = await size(1100), h640 = await size(1600), H = h640.h, N = h640.n;
+  ok(h380.dock === 380 && h480.dock === 480 && h640.dock === 640 && N >= 2 && h640.said, 'the panel at 380 px (the narrowest), 480 (the drawer) and 640; each Gear tab carries its name as title and label: ' + J([h380.dock, h480.dock, h640.dock, N]));
+  ok(oneRow(h640, H) && oneRow(h480, H) && oneRow(h380, H), 'the badge, the tabs and the buttons stand on one row at all three, nothing scrolls or is cut: ' + J([h380, h480, h640].map(x => [x.h, x.off, x.scroll, x.spare, x.edge])));
+  ok(named(h640).length === N && named(h480).length === (N === 2 ? N : 1) && J(named(h380)) === '["Synth"]', 'the narrowest panel names only the open tab (the others are their icons), a wide one names them all: ' + J([h380.names, h480.names, h640.names]));
+  // three Gear tabs (the Beat Pad tab is on its way): until Gear has a third of its own, a stand-in drawn as populateNav draws a tab
+  const third = (on) => fr.evaluate((on) => { const bar = document.getElementById('tabbar');
+    if (bar.children.length < 3) { const b = bar.lastElementChild.cloneNode(true); b.dataset.group = 'g-third'; b.title = 'Beat Pad'; b.setAttribute('aria-label', 'Beat Pad'); b.querySelector('span').textContent = 'Beat Pad'; bar.appendChild(b); }
+    const last = bar.lastElementChild;
+    [...bar.children].forEach(x => { const a = on ? x === last : x.dataset.group === 'gsynth'; x.classList.toggle('active', a); if (a) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+    return last.querySelector('span').textContent; }, on);
+  await third(false);
+  const t640 = await head(), t480 = await size(1100), t380 = await size(1280);
+  ok(t640.n >= 3 && oneRow(t640, H) && oneRow(t480, H) && oneRow(t380, H), 'three tabs: still one row at all three widths, nothing scrolls or is cut: ' + J([t380, t480, t640].map(x => [x.dock, x.h, x.off, x.scroll, x.spare, x.edge])));
+  ok(named(t640).length === t640.n && J(named(t480)) === '["Synth"]' && J(named(t380)) === '["Synth"]', 'with three, the drawer and the narrowest panel name only the open tab: ' + J([t380.names, t480.names, t640.names]));
+  const lastName = await third(true); await sl.waitForTimeout(150);
+  const u380 = await head(), u480 = await size(1100);
+  ok(oneRow(u380, H) && oneRow(u480, H) && J(named(u380)) === J([lastName]) && u380.spare >= 6, 'the last tab open (the longest name): one row too, with room to spare at 380 px: ' + J([u380, u480].map(x => [x.dock, x.h, x.off, x.scroll, x.spare, x.edge, x.names])));
+  await ctx.close();
+
   console.log('# a narrower window: a drawer over the page');
   ctx = await mk(1100, 800);
   sl = await goto(ctx, env.URL, 'soundLAB 1100');
