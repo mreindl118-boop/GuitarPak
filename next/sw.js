@@ -5,11 +5,12 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v45';
+var CACHE = PREFIX + 'v46';
 var WAITS = PREFIX + 'waits'; // marker: the active worker understands 'skip-waiting'
 var ASSETS = [
   '.',
   'index.html',
+  'gear.html',
   'css/tokens.css',
   'css/style.css',
   'fonts/barlow-400.woff2',
@@ -45,6 +46,7 @@ var ASSETS = [
   'js/songkey.js',
   'js/nowplaying.js',
   'js/sheetlab.js',
+  'js/score-files.js',
   'js/songs.js',
   'js/songtutor.js',
   'js/chartsync.js',
@@ -68,6 +70,7 @@ var ASSETS = [
   'js/practice-input.js',
   'js/pads.js',
   'js/midihub.js',
+  'js/gear-inbox.js',
   'js/synthdeck-maps.js',
   'js/synthdeck-scope.js',
   'js/synthdeck.js',
@@ -83,6 +86,10 @@ var ASSETS = [
   'js/helix.js',
   'js/help.js',
   'manifest.webmanifest',
+  'gear.webmanifest',
+  'icons/gear.svg',
+  'icons/gear-192.png',
+  'icons/gear-512.png',
   'icons/icon-192.png',
   'icons/logo.svg',
   'icons/icon.svg',

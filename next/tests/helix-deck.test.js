@@ -63,7 +63,7 @@ async function newPage(browser, o) {
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('dialog', d => d.accept());
-  await page.goto(env.URL);
+  await page.goto(env.GEAR_URL);
   await page.waitForFunction(() => window.App && window.SLHelix && App.midi && App.midi.ready);
   await page.evaluate(async () => { App.switchTo('helix'); await new Promise(r => setTimeout(r, 900)); });
   return { ctx, page, errs };
