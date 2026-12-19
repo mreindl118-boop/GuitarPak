@@ -884,7 +884,11 @@ const noPing = h => h.got().filter(e => e.m.t !== 'ping').map(e => e.m);
   if (h.refused.length === refused0 && (s.reason === 'denied' || s.reason === 'asking' || (s.reason === 'no-helper' && !G.granted))) console.log('  SKIP the Origin check from another site (this Chromium kept the page from this PC first: ' + s.reason + ')');
   else ok(!s.linked && s.reason === 'no-helper' && h.refused.length > refused0 && h.refused[h.refused.length - 1] === 'https://gear.example', 'a page from another site is refused by the helper (Origin ' + h.refused[h.refused.length - 1] + '): not linked');
   await G.ctx.close();
-  ok(sunk.every(l => /^CONNECT (mreindl118-boop\.github\.io|gear\.example):443 /.test(l)), 'nothing left this machine: what the browser asked by itself ended in the local dead end (' + sunk.length + ')');
+  // every request these contexts make off 127.0.0.1 goes through the proxy = the sink, which answers 502 and
+  // forwards nothing; which hosts show up depends on the Chromium build (its own background services ask
+  // their own hosts on some runners), so the check is that each one was a proxy request that ended here
+  const sunkHosts = [...new Set(sunk.map(l => (l.match(/^(?:CONNECT ([^ ]+)|[A-Z]+ https?:\/\/([^/ ]+))/) || []).slice(1).find(Boolean) || '?'))];
+  ok(sunk.every(l => /^(CONNECT [^ ]+:\d+|[A-Z]+ https?:\/\/[^ ]+) HTTP\/1\.[01]$/.test(l)), 'nothing left this machine: what the browser asked by itself ended in the local dead end (' + sunk.length + ': ' + sunkHosts.join(', ') + ')');
   await new Promise(r2 => sink.close(r2));
 
   await h.stop();
