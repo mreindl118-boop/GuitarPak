@@ -184,6 +184,107 @@ async function newPage(browser, opts) {
   }
   await page.setViewportSize({ width: 1280, height: 1000 });
 
+  console.log("# tap a Part's bar on the Keyboard map: its controls open right there (2.7)");
+  const bars = await page.evaluate(async () => {
+    const o = {}, U = App.synthDeck.undo, sent = () => __by.modx1.map(__hx), part2 = () => SLDeckModx.state().perf.parts[1];
+    __by.modx1.length = 0; o.vol0 = part2().volume;
+    const bar = __q('#dx-lanes [data-bar="2"]');
+    o.role = bar.getAttribute('role'); o.exp0 = bar.getAttribute('aria-expanded');
+    bar.click(); await __wait(30);
+    const ed = __q('#dx-ledit');
+    o.open = !!ed; o.exp1 = __q('#dx-lanes [data-bar="2"]').getAttribute('aria-expanded');
+    o.sel = (__q('#dx-lanes .dx-lane.sel [data-bar]') || {}).dataset; o.sel = o.sel && o.sel.bar;
+    o.dim = __qa('#dx-lanes .dx-lane.dim').length; o.grips = __qa('#dx-lanes .dx-lane.sel [data-grip]').length;
+    o.under = !!(ed && ed.previousElementSibling && ed.previousElementSibling.querySelector('[data-bar="2"]'));
+    o.name = ed && ed.querySelector('.dx-pname b').textContent;
+    o.keys = __qa('#dx-ledit [data-lev]').map(b => b.textContent);
+    o.quiet = __by.modx1.length;                         // opening it sends nothing
+    // Keys: the lowest key one down = B2 (59), read back
+    __q('#dx-ledit [data-lekey="lo"][data-d="-1"]').click(); await __wait(450);
+    o.lo = part2().noteLow; o.loName = __q('#dx-ledit [data-lev="lo"]').textContent; o.sentLo = sent();
+    o.check = __q('#dx-ledit [data-dxcheck="2"]').textContent;
+    o.card = __qa('#dx-parts .dx-part')[1].querySelector('.dx-pname span').textContent;
+    o.stillOpen = !!__q('#dx-ledit');
+    // Mute from the open bar
+    __by.modx1.length = 0;
+    __q('#dx-ledit [data-mute="2"]').click(); await __wait(350);
+    o.muteSent = sent()[0]; o.muted = part2().mute; o.laneMuted = __q('#dx-lanes .dx-lane.sel').classList.contains('muted');
+    o.muteBtn = __q('#dx-ledit [data-mute="2"]').textContent;
+    __q('#dx-ledit [data-mute="2"]').click(); await __wait(350);
+    // Octave up, then back
+    __by.modx1.length = 0;
+    __q('#dx-ledit [data-oct="2"][data-d="12"]').click(); await __wait(350);
+    o.octSent = sent()[0]; o.oct = part2().noteShift; o.octShown = __q('#dx-ledit .dx-octv').textContent;
+    o.laneText = __q('#dx-lanes [data-bar="2"] span').textContent;
+    __q('#dx-ledit [data-oct="2"][data-d="-12"]').click(); await __wait(350);
+    o.oct0 = part2().noteShift;
+    // Volume here and on the Parts card are one control
+    __by.modx1.length = 0;
+    const vol = __q('#dx-ledit input[data-field="volume"]');
+    vol.value = '90'; vol.dispatchEvent(new Event('input', { bubbles: true })); vol.dispatchEvent(new Event('change', { bubbles: true }));
+    await __wait(350);
+    o.volSent = sent()[0]; o.vol = part2().volume; o.twin = __q('#dx-parts input[data-part="2"][data-field="volume"]').value;
+    // drag the top handle from B4 to D5 (86): the bar follows, one Ctrl+Z step for the whole drag
+    __by.modx1.length = 0;
+    const n0 = U.size.undo, hi = __q('#dx-lanes [data-grip="hi"]'), hr = hi.getBoundingClientRect(), y = hr.top + hr.height / 2;
+    const right = n => __q('.dx-kbd rect[data-n="' + n + '"]').getBoundingClientRect().right;
+    const pe = (el, type, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 21, isPrimary: true, clientX: x, clientY: y }));
+    pe(hi, 'pointerdown', hr.left + hr.width / 2);
+    for (const n of [84, 85, 86]) { pe(hi, 'pointermove', right(n)); await __wait(60); }
+    o.label = __q('#dx-ledit [data-lev="hi"]').textContent;
+    o.barRight = Math.round(__q('#dx-lanes [data-bar="2"]').getBoundingClientRect().right); o.keyRight = Math.round(right(86));
+    pe(hi, 'pointerup', right(86)); await __wait(450);
+    o.hi = part2().noteHigh; o.dragSent = sent().filter(x => / 31 01 1F /.test(x) && x.startsWith('F0 43 10'));
+    o.steps = U.size.undo - n0; o.gripAfter = __q('#dx-lanes [data-grip="hi"]').getAttribute('aria-valuetext');
+    // Ctrl+Z puts the drag back in one step
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true, bubbles: true, cancelable: true }));
+    await __wait(350);
+    o.undone = part2().noteHigh; o.undoLabel = __q('#dx-ledit [data-lev="hi"]').textContent;
+    // keys on a handle: Arrow = one key, PageUp = an octave, never past the other end
+    const lo = __q('#dx-lanes [data-grip="lo"]'); lo.focus();
+    const key = (k) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('ArrowRight'); await __wait(80); key('ArrowRight'); await __wait(400);
+    o.loKeys = part2().noteLow; o.focusKept = document.activeElement && document.activeElement.dataset.grip;
+    key('PageUp'); await __wait(80); key('PageUp'); await __wait(80); key('PageUp'); await __wait(400);
+    o.loCap = part2().noteLow;
+    // Esc closes it and gives the focus back to the bar
+    key('Escape'); await __wait(30);
+    o.closed = !__q('#dx-ledit'); o.focusBar = document.activeElement && document.activeElement.dataset.bar;
+    o.noDim = __qa('#dx-lanes .dx-lane.dim').length;
+    // another bar opens in its place, the same bar again closes it
+    __q('#dx-lanes [data-bar="4"]').click(); await __wait(30);
+    o.four = __q('#dx-ledit .dx-pname b').textContent;
+    __q('#dx-lanes [data-bar="4"]').click(); await __wait(30);
+    o.closed2 = !__q('#dx-ledit');
+    __q('#dx-lanes [data-bar="5"]').click(); await __wait(30); __q('#dx-ledit [data-ledone]').click(); await __wait(30);
+    o.closed3 = !__q('#dx-ledit');
+    // Undo my changes puts every key back
+    __q('#dx-undo').click(); await __wait(200);
+    const p2 = part2(); o.back = [p2.noteLow, p2.noteHigh, p2.volume, p2.mute, p2.noteShift];
+    o.lumi = __by.lumi.length;
+    return o;
+  });
+  ok(bars.role === 'button' && bars.exp0 === 'false' && bars.exp1 === 'true', 'a bar is a button that opens (aria-expanded)');
+  ok(bars.open && bars.sel === '2' && bars.under, 'tap Part 2: its controls open right under its own bar');
+  ok(bars.dim === 5 && bars.grips === 2, 'the other bars step back, the open one gets two handles');
+  ok(bars.name === 'P5 Resonance Comp' && bars.keys.join(' ') === 'C3 B4', 'it names the Part and its keys in MODX names: ' + bars.name + ' ' + bars.keys.join('-'));
+  ok(bars.quiet === 0, 'opening a bar sends nothing to the MODX');
+  ok(bars.lo === 59 && bars.loName === 'B2' && bars.sentLo[0] === 'F0 43 10 7F 1C 07 31 01 1E 3B F7', 'Keys ◀ = lowest key B2 = Parameter Change 31 01 1E 3B: ' + bars.sentLo[0]);
+  ok(bars.sentLo.includes('F0 43 30 7F 1C 07 31 01 1E F7') && /Checked/.test(bars.check), 'read back, the open bar says Checked: ' + bars.check);
+  ok(/B2–B4/.test(bars.card) && bars.stillOpen, 'the Parts card shows the new range and the bar stays open: ' + bars.card);
+  ok(bars.muteSent === 'F0 43 10 7F 1C 07 31 01 18 01 F7' && bars.muted && bars.laneMuted && bars.muteBtn === 'Muted', 'Mute in the open bar: 31 01 18 01, the bar dims');
+  ok(bars.octSent === 'F0 43 10 7F 1C 07 31 01 2D 4C F7' && bars.oct === 12 && bars.octShown === '+1' && /\(\+12\)/.test(bars.laneText) && bars.oct0 === 0, 'Octave + = Note Shift +12 (31 01 2D 4C), shown as +1, − puts it back');
+  ok(bars.volSent === 'F0 43 10 7F 1C 07 31 01 24 5A F7' && bars.vol === 90 && bars.twin === '90', 'Volume in the open bar sends 31 01 24 5A and the Parts card slider follows');
+  ok(bars.label === 'D5' && Math.abs(bars.barRight - bars.keyRight) <= 1, 'dragging the top handle: label + bar follow the finger (' + bars.label + ', ' + bars.barRight + ' vs ' + bars.keyRight + ')');
+  ok(bars.hi === 86 && bars.dragSent.length >= 1 && bars.dragSent[bars.dragSent.length - 1] === 'F0 43 10 7F 1C 07 31 01 1F 56 F7' && bars.gripAfter === 'D5', 'let go: highest key D5 = 31 01 1F 56 (' + bars.dragSent.length + ' sends)');
+  ok(bars.steps === 1, 'the whole drag is one Ctrl+Z step (' + bars.steps + ')');
+  ok(bars.undone === 83 && bars.undoLabel === 'B4', 'Ctrl+Z puts the top key back to B4');
+  ok(bars.loKeys === 61 && bars.focusKept === 'lo', 'arrow keys on a handle move it one key (B2 -> C#3), focus stays on it');
+  ok(bars.loCap === 83, 'PageUp moves an octave but never past the top key (' + bars.loCap + ')');
+  ok(bars.closed && bars.focusBar === '2' && bars.noDim === 0, 'Esc closes it and the focus goes back to the bar');
+  ok(bars.four === 'FM The DX E.Bass' && bars.closed2 && bars.closed3, 'another bar opens in its place; the same bar or Done closes it');
+  ok(bars.back.join(',') === '60,83,' + bars.vol0 + ',false,0' && bars.lumi === 0, 'Undo my changes puts the keys back; nothing reached the LUMI ' + bars.back.join(','));
+
   console.log('# safety: the deck funnel refuses SysEx outside the allow-list');
   const s = await page.evaluate(() => {
     __by.modx1.length = 0;
