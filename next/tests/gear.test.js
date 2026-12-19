@@ -76,6 +76,11 @@ const J = JSON.stringify;
   const sg = await gp.evaluate(async () => { App.switchTo('songs'); await new Promise(r => setTimeout(r, 100)); return [App.active, document.getElementById('app-toast').textContent]; });
   ok(sg[0] === 'helix' && /Practice pages are in soundLAB/.test(sg[1]), 'a practice page asked for in Gear: Gear stays, the toast says where it is: ' + J(sg));
 
+  console.log('# 2.7.4: Follow Spotify and the key menu in Gear');
+  const np = await gp.evaluate(() => ({ np: !!(App.nowPlaying && App.nowPlaying.setOn), sec: !!document.querySelector('#cx-np'), ac: !!App.activeChords, chip: !!document.getElementById('ac-chip'),
+    lumi: !!document.getElementById('cx-lumi') || !!document.querySelector('[id^="cx-"][id*="disp"]'), lock: !!document.getElementById('cx-lock'), bend: !!document.getElementById('cx-bend') }));
+  ok(np.np && np.sec && np.ac && np.chip && np.lock && np.bend, 'Gear\'s key menu has Follow Spotify, Active chords, Scale Lock and Key Bend: ' + J(np));
+
   console.log('# the phone bar');
   await gp.setViewportSize({ width: 390, height: 844 }); await gp.waitForTimeout(150);
   const ph = await gp.evaluate(() => ({ n: document.querySelectorAll('#tabbar-m .tabbar-btn').length, tag: getComputedStyle(document.querySelector('.brand .tag-gear')).display, over: document.documentElement.scrollWidth > innerWidth }));
