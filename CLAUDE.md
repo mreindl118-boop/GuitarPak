@@ -16,6 +16,26 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.7.0 (BETA ONLY, 2026-12-19; sw CACHE v43; numbers by merge order): soundLAB GEAR IS ITS
+OWN APP (Matt: "a partition for soundlab gear as a separate app with a unique icon, take it
+out of the main app"; this replaces 2.6.2's Gear space). gear.html = soundLAB Gear: sets
+window.SL_APP = 'gear' before js/app.js and loads only the shell services + the Synth tab
+(deck, liveset, midihub) and Helix; gear.webmanifest (id gear.html), icons/gear.svg ->
+gear-192/512.png + gear.ico (an amber knob arc around soundLAB's three key stems), a solid
+GEAR badge by the wordmark (.tag-gear, shown at every width). index.html = soundLAB: no Gear
+panels, scripts or button. js/app.js: APP_ID; ALL_PAGES filtered by GEAR_PAGES into PAGES;
+HOME deck | quiz; TAB_KEY per app (app.tab | app.lastTab.gear); no crossing button (setSpace
+= openApp); App.appId / appUrl(id) / openApp(id, page?) (window.open, named window); MOVED rows
+with stay:true for the other app's pages (toast, the window stays; home at boot). Same origin:
+ONE store; a 'storage' listener re-emits fb.root/scale/mode, met.bpm, met.sig changed in the
+other window (fb:set / tempo / sig, source 'other-app'); without a fretboard module (Gear) app.js
+keeps fb:set keys in the store itself. js/score-files.js (SLScoreFiles) = the MIDI / MusicXML /
+.mxl readers + MIDI writers, moved out of midihub.js unchanged (midihub keeps thin wrappers);
+Songs reads MusicXML with it. Songs' "Play on synth" hands the file to Gear over
+BroadcastChannel 'soundlab-gear' (js/gear-inbox.js, gear.html only: hello/here, file -> got |
+error, ready after boot) and opens Gear (openApp 'midihub') when nobody answers in 400 ms.
+Gear suites load env.GEAR_URL; suite `gear` rewritten for the two apps; nav, trim,
+context-global, oneopen (two windows), keybend, lumi-painter, remote-runners split by app.
 2.6.9 (BETA ONLY, 2026-12-18; sw CACHE v42): THE SONG CHART HAS FEWER PARTS + LOOP SPEED
 (the owner: "still a massive amount of parts even by the end of the song", "slow down playback
 loops and they need to match the song better"). js/songtutor.js analyze(list, {end, key, bpm,
@@ -114,7 +134,7 @@ a flag #vx-kc names a change inside the Spotify song and counts in to a known on
 (App.nowPlaying.keyParts / songKey().part), the score card is live (last 30 s or
 the take so far), no target = measured against the key (vx.against). np.keys
 (Key changes too) is OFF by default now. docs/VOCAL-TRAINER.md "2.6.3".
-2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35): GEAR IS A SECOND SPACE OF THE SAME
+2.6.2 (BETA ONLY, 2026-12-18; sw CACHE v35; REPLACED by 2.7.0's separate app): GEAR IS A SECOND SPACE OF THE SAME
 APP (the owner: "build sound lab gear as a separate tab of soundlab? like studio
 used to be"; this replaces the November two-app plan, PRs #101 / #102: there is
 no gear.html). js/app.js SPACES: Practice = Learn | Guitar | Keys | Play | Train,
@@ -213,13 +233,15 @@ one phase per draft PR into `v2`; the owner merges. Beta + live share
 `soundlab2.*` comes in Phase A). Service-worker caches are named by scope
 (`sl2-live-*` / `sl2-next-*`, sw.js) so live and beta never clear each other's.
 The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Gear control
-(the Synth tab + Helix) is the Gear space of the same app since 2.6.2, not a
-separate gear.html (the owner's choice).
+(the Synth tab + Helix) is soundLAB Gear, its own app (gear.html) since 2.7.0
+(the owner's choice, after 2.6.2's Gear space).
 
 ## Layout
 
 ```
 index.html        tab shell; loads theory → app → modules → App.boot()
+gear.html         soundLAB Gear (2.7.0): the same shell, window.SL_APP 'gear', only the
+                  Synth tab + Helix modules (+ js/gear-inbox.js); gear.webmanifest
 css/style.css     design system ("stage gear": #131114 ground, #ffab47 amber,
                   Bebas Neue display + Barlow body from fonts/; chord names
                   use --font-condensed — Bebas is caps-only)

@@ -25,8 +25,8 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   });
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+  await page.goto(env.GEAR_URL);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
 
   // ---- test material (built in the page) ----
   await page.evaluate(() => {
@@ -119,7 +119,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
     document.getElementById('mh-panic').click();
     const afterPanic = SLMidiHub.player.state;
     SLMidiHub.player.play(); await wait(120);
-    App.switchTo('piano');
+    App.switchTo('helix');
     const afterLeave = SLMidiHub.player.state;
     App.switchTo('midihub');
     return { mid, afterPause, afterPanic, afterLeave };

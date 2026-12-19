@@ -38,8 +38,19 @@ window.App = (function () {
   // service, and the context bar stays put. The first page is the home.
   // Settings is deliberately NOT in the list: it's an overlay page opened by
   // the ever-present gear in the header, from any page.
-  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'deck', 'liveset', 'midihub', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
-  var HOME = PAGES[0];
+  // TWO APPS, ONE CODE BASE (2.7.0; Matt: "a partition for soundlab gear as a
+  // separate app with a unique icon, take it out of the main app"):
+  // index.html = soundLAB (practice), gear.html = soundLAB Gear (the Synth
+  // tab + Helix). gear.html sets window.SL_APP = 'gear' before this file; each
+  // page knows only its own pages. Same origin, so the stores (key, tempo,
+  // MIDI ports, Hub settings) are shared; each app keeps its own last page.
+  var APP_ID = window.SL_APP === 'gear' ? 'gear' : 'practice';
+  var ALL_PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'deck', 'liveset', 'midihub', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  var GEAR_PAGES = ['deck', 'liveset', 'midihub', 'helix'];
+  var PAGES = ALL_PAGES.filter(function (p) { return (GEAR_PAGES.indexOf(p) !== -1) === (APP_ID === 'gear'); });
+  var HOME = APP_ID === 'gear' ? 'deck' : PAGES[0];
+  // where each app lives, next to this page (the live site, the beta, a test server)
+  function appUrl(id) { return new URL(id === 'gear' ? 'gear.html' : 'index.html', location.href).href; }
   var SPACE_LABELS = {
     metronome: 'Metronome', fretboard: 'Fretboard', tab: 'Tab', notation: 'Notation',
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
@@ -64,19 +75,13 @@ window.App = (function () {
     { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'], space: 'gear' }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
     { id: 'ghelix', label: 'Helix', icon: 'guitar', pages: ['helix'], space: 'gear' } // Helix Stadium (js/helix.js)
   ];
-  // TWO SPACES (2.6.2; the owner: Gear "as a separate tab of soundlab, like
-  // studio used to be"): Practice = the practice tools, Gear = the Synth tab
-  // and Helix. One app and one window: the clock, the key, the MIDI service
-  // and the top bar are shared, only the tab bar's set changes. The last
-  // button of the tab bar crosses over (setSpace); switchTo crosses by itself
-  // when a page of the other space is asked for (a link, Back, a stored tab).
-  // tabKey = the last page shown in that space, for the crossing button.
-  // ('app.space' and 'app.tabStudio' are the Studio's old keys: never used.)
+  // SPACES (2.6.2) became the two apps (2.7.0): a group's `space` says which
+  // app shows it (none = practice). There is no crossing button any more.
   var SPACES = {
-    practice: { label: 'Practice', icon: 'left', home: HOME, tabKey: 'app.lastTab.practice', say: 'Back to the practice tools' },
-    gear: { label: 'Gear', icon: 'cable', home: 'deck', tabKey: 'app.lastTab.gear', say: 'Gear: the Synth tab and Helix' }
+    practice: { label: 'soundLAB', home: APP_ID === 'practice' ? HOME : 'quiz', tabKey: 'app.tab' },
+    gear: { label: 'soundLAB Gear', home: 'deck', tabKey: 'app.lastTab.gear' }
   };
-  var space = 'practice';
+  var space = APP_ID;
   function spaceOf(name) {
     var g = groupOf(name);
     return (g && g.space) || 'practice';
@@ -106,7 +111,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.6.9';
+  var APP_VERSION = '2.7.0';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -761,14 +766,13 @@ window.App = (function () {
     get active() { return wakeCount > 0; }
   };
 
-  var TAB_KEY = 'app.tab'; // the last page, opened again at the next start
+  var TAB_KEY = SPACES[APP_ID].tabKey; // the last page, opened again at the next start (one per app)
 
   // SECTION TAB BAR — the app's main navigation: one tab per group of
   // pages (icon + label). Rendered twice: in the top bar on wide
   // screens and fixed along the bottom on phones / portrait tablets (CSS
   // shows one). The pages inside a section are the pill strip (#subnav).
-  // Only the current space's tabs show; the last button crosses to the other
-  // space (it keeps its place, so the same spot goes there and back).
+  // Only this app's tabs show.
   function populateNav() {
     var cur = active && groupOf(active), h = '';
     GROUPS.forEach(function (g) {
@@ -777,9 +781,6 @@ window.App = (function () {
       h += '<button type="button" class="tabbar-btn' + (on ? ' active' : '') + '" data-group="' + g.id + '"' +
         (on ? ' aria-current="page"' : '') + '>' + icon(g.icon || 'plus', 20) + '<span>' + g.label + '</span></button>';
     });
-    var to = space === 'gear' ? 'practice' : 'gear', o = SPACES[to];
-    h += '<button type="button" class="tabbar-btn tabbar-space" data-space="' + to + '" aria-label="' + o.say +
-      '" title="' + o.say + '">' + icon(o.icon, 20) + '<span>' + o.label + '</span></button>';
     ['tabbar', 'tabbar-m'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.innerHTML = h;
@@ -794,9 +795,6 @@ window.App = (function () {
       var pg = store.get('app.gtab.' + gid, gs[i].pages[0]);
       if (gs[i].pages.indexOf(pg) === -1) { // the remembered member left this tab: say where it went, once
         if (MOVED[pg] && MOVED[pg].say) toast(MOVED[pg].say, MOVED[pg].ms);
-        else if (PAGES.indexOf(pg) !== -1 && spaceOf(pg) !== spaceOf(gs[i].pages[0])) {
-          toast((SUB_LABELS[pg] || SPACE_LABELS[pg] || pg) + ' is in ' + SPACES[spaceOf(pg)].label + ' now: the last tab.', 7000);
-        }
         pg = gs[i].pages[0];
       }
       switchTo(pg);
@@ -804,27 +802,17 @@ window.App = (function () {
     }
   }
 
-  // the crossing button: the last page shown over there (the Synth tab's
-  // remembered page the first time), else that space's home
-  function setSpace(sp) {
-    if (!SPACES[sp] || sp === space) return;
-    var pg = store.get(SPACES[sp].tabKey, null);
-    if (!pg && sp === 'gear') pg = store.get('app.gtab.gsynth', null);
-    if (PAGES.indexOf(pg) === -1 || spaceOf(pg) !== sp) pg = SPACES[sp].home;
-    switchTo(pg);
+  // a page of the other app (an old link, a cross-link): open that app in
+  // its own window, at that page; this app stays where it is
+  function openApp(id, page) {
+    if (!SPACES[id]) return null;
+    if (page) store.set(SPACES[id].tabKey, page);
+    var w = null;
+    try { w = window.open(appUrl(id), 'soundlab-' + id); } catch (e) { w = null; }
+    if (!w) toast('Open ' + SPACES[id].label + ' from its desktop shortcut.', 7000);
+    return w;
   }
-  // the move reads as a move: the new page and the tab bar slide in from
-  // the side that space sits on (Gear to the right). CSS html.space-in-*.
-  var crossTimer = null;
-  function crossTo(sp) {
-    var root = document.documentElement;
-    space = sp;
-    root.classList.remove('space-in-l', 'space-in-r');
-    void root.offsetWidth; // a quick second crossing starts its slide again
-    root.classList.add(sp === 'gear' ? 'space-in-r' : 'space-in-l');
-    clearTimeout(crossTimer);
-    crossTimer = setTimeout(function () { root.classList.remove('space-in-l', 'space-in-r'); }, 450);
-  }
+  function setSpace(sp) { if (sp !== APP_ID) openApp(sp); }
 
   function paintSubnav(name) {
     var el = document.getElementById('subnav');
@@ -855,12 +843,19 @@ window.App = (function () {
     synth:   { to: 'piano', ms: 7000, say: 'The Synth page is gone. It was this keyboard: pick a synth under Keyboard sound, above the keys.' },
     lumipractice: { to: 'piano', ms: 7000, say: 'The LUMI practice page is gone. Play-the-note and play-the-chord drills are in Learn › Exercises. Key lights work on every page.' }
   };
+  // 2.7.0: the Gear pages are their own app (gear.html) and the practice
+  // pages are not in it. A page of the other app says so and the window stays
+  // on its page (home at the start: a stored tab from 2.6.x). App.openApp
+  // opens the other app when a link means it.
+  if (APP_ID === 'practice') GEAR_PAGES.forEach(function (p) { MOVED[p] = { stay: true, ms: 8000, say: 'The Synth and Helix tools are their own app now: soundLAB Gear (its own icon on your desktop).' }; });
+  else ALL_PAGES.forEach(function (p) { if (GEAR_PAGES.indexOf(p) === -1) MOVED[p] = { stay: true, ms: 6000, say: 'soundLAB Gear holds only the Synth and Helix tools. Practice pages are in soundLAB.' }; });
   // an id that is not a page of this app (an old link, a stored tab) goes
   // where MOVED says, and otherwise to the home page — never to a blank screen
   function resolvePage(name) {
     if (name === 'settings' || SHEETS[name] || PAGES.indexOf(name) !== -1) return name;
     var mv = MOVED[name];
     if (mv && mv.say) toast(mv.say, mv.ms);
+    if (mv && mv.stay && active && active !== 'settings') return active; // the other app's page: stay put
     return (mv && mv.to) || HOME;
   }
 
@@ -898,12 +893,10 @@ window.App = (function () {
       if (visited.length > 30) visited.shift();
     }
     guardUp();
-    if (spaceOf(name) !== space) crossTo(spaceOf(name)); // a page of the other space: cross over
     active = name;
     if (name === HOME) visited.length = 0; // home: Back from here leaves
     var g = groupOf(name);
     if (g) store.set('app.gtab.' + g.id, name); // remember the member per group
-    store.set(SPACES[space].tabKey, name); // and the page per space, for the crossing button
     populateNav();
     paintSubnav(name);
     document.querySelectorAll('.tab').forEach(function (b) {
@@ -1543,12 +1536,13 @@ window.App = (function () {
     if (cbar) cbar.appendChild(goRow);
     function paintGo() {
       if (!goRow.parentNode) return;
-      var h = '<span class="cx-go-label" id="cx-go-label">Use ' + Theory.keyShort(curRoot(), curScale()) + ' on</span>';
+      var h = '<span class="cx-go-label" id="cx-go-label">Use ' + Theory.keyShort(curRoot(), curScale()) + ' on</span>', n = 0;
       GO.forEach(function (g) {
         if (g[0] === active || !modules[g[0]]) return;
         h += '<button type="button" class="chip" data-cxgo="' + g[0] + '">' + g[1] + '</button>';
+        n++;
       });
-      goRow.innerHTML = h;
+      goRow.innerHTML = n ? h : ''; // soundLAB Gear has none of these pages
     }
     ctxOnOpen = paintGo;
     goRow.addEventListener('click', function (e) {
@@ -1690,6 +1684,18 @@ window.App = (function () {
     on('sig', function (d) {
       if (d && d.source !== 'bar') showSig(d.sig);
     });
+    // 2.7.0: soundLAB and soundLAB Gear share one key and one tempo. A change
+    // in the other app's window arrives as a storage event (same origin) and
+    // is applied here like a change from another page.
+    window.addEventListener('storage', function (e) {
+      var k = e && e.key; if (!k || k.indexOf('guitarlab.') !== 0 || e.newValue == null) return;
+      k = k.slice(10);
+      var v; try { v = JSON.parse(e.newValue); } catch (x) { return; }
+      if (k === 'fb.root' || k === 'fb.scale' || k === 'fb.mode') {
+        var d = { source: 'other-app' }; d[k.slice(3)] = v; emit('fb:set', d);
+      } else if (k === 'met.bpm' && v >= 30 && v <= 280) emit('tempo', { bpm: v, source: 'other-app' });
+      else if (k === 'met.sig' && v) emit('sig', { sig: v, source: 'other-app' });
+    });
   }
 
   // ---- audio warm-up ----
@@ -1747,6 +1753,16 @@ window.App = (function () {
       }
     });
 
+    // soundLAB Gear has no Neck page, the one that keeps the key a page asks
+    // for (fb:set from a Synth preset, a Live set): keep it here instead,
+    // first, so everything after reads the new key
+    if (!modules.fretboard) on('fb:set', function (d) {
+      if (!d || d.source === 'bar') return; // the bar stores its own
+      if (typeof d.root === 'number' && d.root >= 0 && d.root < 12) store.set('fb.root', Math.floor(d.root));
+      if (d.scale && Theory.SCALES[d.scale]) store.set('fb.scale', d.scale);
+      if (typeof d.mode === 'number' && d.mode >= 1 && d.mode <= 7) store.set('fb.mode', Math.floor(d.mode));
+    }, true);
+
     // section tab bars (top on wide screens, bottom on phones)
     ['tabbar', 'tabbar-m'].forEach(function (id) {
       var tb = document.getElementById(id);
@@ -1754,8 +1770,7 @@ window.App = (function () {
       tb.addEventListener('click', function (e) {
         var b = e.target.closest('.tabbar-btn');
         if (!b) return;
-        if (b.hasAttribute('data-space')) setSpace(b.getAttribute('data-space'));
-        else goGroup(b.getAttribute('data-group'));
+    goGroup(b.getAttribute('data-group'));
         b.blur(); // keep keyboard input going to the page
       });
     });
@@ -1816,7 +1831,6 @@ window.App = (function () {
     // an overlay (a sheet) is never a start page
     var startTab = resolvePage(store.get(TAB_KEY, HOME));
     if (PAGES.indexOf(startTab) === -1) startTab = HOME;
-    space = spaceOf(startTab); // no slide at the start
     populateNav();
     switchTo(startTab);
 
@@ -1909,7 +1923,10 @@ window.App = (function () {
     checkForUpdate: checkForUpdate,
     get active() { return active; },
     switchTo: switchTo,
-    get space() { return space; }, // 'practice' | 'gear' (2.6.2)
+    get space() { return space; }, // 'practice' | 'gear': which app this is (2.7.0)
+    appId: APP_ID,
+    appUrl: appUrl,
+    openApp: openApp, // (id, page?) -> the other app in its own window
     setSpace: setSpace,
     addPage: addPage,
     setVolume: setVolume,

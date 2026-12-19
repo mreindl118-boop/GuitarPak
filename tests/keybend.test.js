@@ -29,7 +29,7 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
     });
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(env.URL);
+    await page.goto(env.GEAR_URL); // 2.7.0: the Hub is in soundLAB Gear; the key menu and Settings are there too
     await page.waitForFunction(() => window.App && App.midi && App.midi.ready);
 
     console.log('# the chip');
@@ -118,7 +118,9 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
     ok(amt.semis > 11 && amt.semis < 13, 'a one-key LUMI slide then bends about 12 half steps (' + amt.semis + ')');
     ok(amt.hiddenOff, 'slider hides when Key Bend is off');
 
-    console.log('# a bent key changes color toward the note it reaches');
+    console.log('# a bent key changes color toward the note it reaches (soundLAB: the Keys page)');
+    await page.goto(env.URL);
+    await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.bendOn);
     const color = await page.evaluate(() => {
       App.midi.setBendRange(48);
       App.store.set('fb.root', 0); App.store.set('fb.scale', 'major'); App.emit('fb:set', { source: 't', root: 0, scale: 'major', mode: 1 });

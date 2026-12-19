@@ -33,7 +33,7 @@ async function open(browser, opts, viewport) {
   }, opts);
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
+  await page.goto(env.GEAR_URL);
   await page.waitForFunction(() => window.App && App.midi && window.SLSynthTab && window.SLSynthLive);
   return { ctx, page, errs };
 }

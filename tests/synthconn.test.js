@@ -52,8 +52,8 @@ async function newPage(browser, opts) {
   }, opts);
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.active === 'quiz');
+  await page.goto(env.GEAR_URL);
+  await page.waitForFunction(() => window.App && App.midi && App.active === 'deck');
   await page.waitForTimeout(300);
   return { ctx, page, errs };
 }
