@@ -815,9 +815,10 @@
       }
       return Promise.resolve(null);
     }
-    // PLAY ON SYNTH (2.7.0): the MIDI Hub Player is in soundLAB Gear, its own
-    // app. The file goes there over a BroadcastChannel (same site, another
-    // window): an open Gear answers at once; else Gear opens and asks for it.
+    // PLAY ON SYNTH (2.7.0): the MIDI Hub Player is in soundLAB Gear. The file
+    // goes there over a BroadcastChannel (same site, another document: Gear as
+    // this window's side panel since 2.8.0, or Gear in its own window): an open
+    // Gear answers at once; else Gear opens (App.openApp: the panel) and asks for it.
     document.getElementById('sg-opensynth').addEventListener('click', function () {
       if (!opened) return;
       var msg = { type: 'file', name: opened.name };
@@ -825,12 +826,12 @@
       if (typeof BroadcastChannel === 'undefined') { openSay('This browser cannot hand files to soundLAB Gear.'); return; }
       var ch = new BroadcastChannel('soundlab-gear'), id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sent = false, opening = false;
       msg.id = id;
-      var stop = setTimeout(function () { ch.close(); if (!sent) openSay('soundLAB Gear did not answer. Open it from its desktop shortcut and try again.'); }, 20000);
+      var stop = setTimeout(function () { ch.close(); if (!sent) openSay(App.gearDock && App.gearDock.can() ? 'soundLAB Gear did not answer. Press Gear in the tab bar and try again.' : 'soundLAB Gear did not answer. Open it from its desktop shortcut and try again.'); }, 20000);
       ch.onmessage = function (e) {
         var d = e.data || {};
         if ((d.type === 'here' && d.id === id) || d.type === 'ready') { if (!sent) { sent = true; ch.postMessage(msg); } return; }
         if (d.id !== id) return;
-        if (d.type === 'got') { clearTimeout(stop); ch.close(); openSay('Playing on the synth in soundLAB Gear: ' + (d.title || opened.name) + (opening ? '' : ' (switch to its window)')); }
+        if (d.type === 'got') { clearTimeout(stop); ch.close(); var here = !!(App.gearDock && App.gearDock.state().open); openSay('Playing on the synth in soundLAB Gear: ' + (d.title || opened.name) + (here ? ' (the Gear panel)' : opening ? '' : ' (switch to its window)')); }
         else if (d.type === 'error') { clearTimeout(stop); ch.close(); openSay(d.message || 'soundLAB Gear could not open that file.'); }
       };
       ch.postMessage({ type: 'hello', id: id });
