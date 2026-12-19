@@ -1122,7 +1122,10 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   then paced values; recallPlan(id) feeds the byte preview and
                   the tests; bank browser with MSB 63 'Into this Part' /
                   64 'Whole performance' and the MODX factory names from
-                  data/modx-performances.json; Read name from synth = Yamaha
+                  data/modx-performances.json (fetched once, after the page is
+                  up; bus 'deck:names' when it arrives: whatever shows a program
+                  name repaints on it, as the Deck face does; suite synthtab
+                  "the factory names arrive late"); Read name from synth = Yamaha
                   bulk request 0E 25 00, name block 30 40 00), Scope
                   (js/synthdeck-scope.js, window.SLSynthScope: canvas note
                   roll per channel + CC lanes + clock from incoming F8 / the
