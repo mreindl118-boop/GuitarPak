@@ -14,6 +14,10 @@
 <link rel="apple-touch-icon" href="icons/gear-192.png">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/style.css">
+<script>
+// soundLAB Gear inside soundLAB (its side panel, js/geardock.js): the slim docked look from the first paint
+try { if (window.parent !== window && window.parent.App && window.parent.App.appId === 'practice') document.documentElement.className += ' sl-docked'; } catch (e) { /* a foreign frame */ }
+</script>
 </head>
 <body>
 <header class="topbar">
@@ -94,6 +98,7 @@
 <script src="js/theory.js"></script>
 <script src="js/note-palette.js"></script>
 <script src="js/app.js"></script>
+<script src="js/bind.js"></script>
 <script src="js/learn-instruments.js"></script>
 <script src="js/lumi-blocks.js"></script>
 <script src="js/midi.js"></script>

@@ -30,9 +30,11 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
     botShown: getComputedStyle(document.getElementById('tabbar-m')).display !== 'none',
     active: (document.querySelector('#tabbar .tabbar-btn.active') || {}).textContent,
     noSelect: !document.getElementById('nav-select'),
-    metTab: [...document.querySelectorAll('.tabbar-btn, .subtab')].some(x => /metronome/i.test(x.textContent))
+    metTab: [...document.querySelectorAll('.tabbar-btn, .subtab')].some(x => /metronome/i.test(x.textContent)),
+    gear: [...document.querySelectorAll('#tabbar > *')].slice(-2).map(x => x.className.split(' ')[0] + (x.textContent ? ':' + x.textContent : '')).join('|')
   }));
-  ok(d1.tabs.join('|') === 'Learn|Guitar|Keys|Play|Train' && d1.active === 'Learn', 'five sections, no Gear button (2.7.0: the Synth tab and Helix are soundLAB Gear, its own app): ' + d1.tabs.join('|') + ' (active ' + d1.active + ')');
+  ok(d1.tabs.join('|') === 'Learn|Guitar|Keys|Play|Train' && d1.active === 'Learn', 'five sections; the Synth tab and Helix are no tabs here (2.7.0: they are soundLAB Gear): ' + d1.tabs.join('|') + ' (active ' + d1.active + ')');
+  ok(d1.gear === 'tabbar-sep|tabbar-gear:Gear', 'after them, apart, the Gear button (2.8.0: it opens soundLAB Gear as this window’s panel; tests/geardock): ' + d1.gear);
   ok(d1.topShown && !d1.botShown && d1.noSelect && !d1.metTab, 'top tab bar on desktop, no drop-down, no metronome tab: ' + JSON.stringify(d1));
   const clickTab = async (label, sel) => { await page.click((sel || '#tabbar') + ' .tabbar-btn:has-text("' + label + '")'); await page.waitForTimeout(120); return page.evaluate(() => App.active); };
   ok(await clickTab('Keys') === 'piano', 'Keys tab opens the piano');
