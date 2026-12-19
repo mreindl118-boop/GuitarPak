@@ -220,30 +220,23 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(r.lit === 8 && r.pad === 8 && r.screen, 'Pads: only its 8 pad keys, each in its pad\'s on-screen tint, on a dark LUMI (no night-mode setting needed)');
   ok(r.back, 'leaving Pads: the scale is back');
 
-  console.log('# Synth pages: split zones colored per Part');
-  // 2.7.0: the Synth pages are in soundLAB Gear (gear.html): the same painter there
+  console.log('# soundLAB Gear never lights the LUMI (2.7.6): only soundLAB paints it');
+  // 2.7.0 put the Synth pages in soundLAB Gear; 2.7.6 (the owner: "lumi keys only lit by soundlab
+  // main source ... gear doesnt need it ... flashing white resetting"): Gear sends the LUMI nothing,
+  // not even with a key split, so two windows never fight over its lights.
   const gear = await newPage(browser, { url: env.GEAR_URL });
-  await gear.page.waitForFunction(() => App.midi.painter.state === 'on', null, { timeout: 15000 });
   r = await gear.page.evaluate(async () => {
     App.switchTo('deck');
-    await new Promise(res => setTimeout(res, 300));
-    const before = same(__keys(), __want(48, __cmaj));
+    await new Promise(res => setTimeout(res, 600));
     SLMidiHub.split.set({ at: 60, parts: [2], port: 'LUMI', on: true });
-    await new Promise(res => setTimeout(res, 200));
-    const k = __keys(), p2 = SLLumiBlocks.led(SLNotePalette.table[SLNotePalette.nearest('#ff9a3c')], 0.8, false), p1 = SLLumiBlocks.led(SLNotePalette.table[SLNotePalette.nearest('#4d7dff')], 0.8, false);
-    const o = { before, low: k.slice(0, 12).every(v => v === p2), high: k.slice(12).every(v => v === p1) };
+    await new Promise(res => setTimeout(res, 300));
     App.switchTo('liveset');
     await new Promise(res => setTimeout(res, 250));
-    o.live = same(__keys(), k);
     SLMidiHub.split.set(null);
     await new Promise(res => setTimeout(res, 200));
-    o.off = same(__keys(), __want(48, __cmaj));
-    return o;
+    return { sent: __sent.length, state: App.midi.painter.state, starts: __dev.apiStarts };
   });
-  ok(r.before, 'Synth Deck with no split: the app\'s normal lights');
-  ok(r.low && r.high, 'a key split (below C4 -> Part 2): the LUMI lights each zone in its Part\'s keyboard-map color');
-  ok(r.live, 'the Live set page shows the same zones');
-  ok(r.off, 'split removed: the normal lights again');
+  ok(r.sent === 0 && r.state !== 'on' && !r.starts, 'Gear sends the LUMI nothing, even with a key split: ' + JSON.stringify(r));
   ok(gear.errs.length === 0, 'no page errors in soundLAB Gear: ' + gear.errs.join(' | '));
   await gear.ctx.close();
 

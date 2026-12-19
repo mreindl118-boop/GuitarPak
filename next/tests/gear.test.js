@@ -86,6 +86,43 @@ const J = JSON.stringify;
   const ph = await gp.evaluate(() => ({ n: document.querySelectorAll('#tabbar-m .tabbar-btn').length, tag: getComputedStyle(document.querySelector('.brand .tag-gear')).display, over: document.documentElement.scrollWidth > innerWidth }));
   ok(ph.n === 2 && ph.tag !== 'none' && !ph.over, 'phone: two tabs along the bottom, the GEAR badge stays, no sideways scroll: ' + J(ph));
 
+  console.log('# 2.7.6: only soundLAB lights the LUMI; Gear sends it nothing');
+  const lctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
+  await lctx.addInitScript(() => {
+    ['help.seen', 'help.done', 'qz.landed'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    localStorage.setItem('guitarlab.midi.wanted', 'true');
+    localStorage.setItem('guitarlab.midi.outId', JSON.stringify('lumi'));
+    localStorage.setItem('guitarlab.lights.displayEnabled', 'true');
+    window.__lumi = [];
+    const lumiIn = { id: 'li', name: 'LUMI Keys BLOCK', state: 'connected', onmidimessage: null };
+    const lumiOut = { id: 'lumi', name: 'LUMI Keys BLOCK', state: 'connected', send: b => window.__lumi.push(Array.from(b)) };
+    const access = { inputs: new Map([['li', lumiIn]]), outputs: new Map([['lumi', lumiOut]]), sysexEnabled: true, onstatechange: null };
+    navigator.requestMIDIAccess = () => Promise.resolve(access);
+    window.__fromLumi = b => lumiIn.onmidimessage && lumiIn.onmidimessage({ data: new Uint8Array(b) });
+  });
+  const lerrs = [];
+  const lopen = async url => { const p = await lctx.newPage(); p.on('pageerror', e => lerrs.push(e.message)); await p.goto(url);
+    await p.waitForFunction(() => window.App && App.midi && App.active); await p.evaluate(() => App.midi.init && App.midi.init()); await p.waitForTimeout(600); return p; };
+  const lg = await lopen(env.GEAR_URL);
+  const lr = await lg.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    App.midi.guide && App.midi.guide([60, 64, 67], [72]); App.midi.reveal && App.midi.reveal([0, 4, 7], 500);
+    App.midi.setDisplayEnabled(false); App.midi.setDisplayEnabled(true);
+    App.emit('fb:set', { source: 'bar', root: 5, scale: 'major', mode: 1 });
+    __fromLumi([0x90, 60, 100]); await w(50); __fromLumi([0x80, 60, 0]); await w(400);
+    window.dispatchEvent(new Event('pagehide')); await w(50);
+    return { sent: __lumi.length, first: __lumi.slice(0, 3), heard: (App.midi.inputsHeard || []).map(p => p.name).join('|'),
+      chip: !!document.getElementById('cx-led') && !document.getElementById('cx-led').hidden, painter: App.midi.painter ? App.midi.painter.state : '' };
+  });
+  ok(lr.sent === 0, 'Gear sends the LUMI nothing (no light notes, no painter, no reset): ' + J(lr.first));
+  ok(/LUMI/.test(lr.heard), 'Gear still hears the LUMI\'s keys: ' + lr.heard);
+  ok(!lr.chip, 'Gear\'s key menu has no LUMI Display switch');
+  const ls = await lopen(env.URL);
+  const lm = await ls.evaluate(async () => { App.midi.guide && App.midi.guide([60, 64, 67], []); await new Promise(r => setTimeout(r, 600)); return __lumi.length; });
+  ok(lm > 0, 'soundLAB itself still lights the LUMI: ' + lm + ' messages');
+  ok(lerrs.length === 0, 'no page errors with a LUMI' + (lerrs.length ? ': ' + lerrs.join(' | ') : ''));
+  await lctx.close();
+
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close(); await browser.close();
   console.log(fails ? '\nFAILED: ' + fails : '\nALL PASS');

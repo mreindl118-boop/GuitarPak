@@ -111,7 +111,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.7.5';
+  var APP_VERSION = '2.7.6';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -1572,7 +1572,7 @@ window.App = (function () {
     on('colors', paintColorOptions); paintColorOptions();
 
     function paintToggles() {
-      var m = App.midi, led = !!(m && m.displayEnabled), lk = lockOn();
+      var m = App.midi, led = APP_ID !== 'gear' && !!(m && m.displayEnabled), lk = lockOn();
       if (ledB) { ledB.classList.toggle('active', led); ledB.setAttribute('aria-pressed', String(led)); }
       if (lockB) { lockB.classList.toggle('active', lk); lockB.setAttribute('aria-pressed', String(lk)); }
       var bd = !!(m && m.bendOn);
@@ -1593,6 +1593,7 @@ window.App = (function () {
       tnote.textContent = msg.join(' ');
       tnote.hidden = !msg.length;
     }
+    if (ledB && APP_ID === 'gear') { ledB.hidden = true; ledB = null; }   // 2.7.6: only soundLAB lights the LUMI
     if (ledB) {
       ledB.innerHTML = icon('lights', 15) + ' LUMI Display';
       ledB.addEventListener('click', function () { if (App.midi && App.midi.setDisplayEnabled) App.midi.setDisplayEnabled(!App.midi.displayEnabled); paintToggles(); });
