@@ -63,8 +63,8 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
   }, { syx: SYX });
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+  await page.goto(env.GEAR_URL);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
 
   console.log('# Live first, nothing read yet: channels 1-8, and a read starts');
   const z = await page.evaluate(async () => {
@@ -125,10 +125,10 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
   const c = await page.evaluate(async () => {
     const o = {};
     __clear(); await __play([0x90, 67, 99]); o.held = __got();
-    App.switchTo('quiz'); await __wait(150);
+    App.switchTo('helix'); await __wait(150);
     __clear(); await __play([0x80, 67, 0]); o.release = __got();
     __clear(); await __play([0x90, 69, 99]); await __play([0x80, 69, 0]); o.quiz = __got();
-    App.switchTo('piano'); await __wait(150);
+    App.switchTo('helix'); await __wait(150);
     __clear(); await __play([0x90, 69, 99]); await __play([0x80, 69, 0]); o.piano = __got();
     App.switchTo('liveset'); await __wait(200);
     __clear(); await __play([0x90, 70, 99]); await __play([0x80, 70, 0]); o.live = __got();
@@ -138,7 +138,7 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
     return o;
   });
   ok(J(c.held) === J(fan(144, 67, 99)) && J(c.release) === J(fan(128, 67, 0)), 'a key held on the Deck is released on the MODX after leaving: ' + J([c.held, c.release]));
-  ok(c.quiz.length === 0 && c.piano.length === 0, 'on Exercises and Piano the LUMI does not play the MODX: ' + J([c.quiz, c.piano]));
+  ok(c.quiz.length === 0 && c.piano.length === 0, 'off the Synth pages (Helix) the LUMI does not play the MODX: ' + J([c.quiz, c.piano]));
   ok(J(c.live) === J(fan(144, 70, 99).concat(fan(128, 70, 0))), 'on Live it does: ' + J(c.live));
   ok(J(c.hub) === J(fan(144, 71, 99).concat(fan(128, 71, 0))) && c.hubBox, 'on the Hub it does, and its LUMI plays box is ticked: ' + J(c.hub));
 

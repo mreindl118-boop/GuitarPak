@@ -4,7 +4,8 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), env = require('./env');
 let checks = 0;
 function ok(value, message) { if (!value) throw new Error(message); checks++; console.log('  PASS', message); }
-const pages = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'deck', 'liveset', 'midihub', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory', 'settings']; // 1.3: deck + liveset = the Synth tab
+const pages = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'chords', 'piano', 'chart', 'pads', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory', 'settings'];
+const gearPages = ['deck', 'liveset', 'midihub', 'helix', 'settings']; // 2.7.0: soundLAB Gear (gear.html), the same key menu
 async function switchTo(page, name) {
   await page.evaluate(name => App.switchTo(name), name);
   await page.waitForFunction(name => App.active === name, name);
@@ -138,6 +139,19 @@ async function contextSnapshot(page) {
         ok(narrow.width >= 34 && narrow.height >= 34 && narrow.likePeers && narrow.inBounds && narrow.noHeaderOverlap && narrow.targets, '360px keeps the clef at the shared icon size (>= 34 px) and 44px fields without header collision');
       }
       ok(errors.length === 0, 'no browser exceptions: ' + errors.join('; '));
+      // soundLAB Gear: its pages share the same one key menu
+      await page.goto(env.GEAR_URL);
+      await page.waitForFunction(() => window.App && App.active && App.midi && App.colors);
+      const gearRegistered = await page.evaluate(() => [...document.querySelectorAll('main > .panel[id^="panel-"]')].map(el => el.id.slice(6)).sort());
+      ok(gearRegistered.join('|') === [...gearPages].sort().join('|'), 'soundLAB Gear: the matrix covers every Gear page');
+      for (const name of gearPages) {
+        await switchTo(page, name);
+        await page.locator('#ctx-btn').click();
+        const s = await contextSnapshot(page);
+        ok(s.active === name && s.visible && s.enabled && s.open && s.inBounds && s.unique && s.root === '2' && s.scale === 'dorian', `Gear ${name}: the same key menu, the same shared key (D dorian)`);
+        await page.keyboard.press('Escape');
+      }
+      ok(errors.length === 0, 'no browser exceptions in Gear: ' + errors.join('; '));
       await context.close();
     }
   } finally { await browser.close(); }

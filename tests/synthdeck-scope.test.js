@@ -35,8 +35,8 @@ const J = JSON.stringify;
   if (!/js\/synthdeck-scope\.js/.test(html)) { console.log('  (index.html lacks js/synthdeck-scope.js — injecting it)'); await ctx.addInitScript({ path: path.join(env.ROOT, 'js', 'synthdeck-scope.js') }); }
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+  await page.goto(env.GEAR_URL);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
 
   console.log('# mount (deck or standalone) + silence');
   const m = await page.evaluate(() => {
@@ -187,7 +187,7 @@ const J = JSON.stringify;
     o.r3 = __sc.running();
     delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));
     o.r4 = __sc.running();
-    App.switchTo('piano'); __sc.leave(); o.r5 = __sc.running();
+    App.switchTo('helix'); __sc.leave(); o.r5 = __sc.running();
     App.switchTo('midihub'); __sc.back(); o.r6 = __sc.running();
     return o;
   });

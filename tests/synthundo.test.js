@@ -53,8 +53,8 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   }, { syx: SYX });
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+  await page.goto(env.GEAR_URL);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
   const press = async (combo, ms) => { await page.keyboard.press(combo); await page.waitForTimeout(ms || 150); };
   const look = (cc) => page.evaluate((cc) => ({ knob: SLMidiHub.knob(cc), cc: __cc(), sx: __sx(), size: App.synthDeck.undo.size, toast: __toast() }), cc);
 
@@ -166,12 +166,12 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   console.log('# typing keeps its own Ctrl+Z; other pages ignore it');
   await page.evaluate(() => { const U = App.synthDeck.undo; U.forget(); App.synthDeck.perform.turn(74, 70); const i = document.createElement('input'); i.type = 'text'; i.id = 'zz-text'; __q('#panel-deck').appendChild(i); i.focus(); __clear(); });
   await press('Control+z');
-  const tx = await page.evaluate(() => { const o = { size: App.synthDeck.undo.size.undo, knob: SLMidiHub.knob(74), cc: __cc().length }; __q('#zz-text').remove(); App.switchTo('quiz'); return o; });
+  const tx = await page.evaluate(() => { const o = { size: App.synthDeck.undo.size.undo, knob: SLMidiHub.knob(74), cc: __cc().length }; __q('#zz-text').remove(); App.switchTo('helix'); return o; });
   ok(tx.size === 1 && tx.knob === 70 && tx.cc === 0, 'Ctrl+Z in a text box is the text box\'s own');
   await page.waitForTimeout(150);
   await press('Control+z');
   const other = await page.evaluate(() => ({ size: App.synthDeck.undo.size.undo, cc: __cc().length, active: App.active }));
-  ok(other.active === 'quiz' && other.size === 1 && other.cc === 0, 'on Exercises Ctrl+Z does nothing to the synth');
+  ok(other.active === 'helix' && other.size === 1 && other.cc === 0, 'on Helix (not a Synth page) Ctrl+Z does nothing to the synth');
 
   console.log('# the Hub: knobs, Reset knobs, CC sliders; Ctrl+Z is not octave down');
   const h = await page.evaluate(async () => {

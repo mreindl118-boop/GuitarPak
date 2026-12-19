@@ -56,7 +56,7 @@ async function newPage(browser, o) {
   }, o);
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
+  await page.goto(o.url || env.URL);
   await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput);
   await page.evaluate(() => {
     App.on('midi:raw', d => { if (d.bytes[0] === 0xf0) window.__raw++; });
@@ -221,7 +221,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(r.back, 'leaving Pads: the scale is back');
 
   console.log('# Synth pages: split zones colored per Part');
-  r = await page.evaluate(async () => {
+  // 2.7.0: the Synth pages are in soundLAB Gear (gear.html): the same painter there
+  const gear = await newPage(browser, { url: env.GEAR_URL });
+  await gear.page.waitForFunction(() => App.midi.painter.state === 'on', null, { timeout: 15000 });
+  r = await gear.page.evaluate(async () => {
     App.switchTo('deck');
     await new Promise(res => setTimeout(res, 300));
     const before = same(__keys(), __want(48, __cmaj));
@@ -235,14 +238,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     SLMidiHub.split.set(null);
     await new Promise(res => setTimeout(res, 200));
     o.off = same(__keys(), __want(48, __cmaj));
-    App.switchTo('fretboard');
-    await new Promise(res => setTimeout(res, 200));
     return o;
   });
   ok(r.before, 'Synth Deck with no split: the app\'s normal lights');
   ok(r.low && r.high, 'a key split (below C4 -> Part 2): the LUMI lights each zone in its Part\'s keyboard-map color');
   ok(r.live, 'the Live set page shows the same zones');
   ok(r.off, 'split removed: the normal lights again');
+  ok(gear.errs.length === 0, 'no page errors in soundLAB Gear: ' + gear.errs.join(' | '));
+  await gear.ctx.close();
 
   console.log('# LED scale off = dark; lights off / Display off = the LUMI\'s own program');
   r = await page.evaluate(async () => {

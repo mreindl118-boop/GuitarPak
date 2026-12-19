@@ -20,8 +20,8 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   });
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(env.URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'quiz');
+  await page.goto(env.GEAR_URL);
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
   await page.evaluate(() => { App.switchTo('midihub'); });
   await page.waitForSelector('.mh-knob[data-cc="7"]', { state: 'visible' });
   const vol = page.locator('.mh-knob[data-cc="7"]');
