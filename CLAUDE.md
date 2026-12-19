@@ -16,7 +16,7 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
-2.7.1 (BETA ONLY, 2026-12-19; sw CACHE v44; numbers by merge order): soundLAB GEAR IS ITS
+2.7.3 (BETA ONLY, 2026-12-19; sw CACHE v46; numbers by merge order): soundLAB GEAR IS ITS
 OWN APP (Matt: "a partition for soundlab gear as a separate app with a unique icon, take it
 out of the main app"; this replaces 2.6.2's Gear space). gear.html = soundLAB Gear: sets
 window.SL_APP = 'gear' before js/app.js and loads only the shell services + the Synth tab
@@ -36,6 +36,15 @@ BroadcastChannel 'soundlab-gear' (js/gear-inbox.js, gear.html only: hello/here, 
 error, ready after boot) and opens Gear (openApp 'midihub') when nobody answers in 400 ms.
 Gear suites load env.GEAR_URL; suite `gear` rewritten for the two apps; nav, trim,
 context-global, oneopen (two windows), keybend, lumi-painter, remote-runners split by app.
+2.7.1 (BETA ONLY, 2026-12-19; sw CACHE v44): KEYS > CHARTS LIGHTS STEADY + SONG CHARTS BY PART
+(the owner: "this screen makes the lumi spazz out", "chart page linked to the song charting ... pull up
+the songs saved in terms of parts and what things are needed for that song chordwise"). js/chordchart.js
+lightLumi sends App.midi.guide(now, []) ONLY when the keys change (lastLit): no blinking "next" layer on
+this page (the guide's 320 ms blink repainted the LUMI 3x a second). A chart with `song` is drawn by part
+(partsOf: cards' {part, times}, or an older chart's "Verse ×3 · i" text): .cc-song head (chart.key, Chords
+you need chips data-ccgo, chart.order) + .cc-parth per part. songtutor chartFor writes card.part/times,
+chart.order/key; "Open in Charts" (data-sgt chart, App.songTutor.openChart) and Charts' #cc-tosong
+(App.songTutor.load + switchTo songs). Suites chordchart, songtutor.
 2.7.0 (BETA ONLY, 2026-12-19; sw CACHE v43): THE LUMI PLAYS EVERY KEYBOARD PART (the
 owner: "it registers and shows I'm in the right zones and reads inputs but no sound from
 mod"). 2.6.6 sent LUMI notes on channel 1 only, believing the MODX's Multi mode plays every

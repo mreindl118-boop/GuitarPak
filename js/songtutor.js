@@ -851,6 +851,7 @@
     else if (what === 'loop') { if (loopSt && loopSt.part === pi) stop(); else loop(pi); }
     else if (what === 'keep') setKeep(!(cur && cur.cl && kept(cur.cl.id)));
     else if (what === 'now') { loaded = ''; sig = ''; paint(); }
+    else if (what === 'chart') openChart(cur && cur.file);
     else if (what === 'sing') { if (sing) singStop(); else singStart(); }
   }
   function onChange(e) {
@@ -881,6 +882,7 @@
     } else if (d.loaded) {
       h += '<span class="sgt-st">Saved song · ' + f.passes + ' full play' + (f.passes === 1 ? '' : 's') + '</span><button type="button" class="btn sm" data-sgt="now">Back to the song playing now</button>';
     }
+    if (f && f.id) h += '<button type="button" class="btn sm" data-sgt="chart" title="This song on Keys > Charts, part by part">Open in Charts</button>';
     if (ids.length) {
       h += '<label class="sgt-load">Saved songs <select id="sgt-load"><option value="">' + (d.loaded ? 'The song playing now' : 'Open a saved song…') + '</option>' +
         ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === loaded ? ' selected' : '') + '>' + esc(all[id].title + (all[id].artist ? ' – ' + all[id].artist : '')) + '</option>'; }).join('') + '</select></label>';
@@ -996,18 +998,30 @@
     a.parts.forEach(function (p) {
       p.chords.forEach(function (c, i) {
         var fg = fingersFor('keys', c, null, f.id);
-        cards.push({ id: 'k' + cards.length, name: cname(c, f.key), hand: 'R', kind: 'chord', text: (i === 0 ? p.name + (p.times > 1 ? ' ×' + p.times : '') + ' · ' : '') + (c.roman || ''),
+        cards.push({ id: 'k' + cards.length, name: cname(c, f.key), hand: 'R', kind: 'chord', text: c.roman || '', part: p.name, times: p.times || 1,
           notes: tonesMidi(c).map(function (m, j) { return { m: m, f: fg[j] || 0 }; }) });
       });
     });
     if (!cards.length) return null;
-    var chart = { v: 1, id: 'song-' + hash(f.id), song: f.id, title: f.title + (f.artist ? ' – ' + f.artist : ''), lo: 48, oct: 2, cards: cards };
+    var chart = { v: 1, id: 'song-' + hash(f.id), song: f.id, title: f.title + (f.artist ? ' – ' + f.artist : ''), lo: 48, oct: 2, cards: cards,
+      order: a.order.map(function (o) { return { name: o.name, times: o.times }; }), key: f.key && f.key.name ? String(f.key.name) : '' };
     var all = App.store.get('cc.charts', []); all = Array.isArray(all) ? all : [];
     all = all.filter(function (c) { return !(c && (c.id === chart.id || c.song === f.id)); });
     all.push(chart);
     App.store.set('cc.charts', tidy(all, files()));
     App.emit('charts:synced', { from: 'song' });
     return chart;
+  }
+  // Keys > Charts with this song's chart open (made now if the song file has none yet)
+  function openChart(f) {
+    if (!f || !f.id) return false;
+    var id = 'song-' + hash(f.id), all = App.store.get('cc.charts', []);
+    if (!(Array.isArray(all) && all.some(function (c) { return c && c.id === id; })) && !chartFor(f)) return false;
+    stop(); singStop();
+    App.store.set('cc.active', id);
+    App.emit('charts:synced', { from: 'open' });
+    App.switchTo('chart');
+    return true;
   }
   function tidyCharts() {
     var all = App.store.get('cc.charts', null); if (!Array.isArray(all)) return;
@@ -1077,7 +1091,7 @@
 
   App.songTutor = {
     mount: mount, hide: function () { stop(); singStop(); }, stop: stop, loop: loop, commit: commit, track: track, setKeep: setKeep, sing: singStart, singStop: singStop,
-    load: function (id) { loaded = id || ''; sig = ''; paint(); }, paint: function () { sig = ''; paint(); },
+    load: function (id) { loaded = id || ''; sig = ''; paint(); }, openChart: function (id) { return openChart(files()[id]); }, paint: function () { sig = ''; paint(); },
     state: function () { return { data: cur, loop: loopSt ? { part: loopSt.part, i: loopSt.i } : null, inst: inst(), live: live, loaded: loaded, play: play,
       sing: sing ? { all: sing.all, on: sing.ah, chord: sing.chord, cf: sing.cf, ch: sing.ch, note: sing.note } : null, last: last }; }
   };
