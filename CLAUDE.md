@@ -16,6 +16,19 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.1 (BETA ONLY, 2026-12-19; sw CACHE v54; numbers by merge order): WARM-UPS, ROUNDS AND MY
+NOTES ON THE VOICE PAGE (the owner: "play and record piano notes on lumi or [MODX] and it keeps
+it in tempo time and do a vocal recording to test accuracy and or do warm-ups ... preset ones
+... my own", "keeping that score card going"). Train > Voice's Sing to = Warm-up | My notes |
+Hold a note | Free (vx.mode 'scale' IS Warm-up; vx.wu = WARMUPS id, patterns in scale DEGREES of
+the app key), Rounds vx.rounds 1|3|5|8 + Go vx.dir (each round a half step up / down, GAP_BEATS
+2, fitRounds keeps a take <= 90 s), My notes vx.mine = played in on any keyboard after 4 clicks
+(midi:note; not tone-in's silent notes, not Scale-Lock-blocked ones), quantize() to half beats,
+stored in BEATS. The live score card lists each round (roundsOf / withRounds / roundTip / reach),
+a take in rounds is tuned per round, the graph names rounds (shorter when short of room) and
+follows a long take. label.field is inline-flex and beats [hidden]: .vx-modes > label.field
+[hidden] hides the Sing to fields (Start octave and Note always showed before). Read the js/vocal.js
+block in Layout ("2.8.1") and docs/VOCAL-TRAINER.md "2.8.1". Suite vocal.
 2.7.9 (BETA ONLY, 2026-12-19; sw CACHE v52; numbers by merge order): THE BEAT PAD, the third tab of
 soundLAB Gear (the owner: "fold this into sound lab Gear", "new Tab"). His Steam Controller as
 a beat pad: 12 pads x 4 banks, his own sounds dropped on pads, every sound with Clock Sync
@@ -677,6 +690,24 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   readout: stats = last 30 s, or rec so far with started targets cut
                   at now). vx.against 'key' | 'any' (refNote = SLVocalAnalysis.keyNote);
                   vx.tol / vx.against changes rescore() the takes.
+                  2.8.1 WARM-UPS + ROUNDS + MY NOTES (docs/VOCAL-TRAINER.md "2.8.1"):
+                  exercise(m) builds the pattern (WARMUPS in degrees: degSemis; 'five'
+                  walks the key's own steps, the rest Theory.parentScale; 'mine' =
+                  vx.mine {b, l, m} in beats); makeTargets(m) lays the rounds out
+                  (targets.rounds [{t, shift, midi}], each target .round); schedule()
+                  sounds each later round's first note in the gap. Play it in = pin
+                  {phase count|play|done|rename, t0, beat, raw, result}: startPin /
+                  pinTick (25 ms clicks + auto stop) / pinNote (App.on midi:note) /
+                  endPin -> quantize(raw, beat, t0, end) / savePin; Record refuses while
+                  a pin is open; a foreign transport:claim or leaving cancels it. A take
+                  keeps rounds + ex/exName; scoreTake and liveScore -> withRounds(c, tl,
+                  plan, now, k0) = c.rounds (roundsOf: in-tune % x sung/notes, offset),
+                  roundNow, roundTip, reach; roundsHtml() under the stats. takeTuneOpts
+                  gives a take in rounds one key per round. draw(): round lines + names
+                  (no overlap), a follow window when the take is longer than the plot's
+                  span ((w - 44) / 40 s, 6-16 s), target bars clipped to the plot.
+                  Hooks warmups, quantize, rounds(c), mine(), pin(), recInfo(),
+                  takeTune(id), pinStart / pinStop / pinKey(on, midi, beats).
 js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
                   REMOTE.md): practice moves on from the instrument. Actions
                   next / back / stop, each bound in Settings › Hands-free

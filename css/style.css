@@ -1071,6 +1071,33 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-at summary .muted { font-weight: 400; }
 .vx-hp { margin: var(--sl-space-2) 0; padding: 10px 12px; border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-accent-line); background: var(--sl-accent-soft); }
 .vx-hp p { margin: 0 0 8px; }
+/* 2.8.1 warm-ups, rounds and My notes (Play it in) */
+.vx-pat { margin: calc(var(--sl-space-2) * -1) 0 var(--sl-space-3); }
+/* label.field is inline-flex, which beats the hidden attribute: the Sing to row hides its fields here */
+.vx-modes > label.field[hidden], .vx-pat[hidden], .vx-pin[hidden] { display: none; }
+.vx-pcs { display: flex; flex-wrap: wrap; gap: 4px; }
+.vx-pc { min-width: 30px; padding: 3px 7px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--c, var(--sl-line-strong)); color: var(--sl-ink); font-size: 13px; font-weight: 700; text-align: center; }
+.vx-patw { margin: 4px 0 0; }
+.vx-minebtns { margin-top: 6px; }
+.vx-pin { margin: 0 0 var(--sl-space-3); padding: 10px 12px; border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-accent-line); background: var(--sl-accent-soft); }
+.vx-pin .row { margin-top: 8px; align-items: flex-end; }
+.vx-pinst { margin: 0 0 6px; color: var(--sl-ink); }
+.vx-pin input[type=text] { width: 190px; max-width: 100%; }
+.vx-rounds { display: grid; gap: 5px; margin-top: var(--sl-space-3); }
+.vx-rd { display: grid; grid-template-columns: 74px minmax(0, 1fr) 46px; align-items: center; gap: 8px; font-size: 13px; }
+.vx-rdn { color: var(--sl-ink); font-weight: 600; white-space: nowrap; }
+.vx-rdt { height: 10px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); overflow: hidden; }
+.vx-rdt i { display: block; height: 100%; border-radius: var(--sl-radius-pill); background: var(--sl-ink-muted); }
+.vx-rd b { text-align: right; font-variant-numeric: tabular-nums; color: var(--sl-ink); }
+.vx-rd.good .vx-rdt i { background: var(--sl-ok); }
+.vx-rd.ok .vx-rdt i { background: var(--sl-warn); }
+.vx-rd.bad .vx-rdt i { background: var(--sl-bad); }
+.vx-rd.good b { color: var(--sl-ok); }
+.vx-rd.ok b { color: var(--sl-warn); }
+.vx-rd.bad b { color: var(--sl-bad); }
+.vx-rd.now .vx-rdt { background: repeating-linear-gradient(90deg, var(--sl-surface-2) 0 8px, var(--sl-line-strong) 8px 16px); }
+.vx-rd.now b { color: var(--sl-accent-text); }
+.vx-reach { margin: 4px 0 0; font-size: 13px; color: var(--sl-ink); }
 @media (max-width: 640px) {
   .vx-stage { grid-template-columns: minmax(0, 1fr); }
   .vx-graph { height: 220px; }
