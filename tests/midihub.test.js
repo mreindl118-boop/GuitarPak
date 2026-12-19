@@ -310,7 +310,7 @@ const J = JSON.stringify;
   ok(sc.two.cut === 20 && sc.two.label === '20' && sc.two.prog === '10' && sc.otherPart === 20, 'two-way: the MODX\u2019s own cutoff and program on Part 3 move the screen; other parts don\u2019t: ' + JSON.stringify(sc.two));
   ok(sc.next.join('|') === '178 0 63|178 32 0|194 10' && sc.pnum === '11', 'Next program: bank 63/0 then program 11 on Part 3: ' + sc.next.join('|'));
   ok(sc.sendAll === 17 && sc.reset === 64, 'Send all sends every knob (17); double-tap resets a knob to its start value');
-  ok(sc.shared.lumi === 1 && sc.shared.modx === 0 && sc.back === 'modx1', 'Same as key lights is a deliberate choice; picking MODX-1 again goes back');
+  ok(sc.shared.lumi === 0 && sc.shared.modx === 0 && sc.back === 'modx1', 'Same as key lights is a deliberate choice (Gear still sends the LUMI nothing, 2.7.6); picking MODX-1 again goes back: ' + JSON.stringify(sc.shared));
 
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();

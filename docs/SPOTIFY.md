@@ -195,7 +195,7 @@ full screen); a tap opens the key menu.
 - Next: a backup chord list for songs the ear cannot read (Chordonomicon, CC BY-NC 4.0,
   tagged with Spotify IDs; needs a download on the PC).
 
-**Tuning side (2.7.6).** The listener learns the record's tuning as it plays. A record tuned about
+**Tuning side (2.7.7).** The listener learns the record's tuning as it plays. A record tuned about
 half way between two notes (Everybody Wants to Rule the World) could be read one note too high
 (D# Gm G# for D F#m G). The tuning estimate no longer jumps a half step, and the song's key picks
 the side: the reading with clearly more of the sound on the key's notes wins. The first chord waits
