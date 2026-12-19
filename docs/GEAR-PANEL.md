@@ -170,6 +170,14 @@ Suite `geardock` (tests/geardock.test.js). Notes for whoever extends it:
   `Target.createTarget({url, browserContextId})` (helper `icon()`). It has one history
   entry and may close itself. A `page.goto()` page has two or three and may not: that is
   the "browser tab with history".
+- That stand-in was checked against REAL app windows (2026-12-19: the full Chromium with a
+  screen, `chrome --app=<address>` started twice on one profile, so the second start is
+  handed to the running browser, as two desktop icons do). A Gear app window has one
+  history entry, closes itself about half a second after it opens and shows in soundLAB's
+  panel, whichever of the two starts first; pop out and "Dock in soundLAB" work between
+  real windows; a browser tab opened from outside at Gear's address (one history entry)
+  moves in the same way. soundLAB's own window has two entries (its Back guard) and never
+  closes itself.
 - Chromium is started without `--hide-scrollbars`, for the stand-in scrollbar.
 - A noopener pop-up's first blank document throws on storage access: init scripts guard it.
 - Wait for what must happen (`waitForFunction`, the window's close event); a fixed pause is

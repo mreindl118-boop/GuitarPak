@@ -51,6 +51,9 @@
   var SPLIT_MIN = 1280, PAGE_MIN = 900, DOCK_MIN = 380, DOCK_MAX = 1100, FULL_MAX = 700, OVER_W = 480;
   var GEAR_TAB = 'app.lastTab.gear'; // js/app.js SPACES.gear.tabKey: the page Gear starts on
   var STUCK = 'soundLAB Gear is open in its own window. Close that window to use it here.';
+  var TIP = 'soundLAB Gear is docked here now. Its arrow button pops it out into its own window.';
+  var ASK_OPEN = 'soundLAB Gear is playing in its own window. Bringing it here starts it again, so the playing stops. Press Gear once more to go ahead.';
+  var ASK_POP = 'Popping out starts Gear again in the new window, so what is playing stops. Press the arrow once more to go ahead.';
   var SURE_MS = 8000; // a second press within this long moves a Gear that is playing
   var root = document.documentElement;
   var dock = null, frame = null, grip = null, shield = null, wait = null;
@@ -62,7 +65,13 @@
     get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } }
   };
-  function say(msg, ms) { if (App.toast) App.toast(msg, ms || 6000); }
+  var said = '';
+  function say(msg, ms) { said = msg; if (App.toast) App.toast(msg, ms || 6000); }
+  // take a line back that is no longer true (only while it is the one showing): the question a
+  // second press answered, and whatever the panel said last when it then opens or closes
+  // ("docked here now" after a pop-out, "close that window" once Gear is here)
+  function unsay(msg) { var t = document.getElementById('app-toast'); if (msg && t && !t.hidden && t.textContent === msg) t.hidden = true; }
+  function unsayLast() { unsay(said); said = ''; }
   function reduced() { try { return !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
 
   function can() {
@@ -247,6 +256,7 @@
     if (!can()) return false;
     build();
     if (frame) return true;
+    unsayLast();
     var f = document.createElement('iframe');
     f.id = 'gd-frame'; f.className = 'gd-frame'; f.title = 'soundLAB Gear';
     // a frame gets MIDI (the synth, the Helix), the input meter and full screen only when it is allowed to
@@ -281,10 +291,10 @@
       // bringing it here starts Gear again: with something playing there, a second press says go
       if (fl.some(function (p) { return !!p.busy; }) && Date.now() - sure.open > SURE_MS) {
         sure.open = Date.now();
-        say('soundLAB Gear is playing in its own window. Bringing it here starts it again, so the playing stops. Press Gear once more to go ahead.', SURE_MS);
+        say(ASK_OPEN, SURE_MS);
         return false;
       }
-      sure.open = 0;
+      sure.open = 0; unsay(ASK_OPEN); // pressed once more: the question is answered
       pull(fl.filter(function (p) { return !p.busy; })[0] || fl[0], true);
       return true;
     }
@@ -296,6 +306,7 @@
     try { if (gw && gw.App.bind) gw.App.bind.leave(); } catch (e) { /* the frame never loaded */ }
     isOpen = false;
     popAt = 0; clearTimeout(popT);
+    unsayLast();
     ss.set('sl.gd.open', null);
     var f = frame; frame = null;
     if (f && f.parentNode) f.parentNode.removeChild(f);
@@ -315,10 +326,10 @@
     if (!isOpen) return false;
     if (dockedBusy() && Date.now() - sure.pop > SURE_MS) {
       sure.pop = Date.now();
-      say('Popping out starts Gear again in the new window, so what is playing stops. Press the arrow once more to go ahead.', SURE_MS);
+      say(ASK_POP, SURE_MS);
       return false;
     }
-    sure.pop = 0;
+    sure.pop = 0; unsay(ASK_POP);
     var r = dock.getBoundingClientRect();
     var w = Math.max(480, Math.round(r.width)), h = Math.max(560, Math.round(r.height));
     var left = Math.round((window.screenX || 0) + r.left), top = Math.round((window.screenY || 0) + Math.max(0, (window.outerHeight || 0) - (window.innerHeight || 0)) + r.top);
@@ -346,7 +357,7 @@
     if (!k.loud) {
       // Gear was started from its own icon and landed here: say so the first few times
       var n = +App.store.get('gear.dock.told', 0) || 0;
-      if (n < 3) { App.store.set('gear.dock.told', n + 1); say('soundLAB Gear is docked here now. Its arrow button pops it out into its own window.', 7000); }
+      if (n < 3) { App.store.set('gear.dock.told', n + 1); say(TIP, 7000); }
     }
   }
   // both open = bound. A Gear WINDOW soundLAB learns of (it just started, or soundLAB did):
