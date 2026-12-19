@@ -24,8 +24,8 @@
  *   8. VOICE (inst 'voice'): the chord's three notes to sing; Sing uses SLVocal.listen (the Voice
  *      page's own input + pitch engine) and grades each clear frame against the chord playing now.
  *
- * Pure part: SLSongTutor.analyze(list, {end, key}) (Node: module.exports). Hook window.SLSongTutor;
- * App.songTutor {mount, hide, state, loop, stop, save}. Store sgt.inst. Suite songtutor.
+ * Pure part: SLSongTutor.analyze(list, {end, key, bpm, names}) on the song's bar grid (2.6.9) (Node: module.exports). Hook window.SLSongTutor;
+ * App.songTutor {mount, hide, state, loop, stop, save}. Store sgt.inst, sgt.speed (loop speed). Suite songtutor.
  */
 (function () {
   'use strict';
@@ -33,6 +33,8 @@
   var BIG = 1.6;            // the chord pictures drawn this much bigger (Matt 2026-12-18: larger frets and keys)
   var MIN_LEN = 0.5;        // s: a chord shorter than this is a flicker of the listener
   var MAX_PART = 8;         // most chords in one part
+  var JOIN = 0.34;          // blocks this close (share of slots that differ) are one part heard a little differently
+  var MAX_SECTIONS = 5;     // a song chart keeps at most this many sections (intro, ending and links aside)
   var NUM = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♯IV', 'V', '♭VI', 'VI', '♭VII', 'VII'];
 
   function mod12(n) { return ((n % 12) + 12) % 12; }
@@ -60,71 +62,116 @@
       out.push({ t: e.t, code: e.code, d: e.d });
     });
     if (out.length > 1 && out[0].d < MIN_LEN) { out[1].t = out[0].t; out[1].d += out[0].d; out.shift(); }
-    return out;
-  }
-  // the chords no part has taken yet, as runs [from, to)
-  function spans(taken) {
-    var out = [], i = 0;
-    while (i < taken.length) {
-      if (taken[i] >= 0) { i++; continue; }
-      var j = i; while (j < taken.length && taken[j] < 0) j++;
-      out.push([i, j]); i = j;
+    // a chord much shorter than the song's usual one is the listener hearing a passing note or a
+    // bass walk (Matt 2026-12-18: "still a massive amount of parts"): under 40 % of the median
+    // length (0.5-1.5 s) it joins the chord before
+    if (out.length > 4) {
+      var ls = out.map(function (e) { return e.d; }).sort(function (a, b) { return a - b; });
+      var thr = Math.max(MIN_LEN, Math.min(1.5, ls[Math.floor(ls.length / 2)] * 0.4)), o2 = [];
+      out.forEach(function (e) {
+        if (e.d < thr && o2.length) { o2[o2.length - 1].d += e.d; return; }
+        if (o2.length && o2[o2.length - 1].code === e.code) { o2[o2.length - 1].d += e.d; return; }
+        o2.push(e);
+      });
+      out = o2;
     }
     return out;
   }
-  // where a run of chords comes back (no overlaps, only in chords not taken yet)
-  function hits(seq, sp, pat) {
-    var at = [], L = pat.length;
-    sp.forEach(function (r) {
-      for (var j = r[0]; j + L <= r[1];) {
-        var hit = true;
-        for (var k = 0; k < L; k++) if (seq[j + k] !== pat[k]) { hit = false; break; }
-        if (hit) { at.push(j); j += L; } else j++;
-      }
-    });
-    return at;
+  // ---- THE BAR GRID (2.6.9, Matt 2026-12-18: "still a massive amount of parts even by the end of
+  // the song", "loops need to match the song better"). The listener hears chords a little late,
+  // now and then a wrong one, and passing notes as chords of their own; reading runs of chords
+  // straight from that split one verse into many parts. So the song is laid on a grid first:
+  //   1. the chord LENGTH the song moves in (U): from the song's tempo (Spotify's BPM: 1, 2, 4 or
+  //      8 beats, the one nearest the usual chord length), else the usual chord length itself;
+  //   2. where the grid starts (most chord changes on a grid line; the listener's lag goes away);
+  //   3. every half-U slot takes the chord heard longest in it;
+  //   4. the slots go in BLOCKS of 4 (or 8) chords, the way songs go in 4 / 8 bar phrases;
+  //   5. blocks that differ in a third of their slots or less are the same part; each part's
+  //      chords are the slot by slot WINNERS of all its blocks, so a chord heard wrong once is
+  //      outvoted by the other passes;
+  //   6. at most MAX_SECTIONS parts: the closest two join until it fits; a block heard once
+  //      in the middle joins the part it is nearest to when that is within a half.
+  function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }); return s.length ? s[Math.floor(s.length / 2)] : 0; }
+  function unit(ev, bpm) {
+    var m = median(ev.map(function (e) { return e.d; })) || 2;
+    if (!(bpm > 0)) return m;
+    var beat = 60 / bpm, best = 4 * beat;
+    [1, 2, 4, 8].forEach(function (n) { if (Math.abs(Math.log(n * beat / m)) < Math.abs(Math.log(best / m))) best = n * beat; });
+    return best;
   }
-  // runs where the chords loop: the pattern two or more times back to back (starts of each copy)
-  function loops(seq, sp, pat) {
-    var at = [], L = pat.length;
-    function is(j) { if (j + L > seq.length) return false; for (var k = 0; k < L; k++) if (seq[j + k] !== pat[k]) return false; return true; }
-    sp.forEach(function (r) {
-      for (var j = r[0]; j + L <= r[1];) {
-        var n = 0; while (j + (n + 1) * L <= r[1] && is(j + n * L)) n++;
-        if (n >= 2) { for (var k = 0; k < n; k++) at.push(j + k * L); j += n * L; } else j++;
-      }
-    });
-    return at;
+  function phase(ev, U) {
+    var best = 0, bs = -1, sg = U * 0.12;
+    for (var k = 0; k < 24; k++) {
+      var ph = U * k / 24, sc = 0;
+      ev.forEach(function (e) {
+        if (e.d < U * 0.6) return;
+        var x = ((e.t - ph) % U + U) % U, dd = Math.min(x, U - x);
+        sc += Math.exp(-dd * dd / (2 * sg * sg));
+      });
+      if (sc > bs) { bs = sc; best = ph; }
+    }
+    return best;
   }
-  // two chord runs that differ by one chord: same length with one swapped (3 or more chords), or one
-  // chord more / less (2 or more chords left)
-  function near(a, b) {
-    var i, d = 0;
-    if (a.length === b.length && a.length >= 2 && (' ' + b.join(' ') + ' ' + b.join(' ') + ' ').indexOf(' ' + a.join(' ') + ' ') >= 0) return true;   // the same loop, started elsewhere
-    if (a.length === b.length) { if (a.length < 3) return false; for (i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d === 1; }
-    var lo = a.length < b.length ? a : b, hi = lo === a ? b : a;
-    if (hi.length - lo.length !== 1 || lo.length < 2) return false;
-    for (i = 0; i < hi.length; i++) if (hi.slice(0, i).concat(hi.slice(i + 1)).join(' ') === lo.join(' ')) return true;
-    return false;
-  }
-  // parts -> parts with the near ones joined into the one heard more (it keeps its chords)
-  function fold(parts, phrases) {
-    var by = parts.slice().sort(function (a, b) { return b.times - a.times || b.chords.length - a.chords.length; });
-    var gone = [];
-    by.forEach(function (q) {
-      if (gone.indexOf(q) >= 0) return;
-      var qs = q.key.split(' ');
-      for (var i = 0; i < by.length; i++) {
-        var p = by[i];
-        if (p === q || gone.indexOf(p) >= 0 || p.times < 2 || p.times < q.times) continue;
-        if (!near(qs, p.key.split(' '))) continue;
-        p.times += q.times; p.phrases = p.phrases.concat(q.phrases).sort(function (x, y) { return x - y; });
-        p.first = Math.min(p.first, q.first);
-        phrases.forEach(function (ph) { if (ph.part === q) ph.part = p; });
-        gone.push(q); return;
-      }
+  // the chord heard longest in [a, b)
+  function chordIn(ev, a, b) {
+    var w = {}, top = null;
+    ev.forEach(function (e) {
+      var o = Math.min(b, e.t + e.d) - Math.max(a, e.t);
+      if (o > 0) { w[e.code] = (w[e.code] || 0) + o; if (!top || w[e.code] > w[top]) top = e.code; }
     });
-    return parts.filter(function (p) { return gone.indexOf(p) < 0; });
+    return top;
+  }
+  function ham(a, b) {
+    var n = Math.max(a.length, b.length), d = 0;
+    for (var i = 0; i < n; i++) if (a[i] !== b[i]) d++;
+    return n ? d / n : 0;
+  }
+  // slot by slot, the chord most blocks of the part have there
+  function rep(blocks) {
+    var out = [], n = blocks[0].length;
+    for (var i = 0; i < n; i++) {
+      var w = {}, top = null;
+      blocks.forEach(function (b) { var c = b[i]; if (c) { w[c] = (w[c] || 0) + 1; if (!top || w[c] > w[top]) top = c; } });
+      out.push(top);
+    }
+    return out;
+  }
+  // the blocks -> parts (clusters), the blocks keep their part's index
+  function clusters(blocks, mids) {
+    var cl = [];
+    function best(b) {
+      var bi = -1, bd = 2;
+      cl.forEach(function (c, i) { var d = ham(b, c.rep); if (d < bd) { bd = d; bi = i; } });
+      return { i: bi, d: bd };
+    }
+    for (var pass = 0; pass < 2; pass++) {
+      if (pass) cl.forEach(function (c) { c.m = []; });
+      blocks.forEach(function (b, k) {
+        if (!mids[k]) return;
+        var f = best(b);
+        if (f.i >= 0 && f.d <= JOIN) cl[f.i].m.push(k);
+        else cl.push({ m: [k], rep: b.slice() });
+        var c = cl[f.i >= 0 && f.d <= JOIN ? f.i : cl.length - 1];
+        c.rep = rep(c.m.map(function (j) { return blocks[j]; }));
+      });
+      cl = cl.filter(function (c) { return c.m.length; });
+    }
+    function join(x, y) { x.m = x.m.concat(y.m).sort(function (p, q) { return p - q; }); x.rep = rep(x.m.map(function (j) { return blocks[j]; })); cl.splice(cl.indexOf(y), 1); }
+    function closest(only) {
+      var b = null;
+      cl.forEach(function (x, i) { cl.forEach(function (y, j) {
+        if (j <= i || (only && !only(x, y))) return;
+        var d = ham(x.rep, y.rep);
+        if (!b || d < b.d) b = { d: d, x: x.m.length >= y.m.length ? x : y, y: x.m.length >= y.m.length ? y : x };
+      }); });
+      return b;
+    }
+    var g, b;
+    for (g = 0; g < 100; g++) { b = closest(); if (!b || b.d > JOIN) break; join(b.x, b.y); }
+    // a block heard once that is half like a part is that part heard badly
+    for (g = 0; g < 100; g++) { b = closest(function (x, y) { return x.m.length === 1 || y.m.length === 1; }); if (!b || b.d > 0.625) break; join(b.x, b.y); }
+    for (g = 0; g < 100 && cl.length > MAX_SECTIONS; g++) { b = closest(); if (!b) break; join(b.x, b.y); }
+    return cl;
   }
   // SECTION NAMES (Matt 2026-12-18 "named chorus, bridge etc"): a best guess from where parts sit;
   // a tap on the name changes it (opts.names). The repeated part heard FIRST = Verse; of the other
@@ -172,86 +219,148 @@
       p.name = p.guess;
     });
   }
-  // events -> phrases (one pass of a part each) -> parts. First the LOOPS (2 to 8 chords played
-  // back to back, the way a verse or chorus goes round), the one covering the most chords first
-  // (on a tie the shorter); then runs that come back apart; what nothing repeats is left as
-  // one-off phrases.
+  // events -> grid -> blocks (one pass of a part each) -> parts
   function analyze(list, opts) {
     opts = opts || {};
-    var ev = events(list, opts.end || 0), seq = ev.map(function (e) { return e.code; });
-    var taken = seq.map(function () { return -1; }), occ = 0, i;
-    var chosen = [];
-    function take(at, L) { at.forEach(function (j) { for (var k = 0; k < L; k++) taken[j + k] = occ; occ++; }); }
-    // a part already found, wherever it comes again (even once) in what is left
-    function again() { chosen.forEach(function (pat) { take(hits(seq, spans(taken), pat), pat.length); }); }
-    [loops, hits].forEach(function (find) {
-      for (var guard = 0; guard < 40; guard++) {
-        var sp = spans(taken), best = null, seen = {};
-        sp.forEach(function (r) {
-          for (var s0 = r[0]; s0 < r[1]; s0++) for (var L = 2; L <= MAX_PART && s0 + L <= r[1]; L++) {
-            var pat = seq.slice(s0, s0 + L), key = pat.join(' ');
-            if (seen[key]) continue; seen[key] = 1;
-            var at = find(seq, sp, pat);
-            if (at.length < 2) continue;
-            var cov = at.length * L;
-            if (!best || cov > best.cov || (cov === best.cov && L < best.L)) best = { cov: cov, L: L, at: at, pat: pat };
-          }
-        });
-        if (!best) break;
-        take(best.at, best.L); chosen.push(best.pat);
-      }
-      again();
-    });
-    var phrases = [];
-    for (i = 0; i < seq.length;) {
-      var j = i + 1;
-      if (taken[i] >= 0) while (j < seq.length && taken[j] === taken[i]) j++;
-      else while (j < seq.length && taken[j] < 0 && j - i < MAX_PART) j++;
-      phrases.push({ from: i, to: j }); i = j;
+    var ev0 = events(list, opts.end || 0);
+    var empty = { events: [], phrases: [], parts: [], order: [], heard: 0, end: opts.end || 0, unit: 0, bpm: opts.bpm || 0 };
+    if (!ev0.length) return empty;
+    var U = unit(ev0, opts.bpm), S = U / 2, ph0 = phase(ev0, U);
+    var t0 = ev0[0].t, t1 = ev0[ev0.length - 1].t + ev0[ev0.length - 1].d;
+    var k0 = Math.floor((t0 - ph0) / S + 0.25), slots = [];
+    for (var k = k0; ph0 + k * S < t1 - S * 0.25; k++) slots.push({ t: ph0 + k * S, c: chordIn(ev0, ph0 + k * S, ph0 + (k + 1) * S) });
+    slots = slots.filter(function (x) { return x.c; });
+    // BLOCKS: the song cut into blocks of n slots (a slot = half a bar). First at one even stride
+    // (the start that fits best), then again where a block may also be half as long (a short link
+    // between parts shifts everything after it) or a leftover at the very start / end: the cut that
+    // costs least (a block = how far it is from the nearest part, a new part 0.6, a half block 0.35,
+    // a start / end leftover 0.3). Then the parts again from that cut, twice. Every length from 3 to
+    // 8 chords is tried (a 5-chord loop is a 5-chord part); 4 and 8 chords win a close call.
+    var N = slots.length, codes = slots.map(function (x) { return x.c; });
+    function blocksOf(seg) { return seg.map(function (b) { return codes.slice(b.s, b.s + b.n); }); }
+    function score(seg, n) {
+      var bl = blocksOf(seg), mids = seg.map(function (b) { return b.n === n; });
+      var cl = clusters(bl, mids), fit = 0, cnt = 0, odd = 0;
+      cl.forEach(function (c) { c.m.forEach(function (j) { fit += ham(bl[j], c.rep); cnt++; }); });
+      seg.forEach(function (b) { if (b.n !== n) odd += b.n; });
+      fit = cnt ? fit / cnt : 1;
+      return { sc: fit + 0.04 * cl.length + 0.3 * odd / Math.max(1, N) + (n === 8 || n === 16 ? 0 : 0.05), fit: fit, odd: odd, seg: seg, bl: bl, cl: cl, n: n };
     }
-    var parts = [], byKey = {};
-    phrases.forEach(function (ph, n) {
-      var key = seq.slice(ph.from, ph.to).join(' ');
-      var p = byKey[key];
-      if (!p) { p = byKey[key] = { key: key, chords: ev.slice(ph.from, ph.to), times: 0, first: ev[ph.from].t, phrases: [] }; parts.push(p); }
-      p.times++; p.phrases.push(n);
-      ph.part = p;
+    function refine(n, cl) {
+      var reps = cl.map(function (c) { return c.rep; }), h = n >> 1, f = [0], from = [null], i, k;
+      for (i = 1; i <= N; i++) f[i] = Infinity;
+      function relax(a, len, cost) { var b = a + len; if (b <= N && f[a] + cost < f[b]) { f[b] = f[a] + cost; from[b] = { s: a, n: len }; } }
+      for (i = 0; i < N; i++) {
+        if (f[i] === Infinity) continue;
+        if (i + n <= N) {
+          var blk = codes.slice(i, i + n), d = 1;
+          reps.forEach(function (r) { d = Math.min(d, ham(blk, r)); });
+          relax(i, n, d <= JOIN ? d : 0.6);
+        }
+        if (h >= 2) relax(i, h, 0.35);
+        if (i === 0) for (k = 1; k < n; k++) relax(0, k, 0.3);
+        if (N - i < n) relax(i, N - i, 0.3);
+      }
+      var seg = [];
+      for (i = N; i > 0; i = from[i].s) seg.unshift(from[i]);
+      return seg;
+    }
+    function cut(n) {
+      var best = null;
+      for (var o = 0; o < n && o < N; o++) {
+        var seg = [];
+        if (o) seg.push({ s: 0, n: o });
+        for (var i = o; i < N; i += n) seg.push({ s: i, n: Math.min(n, N - i) });
+        var r = score(seg, n);
+        if (!best || r.sc < best.sc) best = r;
+      }
+      for (var pass = 0; best && pass < 2; pass++) {
+        var r2 = score(refine(n, best.cl), n);
+        if (r2.sc < best.sc - 1e-9) best = r2; else break;
+      }
+      return best;
+    }
+    var G = null;
+    [8, 6, 10, 12].forEach(function (n) {
+      if (N < n * 2) return;
+      var r = cut(n);
+      if (r && (!G || r.sc < G.sc)) G = r;
     });
-    // TIDY (Matt 2026-12-18 "messy"): a part that is another part with one chord changed, one
-    // more or one less, is that part heard a little wrong: it joins the part played more often.
-    parts = fold(parts, phrases);
+    if (!G) G = cut(Math.max(1, Math.min(8, N)));
+    // 8-chord blocks only when they give fewer parts that still fit as well (else they glue a
+    // verse to the part after it)
+    var g16 = G.n === 8 && N >= 32 ? cut(16) : null;
+    if (g16 && g16.cl.length < G.cl.length && g16.fit <= G.fit + 0.06 && g16.odd <= G.odd) G = g16;
+    G.at = G.seg.map(function (b) { return b.s; });
+    // events from the grid: the slots of each block folded into chords (a block starts a new one)
+    var ev = [], phrases = [];
+    G.bl.forEach(function (b, j) {
+      var from = ev.length, at = G.at[j];
+      b.forEach(function (c, i) {
+        var e = ev[ev.length - 1];
+        if (i && e && e.code === c) e.d += S; else ev.push({ t: slots[at + i].t, code: c, d: S });
+      });
+      phrases.push({ from: from, to: ev.length, t: slots[at].t, len: b.length * S, block: j });
+    });
+    // parts: one per cluster (chords = the winners), and the leftover short blocks (start / end)
+    var parts = [], ofBlock = {};
+    G.cl.forEach(function (c) {
+      // a block that is the same half twice (Dm Em Dm Em) is that half, played twice as often
+      var r = c.rep, rp = 1;
+      while (r.length >= 4 && r.length % 2 === 0 && r.slice(0, r.length / 2).join() === r.slice(r.length / 2).join()) { r = r.slice(0, r.length / 2); rp *= 2; }
+      var chords = [], o = 0;
+      r.forEach(function (code, i) {
+        var e = chords[chords.length - 1];
+        if (i && e && e.code === code) e.d += S; else chords.push({ code: code, d: S, o: o });
+        o += S;
+      });
+      var p = { key: chords.map(function (x) { return x.code; }).join(' '), chords: chords, times: c.m.length * rp, rpt: rp, len: o, phrases: [], first: slots[G.at[c.m[0]]].t };
+      c.m.forEach(function (j) { ofBlock[j] = p; });
+      parts.push(p);
+    });
+    phrases.forEach(function (ph, n) {
+      var p = ofBlock[ph.block];
+      if (!p) {   // a short block at the start or the end
+        var chords = [], o = 0;
+        ev.slice(ph.from, ph.to).forEach(function (e) { chords.push({ code: e.code, d: e.d, o: o }); o += e.d; });
+        p = { key: chords.map(function (x) { return x.code; }).join(' '), chords: chords, times: 0, rpt: 1, len: o, phrases: [], first: ph.t, short: true };
+        parts.push(p);
+      }
+      if (p.short) p.times++;
+      p.phrases.push(n); ph.part = p;
+    });
+    parts.sort(function (x, y) { return x.first - y.first; });
     // names: a part heard once as the very first phrase = Intro, once as the very last = Ending;
-    // a one-off of 1-2 chords in the middle is a link: no part of its own, left out of the chart
-    var letter = 0;
+    // a short leftover anywhere else is a link (left out of the chart)
+    var letter = 0, lastPh = phrases.length - 1;
     parts.forEach(function (p) {
       if (p.times === 1 && p.phrases[0] === 0 && phrases.length > 2) p.name = 'Intro';
-      else if (p.times === 1 && p.phrases[0] === phrases.length - 1 && phrases.length > 2) p.name = 'Ending';
-      else if (p.times === 1 && p.chords.length <= 2 && phrases.length > 2) { p.name = ''; p.link = true; }
+      else if (p.times === 1 && p.phrases[0] === lastPh && phrases.length > 2) p.name = 'Ending';
+      else if (p.short) { p.name = ''; p.link = true; }
       else p.name = String.fromCharCode(65 + Math.min(25, letter++));
     });
     sections(parts, phrases, ev);
     var own = opts.names || {};
     parts.forEach(function (p) { if (!p.link && typeof own[p.key] === 'string' && own[p.key]) { p.name = own[p.key].slice(0, 24); p.own = true; } });
-    // the song order, repeats folded, links left out: [{name, times}]
     var order = [];
     phrases.forEach(function (ph) {
       if (ph.part.link) return;
       var o = order[order.length - 1];
-      if (o && o.part === ph.part) o.times++; else order.push({ part: ph.part, name: ph.part.name, times: 1 });
+      if (o && o.part === ph.part) { o.times += ph.part.rpt; o.n++; } else order.push({ part: ph.part, name: ph.part.name, times: ph.part.rpt, n: 1 });
     });
     var key = opts.key;
     parts.forEach(function (p) {
       p.chords = p.chords.map(function (e) {
         var c = parse(e.code);
-        return { code: e.code, root: c.root, q: c.q, t: e.t, d: e.d, roman: key ? roman(c, key.pc) : '' };
+        return { code: e.code, root: c.root, q: c.q, t: p.first + e.o, o: e.o, d: e.d, roman: key ? roman(c, key.pc) : '' };
       });
     });
     var lastEnd = ev.length ? ev[ev.length - 1].t + ev[ev.length - 1].d : 0;
     return {
-      events: ev, phrases: phrases.map(function (ph) { return { from: ph.from, to: ph.to, name: ph.part.name, t: ev[ph.from].t }; }),
-      parts: parts.filter(function (p) { return !p.link; }).map(function (p) { return { name: p.name, key: p.key, guess: p.guess || p.name, own: !!p.own, times: p.times, first: p.first, chords: p.chords }; }),
-      order: order.map(function (o) { return { name: o.name, times: o.times }; }),
-      heard: lastEnd, end: opts.end || 0
+      events: ev, phrases: phrases.map(function (ph) { return { from: ph.from, to: ph.to, name: ph.part.name, t: ph.t, len: ph.len }; }),
+      parts: parts.filter(function (p) { return !p.link; }).map(function (p) { return { name: p.name, key: p.key, guess: p.guess || p.name, own: !!p.own, times: p.times, first: p.first, len: p.len, chords: p.chords }; }),
+      order: order.map(function (o) { return { name: o.name, times: o.times, n: o.n }; }),
+      heard: Math.max(lastEnd, t1), end: opts.end || 0, unit: U, block: G.n / 2, bpm: opts.bpm || 0
     };
   }
   // the chord's place in the key from the song's home note: I, ii, bVII, iv ...
@@ -310,7 +419,7 @@
     }
     return {
       id: play.id || (file && file.id) || '', title: play.title || (file && file.title) || 'Song', artist: play.artist || (file && file.artist) || '',
-      end: end, key: play.key || (file && file.key) || null, passes: ((file && file.passes) || 0) + 1,
+      end: end, key: play.key || (file && file.key) || null, bpm: play.bpm || (file && file.bpm) || 0, passes: ((file && file.passes) || 0) + 1,
       votes: votes.map(writeVotes), list: out, match: asked >= 10 ? Math.round(agree / asked * 100) : null, u: play.u || 0
     };
   }
@@ -337,7 +446,7 @@
     return mine.concat(song);
   }
 
-  var pure = { analyze: analyze, events: events, roman: roman, vote: vote, codeAt: codeAt, near: near, tidy: tidy };
+  var pure = { analyze: analyze, events: events, roman: roman, vote: vote, codeAt: codeAt, tidy: tidy };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
   var App = window.App, Theory = window.Theory;
   if (!App || !Theory) { window.SLSongTutor = pure; return; }
@@ -358,6 +467,7 @@
     '#sgt-card .sgt-pm{color:var(--muted);font-size:14px}' +
     '#sgt-card .sgt-part.playing .sgt-pm::after{content:" \\00b7  playing now";color:var(--accent-ink);font-weight:600}' +
     '#sgt-card .sgt-pb{margin-left:auto;display:flex;gap:8px}' +
+    '#sgt-card .sgt-spd{display:inline-flex;align-items:center;gap:8px;margin-left:auto}' +
     '#sgt-card .sgt-row{display:flex;gap:10px;flex-wrap:wrap}' +
     '#sgt-card .sgt-c{background:var(--card2);border:2px solid transparent;border-radius:12px;padding:8px 10px;min-width:150px;text-align:center;' +
       'transition:border-color .12s,box-shadow .12s,background .12s}' +
@@ -404,6 +514,10 @@
 
   var INSTS = ['keys', 'guitar', 'bass', 'voice'];
   function inst() { var v = App.store.get('sgt.inst', 'keys'); return INSTS.indexOf(v) > 0 ? v : 'keys'; }
+  // LOOP SPEED (2.6.9, Matt: "slow down playback loops"): sgt.speed 1 | 0.75 | 0.5 of the song's tempo
+  var SPEEDS = [1, 0.75, 0.5];
+  function speed() { var v = +App.store.get('sgt.speed', 1); return SPEEDS.indexOf(v) >= 0 ? v : 1; }
+  function setSpeed(v) { App.store.set('sgt.speed', SPEEDS.indexOf(+v) >= 0 ? +v : 1); sig = ''; paint(); }
   function setInst(v) { App.store.set('sgt.inst', INSTS.indexOf(v) > 0 ? v : 'keys'); if (inst() !== 'voice') singStop(); sig = ''; paint(); }
   function flats(keyPc, mode) {
     var minorish = /min|aeol|dor|phry|loc/.test(String(mode || ''));
@@ -498,6 +612,13 @@
     var start = hi <= 4 ? 1 : lo, FR = 4, gap = 15, sx = 22, top = 13, fh = 12;
     var w = sx * 2 + gap * (n - 1), s = '<svg class="sgt-fb" width="' + Math.round(w * BIG) + '" height="' + Math.round(66 * BIG) + '" viewBox="0 0 ' + w + ' 66">';
     for (var f = 0; f <= FR; f++) s += '<line x1="' + sx + '" x2="' + (sx + gap * (n - 1)) + '" y1="' + (top + f * fh) + '" y2="' + (top + f * fh) + '" stroke="var(--muted)" stroke-width="' + (f === 0 && start === 1 ? 3 : 1) + '"/>';
+    // the neck's own inlay dots (3 5 7 9, two at 12, again from 15), faint white behind the fingers
+    var mid = sx + gap * (n - 1) / 2;
+    for (var r = 0; r < FR; r++) {
+      var af = start + r, rel = af % 12, iy = top + (r + 0.5) * fh, ink = '<circle r="3.2" fill="#fff" fill-opacity=".22" class="sgt-inlay" cy="' + iy + '" cx="';
+      if (rel === 3 || rel === 5 || rel === 7 || rel === 9) s += ink + mid + '"/>';
+      else if (rel === 0 && af > 0) s += ink + (mid - gap) + '"/>' + ink + (mid + gap) + '"/>';
+    }
     for (var i = 0; i < n; i++) {
       var x = sx + gap * i;
       s += '<line x1="' + x + '" x2="' + x + '" y1="' + top + '" y2="' + (top + FR * fh) + '" stroke="var(--muted)" stroke-width="1"/>';
@@ -554,8 +675,8 @@
     if (loaded && !(playing && playing.id === loaded)) {
       var f = files()[loaded];
       if (f && Array.isArray(f.list)) {
-        var fa = analyze(f.list, { end: f.end, key: f.key, names: ownNames(f.id) });
-        return { why: fa.events.length ? 'chart' : 'few', loaded: true, file: f, cl: { id: f.id, title: f.title, artist: f.artist, end: f.end, list: f.list }, key: f.key || null, a: fa, chords: false };
+        var fa = analyze(f.list, { end: f.end, key: f.key, bpm: f.bpm || 0, names: ownNames(f.id) });
+        return { why: fa.events.length ? 'chart' : 'few', loaded: true, file: f, cl: { id: f.id, title: f.title, artist: f.artist, end: f.end, list: f.list, bpm: f.bpm || 0 }, key: f.key || null, a: fa, chords: false };
       }
       loaded = '';
     }
@@ -573,7 +694,7 @@
       var heardTo = list.length ? list[list.length - 1][0] : -1;
       list = list.concat(file.list.filter(function (q) { return q[0] > heardTo + 20; }));
     }
-    var a = analyze(list, { end: cl.end, key: k, names: ownNames(cl.id) });
+    var a = analyze(list, { end: cl.end, key: k, bpm: cl.bpm || (file && file.bpm) || 0, names: ownNames(cl.id) });
     if (a.events.length < 3) return { why: 'few', cl: cl, key: k, a: a, file: file };
     return { why: 'chart', cl: cl, key: k, a: a, chords: st.chords, file: file };
   }
@@ -606,7 +727,7 @@
     var d = data(); cur = d;
     var k = d.key, cl = d.cl;
     var s = [d.why, cl ? cl.id + '|' + cl.list.length + '|' + (cl.list.length ? cl.list[cl.list.length - 1].join(':') : '') : '', k ? k.name : '', inst(), d.chords ? 1 : 0, loopSt ? loopSt.part : -1, showFingers() ? 1 : 0,
-      loaded, d.file ? d.file.u + ':' + d.file.passes : '', cl && kept(cl.id) ? 1 : 0, Object.keys(files()).length, JSON.stringify(cl ? ownNames(cl.id) : {}), sing ? 1 : 0].join('/');
+      speed(), loaded, d.file ? d.file.u + ':' + d.file.passes : '', cl && kept(cl.id) ? 1 : 0, Object.keys(files()).length, JSON.stringify(cl ? ownNames(cl.id) : {}), sing ? 1 : 0].join('/');
     if (s === sig) { paintLive(); return; }
     sig = s;
     ui.bar.innerHTML = barHtml(d);
@@ -638,6 +759,12 @@
     else h += '<button type="button" class="chip" data-sgt="showf" aria-pressed="' + showFingers() + '">Fingers ' + (showFingers() ? 'on' : 'off') + '</button>' +
       (showFingers() ? '<span class="sgt-sub">Tap a finger number to change it.</span>' : '') +
       (ownFingers() ? '<button type="button" class="btn sm" data-sgt="resetf">Reset my fingers</button>' : '');
+    h += '<span class="sgt-spd"><span class="sgt-sub">Loop speed</span><span class="seg" role="group" aria-label="Loop speed">';
+    SPEEDS.slice().reverse().forEach(function (v) {
+      var on = speed() === v;
+      h += '<button type="button" data-sgt="speed" data-v="' + v + '" aria-pressed="' + on + '"' + (on ? ' class="active"' : '') + '>' + Math.round(v * 100) + ' %</button>';
+    });
+    h += '</span>' + (a.bpm ? '<span class="sgt-sub">' + Math.round(a.bpm * speed()) + ' bpm</span>' : '') + '</span>';
     h += '</div>' + (inst() === 'voice' ? '<div class="sgt-vread" id="sgt-vread" aria-live="polite">' + singText() + '</div>' : '');
     a.parts.forEach(function (p, pi) {
       var looping = loopSt && loopSt.part === pi;
@@ -658,26 +785,29 @@
     return h;
   }
 
-  // which part + chord a song time is (the chord that began at t)
+  // which part + chord a song time is, by TIME (2.6.9): the phrase that holds t, then the chord of
+  // its part that starts at or before t's place in it (a part's chords are the winners of all its
+  // plays, so they line up with the bar grid, not with this play's own events). Next = the part's
+  // next chord, or the first chord of the next phrase's part.
+  function partOf(a, ph) { var pi = -1; if (ph && ph.name) a.parts.forEach(function (p, j) { if (p.name === ph.name) pi = j; }); return pi; }
   function locate(t) {
     var a = cur && cur.a; if (!a || t == null) return null;
-    var ev = a.events, idx = -1, i;
-    for (i = 0; i < ev.length; i++) { if (ev[i].t <= t + 0.15) idx = i; else break; }
-    if (idx < 0) return null;
-    for (i = 0; i < a.phrases.length; i++) {
-      var ph = a.phrases[i];
-      if (idx >= ph.from && idx < ph.to) {
-        var pi = -1; a.parts.forEach(function (p, j) { if (p.name === ph.name) pi = j; });
-        return { p: pi, c: idx - ph.from, ph: i, idx: idx };
-      }
-    }
-    return null;
+    var i, at = -1;
+    for (i = 0; i < a.phrases.length; i++) { if (a.phrases[i].t <= t + 0.15) at = i; else break; }
+    if (at < 0) return null;
+    var ph = a.phrases[at], pi = partOf(a, ph);
+    if (pi < 0 || t > ph.t + ph.len + 0.5) return { p: -1, c: -1, ph: at, np: -1, nc: -1 };
+    var ch = a.parts[pi].chords, len = a.parts[pi].len || ph.len, off = (t + 0.15 - ph.t) % (len > 0 ? len : 1e9), c = 0;
+    for (i = 0; i < ch.length; i++) if (ch[i].o <= off) c = i;
+    var np = pi, nc = c + 1;
+    if (nc >= ch.length) { np = partOf(a, a.phrases[at + 1]); nc = 0; }
+    return { p: pi, c: c, ph: at, np: np, nc: np >= 0 ? nc : -1 };
   }
   function orderIndex(phIdx) {
     var a = cur.a, n = 0, at = -1;
     if (!a.phrases[phIdx] || !a.phrases[phIdx].name) return -1;
     phIdx = a.phrases.slice(0, phIdx).filter(function (ph) { return ph.name; }).length;   // links are not in the order
-    for (var i = 0; i < a.order.length; i++) { if (phIdx >= n && phIdx < n + a.order[i].times) { at = i; break; } n += a.order[i].times; }
+    for (var i = 0; i < a.order.length; i++) { if (phIdx >= n && phIdx < n + (a.order[i].n || a.order[i].times)) { at = i; break; } n += a.order[i].n || a.order[i].times; }
     return at;
   }
   function mark(sel, cls, on) { if (!ui) return; var e = ui.body.querySelector(sel); if (e) e.classList.toggle(cls, on); }
@@ -690,11 +820,7 @@
         var t = s.t;
         if (t == null) { var ev = cur.a.events; t = ev.length ? ev[ev.length - 1].t : null; }
         var at = locate(t);
-        if (at && at.p >= 0) {
-          p = at.p; c = at.c; o = orderIndex(at.ph);
-          var nx = locate(at.idx + 1 < cur.a.events.length ? cur.a.events[at.idx + 1].t : null);
-          if (nx && nx.idx === at.idx + 1 && nx.p >= 0) { np = nx.p; nc = nx.c; }
-        }
+        if (at && at.p >= 0) { p = at.p; c = at.c; o = orderIndex(at.ph); np = at.np; nc = at.nc; }
       }
     }
     if (p === live.p && c === live.c && np === live.np && nc === live.nc && o === live.o) return;
@@ -721,6 +847,7 @@
     else if (what === 'resetf') resetFingers();
     else if (what === 'follow') { App.nowPlaying.setOn(true); paint(); }
     else if (what === 'chords') { App.nowPlaying.setChords(true); sig = ''; paint(); }
+    else if (what === 'speed') setSpeed(b.getAttribute('data-v'));
     else if (what === 'loop') { if (loopSt && loopSt.part === pi) stop(); else loop(pi); }
     else if (what === 'keep') setKeep(!(cur && cur.cl && kept(cur.cl.id)));
     else if (what === 'now') { loaded = ''; sig = ''; paint(); }
@@ -796,7 +923,11 @@
     stop();
     App.emit('transport:claim', { owner: 'songs-tutor' });
     var ctx = App.getAudio(); if (ctx.state === 'suspended') try { ctx.resume(); } catch (e) { /* the warm-up hint covers it */ }
-    loopSt = { part: pi, i: 0, at: ctx.currentTime + 0.12, seq: p.chords.map(function (c) { return { c: c, d: Math.max(0.4, Math.min(8, c.d || 2)) }; }), shown: [] };
+    // the part's chords on the song's bar grid (analyze snapped them to half bars at the song's tempo),
+    // struck again every bar so a long chord does not fade out; the speed is read at every chord, so
+    // a change takes effect at once without a restart
+    var bar = cur.a.bpm > 0 ? 240 / cur.a.bpm : (cur.a.unit > 0 ? cur.a.unit : 2);
+    loopSt = { part: pi, i: 0, at: ctx.currentTime + 0.12, bar: bar, seq: p.chords.map(function (c) { return { c: c, d: Math.max(0.2, Math.min(16, c.d || 2)) }; }), shown: [] };
     sig = ''; paint();
     tick(); loopSt.timer = setInterval(tick, 25);
   }
@@ -806,7 +937,8 @@
     if (L.at < now - 0.05) L.at = now + 0.02;               // catch up after a stall: never schedule in the past
     while (L.at < now + 0.12) {
       var it = L.seq[L.i % L.seq.length], nxt = L.seq[(L.i + 1) % L.seq.length], ci = L.i % L.seq.length;
-      voice(it.c, L.at - now, it.d);
+      var sp = speed(), d = it.d / sp, n = Math.max(1, Math.round(it.d / L.bar));
+      for (var h = 0; h < n; h++) voice(it.c, L.at - now + h * d / n, d / n);
       (function (ci, c, n, delay) {
         L.shown.push(setTimeout(function () {
           if (loopSt !== L || !ui) return;
@@ -815,7 +947,7 @@
           if (App.midi && App.midi.guide) App.midi.guide(tonesMidi(c).map(function (m) { return m + 12; }), n === c ? [] : tonesMidi(n).map(function (m) { return m + 12; }));
         }, Math.max(0, delay * 1000)));
       })(ci, it.c, nxt.c, L.at - now);
-      L.at += it.d; L.i++;
+      L.at += d; L.i++;
     }
     if (L.shown.length > 40) L.shown.splice(0, 20);
   }
@@ -847,7 +979,7 @@
   function commit(cl) {
     if (!cl || !cl.id || !cl.list || cl.list.length < 3) return null;
     var k = App.nowPlaying && App.nowPlaying.songKey ? App.nowPlaying.songKey() : null;
-    var all = files(), f = vote(all[cl.id] || null, { id: cl.id, title: cl.title, artist: cl.artist, end: cl.end, list: cl.list,
+    var all = files(), f = vote(all[cl.id] || null, { id: cl.id, title: cl.title, artist: cl.artist, end: cl.end, list: cl.list, bpm: cl.bpm || 0,
       key: k ? { pc: k.pc, mode: k.mode, name: k.name } : null, u: Date.now() });
     all[cl.id] = f;
     App.store.set('sgt.songs', all);
@@ -859,7 +991,7 @@
   function hash(str) { var h = 0x811c9dc5; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
   // the song's ONE chart in Keys > Charts: every part in song form, one keyboard per chord
   function chartFor(f) {
-    var a = analyze(f.list, { end: f.end, key: f.key, names: ownNames(f.id) });
+    var a = analyze(f.list, { end: f.end, key: f.key, bpm: f.bpm || 0, names: ownNames(f.id) });
     var cards = [];
     a.parts.forEach(function (p) {
       p.chords.forEach(function (c, i) {

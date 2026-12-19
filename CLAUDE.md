@@ -16,6 +16,48 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.7.0 (BETA ONLY, 2026-12-19; sw CACHE v43): THE LUMI PLAYS EVERY KEYBOARD PART (the
+owner: "it registers and shows I'm in the right zones and reads inputs but no sound from
+mod"). 2.6.6 sent LUMI notes on channel 1 only, believing the MODX's Multi mode plays every
+Keyboard Control Part from it. WRONG: over USB in Multi mode (the MODX's default, and the
+owner's) Part N hears only channel N, Keyboard Control or not (Yamaha's Bad Mister:
+"each KBD CTRL will receive MIDI In on the Channel corresponding to its Part Number"; only
+the MODX's own keys and its USB TO DEVICE port play them all), so channel 1 = Part 1 alone,
+muted in his ERY-BUDDY. js/midihub.js lumiForward(): each LUMI message goes to the channel
+of every Part SLDeckModx.keyParts() names (Keyboard Control on, Parts 1-8, from the Deck's
+MODX read; the MODX filters by range, Note Shift, mute and Scene); a MODX not read yet or
+after a program change = 'all' (channels 1-8) while a read starts from ANY Synth page;
+another synth, or a key split on the Hub = channel 1 as before. lumiSent remembers the
+channels of each key / pedal down: its release (also after leaving the page) goes there.
+Never assume one channel plays a MODX's layers again. Suite lumiplays.
+2.6.9 (BETA ONLY, 2026-12-18; sw CACHE v42): THE SONG CHART HAS FEWER PARTS + LOOP SPEED
+(the owner: "still a massive amount of parts even by the end of the song", "slow down playback
+loops and they need to match the song better"). js/songtutor.js analyze(list, {end, key, bpm,
+names}) puts the heard chords on a BAR GRID: slot = half a bar (from bpm, App.nowPlaying.
+chordList().bpm = songBpm; a saved song file keeps `bpm`), phase = best offset, then BLOCKS of 3-8
+chords (4 preferred; 8 only with fewer parts, same fit, no more leftovers) clustered by slot
+distance (JOIN .34, a once-heard block joins at .625, at most MAX_SECTIONS 5); a DP re-cut lets a
+half block (a short link) or a start / end leftover re-align the bars after it. A block that is
+the same half twice is that half (times x2; order.times vs order.n = phrases). Part chords carry
+{o, d} on the grid, parts {len}; locate() is by TIME (phrase t + chord o, modulo len). Loop this
+part plays d at the song tempo, re-strikes every bar, / sgt.speed (1 | .75 | .5; the Loop speed
+seg in the card's tools). Guitar / Bass boxes draw the neck's inlay dots (.sgt-inlay, 3 5 7 9, two
+at 12; white 22 %) behind the fingers. Suite songtutor (a noisy 4-part song: <= 5 parts, ~4.1; the old way ~7).
+2.6.8 (BETA ONLY, 2026-12-18; sw CACHE v41): THE HELIX PLAY SCREEN LOOKS LIKE
+THE HELIX (Matt: "not labeled well or dynamic ... idk what i can see without
+staring at the Helix"). js/helix.js view 'deck' draws the pedal's own screen
+from the edit buffer: top bar (slot, name, snapshot camera in its LED color,
+BPM), lanes 1A/1B/2A/2B (14 places per lane: 0 input, 1-12 columns, 13 output;
+lane B = slots 14-27; an empty lane hides), tiles in the Helix category colors
+(HX_CAT), the value strip = 8 settings of the selected block (camera = the
+param's snap flag), and the 12 footswitches (fsModel): labels + colors from
+pm__ preset.floorboard.stomp.a|b.N.label/.color, switches from cg__.entt srcs
+(ctxt 1 = Stomp A, 2 = Stomp B, locl = 24 + FS) -> ctrl (trig = source id,
+tid_) -> trgs (eID_ = the block's id__, enty 2 on/off | 3 value with min_/max_).
+Without a preset source, Matt's global Combo layout: FS2-5 snapshots 1-4, FS1/7
+preset down/up, FS6 MODE, FS12 TAP. Presses go through gate() (setEnabled /
+userParam). Any other /set|add|move... stream message re-reads the edit buffer.
+Suite helix-deck (42 checks).
 2.6.7 (BETA ONLY, 2026-12-18; sw CACHE v40): AMBER TEXT HAS ITS OWN TOKEN
 (old PR #106's contrast fixes, redone on today's tokens): --sl-accent is the
 FILL, --sl-accent-text is amber as text or an icon on a card, --sl-accent-ink
@@ -30,9 +72,9 @@ PLAYS THE SYNTH (the owner: "make the synth tab treat the LUMI keys as a control
 for the MODX and the octave buttons slide me up and down the keys there with an
 indicator on the keyboard section"). js/midihub.js onRaw: while a Synth page shows
 (LUMI_PAGES deck, liveset, midihub) a message from a LUMI-named input goes to the
-Hub's output by lumiMsg() ONLY (never twice with Thru): note on/off on CHANNEL 1
-(MODX Multi mode: channel 1 plays every Part with Keyboard Control on = its layers
-and splits; MPE member channels fold onto it), CC 64, pitch bend only while Key Bend
+Hub's output by lumiMsg() ONLY (never twice with Thru): note on/off (since 2.7.0 on the
+channel of every Part with Keyboard Control on, see 2.7.0: one channel does NOT play the
+MODX's layers; MPE member channels fold into them), CC 64, pitch bend only while Key Bend
 is on; slide (CC 74 = the MODX's cutoff), channel / poly pressure and every other
 message never go. forward() = the old Thru send (Rules incl. a key split, rulePort,
 the pedal copy), shared by both paths. A LUMI key still sounding on the synth is
@@ -907,8 +949,9 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   / CCs (ids unchanged). The MIDI Hub is the 'Hub' pill of
                   the SYNTH group (app.js GROUPS gsynth: deck, liveset,
                   midihub; in the Gear space since 2.6.2), no longer under Keys.
-                  2.6.6 LUMI PLAYS THE SYNTH on those pages (channel 1, see
-                  2.6.6 at the top; suite lumiplays).
+                  2.6.6 LUMI PLAYS THE SYNTH on those pages (every keyboard
+                  Part's channel since 2.7.0, see 2.6.6 + 2.7.0 at the top;
+                  suite lumiplays).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/

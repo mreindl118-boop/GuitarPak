@@ -215,7 +215,7 @@
       m.flushMusicalOutputs(reason);
     }
     else Object.keys(sentSources).forEach(function (key) { releaseSource(key); });
-    sentSources = Object.create(null); sentTargets = Object.create(null);
+    sentSources = Object.create(null); sentTargets = Object.create(null); lumiSent = Object.create(null);
   }
   function scaleBoundary() {
     var next = [App.store.get('fb.root', 9), App.store.get('fb.scale', 'minorPent'), !!(App.scaleLock && App.scaleLock.on)];
@@ -593,7 +593,7 @@
     // that path only (never twice with Thru); a key still sounding there is released
     // from any page
     var lb = lumiMsg(d, b);
-    if (lb !== null && (lumiPlays() || lumiHolds(lb, d.portId))) { if (lb && free) forward(lb, d); }
+    if (lb !== null && (lumiPlays() || lumiHolds(lb, d.portId))) { if (lb && free) lumiForward(lb, d); }
     else if (free && g('thru', false) && b[0] !== 0xFE) forward(b, d);
   }
   function forward(b, d) {
@@ -612,18 +612,30 @@
 
   // ---- LUMI PLAYS THE SYNTH (2.6.6, the owner: "make the synth tab treat the LUMI
   // keys as a controller for the MODX"). While a Synth page shows (Deck, Live, Hub) a
-  // LUMI's keys play the synth on this Hub's output like the synth's own keys: notes on
-  // channel 1, which in the MODX's Multi mode plays every Part with Keyboard Control on
-  // (its layers and splits). The LUMI's MPE channels fold onto it. The hold pedal goes
-  // too, and a bend only while Key Bend is on; slide (CC 74 = the MODX's cutoff) and
-  // press (aftertouch) never reach the synth. Rules (a key split) still apply. Its
-  // octave buttons move the notes it sends; the Deck's Keyboard map shows where its two
-  // octaves sit (js/synthdeck-modx.js). Store midihub.lumiPlays (default on). ----
+  // LUMI's keys play the synth on this Hub's output like the synth's own keys. The
+  // LUMI's MPE channels fold into one. The hold pedal goes too, and a bend only while
+  // Key Bend is on; slide (CC 74 = the MODX's cutoff) and press (aftertouch) never reach
+  // the synth. Rules (a key split) still apply. Its octave buttons move the notes it
+  // sends; the Deck's Keyboard map shows where its two octaves sit
+  // (js/synthdeck-modx.js). Store midihub.lumiPlays (default on).
+  // WHICH CHANNELS (2.7, the owner: "it registers ... but no sound from mod"): 2.6.6 sent
+  // channel 1 only, believing the MODX's Multi mode plays every Keyboard Control Part
+  // from it. It does not: over USB in Multi mode (the MODX's default) Part N hears only
+  // channel N, Keyboard Control or not (Yamaha's Bad Mister: "each KBD CTRL will receive
+  // MIDI In on the Channel corresponding to its Part Number"; only the MODX's own keys
+  // and its USB TO DEVICE port play them all). So channel 1 reached Part 1 alone, muted
+  // in his Performance. Now each LUMI message goes to the channel of EVERY Part the
+  // MODX's own keys play (Keyboard Control on, Parts 1-8, from the Deck's MODX read:
+  // SLDeckModx.keyParts) and the MODX filters by each Part's key range, Note Shift,
+  // Mute and Scene, as for its keys. A MODX not read yet: channels 1-8 while the read
+  // runs. Another synth, or a key split on the Hub (its Rules route the zones): channel
+  // 1 as before. A key's release, a pedal-up and a held note after leaving the page go
+  // to the channels its press went to (lumiSent). ----
   var LUMI_PAGES = { deck: 1, liveset: 1, midihub: 1 };
   function lumiPlaysOn() { return g('lumiPlays', true) !== false; }
   function lumiPlays() { return lumiPlaysOn() && !!LUMI_PAGES[App.active]; }
   // null = not a LUMI channel message; false = a LUMI message the synth never gets;
-  // else the bytes to send (on channel 1)
+  // else the bytes to send (channel 1 here; lumiForward picks the channels)
   function lumiMsg(d, b) {
     var t = b[0] & 0xF0;
     if (t < 0x80 || t > 0xE0 || !/lumi/i.test((d && d.port) || '')) return null;
@@ -631,10 +643,29 @@
     if (t === 0xB0 && b[1] === 64) return [0xB0, 64, b[2]];
     return false;
   }
-  function lumiHolds(lb, portId) {
-    if (!lb) return false;
-    var t = lb[0] & 0xF0, off = t === 0x80 || (t === 0x90 && lb[2] === 0) || (t === 0xB0 && lb[2] === 0);
-    return off && Object.prototype.hasOwnProperty.call(sentSources, sourceKey(lb, 'thru', portId));
+  var lumiSent = Object.create(null);   // a LUMI key / the hold pedal down -> the channels it went to
+  function lumiKey(lb, portId) { return (portId == null ? '' : String(portId)) + '|' + ((lb[0] & 0xF0) === 0xB0 ? 'cc' : 'n') + lb[1]; }
+  function lumiOff(lb) { var t = lb[0] & 0xF0; return t === 0x80 || (t === 0x90 && lb[2] === 0) || (t === 0xB0 && lb[2] === 0); }
+  function lumiHolds(lb, portId) { return !!lb && lumiOff(lb) && !!lumiSent[lumiKey(lb, portId)]; }
+  // the channels (0-15) a LUMI message goes to now (see WHICH CHANNELS above)
+  function lumiChannels(d) {
+    var sp = splitSpec(), port = String((d && d.port) || '').toLowerCase();
+    if (sp && sp.on !== false && (!sp.port || port.indexOf(sp.port.toLowerCase()) >= 0)) return [0];
+    var dm = window.SLDeckModx, parts = dm && typeof dm.keyParts === 'function' ? dm.keyParts() : null;
+    if (parts === 'all') return [0, 1, 2, 3, 4, 5, 6, 7];
+    return parts && parts.length ? parts.map(function (n) { return n - 1; }) : [0];
+  }
+  function lumiForward(lb, d) {
+    var t = lb[0] & 0xF0, key = lumiKey(lb, d.portId), chs;
+    if (t === 0xE0) chs = lumiChannels(d);
+    else if (lumiOff(lb)) { chs = lumiSent[key] || [0]; delete lumiSent[key]; }
+    else {
+      chs = lumiChannels(d);
+      // a key pressed again before its release (or a pedal pressed twice) keeps every channel it is down on
+      if (lumiSent[key]) chs = lumiSent[key].concat(chs.filter(function (c) { return lumiSent[key].indexOf(c) < 0; }));
+      lumiSent[key] = chs.slice();
+    }
+    chs.forEach(function (c) { forward([t | c, lb[1], lb[2]], d); });
   }
   function setLumiPlays(on) {
     on = !!on;
@@ -808,7 +839,7 @@
           '<label class="field">Channel<select id="mh-ch">' + chOpts + '</select></label>' +
           '<label class="field">Device<select id="mh-profile">' + profOpts + '</select></label>' +
           '<label class="mh-chk" title="Pass everything from In to Out, through the Rules"><input type="checkbox" id="mh-thru"' + (g('thru', false) ? ' checked' : '') + '> Thru</label>' +
-          '<label class="mh-chk" title="On the Synth pages a LUMI\u2019s keys play the synth, like its own keys (channel 1). Its octave buttons move them."><input type="checkbox" id="mh-lumiplays"' + (lumiPlaysOn() ? ' checked' : '') + '> LUMI plays</label>' +
+          '<label class="mh-chk" title="On the Synth pages a LUMI\u2019s keys play the synth, like its own keys (every Part they play). Its octave buttons move them."><input type="checkbox" id="mh-lumiplays"' + (lumiPlaysOn() ? ' checked' : '') + '> LUMI plays</label>' +
           '<label class="mh-chk" title="Also play soundLAB\u2019s own piano for the notes coming in. Off = only the device sounds (no doubled notes)."><input type="checkbox" id="mh-hear"' + (g('hear', false) ? ' checked' : '') + '> App voice</label>' +
           '<button type="button" class="btn sm danger" id="mh-panic" title="All notes off + all sound off on every channel">Panic</button>' +
         '</div>' +
