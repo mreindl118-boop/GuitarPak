@@ -165,6 +165,7 @@ async function newPage(browser, seed, viewport) {
     // the chip toggles the split off: everything stays as played
     __q('#panel-deck [data-chip="split"]').click(); await __wait(40);
     o.offSpec = SLMidiHub.split.get(); o.chipOff = !__q('#panel-deck [data-chip="split"]').classList.contains('active');
+    o.kp = SLDeckModx.keyParts();          // 2.7.0: with no split the LUMI plays every keyboard Part of the MODX
     __clear(); __fromLumi([0x90, 48, 100]); __fromLumi([0x80, 48, 0]); await __wait(40); o.outOff = __nonClean(__bytes());
     __q('#panel-deck [data-chip="split"]').click(); await __wait(40); o.backOn = SLMidiHub.split.get() && SLMidiHub.split.get().on !== false;
     // a preset keeps the split; one saved with no split switches it off on load
@@ -184,7 +185,9 @@ async function newPage(browser, seed, viewport) {
   ok(sp.boxOff && sp.spec && sp.spec.at === 60 && sp.spec.parts[0] === 2 && sp.spec.port === 'LUMI' && sp.rules.length === 1 && /Split: C-1–B3 → Part 2 \[LUMI\]/.test(sp.rules[0]), 'the builder’s Two zones makes one split rule for the LUMI port: ' + sp.rules[0] + ' / ' + sp.text);
   ok(/Split C4/.test(sp.chip) && sp.chipOn, 'the Deck chip reads the split point and is on: ' + sp.chip);
   ok(sp.out.join('|') === '145 48 100|129 48 0|144 72 100|128 72 0|176 64 127|177 64 127|144 48 100|128 48 0' && sp.lumi === 0, 'LUMI C3 goes to channel 2 (note-off follows), C5 stays on 1, the hold pedal is copied to Part 2 (its release is pedal cleanup, filtered here), the MODX’s own C3 is untouched: ' + sp.out.join('|'));
-  ok(sp.offSpec && sp.offSpec.on === false && sp.chipOff && sp.outOff.join('|') === '144 48 100|128 48 0' && sp.backOn, 'the chip switches the split off (keys play as played) and on again');
+  const offChs = sp.kp === 'all' ? [0, 1, 2, 3, 4, 5, 6, 7] : (sp.kp || [1]).map(n => n - 1);
+  const offWant = offChs.map(c => (144 + c) + ' 48 100').concat(offChs.map(c => (128 + c) + ' 48 0')).join('|');
+  ok(sp.offSpec && sp.offSpec.on === false && sp.chipOff && sp.outOff.join('|') === offWant && sp.backOn, 'the chip switches the split off (keys play as played: every keyboard Part of the MODX, 2.7.0) and on again: ' + JSON.stringify([sp.kp, sp.outOff]));
   ok(sp.saved && sp.saved.at === 60 && sp.savedOff && sp.savedOff.off === true && sp.afterLoad === 60 && sp.afterLoadOff === null, 'presets carry the split: one restores it on load, one saved without a split switches it off: ' + JSON.stringify([sp.saved, sp.savedOff]));
   ok(sp.lumiThru === 0, 'with the LUMI as Synth out, Thru forwards nothing to it');
 

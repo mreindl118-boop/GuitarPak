@@ -16,7 +16,7 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
-2.6.10 (BETA ONLY, 2026-12-19; sw CACHE v43): KEYS > CHARTS LIGHTS STEADY + SONG CHARTS BY PART
+2.7.1 (BETA ONLY, 2026-12-19; sw CACHE v44): KEYS > CHARTS LIGHTS STEADY + SONG CHARTS BY PART
 (the owner: "this screen makes the lumi spazz out", "chart page linked to the song charting ... pull up
 the songs saved in terms of parts and what things are needed for that song chordwise"). js/chordchart.js
 lightLumi sends App.midi.guide(now, []) ONLY when the keys change (lastLit): no blinking "next" layer on
@@ -25,6 +25,20 @@ this page (the guide's 320 ms blink repainted the LUMI 3x a second). A chart wit
 you need chips data-ccgo, chart.order) + .cc-parth per part. songtutor chartFor writes card.part/times,
 chart.order/key; "Open in Charts" (data-sgt chart, App.songTutor.openChart) and Charts' #cc-tosong
 (App.songTutor.load + switchTo songs). Suites chordchart, songtutor.
+2.7.0 (BETA ONLY, 2026-12-19; sw CACHE v43): THE LUMI PLAYS EVERY KEYBOARD PART (the
+owner: "it registers and shows I'm in the right zones and reads inputs but no sound from
+mod"). 2.6.6 sent LUMI notes on channel 1 only, believing the MODX's Multi mode plays every
+Keyboard Control Part from it. WRONG: over USB in Multi mode (the MODX's default, and the
+owner's) Part N hears only channel N, Keyboard Control or not (Yamaha's Bad Mister:
+"each KBD CTRL will receive MIDI In on the Channel corresponding to its Part Number"; only
+the MODX's own keys and its USB TO DEVICE port play them all), so channel 1 = Part 1 alone,
+muted in his ERY-BUDDY. js/midihub.js lumiForward(): each LUMI message goes to the channel
+of every Part SLDeckModx.keyParts() names (Keyboard Control on, Parts 1-8, from the Deck's
+MODX read; the MODX filters by range, Note Shift, mute and Scene); a MODX not read yet or
+after a program change = 'all' (channels 1-8) while a read starts from ANY Synth page;
+another synth, or a key split on the Hub = channel 1 as before. lumiSent remembers the
+channels of each key / pedal down: its release (also after leaving the page) goes there.
+Never assume one channel plays a MODX's layers again. Suite lumiplays.
 2.6.9 (BETA ONLY, 2026-12-18; sw CACHE v42): THE SONG CHART HAS FEWER PARTS + LOOP SPEED
 (the owner: "still a massive amount of parts even by the end of the song", "slow down playback
 loops and they need to match the song better"). js/songtutor.js analyze(list, {end, key, bpm,
@@ -67,9 +81,9 @@ PLAYS THE SYNTH (the owner: "make the synth tab treat the LUMI keys as a control
 for the MODX and the octave buttons slide me up and down the keys there with an
 indicator on the keyboard section"). js/midihub.js onRaw: while a Synth page shows
 (LUMI_PAGES deck, liveset, midihub) a message from a LUMI-named input goes to the
-Hub's output by lumiMsg() ONLY (never twice with Thru): note on/off on CHANNEL 1
-(MODX Multi mode: channel 1 plays every Part with Keyboard Control on = its layers
-and splits; MPE member channels fold onto it), CC 64, pitch bend only while Key Bend
+Hub's output by lumiMsg() ONLY (never twice with Thru): note on/off (since 2.7.0 on the
+channel of every Part with Keyboard Control on, see 2.7.0: one channel does NOT play the
+MODX's layers; MPE member channels fold into them), CC 64, pitch bend only while Key Bend
 is on; slide (CC 74 = the MODX's cutoff), channel / poly pressure and every other
 message never go. forward() = the old Thru send (Rules incl. a key split, rulePort,
 the pedal copy), shared by both paths. A LUMI key still sounding on the synth is
@@ -944,8 +958,9 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   / CCs (ids unchanged). The MIDI Hub is the 'Hub' pill of
                   the SYNTH group (app.js GROUPS gsynth: deck, liveset,
                   midihub; in the Gear space since 2.6.2), no longer under Keys.
-                  2.6.6 LUMI PLAYS THE SYNTH on those pages (channel 1, see
-                  2.6.6 at the top; suite lumiplays).
+                  2.6.6 LUMI PLAYS THE SYNTH on those pages (every keyboard
+                  Part's channel since 2.7.0, see 2.6.6 + 2.7.0 at the top;
+                  suite lumiplays).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/

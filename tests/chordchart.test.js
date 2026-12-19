@@ -79,7 +79,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
     return { lf, lit, line, ord };
   });
   ok(JSON.stringify(c2.lf) === '[5,3,1]', 'left hand fingers count from the pinky: ' + JSON.stringify(c2.lf));
-  ok(c2.lit && c2.lit[0].sort().join() === '53,57,62' && !c2.lit[1].length, 'the picked chord lights the LUMI steady, no blinking "next" (2.6.10): ' + JSON.stringify(c2.lit));
+  ok(c2.lit && c2.lit[0].sort().join() === '53,57,62' && !c2.lit[1].length, 'the picked chord lights the LUMI steady, no blinking "next" (2.7.1): ' + JSON.stringify(c2.lit));
   ok(JSON.stringify(c2.line) === '[50,57]' && c2.ord === 2, 'Play it in: MIDI notes drop dots (again = off), a Line numbers them in order ' + JSON.stringify(c2));
 
   console.log('# Files');
@@ -112,7 +112,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   });
   ok(e.active === 'shed' && e.cleared, 'Practice with LUMI opens the chart in the Woodshed; the chart lights are released ' + JSON.stringify(e));
 
-  console.log('# 2.6.10: the LUMI shows the chosen chord STEADY (no blinking next chord), sent once');
+  console.log('# 2.7.1: the LUMI shows the chosen chord STEADY (no blinking next chord), sent once');
   const st = await page.evaluate(() => {
     App.switchTo('chart');
     const calls = []; const orig = App.midi.guide; App.midi.guide = (n, x) => calls.push([n.slice(), (x || []).slice()]);
@@ -124,7 +124,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   });
   ok(!st.next && st.again === 0, 'no "next" layer, and a repaint with the same chord sends nothing ' + JSON.stringify(st));
 
-  console.log('# 2.6.10: a saved song chart is laid out part by part');
+  console.log('# 2.7.1: a saved song chart is laid out part by part');
   const sg = await page.evaluate(() => {
     const k = (m, name, text, part, times) => { const o = { id: 'k' + Math.random().toString(36).slice(2, 7), name, hand: 'R', kind: 'chord', text, notes: m.map(x => ({ m: x, f: 0 })) }; if (part) { o.part = part; o.times = times; } return o; };
     const C = [48, 52, 55], G = [55, 59, 62], Am = [57, 60, 64], F = [53, 57, 60];

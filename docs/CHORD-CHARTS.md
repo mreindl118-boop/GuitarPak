@@ -39,12 +39,12 @@ open (`SLChart.clean`). The format leaves room for a guitar-neck chart later
 
 Private song charts (like Matt's) live in the project files, never in this repo.
 
-## 2.6.10: steady LUMI, saved songs by part
+## 2.7.1: steady LUMI, saved songs by part
 
 - The LUMI shows the picked keyboard's notes steady. There is no blinking "next" chord on this page, and the
   same keys are never sent twice (`lastLit`).
 - A saved song's chart (`song` set, made by js/songtutor.js) is drawn part by part: a head with the key, the
   chords you need (tap = pick that keyboard) and the song order, then each part's name, repeats and chords
   above its keyboards. Cards carry `part` + `times`; the chart carries `order` + `key`. Charts saved before
-  2.6.10 read the part from the first card's text ("Verse ×3 · i").
+  2.7.1 read the part from the first card's text ("Verse ×3 · i").
 - Play > Songs "Open in Charts" opens the song's chart here; "Open on Songs" goes back.

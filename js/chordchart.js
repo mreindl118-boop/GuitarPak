@@ -71,7 +71,7 @@
       out.cards.push({ id: typeof k.id === 'string' && k.id ? k.id.slice(0, 20) : uid(), name: String(k.name || '').slice(0, 40),
         hand: k.hand === 'L' ? 'L' : k.hand === '' ? '' : 'R', kind: k.kind === 'line' ? 'line' : 'chord',
         text: String(k.text || '').slice(0, 120), notes: notes });
-      var last = out.cards[out.cards.length - 1];   // a song chart's part (2.6.10)
+      var last = out.cards[out.cards.length - 1];   // a song chart's part (2.7.1)
       if (typeof k.part === 'string' && k.part) { last.part = k.part.slice(0, 24); var tm = parseInt(k.times, 10); last.times = tm >= 1 && tm <= 99 ? tm : 1; }
     });
     if (!out.cards.length) out.cards.push(blankCard());
@@ -190,8 +190,8 @@
     '</div>';
   }
 
-  // ---------- a saved song's chart, part by part (2.6.10) ----------
-  // groups of cards in a row that share a part. Song charts made before 2.6.10
+  // ---------- a saved song's chart, part by part (2.7.1) ----------
+  // groups of cards in a row that share a part. Song charts made before 2.7.1
   // carry the part only in the first card's text ("Verse ×4 · I").
   var PART_RE = /^(.+?)(?: ×(\d+))? · (.*)$/;
   function partsOf(c) {
@@ -288,7 +288,7 @@
       now = card && card.kind === 'line' ? notesOf(card).slice(0, 1) : notesOf(card);
       next = card && card.kind === 'line' ? notesOf(card).slice(1, 2) : notesOf(chart.cards[sel + 1]);
     }
-    // 2.6.10: the chart lights the chord shown STEADY. The guide's blinking
+    // 2.7.1: the chart lights the chord shown STEADY. The guide's blinking
     // "next" layer repainted the LUMI three times a second here (the owner: "this
     // screen makes the lumi spazz out"), and paint() re-sent the same keys on
     // every tap; send only when the keys change.
@@ -572,7 +572,7 @@
       '.chip.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink,var(--accent))}' +
       '.cc-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px}' +
       '.cc-ptitle{display:none}' +
-      // a saved song's chart, part by part (2.6.10)
+      // a saved song's chart, part by part (2.7.1)
       '.cc-song,.cc-parth{grid-column:1/-1}' +
       '.cc-song{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}' +
       '.cc-songtop,.cc-need,.cc-order{display:flex;flex-wrap:wrap;align-items:center;gap:8px}' +
