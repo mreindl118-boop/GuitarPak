@@ -24,7 +24,12 @@
  * funnel). The one thing it sends without a tap is the read-only edit-buffer
  * dump request, when the Deck opens on a MODX output and after a program
  * change - it changes nothing on the synth.
- * Hook: window.SLDeckModx {mount, state, read, feedAudio(test)}.
+ *   - WHICH PARTS THE LUMI PLAYS (2.7): keyParts() = the Parts the MODX's own
+ *     keys play (Keyboard Control on, Parts 1-8); js/midihub.js sends a LUMI's
+ *     notes to each of their channels (the MODX's Multi mode gives Part N
+ *     channel N only). Not read yet, or a program change since: 'all' and a
+ *     read starts, from any Synth page.
+ * Hook: window.SLDeckModx {mount, state, read, keyParts, feedAudio(test)}.
  */
 (function () {
   'use strict';
@@ -195,6 +200,16 @@
     clearTimeout(c.idle);
     c.idle = setTimeout(function () { c.finish(null, 'The MODX stopped answering in the middle'); }, READ_IDLE_MS);
     if (a[0] === 0x0F && a[1] === 0x25 && a[2] === 0x00) c.finish(c.got, '');
+  }
+  // the Parts the MODX's own keys play: Keyboard Control on (only Parts 1-8 can have it).
+  // The LUMI plays them too (js/midihub.js lumiChannels). null = not a MODX; 'all' = a
+  // MODX not read yet, or a program change since (channels 1-8 until this read lands).
+  var keyReadAt = 0;
+  function keyParts() {
+    if (!isModx()) return null;
+    if ((!S.perf || S.stale) && !S.reading && Date.now() - keyReadAt > 4000) { keyReadAt = Date.now(); read(); }
+    if (!S.perf || S.stale) return 'all';
+    return S.perf.parts.filter(function (p) { return p.part <= 8 && p.kbdCtrl; }).map(function (p) { return p.part; });
   }
   function autoRead(ms) {
     clearTimeout(autoT);
@@ -916,6 +931,7 @@
     // the LUMI's zone lights (Live set + Hub call these from their onShow / onHide)
     zones: function (show) { paintZones(show); return zones.owned ? JSON.parse(JSON.stringify(zones.lit)) : null; },
     read: read,
+    keyParts: keyParts,
     name: function () { return S.perf && !S.stale && isModx() ? (S.perf.name || null) : null; },
     undo: undoAll,
     state: function () { return { coach: coachMsg, target: S.target, perf: S.perf, reading: S.reading, readFail: S.readFail, scene: S.scene, held: Object.keys(S.held).map(Number), chord: chordOf(Object.keys(S.held).map(Number)), clockBpm: S.clockBpm, original: Object.keys(S.original), checks: S.checks, snd: { on: snd.on, wired: !!snd.nodes, last: snd.last, msg: snd.msg }, modx: isModx() }; },
