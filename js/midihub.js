@@ -1731,6 +1731,17 @@
   // ---- the API the Synth Deck (js/synthdeck.js) drives; also SLMidiHub.api ----
   var HUB_API = {
     lumiPlays: function (on) { return on === undefined ? lumiPlaysOn() : setLumiPlays(on); },
+    // 2.8.0 (js/bind.js): which played notes this Hub sends on to the synth right now, so
+    // soundLAB (the other window, or the page beside this panel) keeps its own keyboard
+    // sound quiet for them: 'all' = Thru, 'lumi' = LUMI plays on a Synth page, '' = none,
+    // or "App voice" is on (the player wants both)
+    forwarding: function () {
+      if (g('hear', false) || !hasOut() || /lumi/i.test(hubOutName() || '')) return '';
+      return g('thru', false) ? 'all' : lumiPlays() ? 'lumi' : '';
+    },
+    // is the Hub in the middle of something a restart of Gear would cut off? (js/bind.js: a
+    // busy Gear is never moved between its window and soundLAB's panel by an automatic rule)
+    busy: function () { return PL.playing ? 'playing' : clockTimer ? 'clock' : ''; },
     g: g, set: set, ch: ch, pickPart: pickPart, profile: profile, profileKey: profileKey, PROFILES: PROFILES, partLabel: partLabel,
     kv: kv, kvGet: kvGet, setKv: setKv, kvFlush: kvFlush, allKnobs: allKnobs, knobDef: knobDef, turn: turn, turnOn: turnOn, knobName: knobName, paintKnob: paintKnob, paintKnobEl: paintKnobEl,
     knobHTML: knobHTML, arcPath: arcPath, wireKnobs: wireKnobs, renderControl: renderControl,

@@ -16,6 +16,32 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.0 (BETA ONLY, 2026-12-19; sw CACHE v52; numbers by merge order): soundLAB GEAR IS soundLAB's PANEL
+(the owner: "Gear needs to be a panel extension of soundLAB, not a whole separate app ... a detachable
+thing where I can open and close each from their own source, they bind together when both open ... and
+work together without structural overlap"). Read docs/GEAR-PANEL.md before touching js/bind.js,
+js/geardock.js, App.docked or gear.html's header. In short: gear.html stays its own page with its own
+icon (2.7.3), and soundLAB can HOLD it: the last button of soundLAB's tab bar (.tabbar-gear "Gear",
+not a section tab) opens an iframe of gear.html under the ONE top bar (js/geardock.js, App.gearDock):
+beside the page from 1280 px (divider, gear.dock.frac), a 480 px drawer below that, over the page on a
+phone. Closing removes the frame. Docked (App.docked, html.sl-docked) Gear has a slim header only; the
+key menu, Settings and the sheets it asks for are soundLAB's. js/bind.js (App.bind, both pages: a
+BroadcastChannel + one Web Lock per document) tells who is open: a Gear WINDOW that starts while
+soundLAB is on screen (or is found when soundLAB starts or comes back on screen) closes itself and
+becomes the panel, when the browser lets it close (one history entry: an app window from its icon, a
+pop-up; so a fresh Gear window on a computer has NO Back guard); the panel's arrow pops Gear out
+(gear.html#float, noopener = its own process), "Dock in soundLAB" or the Gear button puts it back.
+NEVER STOP THE MUSIC BY ITSELF: moving Gear starts it again, so a BUSY Gear (Hub Player playing, MIDI
+clock, Go Live, or a module's App.bind.busy(tag, true)) is never moved or closed by a rule, and a press
+that would move one asks once more first. A new Gear module with a transport calls App.bind.busy.
+NOTHING DOUBLED when both are open: one sound per key (SLMidiHub.api.forwarding() ->
+App.midi.muteFrom / mute, owner 'gear'), the pedal fires where the hand was last (App.bind.mine()),
+Hear input sounds in soundLAB only, a docked Gear does not follow Spotify by itself, and theme, accent,
+volume, Scale Lock, Help level, note colors, Key Bend and the keyboard input sync by storage events.
+In soundLAB App.openApp('gear', page) and App.switchTo(<a Gear page>) open the panel (MOVED rows
+dock: true); "Play on synth" too. Blur rails (Helix disarm, held-note flush) are NOT changed: a click
+in the other half blurs this one. Off with window.SL_BIND === false (suite gear), in the claude.ai
+viewer and in the Android / iOS apps. Suites geardock (new), oneopen, nav, gear.
 2.7.8 (BETA ONLY, 2026-12-19; sw CACHE v51; numbers by merge order): AN UNDO BUTTON ON THE SYNTH PAGES (the owner:
 "add a back / undo ctrl z button to the soundlab gear controller and make it undo a previous history
 of changes (single expression changes undone not individual unit changes)"). js/synthdeck.js
@@ -329,15 +355,26 @@ one phase per draft PR into `v2`; the owner merges. Beta + live share
 `soundlab2.*` comes in Phase A). Service-worker caches are named by scope
 (`sl2-live-*` / `sl2-next-*`, sw.js) so live and beta never clear each other's.
 The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Gear control
-(the Synth tab + Helix) is soundLAB Gear, its own app (gear.html) since 2.7.0
-(the owner's choice, after 2.6.2's Gear space).
+(the Synth tab + Helix) is soundLAB Gear, its own page (gear.html) since 2.7.0
+(the owner's choice, after 2.6.2's Gear space) and, since 2.8.0, soundLAB's
+detachable side panel (docs/GEAR-PANEL.md).
 
 ## Layout
 
 ```
 index.html        tab shell; loads theory → app → modules → App.boot()
 gear.html         soundLAB Gear (2.7.0): the same shell, window.SL_APP 'gear', only the
-                  Synth tab + Helix modules (+ js/gear-inbox.js); gear.webmanifest
+                  Synth tab + Helix modules (+ js/gear-inbox.js); gear.webmanifest.
+                  2.8.0: also runs as an iframe inside index.html (the Gear panel);
+                  a head script sets html.sl-docked before the first paint
+js/bind.js        THE BIND (2.8.0, both pages, right after js/app.js; App.bind,
+                  docs/GEAR-PANEL.md): who else is open (BroadcastChannel + one
+                  Web Lock per document), which Gear window may close itself,
+                  busy(tag?, on?), owner() / mine() / leader(), the Gear window's
+                  "Dock in soundLAB" button and the docked panel's pop-out / close
+js/geardock.js    THE GEAR PANEL (2.8.0, index.html only; App.gearDock): the
+                  iframe, its three layouts, the divider, the stand-in scrollbar,
+                  pop out, and the rules that move a Gear window into the panel
 css/style.css     design system ("stage gear": #131114 ground, #ffab47 amber,
                   Bebas Neue display + Barlow body from fonts/; chord names
                   use --font-condensed — Bebas is caps-only)
@@ -1481,8 +1518,9 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   Synth page left it, 2.5.3: the LUMI practice page), Play (songs/jam), Train
   (shed/vocal/tuner; 1.3: the Practice tab became Train; 2.5.1: the Trainer
   page left it). GEAR space (2.6.2): SYNTH (1.3: deck/liveset/midihub), Helix
-  (helix). Only the current space's tabs show; the last button crosses (see
-  2.6.2 at the top).
+  (helix). Each app shows only its own tabs (2.7.3). 2.8.0: soundLAB's tab
+  bar ends with the Gear button (.tabbar-gear, after .tabbar-sep): it opens
+  the Gear panel and is NOT a .tabbar-btn (see 2.8.0 at the top).
   Rendered twice: #tabbar inside the top bar (> 900px) and #tabbar-m fixed
   along the bottom (<= 900px) — #tabbar-m sits OUTSIDE <header> because the
   header's backdrop-filter / auto-hide transform would trap a fixed child.

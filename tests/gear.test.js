@@ -8,6 +8,10 @@
 //     manifest and icon; a practice page asked for there stays in Gear.
 //   Both share one store (same origin): the key and tempo set in one window
 //   follow in the other (storage events); each keeps its own last page.
+// 2.8.0: with both open, Gear is soundLAB's side panel (js/geardock.js, suite
+// geardock). THIS suite is the two apps APART, each from its own source, so it
+// switches the bind off (window.SL_BIND = false = no Gear button, no panel): what
+// each app is by itself, and what the shared store does between two windows.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const env = require('./env');
@@ -19,6 +23,7 @@ const J = JSON.stringify;
   const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   await ctx.addInitScript(() => {
+    window.SL_BIND = false; // the two apps apart (see the head of this file)
     if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1');
     ['help.seen', 'help.done', 'qz.landed'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
     if (!localStorage.getItem('guitarlab.app.tab')) localStorage.setItem('guitarlab.app.tab', JSON.stringify('deck')); // a 2.6.x profile left on the Synth Deck

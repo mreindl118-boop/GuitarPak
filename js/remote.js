@@ -155,6 +155,9 @@
   // ---- firing ----
   function fire(action, via) {
     if (document.hidden) return null;
+    // 2.8.0: soundLAB and soundLAB Gear both hear the pedal (one page beside the other, or two
+    // windows); it acts where the hand was last (js/bind.js), never in both
+    if (via !== 'test' && App.bind && !App.bind.off && !App.bind.mine()) return null;
     var now = Date.now();
     if (now - (lastFire[action] || 0) < DEBOUNCE_MS) return null;
     lastFire[action] = now;

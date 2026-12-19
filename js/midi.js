@@ -229,7 +229,11 @@
   }
   var muteOwners = {};
   function muted() { return voiceMode() === 'off' || Object.keys(muteOwners).length > 0; }
-  function mutedFrom(name) { return muted() || (voiceMode() === 'auto' && selfSounding(name)); }
+  // 2.8.0: an owner may also mute only the keyboards whose port name matches (js/bind.js:
+  // the LUMI while soundLAB Gear sends its keys to the synth, so a key plays ONE sound)
+  var portMutes = {};
+  function portMuted(name) { for (var k in portMutes) { if (portMutes[k].test(name || '')) return true; } return false; }
+  function mutedFrom(name) { return muted() || (voiceMode() === 'auto' && selfSounding(name)) || portMuted(name); }
 
   // one complete channel message -> app events
   function dispatch(d) {
@@ -1443,6 +1447,28 @@
     setTimeout(function () { enable().catch(function () { /* prompt needed again */ }); }, 50);
   }
 
+  function bendSwitched(on) {
+    // switching off lets go of any bend still applied (or gliding), on every channel
+    if (!on) { stopGlides('in'); chanBend = {}; chanAim = {}; painterBend = {}; for (var c = 0; c < 16; c++) App.emit('midi:bend', { chan: c, semis: 0 }); painterRender(); }
+    // the top-bar Key Bend chip, Settings and the MIDI Hub repaint / let go on this
+    App.emit('midi:bendon', { on: on, range: bendRange });
+  }
+  // 2.8.0: Key Bend and its strength are set in ONE key menu (soundLAB's) while Gear
+  // is its panel: a change in the other document (a storage event) applies here too
+  window.addEventListener && window.addEventListener('storage', function (e) {
+    if (!e || e.newValue == null) return;
+    if (e.key === 'guitarlab.midi.bendOn') bendSwitched(bendOn());
+    else if (e.key === 'guitarlab.midi.bendRange') { bendRange = bendClamp(App.store.get('midi.bendRange', 48)); App.emit('midi:bendon', { on: bendOn(), range: bendRange }); }
+    // ... and the keyboard to listen to: Settings > MIDI keyboard is soundLAB's while Gear is its
+    // panel, so the choice made there is this document's too (a port this one does not have
+    // falls back as at start, and the two settle on one value)
+    else if (e.key === 'guitarlab.midi.inputId' && !native && access) {
+      var want = App.store.get('midi.inputId', null);
+      if (want == null) want = ALL;
+      if (want !== (allIn ? ALL : (input ? input.id : null))) setInput(want);
+    }
+  });
+
   App.midi = {
     get supported() { return supported(); },
     get native() { return native; },
@@ -1468,10 +1494,7 @@
     get bendOn() { return bendOn(); },
     setBendOn: function (on) {
       App.store.set('midi.bendOn', !!on);
-      // switching off lets go of any bend still applied (or gliding), on every channel
-      if (!on) { stopGlides('in'); chanBend = {}; chanAim = {}; painterBend = {}; for (var c = 0; c < 16; c++) App.emit('midi:bend', { chan: c, semis: 0 }); painterRender(); }
-      // the top-bar Key Bend chip, Settings and the MIDI Hub repaint / let go on this
-      App.emit('midi:bendon', { on: !!on, range: bendRange });
+      bendSwitched(!!on);
     },
     setBendRange: function (r) {
       bendRange = bendClamp(r);
@@ -1497,6 +1520,8 @@
     setVoice: function (m) { App.store.set('midi.appSound', m === 'off' ? false : m === 'on' ? true : 'auto'); App.emit('midi:voice', { mode: voiceMode() }); },
     selfSounding: selfSounding,
     mute: function (owner, on) { if (on) muteOwners[owner] = true; else delete muteOwners[owner]; },
+    muteFrom: function (owner, re) { if (re && typeof re.test === 'function') portMutes[owner] = re; else delete portMutes[owner]; },
+    mutedFrom: mutedFrom,
     get muted() { return muted(); },
     setInputFilter: function (fn) { inputFilter = typeof fn === 'function' ? fn : null; },
     get inputFilter() { return inputFilter; },
