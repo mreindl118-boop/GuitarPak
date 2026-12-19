@@ -16,6 +16,14 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.7.3 (BETA ONLY, 2026-12-19; sw CACHE v46): THE CHORD LISTENER PICKS THE TUNING SIDE BY THE KEY
+(the owner's Everybody Wants to Rule the World intro read "D# Gm G#" for D F#m G). js/chordtrack.js
+learns the recording's tuning as it plays (atan2 of the peaks' cent offsets, -0.5..0.5); a record
+tuned near half way between two notes could land on either side = every chord one note too high or
+low. Now the estimate is UNWRAPPED (never jumps a half step) and checkSide() (every 8 slices, |tuning|
+>= .3, a key set) moves it a whole step when the other reading puts >= .1 more of the sound (kAcc,
+all slices so far) on the key's 7 notes, rotating the buckets with it; the FIRST chord waits 16 slices
+(~0.7 s, dated back) so the side is settled. Suite chordtrack (pure Node: +-45 / 48 / 52 cents).
 2.7.2 (BETA ONLY, 2026-12-19; sw CACHE v45): TAP A PART'S BAR ON THE KEYBOARD MAP (the
 owner: "clicking these bars should do something to help control them?"). js/synthdeck-modx.js
 paintMap: each lane's bar is a button (data-bar; S.mapSel = the open one, others .dim); the
