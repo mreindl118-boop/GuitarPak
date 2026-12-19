@@ -16,6 +16,15 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.6.10 (BETA ONLY, 2026-12-19; sw CACHE v43): KEYS > CHARTS LIGHTS STEADY + SONG CHARTS BY PART
+(the owner: "this screen makes the lumi spazz out", "chart page linked to the song charting ... pull up
+the songs saved in terms of parts and what things are needed for that song chordwise"). js/chordchart.js
+lightLumi sends App.midi.guide(now, []) ONLY when the keys change (lastLit): no blinking "next" layer on
+this page (the guide's 320 ms blink repainted the LUMI 3x a second). A chart with `song` is drawn by part
+(partsOf: cards' {part, times}, or an older chart's "Verse ×3 · i" text): .cc-song head (chart.key, Chords
+you need chips data-ccgo, chart.order) + .cc-parth per part. songtutor chartFor writes card.part/times,
+chart.order/key; "Open in Charts" (data-sgt chart, App.songTutor.openChart) and Charts' #cc-tosong
+(App.songTutor.load + switchTo songs). Suites chordchart, songtutor.
 2.6.9 (BETA ONLY, 2026-12-18; sw CACHE v42): THE SONG CHART HAS FEWER PARTS + LOOP SPEED
 (the owner: "still a massive amount of parts even by the end of the song", "slow down playback
 loops and they need to match the song better"). js/songtutor.js analyze(list, {end, key, bpm,

@@ -79,7 +79,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
     return { lf, lit, line, ord };
   });
   ok(JSON.stringify(c2.lf) === '[5,3,1]', 'left hand fingers count from the pinky: ' + JSON.stringify(c2.lf));
-  ok(c2.lit && c2.lit[0].sort().join() === '53,57,62' && c2.lit[1].sort().join() === '48,52,55', 'the picked chord lights the LUMI, the next one is the blinking "next": ' + JSON.stringify(c2.lit));
+  ok(c2.lit && c2.lit[0].sort().join() === '53,57,62' && !c2.lit[1].length, 'the picked chord lights the LUMI steady, no blinking "next" (2.6.10): ' + JSON.stringify(c2.lit));
   ok(JSON.stringify(c2.line) === '[50,57]' && c2.ord === 2, 'Play it in: MIDI notes drop dots (again = off), a Line numbers them in order ' + JSON.stringify(c2));
 
   console.log('# Files');
@@ -111,6 +111,45 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
     return r;
   });
   ok(e.active === 'shed' && e.cleared, 'Practice with LUMI opens the chart in the Woodshed; the chart lights are released ' + JSON.stringify(e));
+
+  console.log('# 2.6.10: the LUMI shows the chosen chord STEADY (no blinking next chord), sent once');
+  const st = await page.evaluate(() => {
+    App.switchTo('chart');
+    const calls = []; const orig = App.midi.guide; App.midi.guide = (n, x) => calls.push([n.slice(), (x || []).slice()]);
+    const lumi = document.getElementById('cc-lumi'); if (!lumi.classList.contains('on')) lumi.click();
+    const cards = document.querySelectorAll('.cc-card'); cards[0].click(); cards[1].click();
+    const n1 = calls.length; App.emit('charts:synced', {}); App.emit('charts:synced', {});
+    const r = { calls: calls.length, again: calls.length - n1, next: calls.some(c => c[1].length) };
+    App.midi.guide = orig; return r;
+  });
+  ok(!st.next && st.again === 0, 'no "next" layer, and a repaint with the same chord sends nothing ' + JSON.stringify(st));
+
+  console.log('# 2.6.10: a saved song chart is laid out part by part');
+  const sg = await page.evaluate(() => {
+    const k = (m, name, text, part, times) => { const o = { id: 'k' + Math.random().toString(36).slice(2, 7), name, hand: 'R', kind: 'chord', text, notes: m.map(x => ({ m: x, f: 0 })) }; if (part) { o.part = part; o.times = times; } return o; };
+    const C = [48, 52, 55], G = [55, 59, 62], Am = [57, 60, 64], F = [53, 57, 60];
+    const all = JSON.parse(localStorage.getItem('guitarlab.cc.charts'));
+    all.push({ v: 1, id: 'song-a', song: 'x|a', title: 'New Song', lo: 48, oct: 2, key: 'C major', order: [{ name: 'Verse', times: 2 }, { name: 'Chorus', times: 1 }],
+      cards: [k(C, 'C', 'I', 'Verse', 4), k(G, 'G', 'V', 'Verse', 4), k(Am, 'Am', 'vi', 'Chorus', 2), k(F, 'F', 'IV', 'Chorus', 2)] });
+    all.push({ v: 1, id: 'song-b', song: 'x|b', title: 'Old Song', lo: 48, oct: 2,
+      cards: [k(C, 'C', 'Verse ×3 · I'), k(G, 'G', 'V'), k(F, 'F', 'Chorus · IV'), k(C, 'C', 'I')] });
+    localStorage.setItem('guitarlab.cc.charts', JSON.stringify(all));
+    const read = id => { App.store.set('cc.active', id); App.emit('charts:synced', {}); return {
+      heads: [...document.querySelectorAll('.cc-parth')].map(e => e.querySelector('.cc-pname').textContent + (e.querySelector('.cc-ptimes') ? e.querySelector('.cc-ptimes').textContent : '')),
+      need: [...document.querySelectorAll('.cc-chip b')].map(e => e.textContent), key: (document.querySelector('.cc-skey') || {}).textContent,
+      order: [...document.querySelectorAll('.cc-o')].map(e => e.textContent), text: [...document.querySelectorAll('.cc-text')].map(e => e.textContent), cards: document.querySelectorAll('.cc-card').length }; };
+    const a = read('song-a'), b = read('song-b');
+    document.querySelector('.cc-chip[data-ccgo="2"]').click();
+    const chipSel = document.querySelector('.cc-card.sel').getAttribute('data-ci');
+    App.store.set('cc.active', all[0].id); App.emit('charts:synced', {});
+    const mine = { song: !!document.querySelector('.cc-song'), heads: document.querySelectorAll('.cc-parth').length };
+    return { a, b, chipSel, mine };
+  });
+  ok(JSON.stringify(sg.a.heads) === '["Verse×4","Chorus×2"]' && sg.a.cards === 4, 'parts with their repeats head the keyboards ' + JSON.stringify(sg.a.heads));
+  ok(JSON.stringify(sg.a.need) === '["C","G","Am","F"]' && sg.a.key === 'C major' && JSON.stringify(sg.a.order) === '["Verse ×2","Chorus"]', 'the chords you need, the key and the song order ' + JSON.stringify(sg.a));
+  ok(JSON.stringify(sg.b.heads) === '["Verse×3","Chorus"]' && JSON.stringify(sg.b.need) === '["C","G","F"]' && sg.b.text[0] === 'I', 'an older song chart (part in the text) gets the same layout ' + JSON.stringify(sg.b));
+  ok(sg.chipSel === '2', 'a chord chip picks its keyboard');
+  ok(!sg.mine.song && !sg.mine.heads, 'my own charts keep the plain layout');
 
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
   await browser.close();
