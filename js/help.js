@@ -240,23 +240,35 @@
   }
 
   function welcome() {
-    // 2.7.4: soundLAB and soundLAB Gear are two apps (2.7.3); each greets with its own tour
+    // 2.7.4: soundLAB and soundLAB Gear each greet with their own tour.
+    // 2.8.0: Gear is soundLAB's panel too (js/geardock.js): the tours say how the two go together
+    // (the old wording where there is no panel: the claude.ai viewer, the Android / iOS apps).
+    var bound = !!(App.bind && !App.bind.off);
     if (App.appId === 'gear') {
       openTour(null, [
-        { t: 'Welcome to soundLAB Gear', x: 'Your gear in its own window: the Synth tab (Deck, Live, Hub) for the MODX, the Helix tab for your Helix Stadium and the Beat Pad tab for your Steam Controller. The practice tools are in soundLAB, the other app.' },
+        { t: 'Welcome to soundLAB Gear', x: bound
+          ? 'Your gear: the Synth tab (Deck, Live, Hub) for the MODX, the Helix tab for your Helix Stadium and the Beat Pad tab for your Steam Controller. Gear is a part of soundLAB that can stand alone: opened from its own icon it is this window; with soundLAB on screen it moves in beside the page, as soundLAB’s Gear panel.'
+          : 'Your gear in its own window: the Synth tab (Deck, Live, Hub) for the MODX, the Helix tab for your Helix Stadium and the Beat Pad tab for your Steam Controller. The practice tools are in soundLAB, the other app.' },
         { t: 'One key, both apps', x: 'The clef at the top shows your key and tempo, the same as in soundLAB: change it in either app and the other follows. Its menu has Follow Spotify too, so the key of the song playing comes here by itself.' },
         { sel: '#met-btn', t: 'The metronome', x: 'Always one tap away in the top corner: it opens over any page and keeps playing when you close it.' },
         { t: 'Whenever you’re lost', x: 'Tap the ? in the top bar — it explains whichever page you’re on, step by step.' }
       ]);
       return;
     }
-    openTour(null, [
-      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, a jam band, a voice trainer and a tuner. They all share one key and one tempo. Your synth and Helix have their own app, soundLAB Gear.' },
+    var panel = !!(App.gearDock && App.gearDock.can()), gearBtn = null;
+    if (panel) { try { gearBtn = window.matchMedia('(max-width: 900px)').matches ? '#tabbar-m .tabbar-gear' : '#tabbar .tabbar-gear'; } catch (e) { gearBtn = '#tabbar .tabbar-gear'; } }
+    var steps = [
+      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, a jam band, a voice trainer and a tuner. They all share one key and one tempo. ' +
+        (panel ? 'Your synth, Helix and Beat Pad are soundLAB Gear, one press away.' : 'Your synth, Helix and Beat Pad have their own app, soundLAB Gear.') },
       { t: 'One musical brain', x: 'The clef at the top always shows your key and tempo. They are shared by EVERYTHING. Tap it to change them once: the fretboard re-colors, the keys follow, the chords and the jam band move to the new key. Tap any page’s key title to do the same. Its metronome ▶ starts the click from any page.' },
-      { t: 'Sections', x: 'The tabs (along the bottom on phones) are the app’s sections: Learn, Guitar, Keys, Play, Train. The pills at the top of a page switch pages inside a section (Neck / Tab / Notation, Piano / Charts / Pads…).' },
+      { t: 'Sections', x: 'The tabs (along the bottom on phones) are the app’s sections: Learn, Guitar, Keys, Play, Train. The pills at the top of a page switch pages inside a section (Neck / Tab / Notation, Piano / Charts / Pads…).' }
+    ];
+    if (panel) steps.push({ sel: gearBtn, t: 'Gear', x: 'Your synth, Helix and Beat Pad controls. Press Gear and they open here, beside the page, under the same key and tempo. The arrow at the top of the panel pops Gear out into its own window. Gear has its own icon too: open both and they join into one window.' });
+    steps.push(
       { sel: '#met-btn', t: 'The metronome', x: 'Always one tap away in the top corner: it opens over any page and keeps playing when you close it.' },
       { t: 'Whenever you’re lost', x: 'Tap the ? in the top bar — it explains whichever page you’re on, step by step. Try it on every page once.' }
-    ]);
+    );
+    openTour(null, steps);
   }
 
   function init() {
@@ -286,7 +298,8 @@
     }
 
     // fresh install: say hello once
-    if (!store().get('help.seen', false)) {
+    // (not in Gear as soundLAB's panel, 2.8.0: a tour would open inside the panel the moment it opens)
+    if (!store().get('help.seen', false) && !App.docked) {
       store().set('help.seen', true);
       setTimeout(welcome, 700);
     }
