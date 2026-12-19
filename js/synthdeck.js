@@ -603,7 +603,14 @@
         if (x.readyState !== 4) return;
         try {
           var o = JSON.parse(x.responseText);
-          if (isObj(o) && isObj(o.banks)) { factory = o; factoryState = 'ok'; if (mounted) { paintNow(); renderBankGrid(); renderTiles(); } return; }
+          if (isObj(o) && isObj(o.banks)) {
+            factory = o; factoryState = 'ok';
+            if (mounted) { paintNow(); renderBankGrid(); renderTiles(); }
+            // the Deck face (js/synthtab.js) shows these names too: without this it kept
+            // "Program 1 · Bank 63/0" whenever the file arrived after its last repaint
+            if (App.emit) App.emit('deck:names', {});
+            return;
+          }
         } catch (e) { /* fall through */ }
         factoryState = 'fail';
       };
