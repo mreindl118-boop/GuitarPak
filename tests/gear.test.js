@@ -52,7 +52,7 @@ const J = JSON.stringify;
     manifest: document.querySelector('link[rel=manifest]').getAttribute('href'), touch: document.querySelector('link[rel=apple-touch-icon]').getAttribute('href'),
     code: ['SLMidiHub', 'SLSynthDeck', 'SLSynthTab', 'SLSynthLive', 'SLHelix'].filter(k => !window[k]), practice: ['SLQuiz', 'Woodshed'].filter(k => window[k]),
     go: document.getElementById('cx-go').children.length }));
-  ok(g.app === 'gear' && g.space === 'gear' && g.title === 'soundLAB Gear' && g.tabs === 'Synth|Helix' && !g.cross, 'Gear: two tabs, Synth and Helix, its own title: ' + J([g.title, g.tabs]));
+  ok(g.app === 'gear' && g.space === 'gear' && g.title === 'soundLAB Gear' && g.tabs === 'Synth|Helix|Beat Pad' && !g.cross, 'Gear: three tabs, Synth, Helix and Beat Pad, its own title: ' + J([g.title, g.tabs]));
   ok(g.active === 'deck', 'a first start opens the Synth Deck');
   ok(g.tag !== 'none' && g.icon === 'icons/gear.svg' && g.manifest === 'gear.webmanifest' && g.touch === 'icons/gear-192.png', 'its own badge, icon and manifest: ' + J([g.tag, g.icon, g.manifest]));
   ok(g.code.length === 0 && g.practice.length === 0, 'the Synth and Helix code, and no practice pages: ' + J([g.code, g.practice]));
@@ -89,7 +89,7 @@ const J = JSON.stringify;
   console.log('# the phone bar');
   await gp.setViewportSize({ width: 390, height: 844 }); await gp.waitForTimeout(150);
   const ph = await gp.evaluate(() => ({ n: document.querySelectorAll('#tabbar-m .tabbar-btn').length, tag: getComputedStyle(document.querySelector('.brand .tag-gear')).display, over: document.documentElement.scrollWidth > innerWidth }));
-  ok(ph.n === 2 && ph.tag !== 'none' && !ph.over, 'phone: two tabs along the bottom, the GEAR badge stays, no sideways scroll: ' + J(ph));
+  ok(ph.n === 3 && ph.tag !== 'none' && !ph.over, 'phone: three tabs along the bottom, the GEAR badge stays, no sideways scroll: ' + J(ph));
 
   console.log('# 2.7.6: only soundLAB lights the LUMI; Gear sends it nothing');
   const lctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });

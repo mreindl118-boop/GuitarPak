@@ -139,6 +139,8 @@ const J = JSON.stringify;
   ok(n1 === 'quiz' && await fr.evaluate(() => App.active) === 'helix', 'App.switchTo("helix") in soundLAB: the panel goes to Helix, soundLAB stays on its page');
   await sl.evaluate(async () => { App.openApp('gear', 'liveset'); await __wait(300); });
   ok(await fr.evaluate(() => App.active) === 'liveset' && sl.frames().length === 2, 'App.openApp("gear", page) uses the open panel (no second Gear)');
+  const n2 = await sl.evaluate(async () => { App.switchTo('beatpad'); await __wait(400); return [App.active, ['SLBeatPad', 'SLBeatEngine', 'SLControllerLink'].filter(k => window[k]).length]; });
+  ok(n2[0] === 'quiz' && n2[1] === 0 && await fr.evaluate(() => App.active) === 'beatpad', 'App.switchTo("beatpad"): the panel goes to the Beat Pad, Gear’s third tab (none of its code runs in soundLAB’s own document)');
   await fr.evaluate(() => App.switchTo('deck'));
 
   console.log('# the divider');

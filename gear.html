@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="icons/gear-192.png">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/beatpad.css">
 <script>
 // soundLAB Gear inside soundLAB (its side panel, js/geardock.js): the slim docked look from the first paint
 try { if (window.parent !== window && window.parent.App && window.parent.App.appId === 'practice') document.documentElement.className += ' sl-docked'; } catch (e) { /* a foreign frame */ }
@@ -89,6 +90,7 @@ try { if (window.parent !== window && window.parent.App && window.parent.App.app
   <section class="panel" id="panel-liveset"></section>
   <section class="panel" id="panel-midihub"></section>
   <section class="panel" id="panel-helix"></section>
+  <section class="panel" id="panel-beatpad"></section>
   <section class="panel" id="panel-settings"></section>
 </main>
 <footer class="foot">
@@ -121,6 +123,10 @@ try { if (window.parent !== window && window.parent.App && window.parent.App.app
 <script src="js/modx-lib.js"></script>
 <script src="js/synthdeck-modx.js"></script>
 <script src="js/helix.js"></script>
+<script src="js/controllerlink.js"></script>
+<script src="js/beatpad-dsp.js"></script>
+<script src="js/beatpad-engine.js"></script>
+<script src="js/beatpad.js"></script>
 <script src="js/help.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/lights.js"></script>
