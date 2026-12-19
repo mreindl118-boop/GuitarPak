@@ -194,7 +194,9 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
   // ==========================================================================
   console.log('# soundLAB, the practice app: no Beat Pad there');
   {
-    const { ctx, page, errs } = await boot(browser, { url: env.URL, stub: false });
+    // (2.8.0: with the bind, a Gear page asked for in soundLAB opens soundLAB's Gear panel there: suite geardock.
+    //  Here the two apps apart, as suite gear tests them)
+    const { ctx, page, errs } = await boot(browser, { url: env.URL, stub: false, init: () => { window.SL_BIND = false; } });
     const a = await page.evaluate(async () => {
       App.switchTo('beatpad'); await new Promise(r => setTimeout(r, 150));
       const dbs = indexedDB.databases ? (await indexedDB.databases()).map(d => d.name) : [];

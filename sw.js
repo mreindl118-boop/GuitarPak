@@ -22,6 +22,8 @@ var ASSETS = [
   'fonts/slmusic.woff2',
   'js/theory.js',
   'js/app.js',
+  'js/bind.js',
+  'js/geardock.js',
   'js/learn-instruments.js',
   'js/note-palette.js',
   'js/lumi-blocks.js',
