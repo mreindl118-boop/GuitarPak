@@ -287,6 +287,33 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   const mu2 = await page.evaluate(() => ({ muted: SLDeckModx.state().perf.parts[4].mute, sx: __sx().filter(x => x.startsWith('F0 43 10')), btn: __q('[data-mute="5"]').textContent, toast: __toast(), lumi: __by.lumi.length }));
   ok(mu.muted && mu.size === 1 && !mu2.muted && mu2.sx.join('|') === 'F0 43 10 7F 1C 07 31 04 18 00 F7' && mu2.btn === 'Mute' && mu2.toast === 'Undo: Part 5 unmuted', 'Mute Part 5, then Ctrl+Z unmutes it: ' + mu2.toast);
 
+  console.log('# 2.7.7 the Undo bar: one tap = one whole move, on every Synth page');
+  const ub = await page.evaluate(async () => {
+    App.switchTo('deck'); await __wait(250);
+    const U = App.synthDeck.undo; U.forget();
+    const bar = __q('#sdk-undobar'), btn = __q('#sdk-undobar [data-undo="undo"]'), rb = __q('#sdk-undobar [data-undo="redo"]');
+    const o = { shown: !!bar && !bar.hidden, emptyOff: btn.disabled && rb.disabled };
+    const s = __q('#panel-deck .st-strip[data-cc="74"]'), start = SLMidiHub.knob(74);
+    s.focus();
+    for (let i = 0; i < 6; i++) { s.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await __wait(60); } // six notches, one move
+    s.blur(); await __wait(50);
+    o.moved = SLMidiHub.knob(74) !== start; o.size = U.size; o.label = __q('#sdk-undobar .sdk-ub-what').textContent; o.on = !btn.disabled;
+    __clear(); btn.click(); await __wait(80);
+    o.back = SLMidiHub.knob(74) === start; o.after = U.size; o.redoOn = !rb.disabled; o.undoOff = btn.disabled;
+    rb.click(); await __wait(80);
+    o.redone = SLMidiHub.knob(74) !== start;
+    App.switchTo('liveset'); await __wait(150); o.live = !bar.hidden;
+    App.switchTo('midihub'); await __wait(150); o.hub = !bar.hidden;
+    App.switchTo('helix'); await __wait(150); o.helix = bar.hidden;
+    App.switchTo('deck'); await __wait(150);
+    return o;
+  });
+  ok(ub.shown && ub.emptyOff, 'the Undo bar shows on the Deck, greyed out with nothing to undo');
+  ok(ub.moved && ub.size.undo === 1 && ub.on && ub.label.length > 0, 'six arrow notches on one strip = ONE step, named on the button: ' + J([ub.size, ub.label]));
+  ok(ub.back && ub.after.undo === 0 && ub.redoOn && ub.undoOff, 'one tap on Undo puts the whole move back; Redo lights up');
+  ok(ub.redone, 'Redo puts it again');
+  ok(ub.live && ub.hub && ub.helix, 'the bar is on Live and the Hub too, not on Helix');
+
   console.log('# nothing reached the LUMI, no page errors');
   const lumi = await page.evaluate(() => __by.lumi.filter(b => (b[0] & 0xF0) !== 0x90 && (b[0] & 0xF0) !== 0x80).length);
   ok(lumi === 0, 'no controller or program message ever went to the LUMI (' + lumi + ')');

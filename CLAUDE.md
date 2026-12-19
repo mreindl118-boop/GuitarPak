@@ -16,6 +16,15 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.7.7 (BETA ONLY, 2026-12-19; sw CACHE v50): AN UNDO BUTTON ON THE SYNTH PAGES (the owner:
+"add a back / undo ctrl z button to the soundlab gear controller and make it undo a previous history
+of changes (single expression changes undone not individual unit changes)"). js/synthdeck.js
+mountUndoBar() / paintUndoBar(): #sdk-undobar (fixed bottom right; above the phone tab bar at
+<= 900 px) with Undo (amber, names the step, count badge) + Redo, shown only while a Synth page is
+active (MutationObserver on panel-deck / -liveset / -midihub), greyed when empty. It walks the SAME
+history as Ctrl+Z (undoStep): one step = one gesture (a drag, or a run on one control within
+JOIN_MS 900 ms). remember / forget / undoStep / init repaint it. Icons undo / redo (Lucide undo-2 /
+redo-2) in app.js ICONS. Never a second history. Suite synthundo.
 2.7.6 (BETA ONLY, 2026-12-19; sw CACHE v49): ONLY soundLAB LIGHTS THE LUMI (the owner:
 "make sure lumi keys are only lit by soundlab main source. gear doesnt need it and they appear to
 be conflicting. flashing white resetting"). Two windows each ran the keybed engine + the BLOCKS
