@@ -608,7 +608,7 @@
       if (!linked) up(sim, 'none');                                   // a helper that skipped its hello still counts
       f = parseState(m, cur);
       if (f) feed(f);
-    } else if (m.t !== 'pong' && odd++ < 8) note('the helper said something else: ' + JSON.stringify(m).slice(0, 120));
+    } else if (m.t !== 'pong' && m.t !== 'quiet' && odd++ < 8) note('the helper said something else: ' + JSON.stringify(m).slice(0, 120));
     // anything else (an answer to ping, a newer helper's extras) is ignored
   }
 

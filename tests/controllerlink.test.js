@@ -703,13 +703,13 @@ const noPing = h => h.got().filter(e => e.m.t !== 'ping').map(e => e.m);
   ok(J(r.sent2) === J([{ t: 'quiet', on: true }]), 'and once more when the controller comes back another way (simulate takes JSON text too): ' + J(r.sent2));
   r = await ps.evaluate(() => {
     const H = SLControllerLink, L = App.controllerLink;
-    H.simulate({ t: 'conn', conn: 'bluetooth' });
+    H.simulate({ t: 'conn', conn: 'pigeon' });
     const conn = L.state().conn;
     H.simulate({ t: 'battery', pct: 80 });
     H.simulate({ t: 'conn', conn: 'wireless' });
     return { conn, back: L.state().conn, log: H.log().map(e => e[1]).filter(x => /the helper said/.test(x)) };
   });
-  ok(r.conn === 'none' && r.back === 'wireless' && r.log.length === 2 && /"bluetooth"/.test(r.log[0]) && /battery/.test(r.log[1]), "a word for the connection that is not in the spec reads as 'none', a message that is not in the spec is ignored; both are kept in the hook's log(): " + J(r.log));
+  ok(r.conn === 'none' && r.back === 'wireless' && r.log.length === 2 && /"pigeon"/.test(r.log[0]) && /battery/.test(r.log[1]), "a word for the connection that is not in the spec reads as 'none', a message that is not in the spec is ignored; both are kept in the hook's log(): " + J(r.log));
   r = await ps.evaluate(() => { const H = SLControllerLink, L = App.controllerLink; H.simulate({ t: 'hello', v: 2, conn: 'wireless' }); const x = L.state(); return { v: x.v, linked: x.linked, log: H.log().map(e => e[1]).filter(q => /speaks protocol/.test(q)) }; });
   ok(r.v === 2 && r.linked && r.log.length === 1, "a helper that names another protocol number is listened to all the same, and the hook's log() says so: " + J(r.log));
   // the helper's clock must be fine enough to time a pull: frames that carry the ts of the frame before are counted
