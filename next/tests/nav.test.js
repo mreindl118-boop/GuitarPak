@@ -155,9 +155,9 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
     pills: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'), tag: (document.querySelector('.brand .tag') || {}).textContent,
     title: document.title, manifest: document.querySelector('link[rel=manifest]').getAttribute('href'),
     panels: [...document.querySelectorAll('main > .panel')].map(p => p.id.slice(6)).join('|') }));
-  ok(g1.active === 'deck' && g1.app === 'gear' && g1.tabs === 'Synth|Helix' && g1.pills === 'Deck|Live|Hub', 'Gear opens on the Synth Deck with two tabs, Synth and Helix (a stored practice page lands on the Deck): ' + JSON.stringify(g1));
-  ok(g1.tag === 'Gear' && g1.title === 'soundLAB Gear' && g1.manifest === 'gear.webmanifest' && g1.panels === 'deck|liveset|midihub|helix|settings', 'its own name, manifest and only its own pages: ' + JSON.stringify(g1));
-  ok(await clickTab('Helix') === 'helix' && await clickTab('Synth') === 'deck', 'Helix and back to Synth');
+  ok(g1.active === 'deck' && g1.app === 'gear' && g1.tabs === 'Synth|Helix|Beat Pad' && g1.pills === 'Deck|Live|Hub', 'Gear opens on the Synth Deck with three tabs, Synth, Helix and Beat Pad (a stored practice page lands on the Deck): ' + JSON.stringify(g1));
+  ok(g1.tag === 'Gear' && g1.title === 'soundLAB Gear' && g1.manifest === 'gear.webmanifest' && g1.panels === 'deck|liveset|midihub|helix|beatpad|settings', 'its own name, manifest and only its own pages: ' + JSON.stringify(g1));
+  ok(await clickTab('Helix') === 'helix' && await clickTab('Beat Pad') === 'beatpad' && await clickTab('Synth') === 'deck', 'Helix, Beat Pad and back to Synth');
   ok(await page.evaluate(async () => { App.switchTo('songs'); await new Promise(r => setTimeout(r, 120)); return App.active === 'deck' && /Practice pages are in soundLAB/.test(document.getElementById('app-toast').textContent); }), 'a practice page asked for in Gear stays in Gear and says where it is');
   ok(errs.length === 0, 'no page errors (Gear)' + (errs.length ? '\n    ' + errs.join('\n    ') : ''));
   await ctx.close();

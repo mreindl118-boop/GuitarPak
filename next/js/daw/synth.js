@@ -18,8 +18,10 @@
  *   DAW.createSynth(ctx, params)        -> instrument
  *   DAW.guardPitched(instrument)        -> the same instrument behind Scale Lock
  * Instrument surface: output (GainNode), noteOn(pitch, vel, time, chan?),
- * noteOff(pitch, time, chan?), allNotesOff(), update(params), pitchBend(),
- * pressure(), timbre(), dispose().
+ * noteOff(pitch, time, chan?), allNotesOff(), update(params),
+ * pitchBend(semis | fn(pitch, chan), chan, glide?), pressure(), timbre(),
+ * cancelScheduled(time, pitch?, chan?) (takes back notes that have not
+ * started yet), dispose().
  */
 (function () {
   'use strict';
@@ -208,6 +210,10 @@
         lfoFilter.connect(filter.frequency);
 
         var amp = ctx.createGain();
+        // silent until its own envelope starts it: a note that is scheduled a little ahead and then
+        // released or killed BEFORE it starts loses that envelope (cancelScheduledValues), and a gain
+        // node's own level is 1, so it used to sound from full level, louder than a played note
+        amp.gain.value = 0;
         var pressGain = ctx.createGain();
         pressGain.gain.value = 1;
         var aa = Math.max(0.001, p.ampEnv.a);
@@ -266,8 +272,26 @@
         voices.push({
           pitch: pitch, channel: channel, oscs: oscs, baseDetunes: baseDetunes,
           noise: noise, filter: filter, amp: amp, pressGain: pressGain,
-          vel: vel, baseCutoff: baseCutoff, releaseAt: null
+          vel: vel, baseCutoff: baseCutoff, releaseAt: null, startAt: time
         });
+      },
+
+      /* A player that keeps time hands its notes on a little AHEAD of their moment. This takes back
+         the ones that do not sound yet at `time` (now): they never sound. Leave pitch / channel out
+         for every one of them. Returns how many it took back. */
+      cancelScheduled: function (time, pitch, channel) {
+        var n = 0;
+        voices.forEach(function (v) {
+          if (v.takenBack || !(v.startAt > time)) return;
+          if (pitch != null && v.pitch !== pitch) return;
+          if (channel != null && v.channel !== channel) return;
+          killVoice(v, time);
+          v.releaseAt = time;
+          v.takenBack = true;
+          n++;
+        });
+        if (n) setTimeout(reap, (p.ampEnv.r * 4 + 0.2) * 1000);
+        return n;
       },
 
       noteOff: function (pitch, time, channel) {
@@ -309,12 +333,17 @@
         });
       },
 
-      /* MPE per-channel pitch bend, in semitones. */
-      pitchBend: function (semis, channel) {
+      /* MPE per-channel pitch bend, in semitones (channel 0 = every voice).
+       * semis may be a function (pitch, channel) -> semitones: each voice gets its own
+       * bend (the Beat Pad under Scale Lock, where every note lands on a scale note).
+       * glide = about how many seconds a voice takes to get there; none = at once. */
+      pitchBend: function (semis, channel, glide) {
+        var each = typeof semis === 'function', tc = glide > 0 ? glide / 3 : 0.005;
         voices.forEach(function (v) {
           if (channel !== 0 && v.channel !== channel) return;
+          var s = each ? +semis(v.pitch, v.channel) || 0 : semis;
           v.oscs.forEach(function (o, i) {
-            o.detune.setTargetAtTime(v.baseDetunes[i] + semis * 100, ctx.currentTime, 0.005);
+            o.detune.setTargetAtTime(v.baseDetunes[i] + s * 100, ctx.currentTime, tc);
           });
         });
       },

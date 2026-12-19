@@ -532,6 +532,23 @@
       var len = 60 / bpm;
       return lastBeatT + Math.round((t - lastBeatT) / len) * len;
     },
+    // put a RUNNING click on someone else's grid: its next beat sounds at
+    // AudioContext time `at` and is beat `beat` of the bar (0 = the accent).
+    // For a transport that owns the beat and keeps the click on it (the Beat
+    // Pad, js/beatpad-engine.js): after a tempo change, or when the click is
+    // switched on by hand while it plays. Pass an `at` beyond the look-ahead
+    // (now + 0.25 s), so no click that is already scheduled sounds twice.
+    // False while the click is stopped.
+    sync: function (at, beat) {
+      if (!running || !ctx) return false;
+      if (typeof at !== 'number' || !isFinite(at) || at < ctx.currentTime + 0.02) return false;
+      var nb = numBeats();
+      curBeat = ((Math.round(beat || 0) % nb) + nb) % nb;
+      curSub = 0;
+      nextTime = at;
+      lastBeatT = -1; // the grid is known again once this beat is scheduled
+      return true;
+    },
     link: link
   };
 
