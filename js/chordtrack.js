@@ -76,10 +76,14 @@
     var sr = 0, pend = new Float32Array(N), fill = 0, endPos = null;
     var re = new Float64Array(N), im = new Float64Array(N), win = null;
     var tre = new Float64Array(12), bas = new Float64Array(12), sTre = new Float64Array(12), sBas = new Float64Array(12);
-    var inKey = {}, cur = null, curSince = null, cand = null, last = null, frames = 0, tuning = 0, tx = 0, ty = 0, fixedTuning = false;
+    var inKey = {}, keyPcs = null, kAcc = new Float64Array(12), cur = null, curSince = null, cand = null, last = null, frames = 0, tuning = 0, tx = 0, ty = 0, fixedTuning = false;
 
-    function setKey(key) { inKey = keyChords(key); }
-    function restart() { tx = ty = 0; if (!fixedTuning) tuning = 0; fill = 0; endPos = null; cur = null; curSince = null; cand = null; last = null; for (var i = 0; i < 12; i++) { sTre[i] = 0; sBas[i] = 0; } }
+    function setKey(key) {
+      inKey = keyChords(key);
+      keyPcs = null;
+      if (key && key.pc >= 0) { var set = mod12(key.pc + (PARENT[key.mode] || 0)); keyPcs = MAJOR.map(function (i) { return (set + i) % 12; }); }
+    }
+    function restart() { tx = ty = 0; for (var j = 0; j < 12; j++) kAcc[j] = 0; if (!fixedTuning) tuning = 0; fill = 0; endPos = null; cur = null; curSince = null; cand = null; last = null; for (var i = 0; i < 12; i++) { sTre[i] = 0; sBas[i] = 0; } }
     function hann() { win = new Float64Array(N); for (var i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)); }
 
     // one slice -> treble + bass buckets (spectral peaks only: drums and hiss stay out)
@@ -109,6 +113,20 @@
         tre[pc] += amp * w * Math.exp(-0.5 * (oct / 1.6) * (oct / 1.6));
       }
       return true;
+    }
+
+    // A recording tuned about half way between two notes (Everybody Wants to Rule the World
+    // read D# Gm G# for D F#m G): its notes can be read as the ones above or the ones below.
+    // The song's key says which: when the other reading puts clearly more of the sound on the
+    // key's seven notes, take it (the buckets move one note over with it).
+    function keyShare(v, sh) { var a = 0, n = 0, i; for (i = 0; i < 12; i++) n += v[i]; if (!(n > 0)) return 0; keyPcs.forEach(function (pc) { a += v[mod12(pc - sh)]; }); return a / n; }
+    function checkSide() {
+      if (fixedTuning || !keyPcs || Math.abs(tuning) < 0.3) return;
+      var sh = tuning > 0 ? 1 : -1, now = keyShare(kAcc, 0), other = keyShare(kAcc, sh);
+      if (other < now + 0.1) return;
+      tuning -= sh;
+      [kAcc, sTre, sBas].forEach(function (v) { var c = Array.from(v); for (var i = 0; i < 12; i++) v[mod12(i + sh)] = c[i]; });
+      cand = null;
     }
 
     function unit(v) { var n = 0, i, out = new Float64Array(12); for (i = 0; i < 12; i++) n += v[i] * v[i]; n = Math.sqrt(n); if (n > 0) for (i = 0; i < 12; i++) out[i] = v[i] / n; return out; }
@@ -142,6 +160,7 @@
       if (best.score - curScore < o.margin) return;
       if (cand && cand.code === best.code) cand.n++;
       else cand = { code: best.code, n: 1, since: t };
+      if (!cur && frames <= 16 && keyPcs && !fixedTuning) return;   // the first chord waits ~0.7 s, until the tuning side is settled
       if (cand.n >= o.hold || !cur) {
         var was = cur, at = Math.max(curSince === null ? 0 : curSince + 0.2, cand.since - 0.5 * o.tau);
         cur = parse(cand.code); curSince = at; cand = null;
@@ -165,10 +184,17 @@
         pend.set(samples.subarray(used, used + take), fill); fill += take; used += take;
         if (fill < N) break;
         var tEnd = endPos - (len - used) / sr, tMid = tEnd - N / (2 * sr);
-        if (!fixedTuning && (tx || ty)) tuning = Math.atan2(ty, tx) / (2 * Math.PI);   // the recording's tuning, learned as it plays
+        if (!fixedTuning && (tx || ty)) {   // the recording's tuning, learned as it plays
+          var tn = Math.atan2(ty, tx) / (2 * Math.PI);
+          while (tn - tuning > 0.5) tn -= 1;   // never jump a half step: a recording tuned
+          while (tn - tuning < -0.5) tn += 1;  // near the middle stays on one side of it
+          tuning = tn;
+        }
         if (slice(pend)) {
           for (i = 0; i < 12; i++) { sTre[i] += alpha * (tre[i] - sTre[i]); sBas[i] += alpha * (bas[i] - sBas[i]); }
           frames++;
+          for (i = 0; i < 12; i++) kAcc[i] += tre[i];
+          if (frames % 8 === 0) checkSide();
           decide(tMid, out);
         } else {
           for (i = 0; i < 12; i++) { sTre[i] *= 1 - alpha; sBas[i] *= 1 - alpha; }
@@ -179,7 +205,7 @@
     }
 
     function state() { return { chroma: Array.from(unit(sTre)).map(function (v) { return Math.round(v * 100) / 100; }), chord: cur ? { root: cur.root, q: cur.q } : null, since: curSince, cand: cand ? cand.code : '', last: last, frames: frames, rate: sr, pos: endPos }; }
-    return { feed: feed, setKey: setKey, restart: restart, state: state, setTuning: function (s) { tuning = +s || 0; fixedTuning = true; }, options: o };
+    return { feed: feed, setKey: setKey, restart: restart, state: state, setTuning: function (s) { tuning = +s || 0; fixedTuning = true; }, tuning: function () { return tuning; }, options: o };
   }
 
   var api = { create: create, code: code, parse: parse, tones: tones, same: same, keyChords: keyChords, N: N, HOP: HOP, DEFAULTS: DEFAULTS };

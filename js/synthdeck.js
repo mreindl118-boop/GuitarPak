@@ -1796,7 +1796,7 @@
     paintUndoBar();
     return true;
   }
-  // 2.7.7 THE UNDO BAR (the owner: "add a back / undo ctrl z button to the soundlab gear
+  // 2.7.8 THE UNDO BAR (the owner: "add a back / undo ctrl z button to the soundlab gear
   // controller ... single expression changes undone not individual unit changes"): Undo and
   // Redo buttons on every Synth page (Deck, Live, Hub), floating at the bottom right. One
   // tap = one STEP of the same history Ctrl+Z walks: a whole knob turn, drag, slider move or

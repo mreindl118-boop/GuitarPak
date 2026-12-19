@@ -287,7 +287,7 @@ const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-ru
   const mu2 = await page.evaluate(() => ({ muted: SLDeckModx.state().perf.parts[4].mute, sx: __sx().filter(x => x.startsWith('F0 43 10')), btn: __q('[data-mute="5"]').textContent, toast: __toast(), lumi: __by.lumi.length }));
   ok(mu.muted && mu.size === 1 && !mu2.muted && mu2.sx.join('|') === 'F0 43 10 7F 1C 07 31 04 18 00 F7' && mu2.btn === 'Mute' && mu2.toast === 'Undo: Part 5 unmuted', 'Mute Part 5, then Ctrl+Z unmutes it: ' + mu2.toast);
 
-  console.log('# 2.7.7 the Undo bar: one tap = one whole move, on every Synth page');
+  console.log('# 2.7.8 the Undo bar: one tap = one whole move, on every Synth page');
   const ub = await page.evaluate(async () => {
     App.switchTo('deck'); await __wait(250);
     const U = App.synthDeck.undo; U.forget();
