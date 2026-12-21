@@ -3,7 +3,7 @@
 Plan and research: Music-Studio/soundlab/VOCAL-TRAINER-PLAN.md (project files).
 Built: **part A, Sing & see** (2.x beta), in 2.6.0 **listening + feedback +
 auto-tune**, in 2.6.3 **key changes + a live score**, in 2.8.1 the warm-ups of
-part B with **rounds** and **My notes** (played in on the keys), and in 2.8.x **the
+part B with **rounds** and **My notes** (played in on the keys), and in 2.8.3 **the
 score in parts** (sliding into home) and **Hear myself's own engine + crackle
 guard** (all below). Range
 (the rest of B), C (harmony finder), D (band three-part), E (progress) are planned,
@@ -26,7 +26,7 @@ not built.
 5. **Record** (Space): one-bar count-in, then the pattern; stops by itself. Free
    takes stop on Stop (max 90 s).
 6. **Score card** (`js/vocal-analysis.js`, pure): grade 0-100 and one tip, then the
-   score in five parts (2.8.x, below): Pitch, Sliding into home, Steady, Timing,
+   score in five parts (2.8.3, below): Pitch, Sliding into home, Steady, Timing,
    Tone; every other number (in tune %, average off, landing, slid in from,
    steadiness, drift, vibrato, dropped ends, timing, timing spread, held, notes,
    loudness, clipping, noise, tone) folded under **All the numbers**. The note tiles
@@ -35,7 +35,7 @@ not built.
    save WAV, delete. Scores (no audio) go to `vx.hist` (cap 200).
 8. **Hear myself**: chosen side -> crackle guard -> [live auto-tune] -> level
    (`vx.stGain`) + small room (`vx.stVerb`, only while > 0) -> volume -> soft clip,
-   in an AudioContext of its own (2.8.x, below). Off on every visit; shows the delay
+   in an AudioContext of its own (2.8.3, below). Off on every visit; shows the delay
    soundLAB adds, what the crackle guard did, a clipping input, and points to the
    UR24C MIX knob for zero delay.
 
@@ -193,7 +193,7 @@ Voice, in the Sing to row: no new page, no new section.
   attribute, so the Sing to row always showed Start octave AND Note (and would have
   shown every new field). `.vx-modes > label.field[hidden]` hides them now.
 
-## 2.8.x: the score in parts, sliding into home (the owner, 2026-12-21)
+## 2.8.3: the score in parts, sliding into home (the owner, 2026-12-21)
 
 Asked for: "vocal trainer score should consider 'sliding into home' for the score
 overall. there should be more metric and complex scoring. sub sets of score", and of
@@ -236,7 +236,7 @@ numbers. Each part shows a bar, its score and one line ("lands in 120 ms · 6 cl
 slides · 1 overshot"). `vx.hist` keeps `subs` and `falls`. Rounds weigh each note by
 its home frames.
 
-## 2.8.x: Hear myself's own sound engine + the crackle guard (the owner, 2026-12-21)
+## 2.8.3: Hear myself's own sound engine + the crackle guard (the owner, 2026-12-21)
 
 Asked for: "look into why the mic is crackling with what my sidetone hears. smooth
 that out". Read on his PC (Remote Control, read only): the voice comes in on the
@@ -323,7 +323,7 @@ Stops on: page leave, app hidden, a foreign `transport:claim`. Remote: NEXT = Re
   names at 600 and 232 px), "My notes, played in on the keys" (count-in, keys in
   real time, tone-in and Scale Lock notes left out, a chord, the auto stop,
   snapping, naming, beats at another tempo, Rename, Delete).
-- 2.8.x: `tests/vocal-analysis.test.js` "sliding into home" (direct, a slow slide,
+- 2.8.3: `tests/vocal-analysis.test.js` "sliding into home" (direct, a slow slide,
   hunting, overshoot, never landed, a slide with vibrato), "falling off the end of a
   note", "the sub-scores and the grade"; `tests/sidetone.test.js` (pure Node, the
   crackle guard: gaps in a vowel, no pitch given, a long dropout, nothing to fill,

@@ -67,7 +67,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(await page.evaluate(() => { const h = App.store.get('vx.hp'); return !!h && !!h[App.store.get('audio.outId', '') || 'default']; }), 'the yes is remembered for this output');
   ok(await page.evaluate(() => /ms<\/b> of delay/.test(document.getElementById('vx-lat').innerHTML) && /MIX/.test(document.getElementById('vx-lat').textContent)), 'delay readout + MIX knob hint');
 
-  console.log('# 2.8.x: Hear myself has a sound engine of its own + the crackle guard');
+  console.log('# 2.8.3: Hear myself has a sound engine of its own + the crackle guard');
   await page.waitForFunction(() => SLVocal.hearMyself() && SLVocal.hearMyself().ready, null, { timeout: 5000 }).catch(() => {});
   const HM = await page.evaluate(() => {
     const h = SLVocal.hearMyself(), tr = App.audioIn._t().stream.getAudioTracks()[0].getSettings();
@@ -376,7 +376,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(XT.strip.includes('→ E♭ major') && XT.strip.some(t => /off key/.test(t)), 'the strip: a divider + "off key": ' + XT.strip.join(' | '));
   ok(XT.head === 'Your take', 'after the take, the card shows the take: ' + XT.head);
 
-  console.log('# 2.8.x: the score in parts first, the rest folded, the note tiles at the end');
+  console.log('# 2.8.3: the score in parts first, the rest folded, the note tiles at the end');
   const CD = await page.evaluate(() => {
     const sing = document.querySelector('.vx-sing'), score = document.querySelector('.vx-score'), every = document.getElementById('vx-everyd'), more = document.getElementById('vx-mored');
     return { inSing: !!sing.querySelector('#vx-strip'), inEvery: !!(every && every.querySelector('#vx-strip')), last: score.lastElementChild === every, open: !!(every && every.open),

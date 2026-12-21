@@ -16,7 +16,7 @@
  * each note you held against the nearest note OF THE KEY at that time, not the
  * nearest of all 12: a C sung in D major is 100 cents off its key note. A key
  * change inside the take moves to the new key's notes. No keys = all 12.
- * SLIDING INTO HOME + SUB-SCORES (2.8.x, the owner: "score should consider
+ * SLIDING INTO HOME + SUB-SCORES (2.8.3, the owner: "score should consider
  * sliding into home for the score overall ... more metric and complex
  * scoring, sub sets of score"): each note has a WAY IN (from = cents where the
  * voice came in, landing = s until it settled inside LAND, turns = changes of

@@ -16,7 +16,7 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
-2.8.x (BETA ONLY, 2026-12-21; sw CACHE v56; numbers by merge order): THE VOICE SCORE IN PARTS + HEAR
+2.8.3 (BETA ONLY, 2026-12-21; sw CACHE v56; numbers by merge order): THE VOICE SCORE IN PARTS + HEAR
 MYSELF WITHOUT CRACKLE (the owner: "score should consider sliding into home ... more metric and complex
 scoring. sub sets of score", "why the mic is crackling with what my sidetone hears. smooth that out", and
 of the big note tiles "isnt helpful ... way down the page"). js/vocal-analysis.js: every note = a WAY IN
@@ -34,7 +34,7 @@ periods over the blocks of EXACT zeros Chrome's mic FIFO plays when it runs dry 
 the page's pitch narrows it), LOOK 128 samples late; the input node is made again after ST_RESET 600 s at
 a quiet moment (every gap leaves a block of delay in that FIFO). #vx-lat says what it does. Chromium's fake
 mic is a 0/1 square beep with zeros between: the guard reads it as gaps and clipping, so suite vocal mutes
-it (SLVocal.stTest.mute()). Suites vocal-analysis, sidetone (pure Node), vocal. docs/VOCAL-TRAINER.md "2.8.x".
+it (SLVocal.stTest.mute()). Suites vocal-analysis, sidetone (pure Node), vocal. docs/VOCAL-TRAINER.md "2.8.3".
 2.8.2 (2026-12-21; sw CACHE v55): NO WHITE FLASH WHEN soundLAB OPENS (the owner: "still getting my white
 flashing lights when soundlab opens", "fix the damn lights ASAP"). The note path lit the whole every-octave
 layout with note-ons the moment MIDI connected, ~0.1-1 s before the BLOCKS painter answered and wiped it; the
@@ -775,8 +775,8 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   span ((w - 44) / 40 s, 6-16 s), target bars clipped to the plot.
                   Hooks warmups, quantize, rounds(c), mine(), pin(), recInfo(),
                   takeTune(id), pinStart / pinStop / pinKey(on, midi, beats).
-                  2.8.x THE SCORE IN PARTS + HEAR MYSELF'S OWN ENGINE (docs/VOCAL-
-                  TRAINER.md "2.8.x"): cardHtmlOf = grade + tip, subsHtml (SUB_NAMES,
+                  2.8.3 THE SCORE IN PARTS + HEAR MYSELF'S OWN ENGINE (docs/VOCAL-
+                  TRAINER.md "2.8.3"): cardHtmlOf = grade + tip, subsHtml (SUB_NAMES,
                   subBand, subDetail), the "All the numbers" fold (moreOpen kept over
                   repaints), roundsHtml; the strip #vx-strip lives in #vx-everyd at the
                   end of .vx-score (els.everyN). roundsOf weighs by homeFrames. Hear
@@ -788,7 +788,7 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   paintLat. routeTune puts the live auto-tune between st.node and
                   st.side. Hooks hearMyself() (state of the engine, null when off),
                   stTest {mute, hits, age, quiet, clip, tick, heard}.
-js/sidetone-dsp.js HEAR MYSELF'S CRACKLE GUARD (2.8.x; SLSidetone, UMD: Node, page, worklet;
+js/sidetone-dsp.js HEAR MYSELF'S CRACKLE GUARD (2.8.3; SLSidetone, UMD: Node, page, worklet;
                   no DOM, no App): smoother({sr, side, hide}) -> {LOOK, push(L, R|null,
                   out), side(v), period(p), stats(), reset()}. A gap = >= ZMIN exact zeros
                   on every channel; it is filled LOOK (128) samples late with a loop of

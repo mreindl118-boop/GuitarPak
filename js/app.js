@@ -125,7 +125,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.8.2';
+  var APP_VERSION = '2.8.3';
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -1981,7 +1981,7 @@ window.App = (function () {
     icon: icon,
     getAudio: getAudio,
     // the master's soft clip curve (after a 0.5 pre-gain), for a module with an
-    // AudioContext of its own (the Voice page's Hear myself, 2.8.x)
+    // AudioContext of its own (the Voice page's Hear myself, 2.8.3)
     softClipCurve: softClipCurve,
     pluck: pluck,
     pluckSynth: pluckSynth,

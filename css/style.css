@@ -1122,7 +1122,7 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-stat.bad { border-left-color: var(--sl-bad); }
 .vx-sl { font-size: 11px; text-transform: uppercase; letter-spacing: var(--sl-caps-ls); color: var(--sl-ink-muted); }
 .vx-stat b { font-size: 17px; color: var(--sl-ink); }
-/* THE SCORE IN PARTS (2.8.x): five rows under the grade, each a bar, its score
+/* THE SCORE IN PARTS (2.8.3): five rows under the grade, each a bar, its score
    and one line of its numbers; everything else is folded (.vx-more) */
 .vx-subs { display: grid; gap: 12px; margin-bottom: var(--sl-space-2); }
 .vx-subrow { display: grid; grid-template-columns: minmax(96px, 36%) minmax(0, 1fr) 40px; align-items: center; column-gap: 10px; row-gap: 3px; }
