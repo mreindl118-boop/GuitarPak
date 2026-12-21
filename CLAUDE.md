@@ -16,6 +16,19 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.3 (2026-12-21; sw CACHE v56; the owner said beta + live): MOVE THE LUMI ON THE MODX
+(the owner, on the orange LUMI band of the Deck's Keyboard map: "give me key controls here to
+move it around. snap to Cs"). js/synthdeck-modx.js: #dx-lumiband is a role=slider (drag =
+onBandDown/Move/Up, whole octaves under the pointer; arrow keys / PageUp / PageDown one octave,
+Home / End the ends; onBandKey runs first in onMapKey) and #dx-lumipill under it = ◀ name ▶
+(data-lumimove, greyed at the ends, kept inside the card). js/midihub.js: lumiForward sends
+every LUMI note lumiShift() octaves away (midihub.lumiOct, clamped by lumiShiftRoom() so
+App.midi.range() + the shift stays in 0-127; bus 'midihub:lumishift'; HUB_API.lumiShift(oct?) /
+lumiShiftRoom); lumiNote[key] = the note a key went out as, so its release follows it after a
+move; CC 64 and bends are not moved. The map lights a LUMI key where it sounds (lumiAt). The
+LUMI's own octave buttons still move range(); soundLAB never sets them (2.7.6: Gear sends a
+LUMI nothing). Suite lumiplays (arrows, notes, a held key, keys, drag). docs/SYNTH-TAB.md
+"Moving the band".
 2.8.2 (2026-12-21; sw CACHE v55): NO WHITE FLASH WHEN soundLAB OPENS (the owner: "still getting my white
 flashing lights when soundlab opens", "fix the damn lights ASAP"). The note path lit the whole every-octave
 layout with note-ons the moment MIDI connected, ~0.1-1 s before the BLOCKS painter answered and wiped it; the
