@@ -168,7 +168,7 @@
   }
   function forget() { memo = {}; }
   function chSide() { var v = store('ch', 'right'); return v === 'left' || v === 'both' ? v : 'right'; }
-  function mode() { var v = store('mode', 'scale'); return v === 'free' || v === 'hold' || v === 'mine' ? v : 'scale'; }
+  function mode() { var v = store('mode', 'scale'); return v === 'free' || v === 'hold' || v === 'mine' || (v === 'song' && App.karaoke) ? v : 'scale'; }
   function warmup() { var id = store('wu', 'five'); for (var i = 0; i < WARMUPS.length; i++) if (WARMUPS[i].id === id) return WARMUPS[i]; return WARMUPS[0]; }
   function roundsN() { var v = parseInt(store('rounds', 1), 10); return ROUNDS.indexOf(v) >= 0 ? v : 1; }
   function dirSign() { return store('dir', 'up') === 'down' ? -1 : 1; }
@@ -627,6 +627,7 @@
     stats.push(f);
     while (stats.length && stats[0].t < f.t - STATS_SEC) stats.shift();
     liveNote(f);
+    if (App.karaoke) App.karaoke.frame(f);
     if (rec && rec.t0 != null && f.t >= rec.t0 - BUF / (rec.sr || 48000)) {
       rec.frames.push({ t: f.t - rec.t0, midi: f.midi, clarity: f.clarity, rms: f.rms, peak: f.peak, tone: f.tone || null });
     }
@@ -709,7 +710,7 @@
       var c = ctx(), t0 = c.currentTime + 0.12;
       rec = { t0: null, plannedT0: t0, chunks: [], n: 0, frames: [], targets: tg, mode: m, ex: m === 'scale' ? warmup().id : m === 'mine' ? (mineSel() || {}).id : null,
         exName: m === 'scale' ? warmup().name : m === 'mine' ? (mineSel() || {}).name : null, sr: c.sampleRate, at: Date.now(),
-        keys: [{ t: 0, root: keyRoot(), scale: keyScale() }] };
+        keys: [{ t: 0, root: keyRoot(), scale: keyScale() }], song: m === 'song' && App.karaoke ? App.karaoke.mark() : null };
       liveCard = null; liveAt = 0;
       // the take's clock starts at the first captured block; targets are
       // shifted by how far the plan sits after it (set on the first block)
@@ -746,6 +747,8 @@
     var take = { id: 'tk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: r.at, mode: r.mode, ex: r.ex, exName: r.exName, sr: r.sr, pcm: pcm,
       frames: r.frames, targets: tl, beat: r.targets.beat, kept: false, keys: r.keys, lag: latency(),
       rounds: (r.targets.rounds || []).map(function (x) { return { t: x.t + shift, shift: x.shift, midi: x.midi }; }) };
+    // karaoke: where in the song the take's t = 0 is (js/karaoke.js keeps a take as the melody)
+    if (r.song) take.song = { id: r.song.id, pos0: r.song.pos + ((r.t0 == null ? r.plannedT0 : r.t0) - r.song.ctxAt) };
     take.card = scoreTake(take);
     take.done = !!r.finished || !tl.length;
     addTake(take);
@@ -1449,17 +1452,18 @@
         '</div>' +
         '<div class="muted small" id="vx-status" role="status"></div>' +
         '<div class="row tight vx-modes">' +
-          '<label class="field">Sing to' + seg('vx-mode', [['scale', 'Warm-up'], ['mine', 'My notes'], ['hold', 'Hold a note'], ['free', 'Free']]) + '</label>' +
+          '<label class="field">Sing to' + seg('vx-mode', [['scale', 'Warm-up'], ['mine', 'My notes'], ['hold', 'Hold a note'], ['free', 'Free']].concat(App.karaoke ? [['song', 'Spotify song']] : [])) + '</label>' +
           '<label class="field" id="vx-wuf">Warm-up<select id="vx-wu">' + WARMUPS.map(function (w) { return '<option value="' + w.id + '">' + esc(w.name) + '</option>'; }).join('') + '</select></label>' +
           '<label class="field" id="vx-minef">Exercise<select id="vx-mine"></select></label>' +
           '<label class="field" id="vx-octf">Start octave' + seg('vx-oct', [['2', 'Low'], ['3', 'Mid'], ['4', 'High']]) + '</label>' +
           '<label class="field" id="vx-notef">Note<select id="vx-note">' + noteOptions() + '</select></label>' +
           '<label class="field" id="vx-roundsf" title="Each round starts a half step higher (or lower)">Rounds' + seg('vx-rounds', ROUNDS.map(function (n) { return [String(n), String(n)]; })) + '</label>' +
           '<label class="field" id="vx-dirf">Go' + seg('vx-dir', [['up', 'Up'], ['down', 'Down']]) + '</label>' +
-          '<label class="field">Guide notes' + seg('vx-ref', [['on', 'Play along'], ['first', 'First note only']]) + '</label>' +
+          '<label class="field" id="vx-reff">Guide notes' + seg('vx-ref', [['on', 'Play along'], ['first', 'First note only']]) + '</label>' +
         '</div>' +
         '<div class="vx-pat" id="vx-pat" hidden></div>' +
         '<div class="vx-pin" id="vx-pin" role="status" aria-live="polite" hidden></div>' +
+        '<div class="vx-kar" id="vx-kar" hidden></div>' +
         '<div class="vx-stage">' +
           '<div class="vx-read">' +
             '<div class="vx-target muted small" id="vx-target"></div>' +
@@ -1649,7 +1653,7 @@
     el.innerHTML = takes.map(function (t, i) {
       var d = new Date(t.at), nr = t.rounds && t.rounds.length > 1 ? ' · ' + t.rounds.length + ' rounds' : '';
       var lbl = t.mode === 'scale' || t.mode === 'mine' ? (t.exName || (t.mode === 'scale' ? 'Warm-up' : 'My notes')) + nr
-        : { hold: 'Hold ' + (t.targets[0] ? name(t.targets[0].midi) : ''), free: 'Free' }[t.mode];
+        : { hold: 'Hold ' + (t.targets[0] ? name(t.targets[0].midi) : ''), free: 'Free', song: 'Spotify song' }[t.mode];
       return '<div class="vx-take' + (t.id === sel ? ' sel' : '') + '" data-id="' + t.id + '">' +
         '<button type="button" class="vx-tsel" data-act="sel">' +
           '<b>' + (t.card.grade == null ? '—' : t.card.grade) + '</b>' +
@@ -1781,6 +1785,9 @@
     }
     if (ex && els.mine.value !== ex.id) els.mine.value = ex.id;
     els.rec.disabled = !!pin;
+    // 2.8.5 karaoke (js/karaoke.js): the song's words + chords while Sing to = Spotify song
+    if (els.kar) { els.kar.hidden = md !== 'song'; if (App.karaoke) { App.karaoke.mount(els.kar); App.karaoke.paint(); } }
+    els.refF.hidden = md === 'song';
     paintPat(); paintPin();
     els.stGain.value = store('stGain', 80);
     els.stVerb.value = store('stVerb', 15);
@@ -1801,6 +1808,7 @@
     els.rec.addEventListener('click', function () { if (rec) stopRec(); else startRec(); });
     els.hear.addEventListener('click', function () {
       if (pin && (pin.phase === 'count' || pin.phase === 'play')) return;
+      if (mode() === 'song') { status('Spotify song: the song is the guide. Play it in Spotify and sing along.'); return; }
       var tg = makeTargets(mode() === 'free' ? 'hold' : mode()), t0 = ctx().currentTime + 0.05;
       if (!tg.list.length) { status('Play your notes in first: press Play it in.', true); return; }
       try { ctx().resume(); } catch (e) { /* ok */ }
@@ -1904,7 +1912,7 @@
       listen: q('vx-listen'), status: q('vx-status'), ml: q('vx-ml'), mr: q('vx-mr'), chSeg: q('vx-ch'),
       modeSeg: q('vx-mode'), octSeg: q('vx-oct'), octF: q('vx-octf'), noteF: q('vx-notef'), noteSel: q('vx-note'), refSeg: q('vx-ref'),
       wuF: q('vx-wuf'), wu: q('vx-wu'), mineF: q('vx-minef'), mine: q('vx-mine'), roundsF: q('vx-roundsf'), roundsSeg: q('vx-rounds'),
-      dirF: q('vx-dirf'), dirSeg: q('vx-dir'), pat: q('vx-pat'), pin: q('vx-pin'),
+      dirF: q('vx-dirf'), dirSeg: q('vx-dir'), pat: q('vx-pat'), pin: q('vx-pin'), kar: q('vx-kar'), refF: q('vx-reff'),
       note: q('vx-note-now'), cents: q('vx-cents'), graph: q('vx-graph'),
       target: q('vx-target'), needle: q('vx-needle'), hint: q('vx-hint'), sub: q('vx-sub'), tone: q('vx-tone'), strip: q('vx-strip'),
       keyName: q('vx-keyname'), sig: q('vx-sig'), staff: q('vx-staff'),
@@ -1983,6 +1991,7 @@
     get recording() { return !!rec; },
     get takes() { return takes; },
     get card() { return card; },
+    selected: function () { return takeById(sel); },
     get graph() { return g; },
     targets: function (m) { return makeTargets(m || mode()); },
     scale: scaleMidis,
