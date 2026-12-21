@@ -447,6 +447,17 @@ gear.html         soundLAB Gear (2.7.0): the same shell, window.SL_APP 'gear', o
                   js/controllerlink.js); gear.webmanifest.
                   2.8.0: also runs as an iframe inside index.html (the Gear panel);
                   a head script sets html.sl-docked before the first paint
+js/diag.js        QUIET CRASH RECORD (stability pass 2026-12-21; SLDiag; loaded FIRST on
+                  both pages, before theory.js; no DOM): localStorage guitarlab.diag.log
+                  (<= 60, repeats counted in n) of error / rejection / bus (app.js emit) /
+                  stall (long task >= 2 s) / unclean (a window's row in guitarlab.diag.open
+                  stopped beating > 75 s with no pagehide = browser/PC crash, kill or a
+                  forced close; logged with its last page, version, memory). Backup export
+                  carries it. ONE WEB MIDI ACCESS PER PAGE: App.midi.webAccess() = the one
+                  requestMIDIAccess (enable() and js/helix.js share it). Why: Chrome on the
+                  owner's PC crashed 12-09 + 12-20 in its own MIDI service ("Detected
+                  dangling raw_ptr", MidiServiceThread / IO thread). Never add a second
+                  requestMIDIAccess. Suite diag.
 js/bind.js        THE BIND (2.8.0, both pages, right after js/app.js; App.bind,
                   docs/GEAR-PANEL.md): who else is open (BroadcastChannel + one
                   Web Lock per document), which Gear window may close itself,
