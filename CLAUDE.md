@@ -35,6 +35,13 @@ the page's pitch narrows it), LOOK 128 samples late; the input node is made agai
 a quiet moment (every gap leaves a block of delay in that FIFO). #vx-lat says what it does. Chromium's fake
 mic is a 0/1 square beep with zeros between: the guard reads it as gaps and clipping, so suite vocal mutes
 it (SLVocal.stTest.mute()). Suites vocal-analysis, sidetone (pure Node), vocal. docs/VOCAL-TRAINER.md "2.8.6".
+2.8.5 (BETA ONLY, 2026-12-21; sw CACHE v58; numbers by merge order): KARAOKE ON THE VOICE PAGE (the owner:
+"take in Spotify lyrics and try to assign charts from them (like how Ultimate Guitar has charts?) ... a
+karaoke option maybe with notes"). Train > Voice's Sing to + "Spotify song" (vx.mode 'song', no targets =
+scored like Free) shows js/karaoke.js (App.karaoke / SLKaraoke, store kar.*) in #vx-kar: the followed
+song's words from LRCLIB (free, timed; never Spotify's own / Ultimate Guitar: no API, no scraping), moving
+with chordList().pos, Active chords' chords over the words, and a melody kept from his own take
+(take.song {id, pos0}). Read docs/VOCAL-TRAINER.md "2.8.5". Suite karaoke.
 2.8.4 (2026-12-21; sw CACHE v57; numbers by merge order; the owner said beta + live): THE POPPED-OUT GEAR IS A FULL
 WINDOW (the owner: "the gear panel works as intended but i need it to be a full window size capable
 as pop out not a sidebar"). js/geardock.js popOut() opened gear.html#float at the panel's place and
@@ -749,6 +756,8 @@ js/audioin.js     SOUND INPUT (App.audioIn): the ONE shared live-input service.
                   audio.outId is re-applied (setSinkId) when it is listed again.
                   Suite tests/audioin.test.js (Chromium fake media device).
                   Loaded right after tonein.js.
+js/karaoke.js     KARAOKE (2.8.5, Train > Voice, Sing to: Spotify song; App.karaoke): see
+                  2.8.5 at the top and docs/VOCAL-TRAINER.md "2.8.5". Loaded right before vocal.js.
 js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   store vx.*; docs/VOCAL-TRAINER.md): part A Sing & see - shared
                   input via App.audioIn.hold/tap('vocal'), side pick L/R/Both

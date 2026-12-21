@@ -55,6 +55,7 @@ var ASSETS = [
   'js/chartsync.js',
   'js/jam.js',
   'js/tuner.js',
+  'js/karaoke.js',
   'js/vocal.js',
   'js/vocal-analysis.js',
   'js/voice-dsp.js',
