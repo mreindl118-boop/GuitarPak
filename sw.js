@@ -21,6 +21,7 @@ var ASSETS = [
   'fonts/bebasneue-400.ttf',
   'fonts/slmusic.woff2',
   'js/theory.js',
+  'js/diag.js',
   'js/app.js',
   'js/bind.js',
   'js/geardock.js',

@@ -126,6 +126,7 @@ window.App = (function () {
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
   var APP_VERSION = '2.8.4';
+  if (window.SLDiag) { SLDiag.version(APP_VERSION); SLDiag.page(function () { return window.App && App.active; }); } // js/diag.js: the quiet crash record
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -664,7 +665,7 @@ window.App = (function () {
   function emit(evt, data) {
     var list = busListeners[evt] || [];
     for (var i = 0; i < list.length; i++) {
-      try { list[i](data); } catch (e) { console.error('bus:' + evt, e); }
+      try { list[i](data); } catch (e) { console.error('bus:' + evt, e); if (window.SLDiag) SLDiag.note('bus', evt + ': ' + (e && e.message || e), e && e.stack ? String(e.stack).split('\n').slice(1, 3).join(' | ').trim() : ''); }
     }
   }
 
@@ -1840,6 +1841,7 @@ window.App = (function () {
       } catch (e) {
         console.error('init ' + name, e);
         el.innerHTML = '<div class="error">Module "' + name + '" crashed during init: ' + e.message + '</div>';
+        if (window.SLDiag) SLDiag.note('error', 'module ' + name + ' init: ' + (e && e.message), e && e.stack ? String(e.stack).split('\n').slice(1, 3).join(' | ').trim() : '');
       }
     });
 
