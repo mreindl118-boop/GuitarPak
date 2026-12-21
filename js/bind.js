@@ -284,6 +284,43 @@
     // ... and this one, just started, finds an older Gear WINDOW that is playing: that one stays
     on('here', function (m, p) { if (p.role === 'gear' && p.top && p.busy && TOP && canClose() && !busyNow() && p.born <= BORN && Date.now() - BORN < 6000) closeSelf('busy'); });
     setInterval(stateCheck, 400);
+    // 2.8.4: a popped-out Gear window keeps where it is and how big it is (gear.float.box:
+    // its corner and its OUTER size, the units of moveTo / resizeTo), so the next pop out
+    // opens a full window there (js/geardock.js popBox). Read every 1.5 s while it is on
+    // screen (moving a window fires no event) and after a resize; never while hidden or
+    // minimized (a minimized corner reads -32000). A new box is kept only when a second
+    // read 400 ms later says the same: a window that is closing reads its page's box for a
+    // moment (measured: 56 px lower and shorter), and a box kept then shrank the next one.
+    // So nothing is read on pagehide either.
+    // The pop out that opened it left the box it asked for in gear.float.want: a browser
+    // that made the window another size (window.open's width / height are read its own way
+    // per kind of window) gets it moved and resized to that box, once, by the window itself.
+    if (FLOAT && TOP && App.store) {
+      var boxNow = '', boxSeen = '', boxT = 0;
+      var boxOf = function () { return { x: window.screenX, y: window.screenY, w: window.outerWidth, h: window.outerHeight }; };
+      var keepBox = function () {
+        if (document.hidden) { boxSeen = ''; return; }
+        var b = boxOf();
+        if (!(b.w >= 200 && b.h >= 200 && b.x > -20000 && b.y > -20000)) { boxSeen = ''; return; }
+        var k = b.x + ',' + b.y + ',' + b.w + ',' + b.h;
+        if (k === boxNow) { boxSeen = k; return; }
+        if (k !== boxSeen) { boxSeen = k; clearTimeout(boxT); boxT = setTimeout(keepBox, 400); return; }
+        boxNow = k; App.store.set('gear.float.box', b);
+      };
+      var want = App.store.get('gear.float.want', null), fitting = false;
+      var num = function (v) { return typeof v === 'number' && isFinite(v); };
+      if (want && num(want.t) && Math.abs(Date.now() - want.t) < 20000 && num(want.x) && num(want.y) && num(want.w) && num(want.h)) {
+        App.store.set('gear.float.want', null);                // used once: a reload stays where it is
+        var got = boxOf();
+        if (Math.abs(got.w - want.w) > 2 || Math.abs(got.h - want.h) > 2 || Math.abs(got.x - want.x) > 2 || Math.abs(got.y - want.y) > 2) {
+          fitting = true;
+          try { window.resizeTo(want.w, want.h); window.moveTo(want.x, want.y); } catch (e) { /* the browser decides */ }
+        }
+      }
+      setInterval(keepBox, 1500);
+      window.addEventListener('resize', function () { boxSeen = ''; clearTimeout(boxT); boxT = setTimeout(keepBox, 300); });
+      if (!fitting) keepBox();                                   // a fitted window is kept once it got there
+    }
   }
 
   function touched() { if (lastTouch === ID) return; lastTouch = ID; send('touch'); }
