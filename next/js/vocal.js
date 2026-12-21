@@ -58,8 +58,13 @@
  *   says how high (low) you stayed in tune, and a round that stands out gets
  *   the tip ("Round 4 (C4) went flat ..."). The graph marks each round.
  * HEAR MYSELF (sidetone): the chosen side -> [live auto-tune] -> gain
- *   (vx.stGain) + a small generated room (vx.stVerb) -> the master. Always
- *   starts OFF on each visit. HEADPHONES ONLY: the first On for an output asks
+ *   (vx.stGain) + a small generated room (vx.stVerb, only while > 0) -> volume
+ *   -> soft clip, in an AudioContext OF ITS OWN since 2.8.6 (st: stOpen /
+ *   stClose; its buffer grows by itself when the output runs late, vx.stLat per
+ *   output) with the CRACKLE GUARD (AudioWorklet 'sl-sidetone', SLSidetone:
+ *   the gaps Chrome fills with silence are played over). Read "Hear myself: a
+ *   sound engine of its own" below before touching it. Always starts OFF on
+ *   each visit. HEADPHONES ONLY: the first On for an output asks
  *   "Headphones on?" (#vx-hp, no confirm(): the artifact frame refuses it) and
  *   remembers the answer per output (vx.hp); a SQUEAL GUARD cuts it when the
  *   input clips on a pure tone for ~0.25 s. The page shows the delay soundLAB
@@ -75,6 +80,17 @@
  *   Stop scores it with SLVocalAnalysis.score (js/vocal-analysis.js): in tune
  *   %, average off, landing time, steadiness, drift, vibrato, timing,
  *   loudness, dynamics, clipping, noise, clear vs breathy, one tip, grade.
+ * THE SCORE IN PARTS (2.8.6, the owner: "consider sliding into home for the
+ *   score overall ... more metric and complex scoring, sub sets of score"):
+ *   the card shows the grade + one tip, then FIVE PARTS (c.subs, 0-100, each
+ *   with a bar and a line of its numbers): Pitch, Sliding into home (how each
+ *   note was reached: right on, a clean slide, overshot, searched, never
+ *   settled, and how fast), Steady, Timing (a take with target notes), Tone;
+ *   the grade is their weighted mix (SLVocalAnalysis.WEIGHTS). In tune and the
+ *   offset are read once a note has landed (the slide in is its own part).
+ *   Every other number is folded under "All the numbers" (moreOpen keeps it
+ *   open across repaints). The per-note tiles (#vx-strip, "this isn't
+ *   helpful ... way down the page") are folded in "Every note" at the very end.
  *   Up to 8 takes in memory (kept ones stay); play a take alone or with the
  *   target notes, keep (★), save WAV, delete. Scores (not audio) go to
  *   vx.hist (cap 200) for the later Progress part.
@@ -133,6 +149,7 @@
   var STATS_SEC = 30, KC_SHOW = 8000, KC_AHEAD = 30;
   var stats = [];        // frames of the last STATS_SEC s (the live score card)
   var liveCard = null, liveAt = 0, cardHtml = '';
+  var moreOpen = false;  // "All the numbers" open (the card is repainted twice a second)
   var keyLog = [];       // the key while listening: [{t (ctx time), root, scale}], the first holds from the start
   var keyCur = null;     // the key last seen {root, scale, song}
   var kcFlag = null;     // a key change inside the song {at (ms), from, to}
@@ -326,15 +343,22 @@
     return { list: out, lead: out.length || m === 'hold' ? lead : 0, beat: beat, rounds: rounds, want: m === 'scale' || m === 'mine' ? roundsN() : 1,
       end: out.length ? out[out.length - 1].t + out[out.length - 1].d + 0.6 : 0 };
   }
-  function latency() {
-    var c = ctx(), s = 0;
-    s += c.baseLatency || 0;
-    s += c.outputLatency || 0;
+  // the round trip a take is judged with (its lag): the reference notes and clicks
+  // come out of the app's shared context late, and the voice comes in late
+  function latency() { return outDelay(ctx()) + inDelay(); }
+  // what Hear myself adds (the line under it): its own context's buffers (the shared
+  // one's before it opens), the input's, and the crackle guard's one block of look-ahead
+  function sideDelay() {
+    var c = st ? st.ctx : ctx();
+    return outDelay(c) + inDelay() + (st && st.smooth ? 128 / (c.sampleRate || 48000) : 0);
+  }
+  function outDelay(c) { return (c.baseLatency || 0) + (c.outputLatency || 0); }
+  function inDelay() {
     try {
       var tr = g && g.track, set = tr && tr.getSettings && tr.getSettings();
-      if (set && set.latency) s += set.latency;
+      if (set && set.latency) return set.latency;
     } catch (e) { /* no number */ }
-    return s;
+    return 0;
   }
 
   // ---------- sound out: reference notes + count-in ----------
@@ -409,13 +433,7 @@
     x.up.connect(x.proc);
     x.sink = c.createGain(); x.sink.gain.value = 0;
     x.proc.connect(x.sink); x.sink.connect(c.destination);
-    // sidetone: chan -> side (dry) + verb -> wet ; connected to the master only while on
-    x.side = c.createGain(); x.side.gain.value = 0;
-    x.wet = c.createGain();
-    x.verb = c.createConvolver();
-    try { x.verb.buffer = reverbIR(c); } catch (e) { /* no reverb */ }
-    x.chan.connect(x.side);
-    x.side.connect(x.verb); x.verb.connect(x.wet);
+    // Hear myself is NOT in this context: it has its own (stOpen, 2.8.6)
     x.sideOn = false;
     g = x;
     ring = new Float32Array(TONE_N); ringN = 0; sinceHop = 0;
@@ -433,25 +451,277 @@
     if (s !== 'left') x.split.connect(x.chan, 1);
   }
   function teardown() {
+    stClose();
     if (!g) return;
     try { g.proc.onaudioprocess = null; } catch (e) { /* gone */ }
-    ['proc', 'sink', 'side', 'wet', 'verb', 'chan', 'split', 'up', 'tune'].forEach(function (k) { try { if (g[k]) g[k].disconnect(); } catch (e) { /* ok */ } });
-    tuneInfo = null;
+    ['proc', 'sink', 'chan', 'split', 'up'].forEach(function (k) { try { if (g[k]) g[k].disconnect(); } catch (e) { /* ok */ } });
     try { g.src.disconnect(g.up); } catch (e) { /* ok */ }
     g = null;
   }
   function sidetoneWanted() { return !!(els.stOn && els.stOn.classList.contains('active')); }
+  // g.sideOn = Hear myself is wanted and running (the squeal guard and the hooks read it);
+  // the sound itself is st, an AudioContext of its own
   function applySidetone() {
     if (!g) return;
     var on = sidetoneWanted() && listening;
-    var lvl = Math.max(0, Math.min(150, parseInt(store('stGain', 80), 10) || 0)) / 100;
-    var wet = Math.max(0, Math.min(60, parseInt(store('stVerb', 15), 10) || 0)) / 100;
-    g.side.gain.value = lvl;
-    g.wet.gain.value = wet;
-    var dest = ctx().destination;
-    if (on && !g.sideOn) { g.side.connect(dest); g.wet.connect(dest); g.sideOn = true; }
-    if (!on && g.sideOn) { try { g.side.disconnect(dest); } catch (e) { /* ok */ } try { g.wet.disconnect(dest); } catch (e) { /* ok */ } g.sideOn = false; }
+    if (on && !g.sideOn) { g.sideOn = true; stOpen(); }
+    else if (!on && g.sideOn) { g.sideOn = false; stClose(); }
+    stLevels();
     routeTune();
+  }
+
+  // ---------- Hear myself: a sound engine of its own (2.8.6) ----------
+  // The owner (2026-12-21): "why the mic is crackling with what my sidetone hears.
+  // smooth that out". Read on his PC: the voice comes in on the UR24C at 44.1 kHz,
+  // three USB hubs deep, while Windows plays on a monitor over HDMI at 48 kHz (two
+  // clocks when the app's output is not the UR24C), and Hear myself rode on the
+  // app's shared context, the smallest buffer the PC allows (latencyHint 0.005,
+  // kept small for the keys) with a 1.1 s reverb. Fixes:
+  // 1. ITS OWN AudioContext (st.ctx), opened with Hear myself On and closed with
+  //    Off, at the input's own sample rate (Chrome does not resample the voice on
+  //    the way in). Its buffer is ST_LAT[vx.stLat[output]]: 'interactive' (the
+  //    browser's usual, ~10 ms) first; ST_HITS output underruns (playbackStats,
+  //    Chrome 146+) within ST_WIN s make it one step bigger at once (stGrow, the
+  //    engine is made again), and ST_CALM s without one store a step smaller for
+  //    the next start. Volume (app.vol) -> 0.5 -> the app's soft clip curve, as
+  //    the master does; the reverb (Room) runs only while Room > 0.
+  // 2. THE CRACKLE GUARD: Chrome hands the voice from the input clock to the
+  //    output clock through a small FIFO with no cushion; when it runs dry it
+  //    plays a block of EXACT ZEROS (a click; many = crackle). The AudioWorklet
+  //    'sl-sidetone' (js/sidetone-dsp.js + js/sidetone-worklet.js, SLSidetone)
+  //    looks one render block ahead and plays a short loop of the voice over
+  //    each gap; the page tells it the voice's period (stPeriod) so the loop is
+  //    in tune. Every gap adds a block of delay in that FIFO, so after ST_RESET s
+  //    the input node is made again at a quiet moment (ST_QUIET s): it starts
+  //    with an empty FIFO. Without AudioWorklet the side goes straight through.
+  // 3. #vx-lat says what it does ("Crackle guard: ...") and when the input
+  //    itself clips (the UR24C's gain knob), the other crackle.
+  var ST_LAT = ['interactive', 0.03, 0.06];
+  var ST_WIN = 15, ST_HITS = 3, ST_CALM = 180, ST_RESET = 600, ST_QUIET = 1.5, ST_GRACE = 3000;
+  var st = null;         // {ctx, stream, track, src, node, tune, side, verb, wet, out, pre, clip, lvl, ...}
+  var stNote = null;     // {grew: level, at (ms)}: the buffer was made bigger
+  function sideLevel() { return Math.max(0, Math.min(150, parseInt(store('stGain', 80), 10) || 0)) / 100; }
+  function roomLevel() { return Math.max(0, Math.min(60, parseInt(store('stVerb', 15), 10) || 0)) / 100; }
+  function volLevel() { var v = parseInt(App.store.get('app.vol', 100), 10); return (v >= 0 && v <= 100 ? v : 100) / 100; }
+  function stLatLevel() {
+    var m = store('stLat', {}), v = m && typeof m === 'object' ? parseInt(m[outKey()], 10) : 0;
+    return v >= 0 && v < ST_LAT.length ? v : 0;
+  }
+  function stSaveLevel(v) {
+    var m = store('stLat', {});
+    if (!m || typeof m !== 'object') m = {};
+    if (v > 0) m[outKey()] = v; else delete m[outKey()];
+    put('stLat', m);
+  }
+  function stOpen() {
+    if (st) return;
+    var AC = window.AudioContext || window.webkitAudioContext, tin = null;
+    try { tin = App.audioIn._t(); } catch (e) { /* no input service */ }
+    var stream = tin && tin.stream, tr = stream && stream.getAudioTracks ? stream.getAudioTracks()[0] : null;
+    if (!AC || !tr) { stFail('Hear myself could not start: the input is not open.'); return; }
+    var lvl = stLatLevel(), rate = 0, c = null;
+    try { rate = (tr.getSettings() || {}).sampleRate || 0; } catch (e) { /* no number */ }
+    var o = { latencyHint: ST_LAT[lvl] };
+    if (rate >= 8000 && rate <= 192000) o.sampleRate = rate;
+    try { c = new AC(o); } catch (e) { try { c = new AC({ latencyHint: ST_LAT[lvl] }); } catch (e2) { c = null; } }
+    if (!c) { stFail('Hear myself could not start a sound engine in this browser.'); return; }
+    var now = performance.now();
+    var s = st = { ctx: c, stream: stream, track: tr, lvl: lvl, t0: now, grace: now + ST_GRACE, resetAt: now,
+      hits: [], lastHit: -Infinity, holes: 0, holesSeen: 0, gaps: [], under: 0, drops: 0, resets: 0,
+      peak: 0, clipAt: 0, quietSince: 0, per: NaN, perAt: 0, vol: volLevel(), outId: null };
+    // the end of the chain first: level -> volume -> soft clip -> speakers
+    s.side = c.createGain(); s.side.gain.value = 0;
+    s.out = c.createGain(); s.out.gain.value = s.vol;
+    s.pre = c.createGain(); s.pre.gain.value = 0.5;
+    s.clip = c.createWaveShaper();
+    if (App.softClipCurve) s.clip.curve = App.softClipCurve(); else s.pre.gain.value = 1;
+    s.clip.oversample = 'none';
+    s.side.connect(s.out); s.out.connect(s.pre); s.pre.connect(s.clip); s.clip.connect(c.destination);
+    stSink(s);
+    try { if (c.state !== 'running') c.resume(); } catch (e) { /* waits for a tap */ }
+    var mods = c.audioWorklet && typeof AudioWorkletNode !== 'undefined'
+      ? c.audioWorklet.addModule('js/sidetone-dsp.js').then(function () { return c.audioWorklet.addModule('js/sidetone-worklet.js'); })
+      : Promise.reject(new Error('no AudioWorklet'));
+    mods.then(function () { return true; }, function () { return false; }).then(function (smooth) {
+      if (st !== s) return;
+      stSource(s, smooth);
+      routeTune();
+      stLevels();
+      if (visible) paint();
+    });
+    s.timer = setInterval(stWatch, 1000);
+  }
+  // the input node (made again by stReset) and, once, the node after it
+  function stSource(s, smooth) {
+    var c = s.ctx;
+    try { s.src = c.createMediaStreamSource(s.stream); } catch (e) { stFail('Hear myself could not open the input (' + (e && e.message || e) + ').'); return; }
+    if (!s.node) {
+      if (smooth) {
+        try {
+          s.node = new AudioWorkletNode(c, 'sl-sidetone', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+            channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers', processorOptions: { side: chSide() } });
+          s.node.port.onmessage = function (e) { stHeard(s, e.data); };
+        } catch (e) { s.node = null; smooth = false; }
+      }
+      if (!s.node) {
+        // no AudioWorklet: the chosen side straight through, no crackle guard
+        s.up = c.createGain(); s.up.channelCount = 2; s.up.channelCountMode = 'explicit'; s.up.channelInterpretation = 'speakers';
+        s.split = c.createChannelSplitter(2); s.up.connect(s.split);
+        s.node = c.createGain(); s.node.channelCount = 1; s.node.channelCountMode = 'explicit';
+        stSide(s);
+      }
+      s.node.connect(s.side);
+      s.smooth = smooth;
+    }
+    s.src.connect(s.smooth ? s.node : s.up);
+  }
+  function stSide(s) {
+    s = s || st;
+    if (!s || !s.node) return;
+    if (s.smooth) { try { s.node.port.postMessage({ side: chSide() }); } catch (e) { /* gone */ } return; }
+    try { s.split.disconnect(); } catch (e) { /* none yet */ }
+    var v = chSide();
+    s.node.gain.value = v === 'both' ? 0.5 : 1;
+    if (v !== 'right') s.split.connect(s.node, 0);
+    if (v !== 'left') s.split.connect(s.node, 1);
+  }
+  function stSink(s) {
+    var id = App.store.get('audio.outId', '') || '';
+    s.outId = id;
+    var c = s.ctx;
+    if (typeof c.setSinkId !== 'function' || (c.sinkId || '') === id) return;
+    try { c.setSinkId(id).catch(function () { /* the system default stays */ }); } catch (e) { /* refused */ }
+  }
+  function stLevels() {
+    var s = st;
+    if (!s || !s.side) return;
+    var t = s.ctx.currentTime, wet = roomLevel();
+    try { s.side.gain.setTargetAtTime(s.node && g && g.sideOn ? sideLevel() : 0, t, 0.03); } catch (e) { /* closed */ }
+    if (wet > 0) {
+      if (s.verbOff) { clearTimeout(s.verbOff); s.verbOff = 0; }
+      if (!s.verb) {
+        s.verb = s.ctx.createConvolver();
+        try { s.verb.buffer = reverbIR(s.ctx); } catch (e) { /* no room */ }
+        s.wet = s.ctx.createGain(); s.wet.gain.value = 0;
+        s.side.connect(s.verb); s.verb.connect(s.wet); s.wet.connect(s.out);
+      }
+      try { s.wet.gain.setTargetAtTime(wet, t, 0.05); } catch (e) { /* closed */ }
+    } else if (s.verb && !s.verbOff) {
+      // Room 0: fade the room out, then take it out of the chain (it costs the most)
+      try { s.wet.gain.setTargetAtTime(0, t, 0.05); } catch (e) { /* closed */ }
+      s.verbOff = setTimeout(function () {
+        s.verbOff = 0;
+        if (roomLevel() > 0 || !s.verb) return;
+        try { s.side.disconnect(s.verb); } catch (e) { /* ok */ }
+        try { s.verb.disconnect(); s.wet.disconnect(); } catch (e) { /* ok */ }
+        s.verb = s.wet = null;
+      }, 500);
+    }
+  }
+  function stClose() {
+    var s = st;
+    if (!s) return;
+    st = null;
+    clearInterval(s.timer);
+    if (s.verbOff) clearTimeout(s.verbOff);
+    tuneInfo = null;
+    try { s.side.gain.setTargetAtTime(0, s.ctx.currentTime, 0.01); } catch (e) { /* closed */ }
+    setTimeout(function () {
+      try { if (s.node && s.node.port) s.node.port.onmessage = null; } catch (e) { /* ok */ }
+      ['src', 'up', 'split', 'node', 'tune', 'side', 'verb', 'wet', 'out', 'pre', 'clip'].forEach(function (k) { try { if (s[k]) s[k].disconnect(); } catch (e) { /* ok */ } });
+      try { s.ctx.close(); } catch (e) { /* closed */ }
+    }, 60);
+  }
+  function stFail(msg) {
+    if (g) g.sideOn = false;
+    stClose();
+    if (els.stSeg) setSeg(els.stSeg, 'off');
+    status(msg, true);
+    if (visible) paint();
+  }
+  // the worklet's report, twice a second: {holes (all so far), hideSec, peak (since the last), blocks}
+  function stHeard(s, d) {
+    if (st !== s || !d) return;
+    var now = performance.now(), n = (d.holes || 0) - s.holesSeen;
+    s.holesSeen = d.holes || 0;
+    if (n > 0 && now >= s.grace) { s.holes += n; s.gaps.push({ at: now, n: n }); }
+    var pk = d.peak || 0;
+    if (pk > s.peak) s.peak = pk;
+    if (pk >= 0.99) s.clipAt = now;
+    if (pk > 0.02) s.quietSince = 0; else if (!s.quietSince) s.quietSince = now;
+  }
+  // the voice's period in the sidetone context's samples, at most ten times a second
+  function stPeriod(f) {
+    var s = st;
+    if (!s || !s.smooth || !s.node || f.t - s.perAt < 0.1) return;
+    var p = isFinite(f.midi) && f.clarity >= 0.6 ? s.ctx.sampleRate / (440 * Math.pow(2, (f.midi - 69) / 12)) : NaN;
+    if (isNaN(p) ? isNaN(s.per) : Math.abs(p - s.per) < 0.5) return;
+    s.per = p; s.perAt = f.t;
+    try { s.node.port.postMessage({ period: isFinite(p) ? p : null }); } catch (e) { /* gone */ }
+  }
+  function stHit(s, n, now) { for (var i = 0; i < n; i++) s.hits.push(now); s.lastHit = now; }
+  // once a second: the output's underruns, the input's dropped frames, volume and output changes,
+  // a bigger buffer, a smaller one next time, a fresh input node at a quiet moment
+  function stWatch() {
+    var s = st;
+    if (!s) return;
+    var now = performance.now(), ps = null, ts = null;
+    try { ps = s.ctx.playbackStats; } catch (e) { /* older browser */ }
+    if (ps && isFinite(ps.underrunEvents)) {
+      var du = s.ueSeen == null ? 0 : ps.underrunEvents - s.ueSeen;
+      s.ueSeen = ps.underrunEvents;
+      if (du > 0 && now >= s.grace) { s.under += du; stHit(s, du, now); }
+    }
+    try { ts = s.track.stats; } catch (e) { /* older browser */ }
+    if (ts && isFinite(ts.totalFrames) && isFinite(ts.deliveredFrames)) {
+      var lost = ts.totalFrames - ts.deliveredFrames, dd = s.dropSeen == null ? 0 : lost - s.dropSeen;
+      s.dropSeen = lost;
+      if (dd > 0 && now >= s.grace) s.drops += dd;
+    }
+    var v = volLevel();
+    if (v !== s.vol) { s.vol = v; try { s.out.gain.setTargetAtTime(v, s.ctx.currentTime, 0.02); } catch (e) { /* closed */ } }
+    if ((App.store.get('audio.outId', '') || '') !== s.outId) stSink(s);
+    if (s.ctx.state === 'suspended') { try { s.ctx.resume(); } catch (e) { /* waits for a tap */ } }
+    s.hits = s.hits.filter(function (h) { return now - h < ST_WIN * 1000; });
+    s.gaps = s.gaps.filter(function (x) { return now - x.at < 60000; });
+    if (s.hits.length >= ST_HITS && s.lvl < ST_LAT.length - 1) { stGrow(s); return; }
+    if (s.lvl > 0 && !s.calmSaved && now - Math.max(s.t0, s.lastHit) >= ST_CALM * 1000) { s.calmSaved = true; stSaveLevel(s.lvl - 1); }
+    if (s.src && s.quietSince && now - s.quietSince >= ST_QUIET * 1000 && now - s.resetAt >= ST_RESET * 1000) stReset(s, now);
+    if (visible) paintLat();
+  }
+  function stGrow(s) {
+    var next = Math.min(ST_LAT.length - 1, s.lvl + 1);
+    stSaveLevel(next);
+    stNote = { grew: next, at: Date.now() };
+    stClose();
+    if (g && g.sideOn && listening) { stOpen(); stLevels(); }
+    if (visible) paint();
+  }
+  function stReset(s, now) {
+    try { s.src.disconnect(); } catch (e) { /* ok */ }
+    s.src = null; s.resetAt = now; s.grace = now + ST_GRACE; s.resets++;
+    stSource(s, s.smooth);
+  }
+  function stWords(s) {
+    var now = performance.now(), side = chSide(), knob = side === 'left' ? 'input 1 ' : side === 'right' ? 'input 2 ' : '';
+    if (s.clipAt && now - s.clipAt < 4000) return '<b>Your input is clipping</b> (that crackles too): turn the UR24C ' + knob + 'gain knob down a little.';
+    var n = 0, w = [];
+    s.gaps.forEach(function (x) { n += x.n; });
+    if (s.smooth) w.push('<span class="vx-guard">Crackle guard: ' + (n ? 'smoothed ' + n + ' gap' + (n === 1 ? '' : 's') + ' in the last minute.' : 'on.') + '</span>');
+    if (stNote && Date.now() - stNote.at < 120000) w.push('Your PC fell behind, so the buffer is bigger now.');
+    if (s.lvl >= ST_LAT.length - 1 && s.hits.length) w.push('Still crackling? Plug headphones into the UR24C and use its <b>MIX</b> knob.');
+    return w.join(' ');
+  }
+  function paintLat() {
+    if (!els.lat) return;
+    if (!listening) { els.lat.innerHTML = 'Start listening first. Use headphones.'; return; }
+    var lat = Math.round(sideDelay() * 1000), tuned = !!(st && st.tune), ain = App.audioIn && App.audioIn.state;
+    if (tuned && tuneInfo && isFinite(tuneInfo.latency)) lat += Math.round(tuneInfo.latency * 1000);
+    var h = 'Hear myself adds about <b>' + lat + ' ms</b> of delay' + (tuned ? ' with auto-tune' : '') + (lat > 20 ? ' (you may hear an echo)' : '') +
+      '. For zero delay, use the UR24C <b>MIX</b> knob instead.';
+    if (st && g && g.sideOn) { var w = stWords(st); if (w) h += ' ' + w; }
+    if (ain && ain.mic) h += ' <b>Headphones only:</b> this input is a microphone, speakers will squeal.';
+    if (els.lat.innerHTML !== h) els.lat.innerHTML = h;
   }
 
   // ---------- headphones only + squeal guard ----------
@@ -510,35 +780,37 @@
     c.__slVoiceTune.catch(function () { /* reported by routeTune */ });
     return c.__slVoiceTune;
   }
+  // the tuner sits between Hear myself's input node and its level, in Hear myself's own context
   function routeTune() {
-    if (!g) return;
-    var want = atLive() && g.sideOn, x = g;
-    if (want && !x.tune && !x.tuneOpening) {
-      x.tuneOpening = true;
-      tuneModule(x.ctx).then(function () {
-        x.tuneOpening = false;
-        if (g !== x || x.tune || !(atLive() && x.sideOn)) return;
-        var n = new AudioWorkletNode(x.ctx, 'sl-voice-tune', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+    var s = st;
+    if (!s || !s.node) return;
+    var want = atLive() && !!(g && g.sideOn);
+    if (want && !s.tune && !s.tuneOpening) {
+      s.tuneOpening = true;
+      tuneModule(s.ctx).then(function () {
+        s.tuneOpening = false;
+        if (st !== s || s.tune || !(atLive() && g && g.sideOn)) return;
+        var n = new AudioWorkletNode(s.ctx, 'sl-voice-tune', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
           channelCount: 1, channelCountMode: 'explicit', processorOptions: tuneOpts() });
         n.port.onmessage = function (e) { tuneInfo = e.data || null; };
-        try { x.chan.disconnect(x.side); } catch (e) { /* ok */ }
-        x.chan.connect(n); n.connect(x.side);
-        x.tune = n; tuneFail = '';
+        try { s.node.disconnect(s.side); } catch (e) { /* ok */ }
+        s.node.connect(n); n.connect(s.side);
+        s.tune = n; tuneFail = '';
         paint();
       }, function (err) {
-        x.tuneOpening = false;
+        s.tuneOpening = false;
         tuneFail = 'Live auto-tune could not start here (' + (err && err.message || err) + '). Tuning takes still works.';
         paint();
       });
-    } else if (!want && x.tune) {
-      try { x.chan.disconnect(x.tune); } catch (e) { /* ok */ }
-      try { x.tune.disconnect(); } catch (e) { /* ok */ }
-      x.chan.connect(x.side);
-      x.tune = null; tuneInfo = null;
+    } else if (!want && s.tune) {
+      try { s.node.disconnect(s.tune); } catch (e) { /* ok */ }
+      try { s.tune.disconnect(); } catch (e) { /* ok */ }
+      s.node.connect(s.side);
+      s.tune = null; tuneInfo = null;
     }
   }
   function liveTuneUpdate() {
-    if (g && g.tune) { try { g.tune.port.postMessage({ set: tuneOpts() }); } catch (e) { /* gone */ } }
+    if (st && st.tune) { try { st.tune.port.postMessage({ set: tuneOpts() }); } catch (e) { /* gone */ } }
   }
   function tuneSettingsChanged() {
     liveTuneUpdate();
@@ -620,6 +892,7 @@
   function push(f) {
     for (var si = 0; si < subs.length; si++) { try { subs[si](f); } catch (e) { /* a listener's own trouble */ } }
     lastFrame = f;
+    stPeriod(f);
     live.push(f);
     var cut = f.t - LIVE_SEC - 1;
     while (live.length && live[0].t < cut) live.shift();
@@ -771,7 +1044,8 @@
     if (!Array.isArray(h)) h = [];
     var c = take.card;
     h.push({ at: take.at, mode: take.mode, ex: take.ex || undefined, rounds: take.rounds && take.rounds.length > 1 ? take.rounds.length : undefined,
-      grade: c.grade, inTune: c.inTune, offset: c.offset, landing: c.landing, wobble: c.wobble, notes: c.notes });
+      grade: c.grade, inTune: c.inTune, offset: c.offset, landing: c.landing, wobble: c.wobble, notes: c.notes,
+      subs: c.subs || undefined, falls: c.falls || undefined });
     if (h.length > 200) h = h.slice(-200);
     put('hist', h);
   }
@@ -800,8 +1074,10 @@
       R.notes++; R.top = Math.max(R.top, tg.midi); R.bot = Math.min(R.bot, tg.midi);
       if (!s.sung) return;
       R.sung++;
-      if (s.inTune != null && isFinite(s.inTune)) { R.w += s.inTune * s.frames; R.fr += s.frames; }
-      if (s.offset != null && isFinite(s.offset)) { R.ow += s.offset * s.frames; R.of += s.frames; }
+      // in tune and the offset are read once the note landed (2.8.6): weigh them by those frames
+      var fw = s.homeFrames != null ? s.homeFrames : s.frames;
+      if (s.inTune != null && isFinite(s.inTune)) { R.w += s.inTune * fw; R.fr += fw; }
+      if (s.offset != null && isFinite(s.offset)) { R.ow += s.offset * fw; R.of += fw; }
     });
     return by.filter(Boolean).map(function (R) {
       var it = R.fr ? R.w / R.fr : null;
@@ -1385,6 +1661,8 @@
         return '<span class="vx-n ' + (n.miss || off ? 'bad' : bandOf(n.cents)) + '"><b>' + esc(label(n.midi, n.k)) + '</b>' +
           (n.miss ? 'missed' : off ? 'off key' : (n.cents > 0 ? '+' : '') + n.cents + ' ¢') + '</span>';
       }).join('') : '<span class="muted small">' + (review ? 'No notes in this take.' : 'Notes you hold show here.') + '</span>';
+      var nn = list.filter(function (n) { return !n.kc; }).length;
+      els.everyN.textContent = nn ? '· ' + (review ? plural(nn, 'note', 'notes') + ' in this take' : 'your last ' + plural(nn, 'note', 'notes')) : '';
     }
     // the score card: live while you sing, twice a second
     if (cardView().live && Date.now() - liveAt > 500) { liveAt = Date.now(); liveCard = liveScore(); paintCard(); }
@@ -1476,7 +1754,6 @@
           '</div>' +
           '<canvas id="vx-graph" class="vx-graph" aria-label="Pitch line: your voice over the target notes and the key"></canvas>' +
         '</div>' +
-        '<div class="vx-strip" id="vx-strip" aria-label="Notes"></div>' +
         '<details class="tips vx-fb" id="vx-fbd"><summary>Feedback options</summary>' +
           '<div class="row tight">' +
             '<label class="field">In tune within' + seg('vx-tol', [['10', '±10 ¢ strict'], ['25', '±25 ¢'], ['50', '±50 ¢ easy']]) + '</label>' +
@@ -1534,6 +1811,11 @@
         '<div id="vx-card"></div>' +
         '<h3>Takes</h3>' +
         '<div id="vx-takes" class="vx-takes"></div>' +
+        // every note as a tile (2.8.6: the owner, "this isn't helpful ... make it available
+        // maybe way down the page"): folded, at the end of the page
+        '<details class="tips vx-every" id="vx-everyd"><summary>Every note <span class="muted small" id="vx-everyn"></span></summary>' +
+          '<div class="vx-strip" id="vx-strip" aria-label="Every note"></div>' +
+        '</details>' +
       '</div>' +
       '</div>';
   }
@@ -1560,25 +1842,83 @@
     } else html = cardHtmlOf(c);
     if (html !== cardHtml) { cardHtml = html; el.innerHTML = html; }
   }
+  // the score card: the grade + one tip, then the five parts of the score
+  // (sub-scores, each with its own numbers), then everything else folded away
   function cardHtmlOf(c) {
-    var An = A(), v = c.vibrato;
+    var An = A();
     return '' +
       '<div class="vx-top"><div class="vx-grade" data-band="' + (c.grade == null ? '' : c.grade >= 80 ? 'good' : c.grade >= 60 ? 'ok' : 'bad') + '">' + (c.grade == null ? '—' : c.grade) + '</div>' +
       '<p class="vx-tip" id="vx-tip">' + esc(c.tip) + '</p></div>' +
-      '<div class="vx-stats">' +
-      row('In tune', c.inTune == null ? '—' : Math.round(c.inTune * 100) + '%', 'time within ' + (c.tol || 25) + ' ¢' + (c.key ? ' of a note in the key' : ''), band(c.inTune, 0.8, 0.6, false)) +
+      subsHtml(c) +
+      '<details class="tips vx-more" id="vx-mored"' + (moreOpen ? ' open' : '') + '><summary>All the numbers</summary><div class="vx-stats">' + statsHtml(c, An) + '</div></details>' +
+      roundsHtml(c);
+  }
+  var SUB_NAMES = { pitch: 'Pitch', slide: 'Sliding into home', steady: 'Steady', timing: 'Timing', tone: 'Tone' };
+  function subBand(v) { return v == null ? '' : v >= 80 ? 'good' : v >= 60 ? 'ok' : 'bad'; }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  // one short line of numbers under each part of the score
+  function subDetail(k, c) {
+    var p = [], sl = c.slides || {};
+    if (k === 'pitch') {
+      if (c.inTune != null) p.push(Math.round(c.inTune * 100) + '% in tune');
+      if (c.offset != null && isFinite(c.offset)) p.push(Math.abs(c.offset) < 5 ? 'centred' : Math.round(Math.abs(c.offset)) + ' ¢ ' + (c.offset > 0 ? 'sharp' : 'flat'));
+      if (c.free && c.key && c.offKey) p.push(plural(c.offKey, 'note', 'notes') + ' off the key');
+      if (!c.free && c.notes) p.push(c.sungNotes + ' of ' + c.notes + ' notes');
+    } else if (k === 'slide') {
+      if (sl.time != null) p.push('lands in ' + Math.round(sl.time * 1000) + ' ms');
+      if (sl.slide) p.push(plural(sl.slide, 'clean slide', 'clean slides'));
+      if (sl.direct) p.push(sl.direct + ' right on');
+      if (sl.over) p.push(sl.over + ' overshot');
+      if (sl.hunt) p.push(sl.hunt + ' searched');
+      if (sl.none) p.push(sl.none + ' never settled');
+    } else if (k === 'steady') {
+      if (c.wobble != null) p.push('wobble ±' + Math.round(c.wobble) + ' ¢');
+      p.push(c.vibrato ? 'vibrato ' + fmt(c.vibrato.rate, 1, '/s') : 'straight tone');
+      if (c.drift != null && Math.abs(c.drift) >= 10) p.push('drifts ' + (c.drift > 0 ? 'sharp' : 'flat'));
+      if (c.falls) p.push(plural(c.falls, 'dropped end', 'dropped ends'));
+    } else if (k === 'timing') {
+      if (c.timing != null) p.push(Math.abs(c.timing) < 0.05 ? 'on the beat' : Math.round(Math.abs(c.timing) * 1000) + ' ms ' + (c.timing > 0 ? 'late' : 'early'));
+      if (c.held != null) p.push('held ' + Math.round(c.held * 100) + '% of each note');
+    } else if (k === 'tone') {
+      var w = c.toneWords;
+      if (w) [w.clear, w.closure, w.ring, w.bright].forEach(function (x) { if (x) p.push(x); });
+      else if (A() && c.clarity != null) p.push(A().clarityWord(c.clarity));
+    }
+    return p.join(' · ');
+  }
+  function subsHtml(c) {
+    var s = c.subs || {}, rows = '';
+    (A() && A().SUBS || ['pitch', 'slide', 'steady', 'timing', 'tone']).forEach(function (k) {
+      var v = s[k];
+      if (v == null) return;
+      rows += '<div class="vx-subrow ' + subBand(v) + '" data-sub="' + k + '">' +
+        '<span class="vx-subn">' + SUB_NAMES[k] + '</span><span class="vx-subbar"><i style="width:' + Math.max(2, v) + '%"></i></span><b>' + v + '</b>' +
+        '<span class="vx-subd">' + esc(subDetail(k, c)) + '</span></div>';
+    });
+    var inp = [];
+    if (c.loudness != null) inp.push('level ' + fmt(c.loudness, 0, ' dB'));
+    inp.push(c.clipped ? plural(c.clipped, 'clipped spot', 'clipped spots') : 'no clipping');
+    if (c.snr != null) inp.push('noise ' + Math.round(c.snr) + ' dB under you');
+    return rows ? '<div class="vx-subs">' + rows + '</div><p class="vx-input muted small">Input: ' + esc(inp.join(' · ')) + '</p>' : '';
+  }
+  function statsHtml(c, An) {
+    var v = c.vibrato;
+    return row('In tune', c.inTune == null ? '—' : Math.round(c.inTune * 100) + '%', 'time within ' + (c.tol || 25) + ' ¢' + (c.key ? ' of a note in the key' : '') + ', once landed', band(c.inTune, 0.8, 0.6, false)) +
       row('Average off', signed(c.offset), c.offset == null ? '' : c.offset > 5 ? 'sharp' : c.offset < -5 ? 'flat' : 'centred', band(Math.abs(c.offset || 0), 10, 20, true)) +
       row('Landing', c.landing == null ? '—' : Math.round(c.landing * 1000) + ' ms', 'to settle on each note', band(c.landing, 0.15, 0.3, true)) +
+      row('Slid in from', c.slides && c.slides.from != null ? Math.round(c.slides.from) + ' ¢' : '—', 'how far away the slides started', '') +
       row('Steadiness', c.wobble == null ? '—' : '±' + Math.round(c.wobble) + ' ¢', 'wobble on held notes', band(c.wobble, 8, 15, true)) +
       row('Drift', c.drift == null ? '—' : (c.drift > 0 ? '+' : '') + Math.round(c.drift) + ' ¢/s', 'long notes going sharp or flat', band(Math.abs(c.drift || 0), 10, 20, true)) +
       row('Vibrato', v ? fmt(v.rate, 1, ' /s') + ', ±' + Math.round(v.width) + ' ¢' : 'none', v ? 'speed and width' : 'straight tone', '') +
+      row('Dropped ends', c.falls ? String(c.falls) : 'none', 'notes that fall off as you stop', c.falls ? 'ok' : 'good') +
       (c.timing != null ? row('Timing', (c.timing > 0 ? '+' : '') + Math.round(c.timing * 1000) + ' ms', c.timing > 0.05 ? 'late' : c.timing < -0.05 ? 'early' : 'on the beat', band(Math.abs(c.timing), 0.08, 0.15, true)) : '') +
+      (c.spread != null ? row('Timing spread', '±' + Math.round(c.spread * 1000) + ' ms', 'how even your entries are', band(c.spread, 0.04, 0.09, true)) : '') +
+      (c.held != null ? row('Held', Math.round(c.held * 100) + '%', 'of each note\'s length', band(c.held, 0.85, 0.65, false)) : '') +
       row('Notes', c.free ? c.notes + ' found' : c.sungNotes + ' of ' + c.notes, c.free && c.key ? (c.offKey ? c.offKey + ' off the key' : 'all in the key') : c.missed ? c.missed + ' missed' : 'all sung', c.missed || c.offKey ? 'bad' : '') +
       row('Loudness', fmt(c.loudness, 0, ' dB'), c.dynamics == null ? '' : 'spread ' + Math.round(c.dynamics) + ' dB', '') +
       row('Clipping', c.clipped ? c.clipped + ' spots' : 'none', c.clipped ? 'turn the gain down' : 'level is safe', c.clipped > 3 ? 'bad' : 'good') +
       row('Noise', c.snr == null ? '—' : Math.round(c.snr) + ' dB under you', 'hum / hiss below your voice', band(c.snr, 30, 18, false)) +
-      toneRows(c, An) +
-      '</div>' + roundsHtml(c);
+      toneRows(c, An);
   }
   // ---------- key changes: the flag + the count-in ----------
   // the next key change of the song Follow Spotify plays, when the app knows it
@@ -1752,7 +2092,7 @@
     els.atAmtV.textContent = atAmt() + '%';
     els.atSum.textContent = '· ' + (atScale() === 'key' ? keyName() : 'all 12 notes') + ', ' + speedWord(atSpeed()) + (atLive() ? ', live' : '');
     var sideOn = !!(g && g.sideOn);
-    els.atNote.textContent = tuneFail || (atLive() ? (sideOn ? (g && g.tune ? 'Live: what you hear in Hear myself is tuned to ' + (atScale() === 'key' ? keyName() : 'the nearest note') + '.' : 'Starting the live tuner…') :
+    els.atNote.textContent = tuneFail || (atLive() ? (sideOn ? (st && st.tune ? 'Live: what you hear in Hear myself is tuned to ' + (atScale() === 'key' ? keyName() : 'the nearest note') + '.' : 'Starting the live tuner…') :
       'Live tuning works through Hear myself: turn it On (headphones).') : 'Tune a take: record, then press Play take tuned. The dashed line on the graph is the tuned pitch.');
     // headphones question
     els.hp.hidden = !hpAsk;
@@ -1791,12 +2131,7 @@
     paintPat(); paintPin();
     els.stGain.value = store('stGain', 80);
     els.stVerb.value = store('stVerb', 15);
-    var lat = Math.round(latency() * 1000);
-    var st = App.audioIn && App.audioIn.state;
-    if (g && g.tune && tuneInfo && isFinite(tuneInfo.latency)) lat += Math.round(tuneInfo.latency * 1000);
-    els.lat.innerHTML = listening ? 'Hear myself adds about <b>' + lat + ' ms</b> of delay' + (g && g.tune ? ' with auto-tune' : '') + (lat > 20 ? ' (you may hear an echo)' : '') + '. For zero delay, use the UR24C <b>MIX</b> knob instead.' +
-      (st && st.mic ? ' <b>Headphones only:</b> this input is a microphone, speakers will squeal.' : '')
-      : 'Start listening first. Use headphones.';
+    paintLat();
     paintKc();
     paintCard();
     paintTakes();
@@ -1821,7 +2156,7 @@
     function segClick(seg, fn) {
       seg.addEventListener('click', function (e) { var b = e.target.closest('button[data-v]'); if (b) { fn(b.getAttribute('data-v')); paint(); } });
     }
-    segClick(els.chSeg, function (v) { put('ch', v); routeSide(); });
+    segClick(els.chSeg, function (v) { put('ch', v); routeSide(); stSide(); });
     segClick(els.modeSeg, function (v) { if (!rec) put('mode', v); });
     segClick(els.octSeg, function (v) { put('oct', parseInt(v, 10)); });
     segClick(els.roundsSeg, function (v) { if (!rec) put('rounds', parseInt(v, 10)); });
@@ -1914,7 +2249,7 @@
       wuF: q('vx-wuf'), wu: q('vx-wu'), mineF: q('vx-minef'), mine: q('vx-mine'), roundsF: q('vx-roundsf'), roundsSeg: q('vx-rounds'),
       dirF: q('vx-dirf'), dirSeg: q('vx-dir'), pat: q('vx-pat'), pin: q('vx-pin'), kar: q('vx-kar'), refF: q('vx-reff'),
       note: q('vx-note-now'), cents: q('vx-cents'), graph: q('vx-graph'),
-      target: q('vx-target'), needle: q('vx-needle'), hint: q('vx-hint'), sub: q('vx-sub'), tone: q('vx-tone'), strip: q('vx-strip'),
+      target: q('vx-target'), needle: q('vx-needle'), hint: q('vx-hint'), sub: q('vx-sub'), tone: q('vx-tone'), strip: q('vx-strip'), everyN: q('vx-everyn'),
       keyName: q('vx-keyname'), sig: q('vx-sig'), staff: q('vx-staff'),
       tolSeg: q('vx-tol'), namesSeg: q('vx-names'), hintsSeg: q('vx-hints'), againstSeg: q('vx-against'), kc: q('vx-kc'), cardH: q('vx-cardh'),
       hp: q('vx-hp'), hpq: q('vx-hpq'),
@@ -1927,6 +2262,8 @@
     els.stOn = els.stSeg.querySelector('[data-v="on"]');
     setSeg(els.stSeg, 'off');
     wire();
+    // 'toggle' does not bubble: catch it on the way down
+    els.card.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'vx-mored') moreOpen = e.target.open; }, true);
     App.on('transport:claim', function (d) { if (d && d.owner !== 'vocal') { stopRec(); stopPlay(); stopPattern(); if (pin && pin.phase !== 'done' && pin.phase !== 'rename') cancelPin(); paint(); } });
     App.on('midi:note', pinNote);   // Play it in (does nothing unless a play-in runs)
     App.on('audioin:state', function () {
@@ -1996,6 +2333,7 @@
     targets: function (m) { return makeTargets(m || mode()); },
     scale: scaleMidis,
     latency: latency,
+    sideDelay: sideDelay,
     start: start, stop: stop, listen: listen, record: startRec, stopRec: function () { stopRec(); }, play: playTake,
     // test hook: push frames as if they came from the input (t = ctx time)
     feed: function (frames) { frames.forEach(push); },
@@ -2007,7 +2345,25 @@
     strip: function () { return strip.slice(); },
     tuned: function (id) { return tunedOf(takeById(id || sel)); },
     tuneOpts: tuneOpts,
-    liveTune: function () { return { on: !!(g && g.tune), info: tuneInfo, fail: tuneFail }; },
+    liveTune: function () { return { on: !!(st && st.tune), info: tuneInfo, fail: tuneFail }; },
+    // 2.8.6 Hear myself's own engine + crackle guard (tests): what runs, and ways to make trouble
+    hearMyself: function () {
+      var s = st;
+      return s ? { ready: !!s.node, smooth: !!s.smooth, rate: s.ctx.sampleRate, appRate: ctx().sampleRate, hint: ST_LAT[s.lvl], level: s.lvl, state: s.ctx.state,
+        holes: s.holes, seen: s.holesSeen, under: s.under, drops: s.drops, resets: s.resets, room: !!s.verb, sink: s.outId, vol: s.vol, tune: !!s.tune, ctx: s.ctx,
+        stored: store('stLat', {}), words: stWords(s) } : null;
+    },
+    stTest: {
+      // the worklet's own reports stop (the fake input's square-wave beeps clip and hold zeros)
+      mute: function () { if (st && st.node && st.node.port) st.node.port.onmessage = null; if (st) st.clipAt = 0; },
+      hits: function (n) { if (st) stHit(st, n || ST_HITS, performance.now()); },
+      // as if `sec` seconds went by: what the browser counted until now is the past (read afresh)
+      age: function (sec) { if (st) { st.t0 -= sec * 1000; st.resetAt -= sec * 1000; st.grace -= sec * 1000; st.lastHit -= sec * 1000; if (st.quietSince) st.quietSince -= sec * 1000; st.ueSeen = st.dropSeen = null; } },
+      quiet: function (sec) { if (st) st.quietSince = performance.now() - sec * 1000; },
+      clip: function () { if (st) st.clipAt = performance.now(); },
+      tick: function () { stWatch(); },
+      heard: function (d) { if (st) stHeard(st, d); }
+    },
     hp: function (yes) { answerHeadphones(yes !== false); },
     // test hooks: repaint the readouts now; run the squeal guard on a block
     paintNow: function () { toneAt = 0; stripKey = ''; readout(); },
