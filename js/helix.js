@@ -105,7 +105,9 @@
       midiPick(); return Promise.resolve();
     }
     if (midi.access) { midiPick(); return Promise.resolve(); }
-    return navigator.requestMIDIAccess({ sysex: true }).catch(function () { return navigator.requestMIDIAccess(); }).then(function (acc) {
+    var req = A.midi && A.midi.webAccess ? A.midi.webAccess() : navigator.requestMIDIAccess({ sysex: true }).catch(function () { return navigator.requestMIDIAccess(); });
+    return req.then(function (acc) { // the app's one access (js/midi.js webAccess), never a second one
+      if (midi.access === acc) { midiPick(); return; }
       midi.access = acc; midi.err = '';
       acc.addEventListener('statechange', midiPick);
       midiPick();
