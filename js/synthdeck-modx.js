@@ -36,7 +36,7 @@
  *     read starts, from any Synth page.
  *   - A LUMI'S BEND (2.7.5): bendRange(part) = that Part's own Pitch Bend Range
  *     from the read; js/midihub.js sends a LUMI's bend to each Part in its range.
- *   - MOVE THE LUMI (2.8.2): the orange LUMI band on the Keyboard map is a slider
+ *   - MOVE THE LUMI (2.8.3): the orange LUMI band on the Keyboard map is a slider
  *     (drag, its arrows, the arrow keys): whole octaves, through SLMidiHub.api.lumiShift.
  * Hook: window.SLDeckModx {mount, state, read, keyParts, bendRange, feedAudio(test)}.
  */
@@ -302,7 +302,7 @@
     if (t === 0xC0) { S.stale = true; autoRead(1300); }
     else if (t === 0xB0 && b[1] === SCENE_CC && (b[0] & 15) === 0) { S.scene = Math.min(8, Math.floor(b[2] / 16) + 1); paintScenes(); }
   }
-  // a LUMI key lights where it plays on the MODX (the band's octave, 2.8.2); its release
+  // a LUMI key lights where it plays on the MODX (the band's octave, 2.8.3); its release
   // finds the key it lit, even when the band moved while it was down
   var lumiLit = {};
   function lumiAt(d, n, on) {
@@ -712,7 +712,7 @@
   // in this card's head, shown while a LUMI is one of the inputs, and the band over the
   // keys = where the LUMI's two octaves play on the MODX (App.midi.range(): its octave
   // buttons move it; it slides along on 'midi:range').
-  // MOVE IT (2.8.2, the owner: "give me key controls here to move it around. snap to Cs"):
+  // MOVE IT (2.8.3, the owner: "give me key controls here to move it around. snap to Cs"):
   // the band is a slider. Drag it, tap the arrows beside its name, or use the arrow keys
   // on it (Home / End = as far as it goes): it moves the LUMI's notes on the MODX a whole
   // octave at a time, so it always starts on a C. The Hub does the moving

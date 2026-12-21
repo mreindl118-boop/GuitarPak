@@ -133,7 +133,7 @@ Scale Lock's output guard lets these placed bends out (`App.midi.onScale`); ever
 is still stopped. The same engine bends soundLAB's own sound and the LUMI's bend colors, and
 the Hub's Thru under Scale Lock (in the synth channel's range).
 
-**Moving the band (2.8.2).** The owner: "give me key controls here to move it around. snap
+**Moving the band (2.8.3).** The owner: "give me key controls here to move it around. snap
 to Cs". The band is a slider: drag it, tap the ◀ ▶ beside its name, or click it and use the
 arrow keys (Home / End = as far as it goes). It moves whole octaves, so it always starts on
 a C, and the LUMI's notes play there on the synth. soundLAB never presses the LUMI's own

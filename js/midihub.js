@@ -681,7 +681,7 @@
     if (n < 0 || n > 127) return;
     chs.forEach(function (c) { forward([t | c, n, lb[2]], d); });
   }
-  // ---- MOVE THE LUMI (2.8.2, the owner: "give me key controls here to move it around.
+  // ---- MOVE THE LUMI (2.8.3, the owner: "give me key controls here to move it around.
   // snap to Cs"): the orange band on the Deck's Keyboard map moves the LUMI's two octaves on
   // the synth by whole octaves (C to B, so it always starts on a C). soundLAB never presses
   // the LUMI's own octave buttons (Gear sends a LUMI nothing, 2.7.6), so the Hub moves the
@@ -1765,7 +1765,7 @@
   // ---- the API the Synth Deck (js/synthdeck.js) drives; also SLMidiHub.api ----
   var HUB_API = {
     lumiPlays: function (on) { return on === undefined ? lumiPlaysOn() : setLumiPlays(on); },
-    // 2.8.2: the octaves the LUMI's notes move on the synth (the Deck's band), and how far they can
+    // 2.8.3: the octaves the LUMI's notes move on the synth (the Deck's band), and how far they can
     lumiShift: function (oct) { return oct === undefined ? lumiShift() : setLumiShift(oct); },
     lumiShiftRoom: lumiShiftRoom,
     // 2.8.0 (js/bind.js): which played notes this Hub sends on to the synth right now, so

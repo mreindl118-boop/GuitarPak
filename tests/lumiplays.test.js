@@ -13,7 +13,7 @@
 // program change, another synth = channel 1, the switch on the Deck's Keyboard map
 // and on the Hub (one store), Thru on = still one note per Part, the MODX's own keys
 // never loop back, a key split still routes, the band = the LUMI's two octaves and
-// it slides when they move; moving the band (2.8.2: arrows, arrow keys, drag) moves the
+// it slides when they move; moving the band (2.8.3: arrows, arrow keys, drag) moves the
 // LUMI's notes on the MODX by whole octaves; nothing reaches the LUMI, no errors.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -294,7 +294,7 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
   ok(f.offNotes.length === 0 && f.hubBox === false, 'off: the LUMI no longer plays the MODX, the Hub\u2019s box is clear too: ' + J([f.offNotes, f.hubBox]));
   ok(f.onBtn === 'LUMI plays: On' && f.onBand && J(f.onNotes) === J(fan(144, 60, 90).concat(fan(128, 60, 0))), 'tap again = on: ' + J([f.onBtn, f.onNotes]));
 
-  console.log('# moving the band (2.8.2): drag it, its arrows or the arrow keys move the LUMI an octave at a time');
+  console.log('# moving the band (2.8.3): drag it, its arrows or the arrow keys move the LUMI an octave at a time');
   const mv = await page.evaluate(async () => {
     const band = __q('#dx-lumiband'), pill = __q('#dx-lumipill'), tag = () => pill.querySelector('b').textContent;
     const down = pill.querySelector('[data-lumimove="-1"]'), up = pill.querySelector('[data-lumimove="1"]');
