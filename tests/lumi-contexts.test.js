@@ -21,6 +21,7 @@ function targetFrame(frame) {
         'fb.mode': 1, 'pn.hand': 'right', 'pn.pr.guide': true, 'pn.pr.sound': false, 'fb.pr.sound': false,
         'qz.sound': false, 'kl.dbltap': false, 'met.bpm': 240, 'pn.pr.rate': 4, 'fb.pr.rate': 4, 'midi.rangeLo': 48 };
       Object.keys(seed).forEach(k => localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k])));
+      localStorage.setItem('guitarlab.lights.painter', 'false'); // the note-message path (a silent stand-in LUMI would wait 1.5 s since 2.8.2; the painter: tests/lumi-painter)
       window.__sent = []; window.__epoch = 0;
       class Port extends EventTarget {
         constructor(id, name) { super(); this.id = id; this.name = name; this.state = 'connected'; this.onmidimessage = null; }
