@@ -376,7 +376,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     chips: document.querySelectorAll('#vx-pat .vx-pc').length, colored: [...document.querySelectorAll('#vx-pat .vx-pc')].every(c => /--c:/.test(c.getAttribute('style') || '')),
     words: document.querySelector('#vx-pat .vx-patw').textContent
   }));
-  ok(WUI.modes === 'Warm-up*|My notes|Hold a note|Free' && WUI.wu && WUI.rounds && WUI.oct, 'Sing to: ' + WUI.modes + ' (a stored 5-note scale = Warm-up), warm-up + rounds + octave shown');
+  ok(WUI.modes === 'Warm-up*|My notes|Hold a note|Free|Spotify song' && WUI.wu && WUI.rounds && WUI.oct, 'Sing to: ' + WUI.modes + ' (a stored 5-note scale = Warm-up), warm-up + rounds + octave shown');
   ok(WUI.chips === 9 && WUI.colored && /9 notes · 1 round/.test(WUI.words), 'the pattern as 9 note chips in the LUMI colors: ' + WUI.words);
   // what really shows (label.field is inline-flex: the hidden attribute alone did not hide it)
   const shownIn = async m => { await page.click('#vx-mode [data-v="' + m + '"]'); return page.evaluate(() => [...document.querySelectorAll('.vx-modes > label.field')].filter(l => getComputedStyle(l).display !== 'none').map(l => l.firstChild.textContent.trim()).join(', ')); };
