@@ -920,6 +920,7 @@
     midi = Math.max(0, Math.min(127, Math.round(midi)));
     var v = Math.max(1, Math.min(127, Math.round(vel == null ? 100 : vel)));
     if (painterOwns()) { lit[midi] = v; painterRender(); return; }
+    if (painterHolds()) { lit[midi] = v; return; }        // 2.8.2: the painter is still looking: kept for it (or for the note path after), nothing sent
     if (sendBytes([0x90, midi, v], 'led')) lit[midi] = v;
   }
 
@@ -981,6 +982,16 @@
     return ledMode() === 'off' && App.store.get('lights.displayEnabled', null) !== false ? 'dark' : 'release';
   }
   function painterOwns() { return !!(painter.sess && painter.answered); }
+  // 2.8.2: the first PAINTER_HOLD ms of a painter that has not answered yet light
+  // nothing (see painterPaint); a LUMI that stays quiet longer gets note messages as before
+  var PAINTER_HOLD = 1500, painterHoldT = null;
+  function painterHolds() {
+    if (!painter.sess || painter.answered) return false;
+    var left = PAINTER_HOLD - (painterNow() - painter.t0);
+    if (left <= 0) return false;
+    if (!painterHoldT) painterHoldT = setTimeout(function () { painterHoldT = null; if (!painterOwns()) paint(true); }, left + 5);
+    return true;
+  }
   function painterNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   function painterSend(route, bytes) {
     if (NO_LUMI_OUT) return false;
@@ -1040,7 +1051,7 @@
   function startPainter(route) {
     stopPainter(true);
     var sess = null;
-    painter.state = 'starting'; painter.why = ''; painter.answered = false; painter.route = route;
+    painter.state = 'starting'; painter.why = ''; painter.answered = false; painter.route = route; painter.t0 = painterNow();
     painter.painted = []; painter.pressed = {}; painter.octSynced = false; painter.line = '';
     sess = LB.create({
       now: painterNow,
@@ -1109,7 +1120,7 @@
     painter.state = 'failed'; painter.why = why; painter.failedFor = routeKey(route);
     painterEmit();
     if (why !== 'old-firmware') painterAutoRetry(painter.failedFor);   // an old firmware will not take it on a second try either
-    if (answered) paint(true);                           // the old way: note messages again (a claiming page's keys re-sent)
+    paint(true);                                         // the old way: note messages (2.8.2: also when it never answered, since nothing was lit while it looked)
   }
   // the colors on the LUMI right now: what the keybed shows (lit), with keys
   // held on the LUMI itself shown white (its own program does that; the light
@@ -1138,7 +1149,12 @@
     mode = painterMode();
     if (mode === 'release') { if (painter.sess) stopPainter(true); return false; }   // the LUMI's own program again
     if (!painter.sess && painter.failedFor !== routeKey(route)) startPainter(route);
-    if (!painterOwns()) return false;                    // still looking: note messages until the LUMI answers
+    // 2.8.2: still looking = send NOTHING. The note path's every-octave layout went out
+    // ~0.1-1 s before the LUMI answered and was wiped the moment it did: on the owner's
+    // LUMI (its own program lights a note white, whatever the velocity) the whole keybed
+    // flashed white each time soundLAB opened. Note messages come only once the painter
+    // has failed (painterFail paints them).
+    if (!painterOwns()) return painterHolds();
     if (mode === 'dark') lit = {};
     else if (!claimedBy) lit = wanted(true);
     painterRender(force);

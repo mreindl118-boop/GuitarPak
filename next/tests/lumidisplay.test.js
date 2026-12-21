@@ -13,6 +13,7 @@ async function newPage(browser, seed) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   await ctx.addInitScript((seed) => {
     ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    localStorage.setItem('guitarlab.lights.painter', 'false'); // the note-message path (a stand-in LUMI that never answers BLOCKS would wait 1.5 s since 2.8.2; the painter: tests/lumi-painter)
     for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
     window.__sent = [];
     const inp = { id: 'in1', name: 'LUMI Keys BLOCK', state: 'connected', onmidimessage: null };
