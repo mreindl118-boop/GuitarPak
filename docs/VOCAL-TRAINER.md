@@ -237,7 +237,7 @@ Stops on: page leave, app hidden, a foreign `transport:claim`. Remote: NEXT = Re
   vibrato right) played as the fake capture; the score must find +10 c, the vibrato,
   and the guitar an octave down on Left.
 
-## 2.8.3: karaoke (Sing to: Spotify song)
+## 2.8.5: karaoke (Sing to: Spotify song)
 
 The owner (2026-12-21): "vocal trainer should take in Spotify lyrics and try to assign charts from them
 (like how Ultimate Guitar has charts?) ... maybe just lyrics no notes ... a karaoke option maybe with notes".

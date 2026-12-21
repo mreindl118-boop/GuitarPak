@@ -1078,7 +1078,7 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-pcs { display: flex; flex-wrap: wrap; gap: 4px; }
 .vx-pc { min-width: 30px; padding: 3px 7px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--c, var(--sl-line-strong)); color: var(--sl-ink); font-size: 13px; font-weight: 700; text-align: center; }
 .vx-patw { margin: 4px 0 0; }
-/* 2.8.3 karaoke (js/karaoke.js): the Spotify song's words, chords over them, the melody strip */
+/* 2.8.5 karaoke (js/karaoke.js): the Spotify song's words, chords over them, the melody strip */
 .vx-kar { margin: 0 0 var(--sl-space-3); padding: var(--sl-space-3); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); border: 1px solid var(--sl-line); }
 .vx-kar[hidden], .kar-msg[hidden], .kar-cv[hidden] { display: none; }
 .kar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sl-space-2); margin-bottom: var(--sl-space-2); }

@@ -1,5 +1,5 @@
-/* soundLAB KARAOKE on the Voice page (2.8.3; App.karaoke / window.SLKaraoke; prefix kar-,
- * store kar.*; docs/VOCAL-TRAINER.md "2.8.3"; suite karaoke). NOT a page: Train > Voice's
+/* soundLAB KARAOKE on the Voice page (2.8.5; App.karaoke / window.SLKaraoke; prefix kar-,
+ * store kar.*; docs/VOCAL-TRAINER.md "2.8.5"; suite karaoke). NOT a page: Train > Voice's
  * "Sing to" gets "Spotify song" (vx.mode 'song') and this card (#vx-kar, made by js/vocal.js)
  * shows the words of the song Follow Spotify follows, in time, with the chords over them.
  * The owner (2026-12-21): "vocal trainer should take in Spotify lyrics and try to assign charts

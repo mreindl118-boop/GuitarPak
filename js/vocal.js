@@ -1785,7 +1785,7 @@
     }
     if (ex && els.mine.value !== ex.id) els.mine.value = ex.id;
     els.rec.disabled = !!pin;
-    // 2.8.3 karaoke (js/karaoke.js): the song's words + chords while Sing to = Spotify song
+    // 2.8.5 karaoke (js/karaoke.js): the song's words + chords while Sing to = Spotify song
     if (els.kar) { els.kar.hidden = md !== 'song'; if (App.karaoke) { App.karaoke.mount(els.kar); App.karaoke.paint(); } }
     els.refF.hidden = md === 'song';
     paintPat(); paintPin();

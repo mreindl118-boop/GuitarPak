@@ -1,4 +1,4 @@
-// KARAOKE on the Voice page (js/karaoke.js, 2.8.3): the Spotify song's words in time, chords over them,
+// KARAOKE on the Voice page (js/karaoke.js, 2.8.5): the Spotify song's words in time, chords over them,
 // a melody kept from the owner's own take.
 // Part 1 (pure Node): LRC lines, chords placed over words, held notes from frames, melody merge, titles.
 // Part 2 (browser, the fake Spotify Link of tests/fake-link.js + a fake LRCLIB on page.route):

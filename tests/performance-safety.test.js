@@ -20,6 +20,7 @@ const SCORE = { title: 'Original safety fixture', bpm: 120, len: 5,
       localStorage.setItem('guitarlab.ws.performance.input', '"synth-in"');
       localStorage.setItem('guitarlab.midi.appSound', 'false'); localStorage.setItem('guitarlab.midi.voiceAuto', 'true');
       localStorage.setItem('guitarlab.lights.displayEnabled', 'true');
+      localStorage.setItem('guitarlab.lights.painter', 'false'); // the note-message path (a silent stand-in LUMI would wait 1.5 s since 2.8.2; the painter: tests/lumi-painter)
       window.__sent = [];
       class Port extends EventTarget {
         constructor(id, name) { super(); this.id = id; this.name = name; this.state = 'connected'; this.onmidimessage = null; }
