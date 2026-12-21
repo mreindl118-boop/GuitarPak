@@ -113,7 +113,7 @@ Gear tab on a phone is never closable. An iPhone / iPad Home Screen app never cl
 | A Gear tab that cannot close itself | It is left alone. soundLAB's Gear button shows it as "out" and says: close that window to use Gear here. |
 | A second Gear window starts | One Gear: the older closes if it can and is idle. |
 | The panel is open and a Gear window starts | The window closes (one Gear). If it cannot close, or it is playing, the panel gives way (`giveWay`), unless the panel is the one playing: then both stay and a line says so. |
-| Pop out | `window.open(gear.html#float, '_blank', 'popup=yes,noopener,…')` as a FULL window (2.8.3, see below). The panel closes when the new window's first hello arrives; no hello in 5 s = the browser blocked it, and nothing was lost. |
+| Pop out | `window.open(gear.html#float, '_blank', 'popup=yes,noopener,…')` as a FULL window (2.8.4, see below). The panel closes when the new window's first hello arrives; no hello in 5 s = the browser blocked it, and nothing was lost. |
 | soundLAB reloads | The panel comes back (sessionStorage `sl.gd.open`). A fresh soundLAB starts without it. |
 
 With two soundLAB windows, one answers a Gear window: a visible one, then the oldest
@@ -160,7 +160,7 @@ A new Gear module with a transport calls `App.bind.busy(tag, on)`; guard it with
 - Test hooks: `App.bind._t()`, `App.gearDock._t()`, `window.SL_BIND_CLOSE_MS` (how long a
   taken window shows its line; 380 ms), `window.SL_BIND = false`.
 
-## The popped-out window is a full window (2.8.3)
+## The popped-out window is a full window (2.8.4)
 
 The owner, after using the panel: "the gear panel works as intended but I need it to be a full
 window size capable as pop out, not a sidebar". Until 2.8.2 the arrow opened `gear.html#float` at

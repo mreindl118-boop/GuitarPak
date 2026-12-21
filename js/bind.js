@@ -284,7 +284,7 @@
     // ... and this one, just started, finds an older Gear WINDOW that is playing: that one stays
     on('here', function (m, p) { if (p.role === 'gear' && p.top && p.busy && TOP && canClose() && !busyNow() && p.born <= BORN && Date.now() - BORN < 6000) closeSelf('busy'); });
     setInterval(stateCheck, 400);
-    // 2.8.3: a popped-out Gear window keeps where it is and how big it is (gear.float.box:
+    // 2.8.4: a popped-out Gear window keeps where it is and how big it is (gear.float.box:
     // its corner and its OUTER size, the units of moveTo / resizeTo), so the next pop out
     // opens a full window there (js/geardock.js popBox). Read every 1.5 s while it is on
     // screen (moving a window fires no event) and after a resize; never while hidden or

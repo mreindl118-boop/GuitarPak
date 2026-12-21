@@ -20,6 +20,7 @@ const TEMPO = { title: 'Original browser fixture: timed melody', bpm: 120, len: 
       ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
       localStorage.setItem('guitarlab.midi.outputId', '"lumi-out"');
       localStorage.setItem('guitarlab.lights.displayEnabled', 'true');
+      localStorage.setItem('guitarlab.lights.painter', 'false'); // the note-message path (a silent stand-in LUMI would wait 1.5 s since 2.8.2; the painter: tests/lumi-painter)
       localStorage.setItem('guitarlab.lights.led', '"scale"');
       localStorage.setItem('guitarlab.fb.root', '0'); localStorage.setItem('guitarlab.fb.scale', '"major"');
       window.__performanceSent = [];

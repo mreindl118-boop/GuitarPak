@@ -35,7 +35,7 @@
  *                 (gear.html#float, never taken back by itself; opened with
  *                 noopener, so it runs in its own process, apart from soundLAB's
  *                 page); "Dock in soundLAB" in that window, or soundLAB's Gear
- *                 button, brings it back. 2.8.3: a FULL window, not a strip the
+ *                 button, brings it back. 2.8.4: a FULL window, not a strip the
  *                 panel's size: where the last popped-out Gear was left and at its
  *                 size (gear.float.box, kept by that window: js/bind.js), else over
  *                 soundLAB's own window at its size (popBox).
@@ -326,7 +326,7 @@
   // drawing never share a thread with soundLAB's page) and tells nothing back to
   // window.open. So the panel stays until the new window's first hello (consider());
   // no hello within 5 s = the browser blocked it, and nothing was lost.
-  // 2.8.3: the window it opens is a FULL window (the owner: "a full window size capable
+  // 2.8.4: the window it opens is a FULL window (the owner: "a full window size capable
   // pop out, not a sidebar"). Until 2.8.2 it opened at the panel's place and size, so it
   // looked like the sidebar with a title bar on it. Now: where the last popped-out Gear
   // window was left, at its size (gear.float.box: js/bind.js keeps it while such a window

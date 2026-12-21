@@ -16,7 +16,7 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
-2.8.3 (BETA ONLY, 2026-12-21; sw CACHE v56; numbers by merge order): THE POPPED-OUT GEAR IS A FULL
+2.8.4 (2026-12-21; sw CACHE v57; numbers by merge order; the owner said beta + live): THE POPPED-OUT GEAR IS A FULL
 WINDOW (the owner: "the gear panel works as intended but i need it to be a full window size capable
 as pop out not a sidebar"). js/geardock.js popOut() opened gear.html#float at the panel's place and
 size, so it read as the sidebar with a title bar. Now popBox(): where the last popped-out Gear window
@@ -32,6 +32,28 @@ pagehide (a closing window reads its page's box: kept, it shrank every next wind
 popup=yes,noopener. docs/GEAR-PANEL.md "The popped-out window is a full window". Suite geardock;
 real windows: popout-full.js in the owner's project files (gear-app/tools). Never give a real-window
 browser --window-size / --window-position: Chromium applies them to window.open's pop-ups too.
+2.8.3 (2026-12-21; sw CACHE v56; the owner said beta + live): MOVE THE LUMI ON THE MODX
+(the owner, on the orange LUMI band of the Deck's Keyboard map: "give me key controls here to
+move it around. snap to Cs"). js/synthdeck-modx.js: #dx-lumiband is a role=slider (drag =
+onBandDown/Move/Up, whole octaves under the pointer; arrow keys / PageUp / PageDown one octave,
+Home / End the ends; onBandKey runs first in onMapKey) and #dx-lumipill under it = ◀ name ▶
+(data-lumimove, greyed at the ends, kept inside the card). js/midihub.js: lumiForward sends
+every LUMI note lumiShift() octaves away (midihub.lumiOct, clamped by lumiShiftRoom() so
+App.midi.range() + the shift stays in 0-127; bus 'midihub:lumishift'; HUB_API.lumiShift(oct?) /
+lumiShiftRoom); lumiNote[key] = the note a key went out as, so its release follows it after a
+move; CC 64 and bends are not moved. The map lights a LUMI key where it sounds (lumiAt). The
+LUMI's own octave buttons still move range(); soundLAB never sets them (2.7.6: Gear sends a
+LUMI nothing). Suite lumiplays (arrows, notes, a held key, keys, drag). docs/SYNTH-TAB.md
+"Moving the band".
+2.8.2 (2026-12-21; sw CACHE v55): NO WHITE FLASH WHEN soundLAB OPENS (the owner: "still getting my white
+flashing lights when soundlab opens", "fix the damn lights ASAP"). The note path lit the whole every-octave
+layout with note-ons the moment MIDI connected, ~0.1-1 s before the BLOCKS painter answered and wiped it; the
+owner's LUMI shows a note-on white (velocity picks no color there). js/midi.js painterHolds(): for the first
+PAINTER_HOLD 1500 ms of a painter that has not answered, paint() and light() send NOTHING (light() keeps the
+key in lit for the painter); a LUMI still quiet after that gets note messages as before, and painterFail
+always paints (paint(true)). Suites lumi-painter (nothing lit while it looks, note-ons after 1.5 s);
+lumidisplay, colors and display-master seed lights.painter false (they test the note path on a silent
+stand-in LUMI). Never light a LUMI with note-ons while the painter is still connecting.
 2.8.1 (BETA ONLY, 2026-12-19; sw CACHE v54; numbers by merge order): WARM-UPS, ROUNDS AND MY
 NOTES ON THE VOICE PAGE (the owner: "play and record piano notes on lumi or [MODX] and it keeps
 it in tempo time and do a vocal recording to test accuracy and or do warm-ups ... preset ones

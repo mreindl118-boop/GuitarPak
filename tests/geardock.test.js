@@ -34,7 +34,7 @@ const J = JSON.stringify;
     if (opt.noBind) window.SL_BIND = false;
     window.__wait = (ms) => new Promise(r => setTimeout(r, ms));
     window.__q = (s) => document.querySelector(s);
-    // 2.8.3: what a window asks of its own size and place (a popped-out Gear fits itself once)
+    // 2.8.4: what a window asks of its own size and place (a popped-out Gear fits itself once)
     window.__fits = [];
     const rz = window.resizeTo, mv = window.moveTo;
     window.resizeTo = function (w, h) { window.__fits.push(['resize', w, h]); return rz.apply(this, arguments); };
@@ -238,7 +238,7 @@ const J = JSON.stringify;
 
   // ------------------------------------------------------------------ pop out, dock back
   console.log('# pop out: Gear in its own window');
-  // 2.8.3: the window it asks for (window.open's features) and the box it fits itself to once
+  // 2.8.4: the window it asks for (window.open's features) and the box it fits itself to once
   // (a test browser sizes windows its own way, so the real windows are checked with real windows:
   // the popout-full tool beside realapp.js); the box = the WINDOW: corner + outer size
   const spyOpen = p => p.evaluate(() => { if (window.__opens) return; window.__opens = []; const o = window.open; window.open = function (u, n, f) { window.__opens.push(String(f || '')); return o.apply(this, arguments); }; });
