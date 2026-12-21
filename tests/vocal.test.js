@@ -78,6 +78,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(HM && HM.smooth && /Crackle guard: on/.test(HM.lat), 'the crackle guard sits in it and says so: ' + (HM && HM.lat.replace(/^.*(Crackle guard[^.]*\.).*$/, '$1')));
   ok(HM && HM.rate === HM.trackRate && HM.hint === 'interactive', 'at the input\'s own rate (' + (HM && HM.rate) + ' Hz, no resampling on the way in), the usual buffer first');
   ok(HM && HM.room, 'Room 15 (the default) runs the room');
+  const LAG = await page.evaluate(() => {
+    const a = App.getAudio(), h = SLVocal.hearMyself(), tr = App.audioIn._t().stream.getAudioTracks()[0].getSettings(), inl = tr.latency || 0;
+    return { lag: SLVocal.latency(), main: (a.baseLatency || 0) + (a.outputLatency || 0) + inl,
+      side: SLVocal.sideDelay(), own: (h.ctx.baseLatency || 0) + (h.ctx.outputLatency || 0) + inl + 128 / h.ctx.sampleRate };
+  });
+  ok(Math.abs(LAG.lag - LAG.main) < 1e-9, 'a take is still judged with the app\'s own round trip (' + Math.round(LAG.lag * 1000) + ' ms): the notes and clicks come from there');
+  ok(Math.abs(LAG.side - LAG.own) < 1e-9, 'the delay readout is Hear myself\'s own (' + Math.round(LAG.side * 1000) + ' ms, guard look-ahead included)');
   await page.evaluate(() => { const r = document.getElementById('vx-stverb'); r.value = 0; r.dispatchEvent(new Event('input')); });
   await wait(700);
   ok(await page.evaluate(() => !SLVocal.hearMyself().room), 'Room 0 takes the room out of the chain');

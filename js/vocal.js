@@ -343,18 +343,22 @@
     return { list: out, lead: out.length || m === 'hold' ? lead : 0, beat: beat, rounds: rounds, want: m === 'scale' || m === 'mine' ? roundsN() : 1,
       end: out.length ? out[out.length - 1].t + out[out.length - 1].d + 0.6 : 0 };
   }
-  // what Hear myself adds: its own context's buffers (the shared one's before it opens),
-  // the input's, and the crackle guard's one block of look-ahead
-  function latency() {
-    var c = st ? st.ctx : ctx(), s = 0;
-    s += c.baseLatency || 0;
-    s += c.outputLatency || 0;
-    if (st && st.smooth) s += 128 / (c.sampleRate || 48000);
+  // the round trip a take is judged with (its lag): the reference notes and clicks
+  // come out of the app's shared context late, and the voice comes in late
+  function latency() { return outDelay(ctx()) + inDelay(); }
+  // what Hear myself adds (the line under it): its own context's buffers (the shared
+  // one's before it opens), the input's, and the crackle guard's one block of look-ahead
+  function sideDelay() {
+    var c = st ? st.ctx : ctx();
+    return outDelay(c) + inDelay() + (st && st.smooth ? 128 / (c.sampleRate || 48000) : 0);
+  }
+  function outDelay(c) { return (c.baseLatency || 0) + (c.outputLatency || 0); }
+  function inDelay() {
     try {
       var tr = g && g.track, set = tr && tr.getSettings && tr.getSettings();
-      if (set && set.latency) s += set.latency;
+      if (set && set.latency) return set.latency;
     } catch (e) { /* no number */ }
-    return s;
+    return 0;
   }
 
   // ---------- sound out: reference notes + count-in ----------
@@ -711,7 +715,7 @@
   function paintLat() {
     if (!els.lat) return;
     if (!listening) { els.lat.innerHTML = 'Start listening first. Use headphones.'; return; }
-    var lat = Math.round(latency() * 1000), tuned = !!(st && st.tune), ain = App.audioIn && App.audioIn.state;
+    var lat = Math.round(sideDelay() * 1000), tuned = !!(st && st.tune), ain = App.audioIn && App.audioIn.state;
     if (tuned && tuneInfo && isFinite(tuneInfo.latency)) lat += Math.round(tuneInfo.latency * 1000);
     var h = 'Hear myself adds about <b>' + lat + ' ms</b> of delay' + (tuned ? ' with auto-tune' : '') + (lat > 20 ? ' (you may hear an echo)' : '') +
       '. For zero delay, use the UR24C <b>MIX</b> knob instead.';
@@ -2320,6 +2324,7 @@
     targets: function (m) { return makeTargets(m || mode()); },
     scale: scaleMidis,
     latency: latency,
+    sideDelay: sideDelay,
     start: start, stop: stop, listen: listen, record: startRec, stopRec: function () { stopRec(); }, play: playTake,
     // test hook: push frames as if they came from the input (t = ctx time)
     feed: function (frames) { frames.forEach(push); },
