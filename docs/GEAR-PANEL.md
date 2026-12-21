@@ -113,7 +113,7 @@ Gear tab on a phone is never closable. An iPhone / iPad Home Screen app never cl
 | A Gear tab that cannot close itself | It is left alone. soundLAB's Gear button shows it as "out" and says: close that window to use Gear here. |
 | A second Gear window starts | One Gear: the older closes if it can and is idle. |
 | The panel is open and a Gear window starts | The window closes (one Gear). If it cannot close, or it is playing, the panel gives way (`giveWay`), unless the panel is the one playing: then both stay and a line says so. |
-| Pop out | `window.open(gear.html#float, '_blank', 'popup=yes,noopener,…')` at the panel's place and size. The panel closes when the new window's first hello arrives; no hello in 5 s = the browser blocked it, and nothing was lost. |
+| Pop out | `window.open(gear.html#float, '_blank', 'popup=yes,noopener,…')` as a FULL window (2.8.4, see below). The panel closes when the new window's first hello arrives; no hello in 5 s = the browser blocked it, and nothing was lost. |
 | soundLAB reloads | The panel comes back (sessionStorage `sl.gd.open`). A fresh soundLAB starts without it. |
 
 With two soundLAB windows, one answers a Gear window: a visible one, then the oldest
@@ -159,6 +159,46 @@ A new Gear module with a transport calls `App.bind.busy(tag, on)`; guard it with
   at that page (MOVED rows with `dock: true`). Songs' "Play on synth" does the same.
 - Test hooks: `App.bind._t()`, `App.gearDock._t()`, `window.SL_BIND_CLOSE_MS` (how long a
   taken window shows its line; 380 ms), `window.SL_BIND = false`.
+
+## The popped-out window is a full window (2.8.4)
+
+The owner, after using the panel: "the gear panel works as intended but I need it to be a full
+window size capable as pop out, not a sidebar". Until 2.8.2 the arrow opened `gear.html#float` at
+the panel's place and size: a strip over soundLAB's right side that read as the sidebar with a
+title bar on it. Now `popBox()` (js/geardock.js) asks for:
+
+1. where the last popped-out Gear window was left, at its size: `gear.float.box` in the shared
+   store, kept by that window (js/bind.js, `FLOAT && TOP`);
+2. else soundLAB's own window, 32 px in from its corner and 32 px smaller (`CASCADE`), the way a
+   new window cascades. soundLAB's corner stays in sight on purpose: on Windows, Chrome counts a
+   window that another one covers COMPLETELY as hidden, and soundLAB stops what it stops when
+   hidden (the metronome, Jam, a Keys lesson, a Voice take). A window he moves over it himself
+   is his own doing.
+
+At least 480 x 560. The window is still `popup=yes,noopener`: the system's own buttons resize,
+maximize and move it, and the browser keeps a window that would land off every screen on one.
+
+THE BOX IS THE WINDOW: `{x, y, w, h}` = its corner and its OUTER size (`screenX`, `screenY`,
+`outerWidth`, `outerHeight`), the units `window.moveTo` / `resizeTo` use. window.open's `width` /
+`height` mean the page's size in the spec, but Chromium makes the window from them its own way per
+kind of window (measured 2026-12-21 with real windows on Linux: a pop-up of an app window asked
+1200 x 700 got a 1200 x 700 WINDOW, a pop-up of a browser tab a 1200 x 734 window with a 643 px
+page). So `popOut()` also leaves the box it asked for in `gear.float.want` `{x, y, w, h, t}`, and
+the new window, if it came out another size or place, resizes and moves itself to that box ONCE
+(js/bind.js; `want` is cleared at once and is too old after 20 s, so a reload never moves it).
+Without that, a window would shrink or grow by its frame on every pop out.
+
+KEEPING THE BOX: every 1.5 s while the window is on screen (moving a window fires no event) and
+300 ms after a resize; never while it is hidden or minimized (a minimized corner reads -32000 on
+Windows), never on `pagehide`, and only when a second read 400 ms later says the same: a closing
+window reads its page's box for a moment (measured: 56 px lower and 56 px shorter), and a box kept
+then made every next window smaller. A box no window can have (a corner at -20000 or beyond, or
+smaller than 200 px) is not used: soundLAB's window, cascaded, instead.
+
+Real windows are checked by `popout-full.js` (the owner's project files,
+Music-Studio/soundlab/gear-app/tools/, beside realapp.js): an app window and a browser tab, pop
+out, resize, dock and pop out four times over. NEVER start that browser with `--window-size` or
+`--window-position`: Chromium gives those to EVERY window it opens, window.open's pop-ups too.
 
 ## Left as it was, on purpose
 

@@ -35,6 +35,22 @@ the page's pitch narrows it), LOOK 128 samples late; the input node is made agai
 a quiet moment (every gap leaves a block of delay in that FIFO). #vx-lat says what it does. Chromium's fake
 mic is a 0/1 square beep with zeros between: the guard reads it as gaps and clipping, so suite vocal mutes
 it (SLVocal.stTest.mute()). Suites vocal-analysis, sidetone (pure Node), vocal. docs/VOCAL-TRAINER.md "2.8.6".
+2.8.4 (2026-12-21; sw CACHE v57; numbers by merge order; the owner said beta + live): THE POPPED-OUT GEAR IS A FULL
+WINDOW (the owner: "the gear panel works as intended but i need it to be a full window size capable
+as pop out not a sidebar"). js/geardock.js popOut() opened gear.html#float at the panel's place and
+size, so it read as the sidebar with a title bar. Now popBox(): where the last popped-out Gear window
+was left, at its size (App.store gear.float.box), else soundLAB's own window 32 px in and 32 px
+smaller (CASCADE: soundLAB's corner stays in sight, because Windows counts a window covered
+COMPLETELY as hidden and soundLAB stops its metronome and runners when hidden); at least 480 x 560.
+THE BOX IS THE WINDOW: {x, y, w, h} = screenX / screenY / outerWidth / outerHeight (moveTo /
+resizeTo units). Chromium reads window.open's width / height its own way per kind of window, so
+popOut() also leaves gear.float.want {x, y, w, h, t} and js/bind.js (FLOAT && TOP) fits the new
+window to it ONCE (resizeTo + moveTo) when it came out another size; then it keeps its box every
+1.5 s while on screen and 300 ms after a resize, only after two equal reads 400 ms apart, never on
+pagehide (a closing window reads its page's box: kept, it shrank every next window). Still
+popup=yes,noopener. docs/GEAR-PANEL.md "The popped-out window is a full window". Suite geardock;
+real windows: popout-full.js in the owner's project files (gear-app/tools). Never give a real-window
+browser --window-size / --window-position: Chromium applies them to window.open's pop-ups too.
 2.8.3 (2026-12-21; sw CACHE v56; the owner said beta + live): MOVE THE LUMI ON THE MODX
 (the owner, on the orange LUMI band of the Deck's Keyboard map: "give me key controls here to
 move it around. snap to Cs"). js/synthdeck-modx.js: #dx-lumiband is a role=slider (drag =
