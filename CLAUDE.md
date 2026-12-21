@@ -16,6 +16,13 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.3 (BETA ONLY, 2026-12-21; sw CACHE v56; numbers by merge order): KARAOKE ON THE VOICE PAGE (the owner:
+"take in Spotify lyrics and try to assign charts from them (like how Ultimate Guitar has charts?) ... a
+karaoke option maybe with notes"). Train > Voice's Sing to + "Spotify song" (vx.mode 'song', no targets =
+scored like Free) shows js/karaoke.js (App.karaoke / SLKaraoke, store kar.*) in #vx-kar: the followed
+song's words from LRCLIB (free, timed; never Spotify's own / Ultimate Guitar: no API, no scraping), moving
+with chordList().pos, Active chords' chords over the words, and a melody kept from his own take
+(take.song {id, pos0}). Read docs/VOCAL-TRAINER.md "2.8.3". Suite karaoke.
 2.8.1 (BETA ONLY, 2026-12-19; sw CACHE v54; numbers by merge order): WARM-UPS, ROUNDS AND MY
 NOTES ON THE VOICE PAGE (the owner: "play and record piano notes on lumi or [MODX] and it keeps
 it in tempo time and do a vocal recording to test accuracy and or do warm-ups ... preset ones
@@ -692,6 +699,8 @@ js/audioin.js     SOUND INPUT (App.audioIn): the ONE shared live-input service.
                   audio.outId is re-applied (setSinkId) when it is listed again.
                   Suite tests/audioin.test.js (Chromium fake media device).
                   Loaded right after tonein.js.
+js/karaoke.js     KARAOKE (2.8.3, Train > Voice, Sing to: Spotify song; App.karaoke): see
+                  2.8.3 at the top and docs/VOCAL-TRAINER.md "2.8.3". Loaded right before vocal.js.
 js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   store vx.*; docs/VOCAL-TRAINER.md): part A Sing & see - shared
                   input via App.audioIn.hold/tap('vocal'), side pick L/R/Both

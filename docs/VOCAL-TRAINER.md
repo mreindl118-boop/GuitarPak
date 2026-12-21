@@ -236,3 +236,28 @@ Stops on: page leave, app hidden, a foreign `transport:claim`. Remote: NEXT = Re
 - `tests/vocal-sung.test.js`: a generated stereo WAV (guitar left, sung A3 +10 c with
   vibrato right) played as the fake capture; the score must find +10 c, the vibrato,
   and the guitar an octave down on Left.
+
+## 2.8.3: karaoke (Sing to: Spotify song)
+
+The owner (2026-12-21): "vocal trainer should take in Spotify lyrics and try to assign charts from them
+(like how Ultimate Guitar has charts?) ... maybe just lyrics no notes ... a karaoke option maybe with notes".
+His pick on the plan card: words + chords over the words + melody from his own take.
+
+- js/karaoke.js (App.karaoke / SLKaraoke), mounted by js/vocal.js into #vx-kar while vx.mode = 'song'.
+  Not a page and not a second listener: the frames come from vocal.js push().
+- WORDS: LRCLIB (https://lrclib.net/api/get by artist + title + duration, else /api/search with a cleaned
+  title). Free, no key, timed LRC lines. Spotify's own lyrics (Musixmatch) and Ultimate Guitar have no
+  public API: never scrape them, never use the owner's UG login. Kept in kar.lyr (40 songs; "none" is
+  asked again after a day).
+- WHERE: App.nowPlaying.chordList().pos (Spotify Link). The current line is the last one that started
+  (0.15 s lead); its words light up at about the speed they are sung.
+- CHORDS: chordList().list (Active chords, heard or remembered) placed over the word at the chord's
+  share of the line's time, weighted by letters; the chord sounding at a line's start sits on its first
+  word. Spelled in the song's key. kar.show = words | chords | melody (default chords).
+- MELODY: a 'song' take carries take.song {id, pos0}; "Use my take as the melody" keeps its held notes
+  (the note strip's rule, >= 150 ms) in song seconds in kar.mel[song] (30 songs), replacing only the
+  stretch that take covered. The strip draws bars around now and the voice line (green within half a
+  note of the bar).
+- SCORING is unchanged: a 'song' take has no targets, so it is scored like Free, against the key
+  (Follow Spotify sets the key, key changes included).
+- Suite karaoke (pure Node + the fake Spotify Link + a fake LRCLIB on page.route).

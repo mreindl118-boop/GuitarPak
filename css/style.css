@@ -1078,6 +1078,27 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-pcs { display: flex; flex-wrap: wrap; gap: 4px; }
 .vx-pc { min-width: 30px; padding: 3px 7px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--c, var(--sl-line-strong)); color: var(--sl-ink); font-size: 13px; font-weight: 700; text-align: center; }
 .vx-patw { margin: 4px 0 0; }
+/* 2.8.3 karaoke (js/karaoke.js): the Spotify song's words, chords over them, the melody strip */
+.vx-kar { margin: 0 0 var(--sl-space-3); padding: var(--sl-space-3); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); border: 1px solid var(--sl-line); }
+.vx-kar[hidden], .kar-msg[hidden], .kar-cv[hidden] { display: none; }
+.kar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sl-space-2); margin-bottom: var(--sl-space-2); }
+.kar-song { color: var(--sl-accent-text); font-size: var(--sl-text-sm); }
+.kar-mel { margin-bottom: var(--sl-space-2); }
+.kar-msg p { margin: 0 0 var(--sl-space-2); }
+.kar-body { min-height: 9em; }
+.kar-line { margin: 0 0 var(--sl-space-2); line-height: 1.15; color: var(--sl-ink-muted); font-size: var(--sl-text-md); }
+.kar-line.kar-prev { color: var(--sl-ink-faint); font-size: var(--sl-text-sm); }
+.kar-line.kar-now { color: var(--sl-ink); font-size: var(--sl-text-xl); font-weight: 700; }
+.kar-line.has-c { line-height: 2.3; margin: 0.35em 0 0; }
+.kar-line.has-c.kar-now { line-height: 1.95; }
+.kar-w { position: relative; }
+/* a chord never widens its word (a chord sheet's look): it floats over the word's first letter */
+.kar-c { position: absolute; left: 0; bottom: 100%; margin-bottom: 0.1em; font-style: normal; font-weight: 700; font-family: var(--sl-font-cond); color: var(--sl-accent-text); font-size: var(--sl-text-sm); line-height: 1; white-space: nowrap; }
+.kar-now .kar-c { font-size: var(--sl-text-md); }
+.kar-w.sung { color: var(--sl-accent-text); }
+.kar-plain { max-height: 18em; overflow: auto; font-size: var(--sl-text-md); line-height: 1.4; }
+.kar-cv { display: block; width: 100%; height: 90px; border-radius: var(--sl-radius-sm); background: var(--sl-bg); margin-top: var(--sl-space-2); }
+.kar-credit { margin: var(--sl-space-2) 0 0; }
 .vx-minebtns { margin-top: 6px; }
 .vx-pin { margin: 0 0 var(--sl-space-3); padding: 10px 12px; border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-accent-line); background: var(--sl-accent-soft); }
 .vx-pin .row { margin-top: 8px; align-items: flex-end; }
