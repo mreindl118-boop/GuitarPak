@@ -34,6 +34,11 @@ const J = JSON.stringify;
     if (opt.noBind) window.SL_BIND = false;
     window.__wait = (ms) => new Promise(r => setTimeout(r, ms));
     window.__q = (s) => document.querySelector(s);
+    // 2.8.4: what a window asks of its own size and place (a popped-out Gear fits itself once)
+    window.__fits = [];
+    const rz = window.resizeTo, mv = window.moveTo;
+    window.resizeTo = function (w, h) { window.__fits.push(['resize', w, h]); return rz.apply(this, arguments); };
+    window.moveTo = function (x, y) { window.__fits.push(['move', x, y]); return mv.apply(this, arguments); };
     // one fake LUMI and one fake MODX per document (a real port reaches every document that opened it)
     window.__sent = { lumi: [], modx: [] };
     const lumiIn = { id: 'li', name: 'LUMI Keys BLOCK', state: 'connected', onmidimessage: null };
@@ -233,8 +238,30 @@ const J = JSON.stringify;
 
   // ------------------------------------------------------------------ pop out, dock back
   console.log('# pop out: Gear in its own window');
+  // 2.8.4: the window it asks for (window.open's features) and the box it fits itself to once
+  // (a test browser sizes windows its own way, so the real windows are checked with real windows:
+  // the popout-full tool beside realapp.js); the box = the WINDOW: corner + outer size
+  const spyOpen = p => p.evaluate(() => { if (window.__opens) return; window.__opens = []; const o = window.open; window.open = function (u, n, f) { window.__opens.push(String(f || '')); return o.apply(this, arguments); }; });
+  const lastOpen = p => p.evaluate(() => { const f = (window.__opens || []).slice(-1)[0] || '', o = {}; f.split(',').forEach(kv => { const i = kv.indexOf('='), k = i < 0 ? kv : kv.slice(0, i), v = i < 0 ? true : kv.slice(i + 1); o[k] = v === true || isNaN(+v) ? v : +v; }); return o; });
+  const floatBox = p => p.evaluate(() => JSON.parse(localStorage.getItem('guitarlab.gear.float.box') || 'null'));
+  const winBox = p => p.evaluate(() => ({ x: screenX, y: screenY, w: outerWidth, h: outerHeight }));
+  // what a pop out should ask for when no box is kept: soundLAB's window, 32 px in and 32 px smaller
+  const cascade = p => p.evaluate(() => ({ x: screenX + 32, y: screenY + 32, w: Math.max(480, outerWidth - 32), h: Math.max(560, outerHeight - 32), dock: Math.round(document.getElementById('gd-dock').getBoundingClientRect().width), page: innerWidth }));
+  // the new window fitted itself to what was asked, or came out right and did nothing
+  const fitted = (fits, o) => fits.length === 0 || J(fits) === J([['resize', o.width, o.height], ['move', o.left, o.top]]);
+  await sl.evaluate(() => localStorage.removeItem('guitarlab.gear.float.box'));
+  await spyOpen(sl);
+  const own = await cascade(sl);
   let [pop] = await Promise.all([ctx.waitForEvent('page'), fr.click('#gd-pop')]);
   watch(pop, 'popped'); await booted(pop); await panelClosed(sl);
+  let of = await lastOpen(sl);
+  ok(of.popup === 'yes' && of.noopener === true && of.width === own.w && of.height === own.h && of.left === own.x && of.top === own.y && own.dock < own.page - 400,
+    'it opens as a FULL window, soundLAB’s window cascaded 32 px (its corner stays in sight), not a strip the panel’s width (' + own.dock + ' px): ' + J(of));
+  let fits = await pop.evaluate(() => window.__fits);
+  ok(fitted(fits, of) && await pop.evaluate(() => localStorage.getItem('guitarlab.gear.float.want') === 'null'),
+    'the new window took the box it was opened for and fitted itself to it once, if the browser made it another size: ' + J(fits));
+  await until(pop, () => { const b = JSON.parse(localStorage.getItem('guitarlab.gear.float.box') || 'null'); return !!b && b.x === screenX && b.y === screenY && b.w === outerWidth && b.h === outerHeight; });
+  ok(J(await floatBox(pop)) === J(await winBox(pop)), 'it keeps its own box: corner and outer size, the units of moveTo / resizeTo: ' + J(await floatBox(pop)));
   await until(pop, () => { const t = document.getElementById('app-toast'), b = document.getElementById('gd-dockin'); return !!t && !t.hidden && !!b && !b.hidden; });
   d = await dock(sl);
   const po = await pop.evaluate(() => { const vis = s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; };
@@ -244,6 +271,11 @@ const J = JSON.stringify;
   ok(/gear\.html$/.test(po.url) && po.float && !po.docked && po.active === 'deck' && po.own === 4, 'the window is the whole Gear app, on the page the panel showed: ' + J([po.url.split('/').pop(), po.active]));
   ok(await pop.evaluate(() => window.opener === null && sessionStorage.getItem('sl.gd.open') === null), 'it is a window of its own (no opener: its own process, nothing of soundLAB’s session copied)');
   ok(po.dockin && po.canClose && /puts it back into soundLAB/.test(po.toast), 'it has a Dock in soundLAB button and says so the first times');
+  const fb0 = await floatBox(pop);
+  await pop.setViewportSize({ width: 1180, height: 760 });
+  await until(pop, (was) => { const b = JSON.parse(localStorage.getItem('guitarlab.gear.float.box') || 'null'); return !!b && b.x === screenX && b.y === screenY && b.w === outerWidth && b.h === outerHeight && JSON.stringify(b) !== was; }, J(fb0));
+  const fb1 = await floatBox(pop), wb1 = await winBox(pop);
+  ok(fb1 && J(fb1) === J(wb1) && J(fb1) !== J(fb0), 'resized by hand, the Gear window keeps its new size and place: ' + J(fb0) + ' -> ' + J(fb1));
   await sl.reload(); await booted(sl); await sl.waitForTimeout(900);
   ok(!(await dock(sl)).open && !pop.isClosed() && (await dock(sl)).handle.out, 'a popped-out Gear is never pulled back by itself (soundLAB reloaded: still out)');
   await pop.reload(); await booted(pop); await pop.waitForTimeout(600);
@@ -254,13 +286,24 @@ const J = JSON.stringify;
   await pop.click('#gd-dockin');
   fr = await docked(sl); await gone.wait();
   ok(gone.closed && (await dock(sl)).open && (await dock(sl)).handle.on, '"Dock in soundLAB" closes the window and opens the panel');
+  await spyOpen(sl);
   [pop] = await Promise.all([ctx.waitForEvent('page'), fr.click('#gd-pop')]);
   watch(pop, 'popped 2'); await booted(pop); await panelClosed(sl); await until(sl, () => App.gearDock.state().floating); gone = closedBy(pop);
+  of = await lastOpen(sl);
+  fits = await pop.evaluate(() => window.__fits);
+  ok(of.width === fb1.w && of.height === fb1.h && of.left === fb1.x && of.top === fb1.y && fitted(fits, of), 'the next pop out opens it where it was left, at the size it was left: ' + J(of) + ', fitted ' + J(fits));
   await sl.click('#tabbar .tabbar-gear');
   fr = await docked(sl); await gone.wait();
   ok(gone.closed && (await dock(sl)).open, 'soundLAB’s Gear button pulls the window back in');
+  // a place no window can have (a minimized window's corner reads -32000 on Windows) is never used
+  await sl.evaluate(() => localStorage.setItem('guitarlab.gear.float.box', JSON.stringify({ x: -32000, y: -32000, w: 160, h: 27 })));
+  const own3 = await cascade(sl);
   [pop] = await Promise.all([ctx.waitForEvent('page'), fr.click('#gd-pop')]);
   watch(pop, 'popped 3'); await booted(pop); await panelClosed(sl); await until(sl, () => App.gearDock.state().floating);
+  of = await lastOpen(sl);
+  ok(of.width === own3.w && of.height === own3.h && of.left === own3.x && of.top === own3.y, 'a kept place no window can have is not used: soundLAB’s window, cascaded, again: ' + J(of));
+  const fb3 = await until(pop, () => { const b = JSON.parse(localStorage.getItem('guitarlab.gear.float.box') || 'null'); return !!b && b.x > -20000; }).then(() => floatBox(pop));
+  ok(fb3 && fb3.x > -20000 && fb3.w >= 200, 'and the new window writes a real one over it: ' + J(fb3));
   await pop.close(); await until(sl, () => !App.gearDock.state().floating); await sl.waitForTimeout(150);
   d = await dock(sl);
   ok(!d.open && !d.floating && !d.handle.out && !d.handle.on, 'closing the Gear window by hand just closes Gear (the button is plain, the panel stays closed)');
