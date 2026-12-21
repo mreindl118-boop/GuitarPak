@@ -60,6 +60,8 @@ var ASSETS = [
   'js/voice-dsp.js',
   'js/voice-tune.js',
   'js/voice-tune-worklet.js',
+  'js/sidetone-dsp.js',
+  'js/sidetone-worklet.js',
   'js/theorytab.js',
   'js/settings.js',
   'js/daw/synth.js',

@@ -1980,6 +1980,9 @@ window.App = (function () {
     register: register,
     icon: icon,
     getAudio: getAudio,
+    // the master's soft clip curve (after a 0.5 pre-gain), for a module with an
+    // AudioContext of its own (the Voice page's Hear myself, 2.8.x)
+    softClipCurve: softClipCurve,
     pluck: pluck,
     pluckSynth: pluckSynth,
     setPluckTone: setPluckTone,

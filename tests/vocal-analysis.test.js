@@ -34,10 +34,16 @@ c = A.score(silence(0, 0.3).concat(note(0.3, 1.5, 57, () => 30)), [{ t: 0.3, d: 
 ok(c.inTune < 0.1 && c.offset > 25, 'A3 +30c: in tune ' + c.inTune.toFixed(2));
 ok(/sharp/.test(c.tip), 'tip says sharp: ' + c.tip);
 
-console.log('# slide in (scoop) then hold');
+console.log('# slide in (scoop) then hold = sliding into home (credited, not a pitch fault)');
 c = A.score(silence(0, 0.2).concat(note(0.2, 1.4, 57, t => t < 0.35 ? -200 + 200 * t / 0.35 : 0)), [{ t: 0.2, d: 1.4, midi: 57 }]);
 ok(c.landing > 0.25 && c.landing < 0.4, 'landing ' + c.landing.toFixed(2) + ' s');
-ok(/slide/.test(c.tip), 'tip: ' + c.tip);
+{
+  const n = c.perNote[0];
+  ok(n.slide === 'slide' && n.turns === 0 && n.from < -150 && n.overshoot < 10, 'the way in: a slide from ' + Math.round(n.from) + ' c, no turns, no overshoot');
+  ok(n.inTune > 0.98 && n.inTuneAll < 0.9, 'in tune reads the home part (' + n.inTune.toFixed(2) + '), not the slide (all: ' + n.inTuneAll.toFixed(2) + ')');
+  ok(n.slideScore >= 0.85 && c.subs.slide >= 85 && c.subs.pitch >= 95, 'sub-scores: sliding into home ' + c.subs.slide + ', pitch ' + c.subs.pitch);
+  ok(!/slide|search|late/i.test(c.tip) && c.grade >= 90, 'a slide that lands is no fault: grade ' + c.grade + ', tip: ' + c.tip);
+}
 
 console.log('# vibrato is not wobble');
 c = A.score(silence(0, 0.2).concat(note(0.2, 2, 57, t => 35 * Math.sin(2 * Math.PI * 5.5 * t))), [{ t: 0.2, d: 2, midi: 57 }]);
@@ -112,6 +118,75 @@ console.log('# measured against the key (2.6.3: no targets, opts.keys)');
   ok(A.keyNote(60.2, D) === 61 && A.keyNote(59.8, D) === 59 && A.keyNote(62.4, null) === 62 && A.maskAt([{ t: 0, mask: D }, { t: 2, mask: Eb }], 2.5) === Eb, 'keyNote + maskAt');
   const tg = A.score(fr, [{ t: 1.6, d: 0.5, midi: 60 }], { keys: [{ t: 0, mask: D }] });
   ok(tg.key === false && tg.perNote[0].inTune > 0.95, 'with target notes the target is the reference, not the key');
+}
+
+console.log('# sliding into home: the kinds of way in (2.8.x)');
+{
+  const one = fn => A.score(silence(0, 0.2).concat(note(0.2, 1.2, 60, fn)).concat(silence(1.4, 0.3)), [{ t: 0.2, d: 1.2, midi: 60 }]);
+  const direct = one(() => 2), slow = one(t => t < 0.7 ? -250 + 250 * t / 0.7 : 0);
+  const hunt = one(t => t < 0.12 ? -150 + 1920 * t : t < 0.24 ? 80 - 1250 * (t - 0.12) : t < 0.33 ? -70 + 1110 * (t - 0.24) : t < 0.4 ? 30 - 430 * (t - 0.33) : 0);
+  const over = one(t => t < 0.12 ? -150 + 1830 * t : t < 0.3 ? 70 - 390 * (t - 0.12) : 0);
+  const never = one(() => 70);
+  const d = direct.perNote[0], sl = slow.perNote[0], h = hunt.perNote[0], o = over.perNote[0], nv = never.perNote[0];
+  ok(d.slide === 'direct' && d.slideScore === 1 && direct.subs.slide === 100, 'right on the note: direct, full marks');
+  ok(sl.slide === 'slide' && sl.landing > 0.5 && sl.slideScore < 0.45, 'a slow slide (' + sl.landing.toFixed(2) + ' s): ' + sl.slideScore.toFixed(2));
+  ok(/land late/.test(slow.tip), 'slow slides: the tip says land quicker: ' + slow.tip);
+  ok(h.slide === 'hunt' && h.turns >= 2 && h.slideScore < 0.7, 'searching up and down (' + h.turns + ' turns): hunt, ' + h.slideScore.toFixed(2));
+  ok(/search/.test(hunt.tip), 'searching: the tip says slide straight in: ' + hunt.tip);
+  ok(o.slide === 'over' && o.overshoot > 40 && o.slideScore < d.slideScore, 'past the note and back (' + Math.round(o.overshoot) + ' c): over, ' + o.slideScore.toFixed(2));
+  ok(nv.slide === 'none' && nv.slideScore === 0 && never.subs.slide === 0 && /sharp/.test(never.tip), 'never settles (70 c sharp): no landing, slide 0, the pitch tip first: ' + never.tip);
+  ok(direct.slides.direct === 1 && slow.slides.slide === 1 && hunt.slides.hunt === 1 && over.slides.over === 1 && never.slides.none === 1, 'card.slides counts each way in');
+  // a wide vibrato after a quick slide is no searching and no overshoot
+  const vib = one(t => t < 0.2 ? -120 + 600 * t : 45 * Math.sin(2 * Math.PI * 5.5 * (t - 0.2)));
+  const vn = vib.perNote[0];
+  ok(vn.landed && vn.slide !== 'hunt' && vn.slide !== 'over' && vn.slideScore >= 0.8, 'a slide then a wide vibrato (+-45 c): ' + vn.slide + ', ' + vn.slideScore.toFixed(2));
+  ok(vib.vibrato && vib.subs.steady >= 80, 'and the vibrato is not unsteadiness: steady ' + vib.subs.steady);
+}
+
+console.log('# falling off the end of a note');
+{
+  const fall = t => t < 1.0 ? 0 : -750 * (t - 1.0);
+  const one = A.score(silence(0, 0.2).concat(note(0.2, 1.2, 60, fall)).concat(silence(1.4, 0.3)), [{ t: 0.2, d: 1.4, midi: 60 }]);
+  ok(one.perNote[0].fall >= 60 && one.falls === 1, 'the pitch drops ' + Math.round(one.perNote[0].fall) + ' c as the voice stops: a fall-off');
+  ok(one.subs.steady < 100, 'it costs steadiness: ' + one.subs.steady);
+  // three notes, each dropping off: the tip says so
+  const fr = silence(0, 0.2).concat(note(0.2, 1.2, 60, fall), silence(1.4, 0.3), note(1.7, 1.2, 62, fall), silence(2.9, 0.3), note(3.2, 1.2, 64, fall), silence(4.4, 0.3));
+  const three = A.score(fr, [{ t: 0.2, d: 1.4, midi: 60 }, { t: 1.7, d: 1.4, midi: 62 }, { t: 3.2, d: 1.4, midi: 64 }]);
+  ok(three.falls === 3 && /drop off the ends/.test(three.tip), 'every note falls off: ' + three.tip);
+  // a glide into the next note while the voice goes on is no fall-off
+  const leg = silence(0, 0.2).concat(note(0.2, 1.2, 60, t => t < 1.0 ? 0 : -1000 * (t - 1.0)), note(1.4, 1.0, 58, () => 0), silence(2.4, 0.3));
+  const lg = A.score(leg, [{ t: 0.2, d: 1.2, midi: 60 }, { t: 1.4, d: 1.0, midi: 58 }]);
+  ok(lg.perNote[0].fall === 0 && lg.falls === 0, 'a glide down into the next note (the voice goes on): no fall-off');
+}
+
+console.log('# the sub-scores and the grade');
+{
+  // with a beat: timing is scored (late entries, notes cut short), without one it is null
+  const fr = silence(0, 0.2).concat(note(0.2, 0.45, 60, () => 0), silence(0.65, 0.05), note(0.7, 0.45, 62, () => 0), silence(1.15, 0.05), note(1.2, 0.45, 64, () => 0), silence(1.65, 0.3));
+  const tg = [{ t: 0.2, d: 0.45, midi: 60 }, { t: 0.7, d: 0.45, midi: 62 }, { t: 1.2, d: 0.45, midi: 64 }];
+  const onTime = A.score(fr, tg, { timed: true }), untimed = A.score(fr, tg);
+  ok(onTime.subs.timing >= 90 && onTime.held > 0.9 && untimed.subs.timing === null, 'on the beat: timing ' + onTime.subs.timing + ' (held ' + onTime.held.toFixed(2) + '); no beat: no timing score');
+  const late = silence(0, 0.45).concat(note(0.45, 0.2, 60, () => 0), silence(0.65, 0.3), note(0.95, 0.2, 62, () => 0), silence(1.15, 0.3), note(1.45, 0.2, 64, () => 0), silence(1.65, 0.3));
+  const lt = A.score(late, tg, { timed: true });
+  ok(lt.subs.timing < 50 && lt.held < 0.6 && /late/.test(lt.tip), 'late and short: timing ' + lt.subs.timing + ', held ' + lt.held.toFixed(2) + ', tip: ' + lt.tip);
+  ok(onTime.spread != null && onTime.spread < 0.02, 'timing spread (consistency): ' + onTime.spread.toFixed(3) + ' s');
+  // the grade is the weighted mix of the sub-scores the take has
+  const W = A.WEIGHTS, s = lt.subs;
+  let t = 0, w = 0;
+  A.SUBS.forEach(k => { if (s[k] != null) { t += s[k] * W[k]; w += W[k]; } });
+  ok(lt.grade === Math.round(t / w), 'grade = the weighted mix: ' + lt.grade + ' (' + A.SUBS.map(k => k + ' ' + s[k]).join(', ') + ')');
+  ok(A.SUBS.join() === 'pitch,slide,steady,timing,tone' && W.pitch > W.slide && W.slide >= W.steady, 'weights: pitch first, then sliding into home');
+  // a missed note scales the grade by the notes sung
+  const miss = A.score(silence(0, 0.2).concat(note(0.2, 0.45, 60, () => 0), silence(0.65, 1.3)), tg, { timed: true });
+  ok(miss.sungNotes === 1 && miss.grade <= 40, 'one of three notes sung: grade ' + miss.grade);
+  // pitch: in tune and centred both count (+20 c sits inside +-25 but off centre)
+  const off = A.score(silence(0, 0.2).concat(note(0.2, 1.4, 57, () => 20)), [{ t: 0.2, d: 1.4, midi: 57 }]);
+  ok(off.inTune > 0.95 && off.subs.pitch < 90 && off.subs.pitch > 70, '+20 c: in tune ' + Math.round(off.inTune * 100) + '%, pitch ' + off.subs.pitch + ' (not centred)');
+  ok(off.slides.direct === 1, 'started on it: direct');
+  // free singing: sub-scores are there too (no timing)
+  const free = A.score(silence(0, 0.2).concat(note(0.2, 0.6, 60, t => t < 0.15 ? -120 + 800 * t : 0), note(0.8, 0.6, 62, () => 4), silence(1.4, 0.3)));
+  ok(free.free && free.subs.pitch >= 90 && free.subs.slide >= 85 && free.subs.timing === null && free.grade != null, 'free: pitch ' + free.subs.pitch + ', slide ' + free.subs.slide + ', grade ' + free.grade);
+  ok(A.slideScore(null) === null && A.slideScore({ sung: false }) === null && A.slideScore({ sung: true, landed: false }) === 0, 'slideScore: not sung = null (counted as missed), never landed = 0');
 }
 
 console.log(fails ? fails + ' FAILED' : 'ALL PASS');

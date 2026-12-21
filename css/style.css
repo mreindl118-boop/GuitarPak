@@ -1122,6 +1122,27 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-stat.bad { border-left-color: var(--sl-bad); }
 .vx-sl { font-size: 11px; text-transform: uppercase; letter-spacing: var(--sl-caps-ls); color: var(--sl-ink-muted); }
 .vx-stat b { font-size: 17px; color: var(--sl-ink); }
+/* THE SCORE IN PARTS (2.8.x): five rows under the grade, each a bar, its score
+   and one line of its numbers; everything else is folded (.vx-more) */
+.vx-subs { display: grid; gap: 12px; margin-bottom: var(--sl-space-2); }
+.vx-subrow { display: grid; grid-template-columns: minmax(96px, 36%) minmax(0, 1fr) 40px; align-items: center; column-gap: 10px; row-gap: 3px; }
+.vx-subn { font-size: 15px; font-weight: 600; color: var(--sl-ink); }
+.vx-subbar { height: 12px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); overflow: hidden; }
+.vx-subbar i { display: block; height: 100%; border-radius: var(--sl-radius-pill); background: var(--sl-ink-muted); }
+.vx-subrow b { font-family: var(--sl-font-display); font-size: 28px; line-height: 1; text-align: right; color: var(--sl-ink); font-variant-numeric: tabular-nums; }
+.vx-subrow.good .vx-subbar i { background: var(--sl-ok); }
+.vx-subrow.ok .vx-subbar i { background: var(--sl-warn); }
+.vx-subrow.bad .vx-subbar i { background: var(--sl-bad); }
+.vx-subrow.good b { color: var(--sl-ok); }
+.vx-subrow.ok b { color: var(--sl-warn); }
+.vx-subrow.bad b { color: var(--sl-bad); }
+.vx-subd { grid-column: 1 / -1; font-size: 13px; line-height: 1.35; color: var(--sl-ink-muted); }
+.vx-input { margin: 0; }
+.vx-more .vx-stats { margin-top: var(--sl-space-2); }
+/* the per-note tiles: folded at the very end of the page */
+.vx-every { margin-top: var(--sl-space-4); }
+.vx-every .vx-strip { margin: var(--sl-space-2) 0 0; }
+.vx-guard { color: var(--sl-ink); }
 .vx-takes { display: grid; gap: 6px; }
 .vx-take { display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-line); }
 .vx-take.sel { border-color: var(--sl-accent-line); background: var(--sl-accent-soft); }
