@@ -133,6 +133,17 @@ Scale Lock's output guard lets these placed bends out (`App.midi.onScale`); ever
 is still stopped. The same engine bends soundLAB's own sound and the LUMI's bend colors, and
 the Hub's Thru under Scale Lock (in the synth channel's range).
 
+**Moving the band (2.8.3).** The owner: "give me key controls here to move it around. snap
+to Cs". The band is a slider: drag it, tap the ◀ ▶ beside its name, or click it and use the
+arrow keys (Home / End = as far as it goes). It moves whole octaves, so it always starts on
+a C, and the LUMI's notes play there on the synth. soundLAB never presses the LUMI's own
+octave buttons (Gear sends a LUMI nothing, 2.7.6), so the Hub moves the notes it sends:
+`SLMidiHub.api.lumiShift(oct?)`, stored as `midihub.lumiOct`, held so the LUMI's window
+(`App.midi.range()`, which its own octave buttons still move) stays inside notes 0-127
+(`lumiShiftRoom()`); bus `midihub:lumishift`. A key down keeps the note it went out as
+(`lumiNote`), so a move while it is held never strands it; the hold pedal and the bend are
+not moved. The map lights a LUMI key where it sounds. The band = `range()` + the shift.
+
 ## Key splits (Hub › Rules)
 
 A split is a Rule tagged `split` with a **port match**: "notes below C4 on the LUMI → Part 2" (a

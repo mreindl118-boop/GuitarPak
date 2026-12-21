@@ -59,7 +59,7 @@
  *   the tip ("Round 4 (C4) went flat ..."). The graph marks each round.
  * HEAR MYSELF (sidetone): the chosen side -> [live auto-tune] -> gain
  *   (vx.stGain) + a small generated room (vx.stVerb, only while > 0) -> volume
- *   -> soft clip, in an AudioContext OF ITS OWN since 2.8.3 (st: stOpen /
+ *   -> soft clip, in an AudioContext OF ITS OWN since 2.8.6 (st: stOpen /
  *   stClose; its buffer grows by itself when the output runs late, vx.stLat per
  *   output) with the CRACKLE GUARD (AudioWorklet 'sl-sidetone', SLSidetone:
  *   the gaps Chrome fills with silence are played over). Read "Hear myself: a
@@ -80,7 +80,7 @@
  *   Stop scores it with SLVocalAnalysis.score (js/vocal-analysis.js): in tune
  *   %, average off, landing time, steadiness, drift, vibrato, timing,
  *   loudness, dynamics, clipping, noise, clear vs breathy, one tip, grade.
- * THE SCORE IN PARTS (2.8.3, the owner: "consider sliding into home for the
+ * THE SCORE IN PARTS (2.8.6, the owner: "consider sliding into home for the
  *   score overall ... more metric and complex scoring, sub sets of score"):
  *   the card shows the grade + one tip, then FIVE PARTS (c.subs, 0-100, each
  *   with a bar and a line of its numbers): Pitch, Sliding into home (how each
@@ -433,7 +433,7 @@
     x.up.connect(x.proc);
     x.sink = c.createGain(); x.sink.gain.value = 0;
     x.proc.connect(x.sink); x.sink.connect(c.destination);
-    // Hear myself is NOT in this context: it has its own (stOpen, 2.8.3)
+    // Hear myself is NOT in this context: it has its own (stOpen, 2.8.6)
     x.sideOn = false;
     g = x;
     ring = new Float32Array(TONE_N); ringN = 0; sinceHop = 0;
@@ -470,7 +470,7 @@
     routeTune();
   }
 
-  // ---------- Hear myself: a sound engine of its own (2.8.3) ----------
+  // ---------- Hear myself: a sound engine of its own (2.8.6) ----------
   // The owner (2026-12-21): "why the mic is crackling with what my sidetone hears.
   // smooth that out". Read on his PC: the voice comes in on the UR24C at 44.1 kHz,
   // three USB hubs deep, while Windows plays on a monitor over HDMI at 48 kHz (two
@@ -1071,7 +1071,7 @@
       R.notes++; R.top = Math.max(R.top, tg.midi); R.bot = Math.min(R.bot, tg.midi);
       if (!s.sung) return;
       R.sung++;
-      // in tune and the offset are read once the note landed (2.8.3): weigh them by those frames
+      // in tune and the offset are read once the note landed (2.8.6): weigh them by those frames
       var fw = s.homeFrames != null ? s.homeFrames : s.frames;
       if (s.inTune != null && isFinite(s.inTune)) { R.w += s.inTune * fw; R.fr += fw; }
       if (s.offset != null && isFinite(s.offset)) { R.ow += s.offset * fw; R.of += fw; }
@@ -1807,7 +1807,7 @@
         '<div id="vx-card"></div>' +
         '<h3>Takes</h3>' +
         '<div id="vx-takes" class="vx-takes"></div>' +
-        // every note as a tile (2.8.3: the owner, "this isn't helpful ... make it available
+        // every note as a tile (2.8.6: the owner, "this isn't helpful ... make it available
         // maybe way down the page"): folded, at the end of the page
         '<details class="tips vx-every" id="vx-everyd"><summary>Every note <span class="muted small" id="vx-everyn"></span></summary>' +
           '<div class="vx-strip" id="vx-strip" aria-label="Every note"></div>' +
@@ -2337,7 +2337,7 @@
     tuned: function (id) { return tunedOf(takeById(id || sel)); },
     tuneOpts: tuneOpts,
     liveTune: function () { return { on: !!(st && st.tune), info: tuneInfo, fail: tuneFail }; },
-    // 2.8.3 Hear myself's own engine + crackle guard (tests): what runs, and ways to make trouble
+    // 2.8.6 Hear myself's own engine + crackle guard (tests): what runs, and ways to make trouble
     hearMyself: function () {
       var s = st;
       return s ? { ready: !!s.node, smooth: !!s.smooth, rate: s.ctx.sampleRate, appRate: ctx().sampleRate, hint: ST_LAT[s.lvl], level: s.lvl, state: s.ctx.state,

@@ -120,7 +120,7 @@ console.log('# measured against the key (2.6.3: no targets, opts.keys)');
   ok(tg.key === false && tg.perNote[0].inTune > 0.95, 'with target notes the target is the reference, not the key');
 }
 
-console.log('# sliding into home: the kinds of way in (2.8.3)');
+console.log('# sliding into home: the kinds of way in (2.8.6)');
 {
   const one = fn => A.score(silence(0, 0.2).concat(note(0.2, 1.2, 60, fn)).concat(silence(1.4, 0.3)), [{ t: 0.2, d: 1.2, midi: 60 }]);
   const direct = one(() => 2), slow = one(t => t < 0.7 ? -250 + 250 * t / 0.7 : 0);
