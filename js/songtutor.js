@@ -32,7 +32,6 @@
   var QUAL = { maj: [0, 4, 7], min: [0, 3, 7], dim: [0, 3, 6] };
   var BIG = 1.6;            // the chord pictures drawn this much bigger (Matt 2026-12-18: larger frets and keys)
   var MIN_LEN = 0.5;        // s: a chord shorter than this is a flicker of the listener
-  var MAX_PART = 8;         // most chords in one part
   var JOIN = 0.34;          // blocks this close (share of slots that differ) are one part heard a little differently
   var MAX_SECTIONS = 5;     // a song chart keeps at most this many sections (intro, ending and links aside)
   var NUM = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♯IV', 'V', '♭VI', 'VI', '♭VII', 'VII'];
@@ -462,8 +461,6 @@
     '#sgt-card .sgt-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 2px}' +
     '#sgt-card .sgt-part{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}' +
     '#sgt-card .sgt-ph{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}' +
-    '#sgt-card .sgt-pn{font-family:var(--font-display);font-size:26px;letter-spacing:.5px;line-height:1}' +
-    '#sgt-card .sgt-pn i{font-style:normal;color:var(--accent-ink)}' +
     '#sgt-card .sgt-pm{color:var(--muted);font-size:14px}' +
     '#sgt-card .sgt-part.playing .sgt-pm::after{content:" \\00b7  playing now";color:var(--accent-ink);font-weight:600}' +
     '#sgt-card .sgt-pb{margin-left:auto;display:flex;gap:8px}' +
@@ -1090,8 +1087,8 @@
   }
 
   App.songTutor = {
-    mount: mount, hide: function () { stop(); singStop(); }, stop: stop, loop: loop, commit: commit, track: track, setKeep: setKeep, sing: singStart, singStop: singStop,
-    load: function (id) { loaded = id || ''; sig = ''; paint(); }, openChart: function (id) { return openChart(files()[id]); }, paint: function () { sig = ''; paint(); },
+    mount: mount, hide: function () { stop(); singStop(); }, stop: stop, loop: loop, commit: commit, track: track, sing: singStart,
+    load: function (id) { loaded = id || ''; sig = ''; paint(); }, paint: function () { sig = ''; paint(); },
     state: function () { return { data: cur, loop: loopSt ? { part: loopSt.part, i: loopSt.i } : null, inst: inst(), live: live, loaded: loaded, play: play,
       sing: sing ? { all: sing.all, on: sing.ah, chord: sing.chord, cf: sing.cf, ch: sing.ch, note: sing.note } : null, last: last }; }
   };

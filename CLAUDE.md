@@ -240,7 +240,7 @@ lightLumi sends App.midi.guide(now, []) ONLY when the keys change (lastLit): no 
 this page (the guide's 320 ms blink repainted the LUMI 3x a second). A chart with `song` is drawn by part
 (partsOf: cards' {part, times}, or an older chart's "Verse ×3 · i" text): .cc-song head (chart.key, Chords
 you need chips data-ccgo, chart.order) + .cc-parth per part. songtutor chartFor writes card.part/times,
-chart.order/key; "Open in Charts" (data-sgt chart, App.songTutor.openChart) and Charts' #cc-tosong
+chart.order/key; "Open in Charts" (data-sgt chart -> openChart() in js/songtutor.js) and Charts' #cc-tosong
 (App.songTutor.load + switchTo songs). Suites chordchart, songtutor.
 2.7.0 (BETA ONLY, 2026-12-19; sw CACHE v43): THE LUMI PLAYS EVERY KEYBOARD PART (the
 owner: "it registers and shows I'm in the right zones and reads inputs but no sound from

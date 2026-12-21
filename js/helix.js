@@ -893,7 +893,6 @@
     return fmt(v, p);
   }
   function plain(n) { return PLAIN[n] || String(n).replace(/([a-z])([A-Z0-9])/g, '$1 $2'); }
-  function catColor(b) { return CAT_COLOR[catLabel(b)] || '#9aa3b2'; }
   function chainBlocks() { return dev.blocks.filter(function (b) { var c = catLabel(b); return c !== 'Input' && c !== 'Output' && c !== 'Split' && c !== 'Merge'; }); }
   function mainParams(b, max) {
     max = max || 4;
