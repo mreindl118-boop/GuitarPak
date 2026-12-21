@@ -2,8 +2,10 @@
 
 Plan and research: Music-Studio/soundlab/VOCAL-TRAINER-PLAN.md (project files).
 Built: **part A, Sing & see** (2.x beta), in 2.6.0 **listening + feedback +
-auto-tune**, in 2.6.3 **key changes + a live score**, and in 2.8.1 the warm-ups of
-part B with **rounds** and **My notes** (played in on the keys) (all below). Range
+auto-tune**, in 2.6.3 **key changes + a live score**, in 2.8.1 the warm-ups of
+part B with **rounds** and **My notes** (played in on the keys), and in 2.8.6 **the
+score in parts** (sliding into home) and **Hear myself's own engine + crackle
+guard** (all below). Range
 (the rest of B), C (harmony finder), D (band three-part), E (progress) are planned,
 not built.
 
@@ -23,14 +25,18 @@ not built.
    (tap it to go back to live).
 5. **Record** (Space): one-bar count-in, then the pattern; stops by itself. Free
    takes stop on Stop (max 90 s).
-6. **Score card** (`js/vocal-analysis.js`, pure): grade 0-100, in tune % (vibrato
-   centre within 25 c), average off, landing time, steadiness, drift, vibrato rate
-   and width, timing (scale), notes sung, loudness + spread, clipping, noise under
-   the voice, clear vs breathy (NSDF clarity), and one tip.
+6. **Score card** (`js/vocal-analysis.js`, pure): grade 0-100 and one tip, then the
+   score in five parts (2.8.6, below): Pitch, Sliding into home, Steady, Timing,
+   Tone; every other number (in tune %, average off, landing, slid in from,
+   steadiness, drift, vibrato, dropped ends, timing, timing spread, held, notes,
+   loudness, clipping, noise, tone) folded under **All the numbers**. The note tiles
+   are folded in **Every note** at the very end of the page.
 7. **Takes**: last 8 in memory (kept ones stay), play alone or with the notes, keep,
    save WAV, delete. Scores (no audio) go to `vx.hist` (cap 200).
-8. **Hear myself**: chosen side -> level (`vx.stGain`) + small room (`vx.stVerb`) ->
-   master. Off on every visit; shows the delay soundLAB adds and points to the
+8. **Hear myself**: chosen side -> crackle guard -> [live auto-tune] -> level
+   (`vx.stGain`) + small room (`vx.stVerb`, only while > 0) -> volume -> soft clip,
+   in an AudioContext of its own (2.8.6, below). Off on every visit; shows the delay
+   soundLAB adds, what the crackle guard did, a clipping input, and points to the
    UR24C MIX knob for zero delay.
 
 ## 2.6.0: how it listens, what it shows, auto-tune
@@ -187,6 +193,93 @@ Voice, in the Sing to row: no new page, no new section.
   attribute, so the Sing to row always showed Start octave AND Note (and would have
   shown every new field). `.vx-modes > label.field[hidden]` hides them now.
 
+## 2.8.6: the score in parts, sliding into home (the owner, 2026-12-21)
+
+Asked for: "vocal trainer score should consider 'sliding into home' for the score
+overall. there should be more metric and complex scoring. sub sets of score", and of
+the big grid of note tiles after a take: "this isn't helpful. make it available ...
+maybe way down the page but it's not a priority info".
+
+Research (2026-12-21): listeners judge a sung note by its steady centre far more than
+by how it starts (Larrouy-Maestri & Pfordresher: start scoops of ~60-75 c in the
+first ~220 ms are heard as in tune, while a note that falls off its end is judged
+worst); singing assessment scores pitch, rhythm, vibrato, voice quality and volume
+apart (NUS PESnQ); tutors give full pitch marks within about a third of a half step.
+
+How a note is read now (`noteStats` in js/vocal-analysis.js):
+- **Way in and home.** A note LANDS when a light line (40 ms smoothing) stays within
+  ±50 c for 0.1 s (`landAt`; a wide vibrato falls back to the 0.12 s line held
+  0.2 s). Before that is the way in; after it is home. In tune, the offset, the
+  wobble and the drift are read on HOME only (`inTuneAll` keeps the old whole-note
+  number), so a slide into a note no longer counts as out of tune.
+- **The way in** (`wayIn`): where it started (median of the first 3 frames), turns
+  (swings past ±25 c before landing), overshoot past the note (beyond the vibrato's
+  width), and a kind: `direct` (started within 50 c, landed in 60 ms), `slide`,
+  `over` (overshoot > 35 c), `hunt` (2+ turns), `none` (never landed).
+  `slideScore`: 1 when landed within 0.15 s, 0.85 by 0.3 s, 0.3 by 0.6 s, 0 by
+  1.2 s; overshoot and hunting take some off; never landed = 0.
+- **Falling off the end** (`fallOff`): the voice stops (nothing voiced right after)
+  and the last 0.2 s dropped 60 c or more below the note. Those frames are left out
+  of home; the note counts in `falls`.
+
+The card (`c.subs`, each 0-100 or null): **Pitch** = 0.7 in tune + 0.3 how close the
+average is (5-35 c); **Sliding into home** = the mean slideScore; **Steady** =
+wobble (0.55), drift (0.2), ends held (0.25); **Timing** (takes with target notes) =
+the onsets (0.65) + how much of each note was held (0.35); **Tone** = the tone words'
+bands (clear x2, closure, ring). The grade = `WEIGHTS` {pitch 35, slide 20, steady 15,
+timing 15, tone 15} over the parts present, times the share of target notes sung.
+The tip goes to the weakest part under 80 (input problems and missed notes first):
+"Your slides land late ...", "You search for the note ...", "You drop off the ends
+of notes ...", "Hold each note its full length ...". `c.slides` {landed, of, direct,
+slide, over, hunt, none, from, time}, `c.falls`, `c.held`, `c.spread` carry the
+numbers. Each part shows a bar, its score and one line ("lands in 120 ms · 6 clean
+slides · 1 overshot"). `vx.hist` keeps `subs` and `falls`. Rounds weigh each note by
+its home frames.
+
+## 2.8.6: Hear myself's own sound engine + the crackle guard (the owner, 2026-12-21)
+
+Asked for: "look into why the mic is crackling with what my sidetone hears. smooth
+that out". Read on his PC (Remote Control, read only): the voice comes in on the
+UR24C at 44.1 kHz and goes out on a monitor over HDMI at 48 kHz (two clocks), the PC
+was busy, and Hear myself rode on the app's shared AudioContext (the smallest buffer
+the PC allows, latencyHint 0.005, kept small for the keys) with a 1.1 s reverb.
+
+- **Its own AudioContext** (`st` in js/vocal.js; `stOpen` / `stClose`), opened with
+  Hear myself On and closed with Off, at the input track's sample rate (no
+  resampling on the way in), on the chosen output (`audio.outId`, setSinkId). Chain:
+  MediaStreamSource -> the crackle guard -> [live auto-tune] -> level -> volume
+  (`app.vol`) -> 0.5 -> the app's soft clip curve (`App.softClipCurve`) ->
+  speakers; the room (Room > 0 only) hangs off the level. Gains move with
+  setTargetAtTime (no clicks at On / Off / a level change).
+- **Its buffer grows by itself**: `ST_LAT` = 'interactive', 0.03, 0.06 s. Three
+  output underruns (`AudioContext.playbackStats`, Chrome 146+) within 15 s, after the
+  first 3 s, make the engine again one step bigger (`stGrow`); `vx.stLat[output]`
+  keeps the step for the next start, and three calm minutes store a step smaller.
+- **The crackle guard** (js/sidetone-dsp.js `SLSidetone.smoother`, in the AudioWorklet
+  'sl-sidetone' = js/sidetone-worklet.js; pure, Node-tested): Chrome hands a
+  MediaStream to Web Audio through a FIFO with no cushion and no drift correction;
+  when it runs dry it plays a block of EXACT ZEROS (a hard gap = a click, many =
+  crackle). The guard looks one render block (128 samples) ahead; a run of 24+ zeros
+  on every channel is a gap (no live sound holds digital zero that long), and it is
+  played as a loop of what was just heard: whole voice periods read from the input
+  just before the gap (`periodAt`, normalized autocorrelation; the page's pitch,
+  `stPeriod`, only narrows the search), 10 ms when nothing repeats, crossfaded in
+  and out (64 samples), faded to silence after 30 ms (a real stop). Away from gaps
+  the output IS the input, one block late. A gap is COUNTED (for "Crackle guard:
+  smoothed N gaps in the last minute") when it ends within 30 ms and cut into a
+  sound above -60 dBFS: digital silence is played over the same way but is no
+  dropout. Every gap adds a block of delay in Chrome's FIFO, so after 10 minutes on,
+  at 1.5 s of quiet, the input node is made again (`stReset`).
+- **#vx-lat** says what happens: the delay (its own context's buffers + the input +
+  the guard's block + the tuner), "Crackle guard: on." / "smoothed N gaps ...", "Your
+  PC fell behind, so the buffer is bigger now.", at the biggest buffer with trouble:
+  use the UR24C MIX knob, and first of all a CLIPPING input (a peak at full scale on
+  the chosen side): "turn the UR24C input 2 gain knob down a little".
+- Without AudioWorklet the chosen side goes straight through (no guard).
+- Hooks: `SLVocal.hearMyself()` (ready, smooth, rate, hint, level, holes, under,
+  drops, resets, room, vol, ...), `SLVocal.stTest` {mute, hits, age, quiet, clip,
+  tick, heard}.
+
 ## Fits the rest of soundLAB (no separate corner)
 
 - **Same input** as Settings > Sound input, same key/scale/tempo as the context bar,
@@ -230,6 +323,15 @@ Stops on: page leave, app hidden, a foreign `transport:claim`. Remote: NEXT = Re
   names at 600 and 232 px), "My notes, played in on the keys" (count-in, keys in
   real time, tone-in and Scale Lock notes left out, a chord, the auto stop,
   snapping, naming, beats at another tempo, Rename, Delete).
+- 2.8.6: `tests/vocal-analysis.test.js` "sliding into home" (direct, a slow slide,
+  hunting, overshoot, never landed, a slide with vibrato), "falling off the end of a
+  note", "the sub-scores and the grade"; `tests/sidetone.test.js` (pure Node, the
+  crackle guard: gaps in a vowel, no pitch given, a long dropout, nothing to fill,
+  the side pick, any block size, stats, what counts as a gap); `tests/vocal.test.js`
+  "Hear myself has a sound engine of its own" (its own context at the input's rate,
+  the room in and out, gaps and clipping named, volume, the buffer growing, a step
+  smaller after calm, the input node made again), the worklet offline, and "the
+  score in parts first, the rest folded, the note tiles at the end".
 - `tests/vocal-analysis.test.js` (pure Node): metrics on synthetic frames.
 - `tests/vocal.test.js`: the page on Chromium's fake device (no open by itself,
   side pick, sidetone only while On, take + card + WAV, scale targets, release on leave).

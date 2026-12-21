@@ -16,6 +16,25 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.6 (BETA ONLY, 2026-12-21; sw CACHE v59; numbers by merge order): THE VOICE SCORE IN PARTS + HEAR
+MYSELF WITHOUT CRACKLE (the owner: "score should consider sliding into home ... more metric and complex
+scoring. sub sets of score", "why the mic is crackling with what my sidetone hears. smooth that out", and
+of the big note tiles "isnt helpful ... way down the page"). js/vocal-analysis.js: every note = a WAY IN
+(landing = a 0.04 s line within +-50 c held 0.1 s; kinds direct / slide / over / hunt / none; slideScore 1
+by 0.15 s, 0 by 1.2 s) and a HOME (in tune, offset, wobble, drift are read on the home frames only), falls
+(60 c down in the last 0.2 s); card.subs {pitch, slide, steady, timing, tone} (WEIGHTS 35/20/15/15/15), the
+tip names the weakest sub under 80. The score card = grade + tip + five part bars (.vx-subs), "All the
+numbers" (#vx-mored, a fold that stays open on a rescore); the note strip is the "Every note" fold at the
+END of the score column (#vx-everyd). HEAR MYSELF has its OWN AudioContext (st; js/vocal.js stOpen /
+stClose) at the input track's rate: latencyHint 'interactive' -> 0.03 -> 0.06 when playbackStats counts
+ST_HITS underruns within ST_WIN s (vx.stLat per output; ST_CALM s without one stores a step down), the
+master's volume + soft clip (App.softClipCurve), Room only while > 0, and THE CRACKLE GUARD: AudioWorklet
+'sl-sidetone' (js/sidetone-dsp.js SLSidetone.smoother + js/sidetone-worklet.js) plays a loop of whole voice
+periods over the blocks of EXACT zeros Chrome's mic FIFO plays when it runs dry (periodAt autocorrelation;
+the page's pitch narrows it), LOOK 128 samples late; the input node is made again after ST_RESET 600 s at
+a quiet moment (every gap leaves a block of delay in that FIFO). #vx-lat says what it does. Chromium's fake
+mic is a 0/1 square beep with zeros between: the guard reads it as gaps and clipping, so suite vocal mutes
+it (SLVocal.stTest.mute()). Suites vocal-analysis, sidetone (pure Node), vocal. docs/VOCAL-TRAINER.md "2.8.6".
 2.8.5 (BETA ONLY, 2026-12-21; sw CACHE v58; numbers by merge order): KARAOKE ON THE VOICE PAGE (the owner:
 "take in Spotify lyrics and try to assign charts from them (like how Ultimate Guitar has charts?) ... a
 karaoke option maybe with notes"). Train > Voice's Sing to + "Spotify song" (vx.mode 'song', no targets =
@@ -805,6 +824,31 @@ js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
                   span ((w - 44) / 40 s, 6-16 s), target bars clipped to the plot.
                   Hooks warmups, quantize, rounds(c), mine(), pin(), recInfo(),
                   takeTune(id), pinStart / pinStop / pinKey(on, midi, beats).
+                  2.8.6 THE SCORE IN PARTS + HEAR MYSELF'S OWN ENGINE (docs/VOCAL-
+                  TRAINER.md "2.8.6"): cardHtmlOf = grade + tip, subsHtml (SUB_NAMES,
+                  subBand, subDetail), the "All the numbers" fold (moreOpen kept over
+                  repaints), roundsHtml; the strip #vx-strip lives in #vx-everyd at the
+                  end of .vx-score (els.everyN). roundsOf weighs by homeFrames. Hear
+                  myself: st = {ctx, src, node (the guard), tune, side, verb, out, pre,
+                  clip, ...}; stOpen / stSource / stSide / stSink (setSinkId
+                  audio.outId) / stLevels / stClose / stWatch (1 s: playbackStats
+                  underruns -> stHit -> stGrow; ST_RESET -> stReset at ST_QUIET) /
+                  stPeriod(f) (push() tells the guard the voice's period) / stWords ->
+                  paintLat. routeTune puts the live auto-tune between st.node and
+                  st.side. Hooks hearMyself() (state of the engine, null when off),
+                  stTest {mute, hits, age, quiet, clip, tick, heard}.
+js/sidetone-dsp.js HEAR MYSELF'S CRACKLE GUARD (2.8.6; SLSidetone, UMD: Node, page, worklet;
+                  no DOM, no App): smoother({sr, side, hide}) -> {LOOK, push(L, R|null,
+                  out), side(v), period(p), stats(), reset()}. A gap = >= ZMIN exact zeros
+                  on every channel; it is filled LOOK (128) samples late with a loop of
+                  whole periods (periodAt: normalized autocorrelation, W 256; the page's
+                  period narrows the search), XF crossfades, a fade after 30 ms; stats()
+                  counts a gap only at its end, when it is <= 30 ms and the voice before it
+                  was above -60 dBFS (digital silence is no gap). Block sizes do not
+                  change the output. Suite sidetone (pure Node).
+js/sidetone-worklet.js the AudioWorklet 'sl-sidetone' (loaded after js/sidetone-dsp.js with
+                  addModule): processorOptions {side}; port messages {side}, {period};
+                  posts stats() twice a second.
 js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
                   REMOTE.md): practice moves on from the instrument. Actions
                   next / back / stop, each bound in Settings › Hands-free

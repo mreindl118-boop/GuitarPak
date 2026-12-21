@@ -66,8 +66,70 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(await page.evaluate(() => SLVocal.sidetone()), 'On connects the sidetone');
   ok(await page.evaluate(() => { const h = App.store.get('vx.hp'); return !!h && !!h[App.store.get('audio.outId', '') || 'default']; }), 'the yes is remembered for this output');
   ok(await page.evaluate(() => /ms<\/b> of delay/.test(document.getElementById('vx-lat').innerHTML) && /MIX/.test(document.getElementById('vx-lat').textContent)), 'delay readout + MIX knob hint');
+
+  console.log('# 2.8.6: Hear myself has a sound engine of its own + the crackle guard');
+  await page.waitForFunction(() => SLVocal.hearMyself() && SLVocal.hearMyself().ready, null, { timeout: 5000 }).catch(() => {});
+  const HM = await page.evaluate(() => {
+    const h = SLVocal.hearMyself(), tr = App.audioIn._t().stream.getAudioTracks()[0].getSettings();
+    return h && { ready: h.ready, smooth: h.smooth, own: h.ctx !== App.getAudio(), rate: h.rate, trackRate: tr.sampleRate, hint: h.hint, state: h.state, room: h.room,
+      lat: document.getElementById('vx-lat').textContent };
+  });
+  ok(HM && HM.ready && HM.own && HM.state === 'running', 'its own AudioContext, running (not the app\'s shared one)');
+  ok(HM && HM.smooth && /Crackle guard: on/.test(HM.lat), 'the crackle guard sits in it and says so: ' + (HM && HM.lat.replace(/^.*(Crackle guard[^.]*\.).*$/, '$1')));
+  ok(HM && HM.rate === HM.trackRate && HM.hint === 'interactive', 'at the input\'s own rate (' + (HM && HM.rate) + ' Hz, no resampling on the way in), the usual buffer first');
+  ok(HM && HM.room, 'Room 15 (the default) runs the room');
+  const LAG = await page.evaluate(() => {
+    const a = App.getAudio(), h = SLVocal.hearMyself(), tr = App.audioIn._t().stream.getAudioTracks()[0].getSettings(), inl = tr.latency || 0;
+    return { lag: SLVocal.latency(), main: (a.baseLatency || 0) + (a.outputLatency || 0) + inl,
+      side: SLVocal.sideDelay(), own: (h.ctx.baseLatency || 0) + (h.ctx.outputLatency || 0) + inl + 128 / h.ctx.sampleRate };
+  });
+  ok(Math.abs(LAG.lag - LAG.main) < 1e-9, 'a take is still judged with the app\'s own round trip (' + Math.round(LAG.lag * 1000) + ' ms): the notes and clicks come from there');
+  ok(Math.abs(LAG.side - LAG.own) < 1e-9, 'the delay readout is Hear myself\'s own (' + Math.round(LAG.side * 1000) + ' ms, guard look-ahead included)');
+  await page.evaluate(() => { const r = document.getElementById('vx-stverb'); r.value = 0; r.dispatchEvent(new Event('input')); });
+  await wait(700);
+  ok(await page.evaluate(() => !SLVocal.hearMyself().room), 'Room 0 takes the room out of the chain');
+  await page.evaluate(() => { const r = document.getElementById('vx-stverb'); r.value = 15; r.dispatchEvent(new Event('input')); });
+  ok(await page.evaluate(() => SLVocal.hearMyself().room), 'Room 15 puts it back');
+  const GAP = await page.evaluate(() => {
+    SLVocal.stTest.mute();                        // only the reports below (the fake input beeps a clipping square wave)
+    SLVocal.stTest.age(5);                        // past the start (its first gaps are not counted)
+    const h0 = SLVocal.hearMyself();
+    SLVocal.stTest.heard({ holes: h0.seen, peak: 0.3 }); SLVocal.stTest.heard({ holes: h0.seen + 2, peak: 0.3 });   // the worklet's running count
+    SLVocal.stTest.tick();
+    const t1 = document.getElementById('vx-lat').textContent;
+    SLVocal.stTest.clip(); SLVocal.stTest.tick();
+    return { h0: h0.holes, holes: SLVocal.hearMyself().holes, t1, t2: document.getElementById('vx-lat').textContent };
+  });
+  ok(GAP.holes - GAP.h0 === 2 && /smoothed 2 gaps in the last minute/.test(GAP.t1), 'gaps it played over are counted from its own count: ' + GAP.t1.replace(/^.*(Crackle guard[^.]*\.).*$/, '$1'));
+  ok(/input is clipping/.test(GAP.t2) && /input 2 gain knob/.test(GAP.t2), 'a clipping input is named, with the knob to turn (right = input 2)');
+  await page.evaluate(() => { App.setVolume(40); SLVocal.stTest.tick(); });
+  ok(await page.evaluate(() => SLVocal.hearMyself().vol === 0.4), 'it follows the app volume');
+  await page.evaluate(() => App.setVolume(100));
+  console.log('# the buffer grows by itself when the output runs late');
+  const GR = await page.evaluate(async () => {
+    const out = App.store.get('audio.outId', '') || 'default', a = SLVocal.hearMyself().ctx;
+    SLVocal.stTest.mute();
+    SLVocal.stTest.hits(3); SLVocal.stTest.tick();          // three underruns in 15 s
+    const h = SLVocal.hearMyself();
+    return { level: h && h.level, hint: h && h.hint, fresh: h && h.ctx !== a, stored: (App.store.get('vx.stLat') || {})[out], on: SLVocal.sidetone(), out,
+      words: document.getElementById('vx-lat').textContent };
+  });
+  ok(GR.on && GR.fresh && GR.level === 1 && GR.hint === 0.03 && GR.stored === 1, 'three underruns in 15 s: a new engine one step bigger (' + GR.hint + ' s), stored for this output');
+  ok(/fell behind, so the buffer is bigger now/.test(GR.words), 'and it says so');
+  await page.waitForFunction(() => SLVocal.hearMyself() && SLVocal.hearMyself().ready, null, { timeout: 5000 }).catch(() => {});
+  const CALM = await page.evaluate(() => {
+    SLVocal.stTest.mute();
+    SLVocal.stTest.age(181); SLVocal.stTest.tick();          // three calm minutes
+    const a = { level: SLVocal.hearMyself().level, stored: (App.store.get('vx.stLat') || {})[App.store.get('audio.outId', '') || 'default'], under: SLVocal.hearMyself().under };
+    SLVocal.stTest.age(601); SLVocal.stTest.quiet(2); SLVocal.stTest.tick();   // ten minutes on, a quiet moment
+    a.resets = SLVocal.hearMyself().resets; a.on = SLVocal.sidetone();
+    return a;
+  });
+  ok(CALM.level === 1 && CALM.stored === undefined, 'three calm minutes: the next start goes a step smaller again (this one keeps its buffer) ' + JSON.stringify(CALM));
+  ok(CALM.resets === 1 && CALM.on, 'after ten minutes on, at a quiet moment, the input node is made again (its FIFO delay starts over)');
   await page.click('#vx-st [data-v="off"]');
   ok(await page.evaluate(() => !SLVocal.sidetone()), 'Off disconnects it');
+  ok(await page.evaluate(() => SLVocal.hearMyself() === null), 'and closes its engine');
 
   console.log('# free take');
   await page.click('#vx-mode [data-v="free"]');
@@ -210,6 +272,29 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     return { inp: SLPitchDetector.detect(d.subarray(sr, sr + 4096), sr, o).midiFloat, out: SLPitchDetector.detect(y.subarray(sr, sr + 4096), sr, o).midiFloat };
   });
   ok(Math.abs(OW.inp - 57.4) < 0.03 && Math.abs(OW.out - 57) < 0.05, 'the worklet tunes A3 +40 c to ' + (OW.out - 57 >= 0 ? '+' : '') + Math.round((OW.out - 57) * 100) + ' c (in A major, offline render)');
+  const SW = await page.evaluate(async () => {
+    const sr = 44100, n = sr, oc = new OfflineAudioContext(1, n, sr);
+    await oc.audioWorklet.addModule('js/sidetone-dsp.js');
+    await oc.audioWorklet.addModule('js/sidetone-worklet.js');
+    const b = oc.createBuffer(2, n, sr), L = b.getChannelData(0), R = b.getChannelData(1);
+    for (let i = 0; i < n; i++) { const p = 2 * Math.PI * 220 * i / sr; L[i] = 0.05 * Math.sin(3 * p); R[i] = 0.3 * (Math.sin(p) + 0.4 * Math.sin(2 * p)); }
+    const gaps = [5000, 12000, 21000, 30000];
+    gaps.forEach(h => { L.fill(0, h, h + 441); R.fill(0, h, h + 441); });   // Chrome's empty blocks: both channels at once
+    const src = oc.createBufferSource(); src.buffer = b;
+    const node = new AudioWorkletNode(oc, 'sl-sidetone', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2,
+      channelCountMode: 'explicit', channelInterpretation: 'speakers', processorOptions: { side: 'right' } });
+    let stats = null; node.port.onmessage = e => { stats = e.data; };
+    src.connect(node); node.connect(oc.destination); src.start();
+    const y = (await oc.startRendering()).getChannelData(0);
+    await new Promise(r => setTimeout(r, 50));
+    let jy = 0, jr = 0, far = 0;
+    for (let i = 300; i < n; i++) { jy = Math.max(jy, Math.abs(y[i] - y[i - 1])); }
+    for (let i = 1; i < n; i++) { jr = Math.max(jr, Math.abs(R[i] - R[i - 1])); }
+    for (let i = 1000; i < n - 200; i++) { if (gaps.some(h => i > h - 200 && i < h + 641)) continue; far = Math.max(far, Math.abs(y[i + 128] - R[i])); }
+    return { jy, jr, far, holes: stats && stats.holes };
+  });
+  ok(SW.jr > 0.3 && SW.jy < 0.08, 'the crackle guard worklet plays over Chrome\'s empty blocks: biggest jump ' + SW.jr.toFixed(2) + ' -> ' + SW.jy.toFixed(3) + ' (offline render)');
+  ok(SW.far < 1e-6, 'and passes the chosen side (input 2) through untouched, one block late');
   await page.click('#vx-st [data-v="on"]');
   await page.click('#vx-atlive [data-v="on"]');
   await page.waitForFunction(() => SLVocal.liveTune().on || SLVocal.liveTune().fail, null, { timeout: 5000 }).catch(() => {});
@@ -297,6 +382,31 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(XT.t1 === 66 && (XT.t2 === 65 || XT.t2 === 67), 'tuned in the key of each moment: F♯ stays F♯, then goes to ' + XT.t2);
   ok(XT.strip.includes('→ E♭ major') && XT.strip.some(t => /off key/.test(t)), 'the strip: a divider + "off key": ' + XT.strip.join(' | '));
   ok(XT.head === 'Your take', 'after the take, the card shows the take: ' + XT.head);
+
+  console.log('# 2.8.6: the score in parts first, the rest folded, the note tiles at the end');
+  const CD = await page.evaluate(() => {
+    const sing = document.querySelector('.vx-sing'), score = document.querySelector('.vx-score'), every = document.getElementById('vx-everyd'), more = document.getElementById('vx-mored');
+    return { inSing: !!sing.querySelector('#vx-strip'), inEvery: !!(every && every.querySelector('#vx-strip')), last: score.lastElementChild === every, open: !!(every && every.open),
+      n: document.getElementById('vx-everyn').textContent,
+      subs: [...document.querySelectorAll('#vx-card .vx-subrow')].map(r => r.getAttribute('data-sub') + ':' + r.querySelector('b').textContent),
+      firstAfterTip: (document.querySelector('#vx-card .vx-top + *') || {}).className || '',
+      more: !!more, moreOpen: !!(more && more.open), folded: document.querySelectorAll('#vx-mored .vx-stat').length };
+  });
+  ok(!CD.inSing && CD.inEvery && CD.last && !CD.open && /2 notes in this take/.test(CD.n), 'the note tiles: folded in "Every note" at the very end of the page, closed (' + CD.n + ')');
+  ok(CD.firstAfterTip === 'vx-subs' && CD.subs.length >= 4 && /^pitch:\d+$/.test(CD.subs[0]) && CD.subs.some(x => /^slide:\d+$/.test(x)), 'right under the grade + tip: the score in parts: ' + CD.subs.join(' '));
+  ok(CD.more && !CD.moreOpen && CD.folded >= 10, 'the other ' + CD.folded + ' numbers are folded under "All the numbers"');
+  const MO = await page.evaluate(async () => {
+    document.getElementById('vx-mored').open = true;
+    await new Promise(r => setTimeout(r, 40));              // the toggle event
+    const was = String(App.store.get('vx.tol', 25)), other = was === '50' ? '25' : '50';
+    document.querySelector('#vx-tol [data-v="' + other + '"]').click(); // scored again: the card is drawn again
+    const a = document.getElementById('vx-mored').open;
+    document.querySelector('#vx-tol [data-v="' + was + '"]').click();
+    document.getElementById('vx-mored').open = false;
+    await new Promise(r => setTimeout(r, 40));
+    return a;
+  });
+  ok(MO, '"All the numbers" stays open when the card is drawn again');
 
   console.log('# 2.6.3: the score card updates live, measured against the key');
   await page.click('#vx-graph');   // back to live
