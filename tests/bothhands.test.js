@@ -26,6 +26,7 @@ async function open(browser, store, midi) {
       const seed = Object.assign({ 'help.seen': true, 'help.done': true, 'qz.landed': true, 'fb.root': 0, 'fb.scale': 'major', 'fb.mode': 1,
         'met.bpm': 240, 'pn.pr.rate': 4, 'pn.pr.click': false, 'kl.dbltap': false }, store);
       Object.keys(seed).forEach(k => localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k])));
+      localStorage.setItem('guitarlab.lights.painter', 'false'); // the note-message path (a silent stand-in LUMI would wait 1.5 s since 2.8.2; the painter: tests/lumi-painter)
     }
     if (!midi) return;
     window.__sent = [];
