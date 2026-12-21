@@ -35,7 +35,10 @@
  *                 (gear.html#float, never taken back by itself; opened with
  *                 noopener, so it runs in its own process, apart from soundLAB's
  *                 page); "Dock in soundLAB" in that window, or soundLAB's Gear
- *                 button, brings it back.
+ *                 button, brings it back. 2.8.3: a FULL window, not a strip the
+ *                 panel's size: where the last popped-out Gear was left and at its
+ *                 size (gear.float.box, kept by that window: js/bind.js), else over
+ *                 soundLAB's own window at its size (popBox).
  *   MOVING        Gear between a window and the panel starts it again (a new
  *                 document). So a press that would move a BUSY Gear asks once more
  *                 first (press again within 8 s), and no rule moves one by itself.
@@ -55,6 +58,7 @@
   var ASK_OPEN = 'soundLAB Gear is playing in its own window. Bringing it here starts it again, so the playing stops. Press Gear once more to go ahead.';
   var ASK_POP = 'Popping out starts Gear again in the new window, so what is playing stops. Press the arrow once more to go ahead.';
   var SURE_MS = 8000; // a second press within this long moves a Gear that is playing
+  var FLOAT_BOX = 'gear.float.box', FLOAT_WANT = 'gear.float.want', POP_MIN = { w: 480, h: 560 }, CASCADE = 32; // popOut(): where and how big
   var root = document.documentElement;
   var dock = null, frame = null, grip = null, shield = null, wait = null;
   var isOpen = false, mode = '', width = 0, taking = null, built = false;
@@ -322,6 +326,32 @@
   // drawing never share a thread with soundLAB's page) and tells nothing back to
   // window.open. So the panel stays until the new window's first hello (consider());
   // no hello within 5 s = the browser blocked it, and nothing was lost.
+  // 2.8.3: the window it opens is a FULL window (the owner: "a full window size capable
+  // pop out, not a sidebar"). Until 2.8.2 it opened at the panel's place and size, so it
+  // looked like the sidebar with a title bar on it. Now: where the last popped-out Gear
+  // window was left, at its size (gear.float.box: js/bind.js keeps it while such a window
+  // is open), else over soundLAB's own window, CASCADE px in from its corner and that much
+  // smaller, the way a new window cascades: soundLAB's corner stays in sight (a window
+  // covered completely counts as hidden on Windows, and soundLAB stops its metronome and
+  // runners when hidden). It is an ordinary window: the system's buttons resize it,
+  // maximize it, and the browser keeps it on a screen.
+  // THE BOX = the WINDOW: its corner (screenX / screenY) and its outer size (outerWidth /
+  // outerHeight), the units window.moveTo / resizeTo use. window.open's width / height mean
+  // the page's size in the spec, but Chromium sizes the window from them its own way per
+  // kind of window (measured 2026-12-21 on Linux: an app's pop-up asked 1200 x 700 got a
+  // 1200 x 700 WINDOW, a tab's pop-up a 1200 x 734 one with a 643 px page). So the box is
+  // also left in gear.float.want, and the new window moves and resizes itself to it once if
+  // it came out another size (js/bind.js): no window grows or shrinks pop out after pop out.
+  function popBox() {
+    var b = App.store.get(FLOAT_BOX, null);
+    if (!sane(b)) b = { x: (window.screenX || 0) + CASCADE, y: (window.screenY || 0) + CASCADE, w: (window.outerWidth || window.innerWidth || 0) - CASCADE, h: (window.outerHeight || window.innerHeight || 0) - CASCADE };
+    return { x: Math.round(b.x), y: Math.round(b.y), w: Math.max(POP_MIN.w, Math.round(b.w)), h: Math.max(POP_MIN.h, Math.round(b.h)) };
+  }
+  function sane(b) {
+    var n = function (v) { return typeof v === 'number' && isFinite(v); };
+    // a minimized window's corner reads -32000 on Windows: never open one there
+    return !!b && n(b.x) && n(b.y) && n(b.w) && n(b.h) && b.x > -20000 && b.y > -20000 && b.w >= 200 && b.h >= 200;
+  }
   function popOut() {
     if (!isOpen) return false;
     if (dockedBusy() && Date.now() - sure.pop > SURE_MS) {
@@ -330,10 +360,9 @@
       return false;
     }
     sure.pop = 0; unsay(ASK_POP);
-    var r = dock.getBoundingClientRect();
-    var w = Math.max(480, Math.round(r.width)), h = Math.max(560, Math.round(r.height));
-    var left = Math.round((window.screenX || 0) + r.left), top = Math.round((window.screenY || 0) + Math.max(0, (window.outerHeight || 0) - (window.innerHeight || 0)) + r.top);
-    try { window.open(App.appUrl('gear') + '#float', '_blank', 'popup=yes,noopener,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top); } catch (e) { /* blocked: the timer below says so */ }
+    var b = popBox();
+    App.store.set(FLOAT_WANT, { x: b.x, y: b.y, w: b.w, h: b.h, t: Date.now() });
+    try { window.open(App.appUrl('gear') + '#float', '_blank', 'popup=yes,noopener,width=' + b.w + ',height=' + b.h + ',left=' + b.x + ',top=' + b.y); } catch (e) { /* blocked: the timer below says so */ }
     popAt = Date.now();
     clearTimeout(popT);
     popT = setTimeout(function () { if (isOpen && popAt) say('The browser blocked the new window. Allow pop-ups for soundLAB, then press the arrow again.', 8000); }, 5000);

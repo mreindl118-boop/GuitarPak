@@ -16,6 +16,22 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.3 (BETA ONLY, 2026-12-21; sw CACHE v56; numbers by merge order): THE POPPED-OUT GEAR IS A FULL
+WINDOW (the owner: "the gear panel works as intended but i need it to be a full window size capable
+as pop out not a sidebar"). js/geardock.js popOut() opened gear.html#float at the panel's place and
+size, so it read as the sidebar with a title bar. Now popBox(): where the last popped-out Gear window
+was left, at its size (App.store gear.float.box), else soundLAB's own window 32 px in and 32 px
+smaller (CASCADE: soundLAB's corner stays in sight, because Windows counts a window covered
+COMPLETELY as hidden and soundLAB stops its metronome and runners when hidden); at least 480 x 560.
+THE BOX IS THE WINDOW: {x, y, w, h} = screenX / screenY / outerWidth / outerHeight (moveTo /
+resizeTo units). Chromium reads window.open's width / height its own way per kind of window, so
+popOut() also leaves gear.float.want {x, y, w, h, t} and js/bind.js (FLOAT && TOP) fits the new
+window to it ONCE (resizeTo + moveTo) when it came out another size; then it keeps its box every
+1.5 s while on screen and 300 ms after a resize, only after two equal reads 400 ms apart, never on
+pagehide (a closing window reads its page's box: kept, it shrank every next window). Still
+popup=yes,noopener. docs/GEAR-PANEL.md "The popped-out window is a full window". Suite geardock;
+real windows: popout-full.js in the owner's project files (gear-app/tools). Never give a real-window
+browser --window-size / --window-position: Chromium applies them to window.open's pop-ups too.
 2.8.1 (BETA ONLY, 2026-12-19; sw CACHE v54; numbers by merge order): WARM-UPS, ROUNDS AND MY
 NOTES ON THE VOICE PAGE (the owner: "play and record piano notes on lumi or [MODX] and it keeps
 it in tempo time and do a vocal recording to test accuracy and or do warm-ups ... preset ones
