@@ -299,11 +299,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   console.log('# a LUMI that never answers: note messages, then failed:no-answer');
   ({ ctx, page, errs } = await newPage(browser, { mute: true }));
   await wait(300);
+  r = await page.evaluate(() => ({ state: App.midi.painter.state, notes: __sent.filter(b => b[0] === 0x90 && b[2]).length }));
+  ok(r.state === 'starting' && r.notes === 0, 'while it looks (first 1.5 s): NOTHING is lit, so the LUMI never flashes its own (white) note lights before the painter takes over (2.8.2): ' + JSON.stringify(r));
+  await wait(1500);
   r = await page.evaluate(() => {
     const l = __lit(), want = {}; for (let n = 48; n <= 71; n++) if (__cmaj(n)) want[n] = App.colors.lumiVelocity(n);
     return { state: App.midi.painter.state, lit: l, want };
   });
-  ok(r.state === 'starting' && same(r.lit, r.want), 'while it looks: the keys are lit the old way (note-ons, palette velocities): ' + Object.keys(r.lit).length);
+  ok(r.state === 'starting' && same(r.lit, r.want), 'still no answer after 1.5 s: the keys are lit the old way (note-ons, palette velocities): ' + Object.keys(r.lit).length);
   await page.waitForFunction(() => App.midi.painter.state === 'failed', null, { timeout: 12000 });
   r = await page.evaluate(async () => {
     const o = { why: App.midi.painter.why, lit: Object.keys(__lit()).length };

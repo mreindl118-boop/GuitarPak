@@ -16,6 +16,15 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.2 (2026-12-21; sw CACHE v55): NO WHITE FLASH WHEN soundLAB OPENS (the owner: "still getting my white
+flashing lights when soundlab opens", "fix the damn lights ASAP"). The note path lit the whole every-octave
+layout with note-ons the moment MIDI connected, ~0.1-1 s before the BLOCKS painter answered and wiped it; the
+owner's LUMI shows a note-on white (velocity picks no color there). js/midi.js painterHolds(): for the first
+PAINTER_HOLD 1500 ms of a painter that has not answered, paint() and light() send NOTHING (light() keeps the
+key in lit for the painter); a LUMI still quiet after that gets note messages as before, and painterFail
+always paints (paint(true)). Suites lumi-painter (nothing lit while it looks, note-ons after 1.5 s);
+lumidisplay, colors and display-master seed lights.painter false (they test the note path on a silent
+stand-in LUMI). Never light a LUMI with note-ons while the painter is still connecting.
 2.8.1 (BETA ONLY, 2026-12-19; sw CACHE v54; numbers by merge order): WARM-UPS, ROUNDS AND MY
 NOTES ON THE VOICE PAGE (the owner: "play and record piano notes on lumi or [MODX] and it keeps
 it in tempo time and do a vocal recording to test accuracy and or do warm-ups ... preset ones
