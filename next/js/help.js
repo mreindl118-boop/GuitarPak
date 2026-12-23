@@ -83,7 +83,7 @@
       { t: 'Hands off the screen', x: 'Practising at the keyboard? A pedal, a button on your synth or a Bluetooth page turner can be your Next button: set it up in Settings › Hands-free control. Next starts a level and moves on (press it twice to show an answer, not in an Endless streak), Back plays the sound again or retries, Stop ends the run. Multiple-choice answers have a white key each (C, D, E… on the button): play it to answer.' }
     ],
     theory: [
-      { t: 'Theory', x: 'The circle of fifths, a guide to what chords live in every key, and an ear quiz for scale degrees. Tap around the circle — the app’s key follows.' }
+      { t: 'Theory', x: 'The circle of fifths and a guide to what chords live in every key. Tap around the circle — the app’s key follows. To train your ear on the degrees of this key, open Exercises › Scale degrees › In your key.' }
     ],
     deck: [
       { sel: '#st-now', t: 'Your synth, on this screen', x: 'The sound the synth is on, its Part and program. Prev and Next step programs; Save preset keeps the sound, the strips, the buttons, the Scene, the key split and the app’s key as one preset. The grid under it is your Live set page (or your pinned sounds).' },
