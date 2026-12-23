@@ -16,6 +16,16 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.7 (BETA ONLY, 2026-12-23; sw CACHE v60; numbers by merge order): THE CIRCLE'S EAR QUIZ IS AN
+EXERCISES LEVEL (the owner's card "Move the Circle page's ear quiz into Exercises?" -> "Yes, move it": two
+quizzes did one job, and only Exercises scores and saves). Exercises > Scales > Scale degrees > Ear level 3
+"In your key" = js/quiz.js GEN.degreeKey, APPENDED (level ids are positional: passed levels keep their
+place): the app key (fb.root + fb.scale, any scale = 5 to 7 answers), its root then one note (E3-D#4, the
+Exercises sound), answers 1..n as squares in the degree colors (choice.color = App.colors.forPitch -> .qz-deg;
+right = filled with its color, a wrong pick dashed), items 'dk:<semitones>', the key in the prompt is a key
+door (q.keyDoor, data-keylink), a key change re-asks an open question (keyMoved, after every fb:set
+listener), 'colors' repaints. js/theorytab.js = the circle, circle practice and the key guide; its tour names
+the new place. Suite earkey.
 2.8.6 (BETA ONLY, 2026-12-21; sw CACHE v59; numbers by merge order): THE VOICE SCORE IN PARTS + HEAR
 MYSELF WITHOUT CRACKLE (the owner: "score should consider sliding into home ... more metric and complex
 scoring. sub sets of score", "why the mic is crackling with what my sidetone hears. smooth that out", and
@@ -1013,7 +1023,8 @@ js/jam.js         │ (jam: auto-band — genre presets write an intro/A/B/endin
                   │  BANDS chips = kit+bass+comp combos, samples preload on
                   │  page show)
 js/tuner.js       │
-js/theorytab.js   │ (theory: circle of fifths + key guide + degree ear quiz)
+js/theorytab.js   │ (theory: circle of fifths + key guide; its ear quiz is Exercises >
+                  │  Scale degrees > In your key since 2.8.7)
 js/settings.js    ┘ (settings: app-level prefs — theme dark/light/auto; MIDI
                      ports + bend; lighting moved to Lights & help)
                      1.4.0 GEAR CARDS (rebuilt, not patched): MIDI keyboard =
