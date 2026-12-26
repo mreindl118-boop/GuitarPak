@@ -711,10 +711,9 @@
     }
     if (!supported()) { announce(); return Promise.reject(new Error('no Web MIDI')); }
     if (access) { announce(); return Promise.resolve(access); }
-    // sysex first (LUMI sync needs it); plain fallback if the user declines
-    return navigator.requestMIDIAccess({ sysex: true }).catch(function () {
-      return navigator.requestMIDIAccess();
-    }).then(function (a) {
+    if (enabling) return enabling;
+    enabling = requestAccess().then(function (a) {
+      enabling = null;
       access = a;
       a.onstatechange = function () {
         flushMusicalOutputs('MIDI inventory changed.');
@@ -724,7 +723,23 @@
       pickWebInput(App.store.get('midi.inputId', null));
       pickWebOutput(App.store.get('midi.outputId', null));
       return a;
-    });
+    }, function (e) { enabling = null; throw e; });
+    return enabling;
+  }
+  // ONE Web MIDI access per document (stability pass 2.8.x): Chrome on Windows
+  // has crashed in its own MIDI service ("dangling raw_ptr", MidiServiceThread)
+  // while a page held several accesses and opened / closed ports. midi.js and
+  // the Helix page share this one; a second requestMIDIAccess is never made.
+  var enabling = null, accessReq = null;
+  function requestAccess() {
+    if (!accessReq) {
+      // sysex first (LUMI sync needs it); plain fallback if the user declines
+      accessReq = navigator.requestMIDIAccess({ sysex: true }).catch(function () {
+        return navigator.requestMIDIAccess();
+      });
+      accessReq.catch(function () { accessReq = null; }); // refused: a later press may ask again
+    }
+    return accessReq;
   }
 
   function setInput(id) {
@@ -1518,6 +1533,8 @@
       App.emit('midi:bendon', { on: bendOn(), range: bendRange });
     },
     enable: function () { App.store.set('midi.wanted', true); return enable(); },
+    // the document's one Web MIDI access, for a page that reads its own ports (Helix); no ports picked
+    webAccess: function () { return supported() && !native ? requestAccess() : Promise.reject(new Error('no Web MIDI')); },
     // raw access for the MIDI Hub page: send any bytes to the output (channel
     // messages, SysEx, realtime) and install ONE input filter fn(bytes) ->
     // bytes | null that runs before dispatch (null drops the message)

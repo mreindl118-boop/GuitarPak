@@ -1,5 +1,5 @@
 /* GuitarLab — Theory tab. Registers as 'theory'. Prefix th-.
- * Three cards, all LINKED to the app-wide key in the context bar:
+ * Two cards, both LINKED to the app-wide key in the context bar:
  *   1. Interactive circle of fifths — tap any major (outer ring) or relative
  *      minor (inner ring) and the WHOLE APP changes key (fb:set on the bus:
  *      bar, fretboard, chords, jam palette all follow).
@@ -7,8 +7,9 @@
  *      interval names, the diatonic chords (tap to hear), related keys
  *      (relative / parallel, one tap to switch), and jumps to the Chords tab
  *      and the fretboard practice runner.
- *   3. Degree ear trainer — hear the root then a scale note, name the degree.
- *      Uses the same degree colors as the fretboard so ears and eyes bind.
+ * The third card, the degree ear trainer, moved to Exercises > Scale degrees
+ * > In your key in 2.8.7 (js/quiz.js GEN.degreeKey: the same key, root then
+ * note, and colored answers, now scored and saved).
  */
 (function () {
   'use strict';
@@ -20,13 +21,6 @@
   var KEYSIG = ['', '1♯', '2♯', '3♯', '4♯', '5♯', '6♭', '5♭', '4♭', '3♭', '2♭', '1♭'];
 
   var FUNC_SHORT = ['tonic', 'supertonic', 'mediant', 'subdominant', 'dominant', 'submediant', 'leading tone'];
-
-  // the color degree i of the current key gets (App.colors: its degree
-  // color, or the note color of its pitch class in note mode)
-  function degColor(i) {
-    var steps = Theory.SCALES[curScale()].steps;
-    return App.colors.forNote(curRoot() + (steps[i] || 0), i);
-  }
 
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
@@ -197,7 +191,7 @@
     var dia = [];
     try { dia = Theory.diatonic(curRoot(), curScale(), false); } catch (e) { /* not 7-note */ }
     if (dia.length) strumDia(dia[0]);
-    else App.pluck(quizRootMidi(), 0, 1.3, 0.35);
+    else App.pluck(rootMidi(), 0, 1.3, 0.35);
   }
 
   // ---------------- circle practice: the metronome walks the circle ----------------
@@ -274,69 +268,8 @@
     cpStatusNow();
   }
 
-  // ---------------- card 3: degree ear trainer ----------------
-
-  var quiz = { active: false, deg: -1, streak: 0, best: 0 };
-
-  function quizRootMidi() {
+  function rootMidi() {
     return 52 + Theory.mod12(curRoot() - 4); // E3..D#4 — comfortable register
-  }
-
-  function quizSteps() {
-    return Theory.SCALES[curScale()].steps;
-  }
-
-  function quizNew() {
-    var steps = quizSteps();
-    quiz.active = true;
-    quiz.deg = Math.floor(Math.random() * steps.length);
-    quizPlay();
-    renderQuizButtons(true);
-    els.qFeedback.textContent = 'Root… then the mystery note. Which degree is it?';
-    els.qPlay.textContent = 'Replay';
-    els.qNext.style.display = 'none';
-  }
-
-  function quizPlay() {
-    App.getAudio();
-    var m0 = quizRootMidi();
-    App.pluck(m0, 0, 0.8, 0.35);
-    App.pluck(m0 + quizSteps()[quiz.deg], 0.85, 1.2, 0.35);
-  }
-
-  function quizAnswer(k) {
-    if (!quiz.active) return;
-    quiz.active = false;
-    var info = Theory.scaleInfo(curRoot(), curScale(), Theory.FLAT_KEYS.has(curRoot()));
-    var right = k === quiz.deg;
-    if (right) {
-      quiz.streak++;
-      if (quiz.streak > quiz.best) quiz.best = quiz.streak;
-      els.qFeedback.textContent = '✓ Yes — degree ' + (quiz.deg + 1) + ' (' +
-        (info.names[quiz.deg] || '?') + ', ' + (info.intervals[quiz.deg] || '') + ').';
-    } else {
-      quiz.streak = 0;
-      els.qFeedback.textContent = '✗ That was degree ' + (quiz.deg + 1) + ' (' +
-        (info.names[quiz.deg] || '?') + ', ' + (info.intervals[quiz.deg] || '') + ').';
-    }
-    els.qStreak.textContent = 'streak ' + quiz.streak + ' · best ' + quiz.best;
-    renderQuizButtons(false, k, quiz.deg);
-    els.qNext.style.display = '';
-  }
-
-  function renderQuizButtons(enabled, picked, answer) {
-    var steps = quizSteps();
-    var h = '';
-    for (var i = 0; i < steps.length; i++) {
-      var cls = 'th-qbtn';
-      if (!enabled && answer !== undefined) {
-        if (i === answer) cls += ' th-q-right';
-        else if (i === picked) cls += ' th-q-wrong';
-      }
-      h += '<button type="button" class="' + cls + '" data-th-q="' + i + '" ' +
-        (enabled ? '' : 'disabled ') + 'style="--deg-c:' + degColor(i) + '">' + (i + 1) + '</button>';
-    }
-    els.qBtns.innerHTML = h;
   }
 
   // ---------------- render / wiring ----------------
@@ -344,17 +277,11 @@
   function render() {
     renderCircle();
     renderGuide();
-    if (!quiz.active) renderQuizButtons(false);
   }
 
-  // Interval | Note / palette edits: recolor in place (a quiz question in
-  // progress keeps its buttons' state)
+  // Interval | Note / palette edits: the key guide recolors
   function recolor() {
     renderGuide();
-    if (!quiz.active) renderQuizButtons(false);
-    else els.qBtns.querySelectorAll('.th-qbtn').forEach(function (b) {
-      b.style.setProperty('--deg-c', degColor(parseInt(b.getAttribute('data-th-q'), 10) || 0));
-    });
   }
 
   var CSS = '' +
@@ -382,13 +309,6 @@
     '.th-iv{color:var(--muted);font-size:11.5px;}' +
     '.th-chord{cursor:pointer;font-family:inherit;color:var(--text);gap:7px;border-color:var(--deg-c,var(--line));}' +
     '.th-chord b{color:var(--deg-c,var(--accent));}' +
-    '.th-qrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;}' +
-    '.th-qbtn{width:52px;height:52px;border-radius:12px;border:2px solid var(--deg-c,var(--line));' +
-      'background:var(--card2);color:var(--deg-c,var(--text));font-size:21px;font-weight:700;' +
-      'font-family:var(--font-body);cursor:pointer;}' +
-    '.th-qbtn[disabled]{opacity:0.55;cursor:default;}' +
-    '.th-qbtn.th-q-right{background:var(--deg-c);color:#1c1206;opacity:1;}' +
-    '.th-qbtn.th-q-wrong{border-style:dashed;opacity:0.8;}' +
     '.th-mt{margin-top:14px;}' +
     // beats the global '.card h3{margin:0 0 10px}' so sub-sections breathe
     '.card h3.th-mt{margin-top:18px;}' +
@@ -396,10 +316,7 @@
     '#th-cp-go,#th-cp-dir{align-self:flex-end;}' +
     // light theme: the bright degree palette is unreadable as TEXT on white —
     // deepen it (borders keep the pure color)
-    ':root[data-theme="light"] .th-note b,:root[data-theme="light"] .th-chord b,' +
-      ':root[data-theme="light"] .th-qbtn{color:color-mix(in srgb,var(--deg-c,var(--text)) 55%,#000);}' +
-    ':root[data-theme="light"] .th-qbtn[disabled]{opacity:.75;}' +
-    ':root[data-theme="light"] .th-qbtn.th-q-right{color:#1c1206;opacity:1;}';
+    ':root[data-theme="light"] .th-note b,:root[data-theme="light"] .th-chord b{color:color-mix(in srgb,var(--deg-c,var(--text)) 55%,#000);}';
 
   function init(rootEl) {
     App.injectCSS('theorytab', CSS);
@@ -438,17 +355,6 @@
           '<button type="button" class="btn" id="th-open-chords">Open in Chords ' + App.icon('right', 14) + '</button>' +
           '<button type="button" class="btn primary" id="th-practice">Practice this scale ' + App.icon('right', 14) + '</button>' +
         '</div>' +
-      '</div>' +
-      '<div class="card">' +
-        '<h2>Degree ear trainer</h2>' +
-        '<div class="muted small">Hear the root, then a scale note &mdash; name the degree. Same colors as the fretboard, so your ears learn the same map as your eyes.</div>' +
-        '<div class="th-qrow" id="th-qbtns"></div>' +
-        '<div class="row tight th-mt">' +
-          '<button type="button" class="btn primary" id="th-qplay">Start</button>' +
-          '<button type="button" class="btn" id="th-qnext" style="display:none">Next note</button>' +
-          '<span class="muted small" id="th-qstreak">streak 0 · best 0</span>' +
-        '</div>' +
-        '<div class="th-mt" id="th-qfeedback"></div>' +
       '</div>';
 
     els.circle = document.getElementById('th-circle');
@@ -462,11 +368,6 @@
     els.cpBars = document.getElementById('th-cp-bars');
     els.cpCue = document.getElementById('th-cp-cue');
     els.cpStatus = document.getElementById('th-cp-status');
-    els.qBtns = document.getElementById('th-qbtns');
-    els.qPlay = document.getElementById('th-qplay');
-    els.qNext = document.getElementById('th-qnext');
-    els.qStreak = document.getElementById('th-qstreak');
-    els.qFeedback = document.getElementById('th-qfeedback');
 
     els.circle.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-th-maj],[data-th-min]') : null;
@@ -534,15 +435,6 @@
     });
     document.getElementById('th-practice').addEventListener('click', function () {
       App.emit('fb:practice', { root: curRoot(), scale: curScale() });
-    });
-
-    els.qPlay.addEventListener('click', function () {
-      if (quiz.active) quizPlay(); else quizNew();
-    });
-    els.qNext.addEventListener('click', quizNew);
-    els.qBtns.addEventListener('click', function (e) {
-      var b = e.target.closest('.th-qbtn');
-      if (b && !b.disabled) quizAnswer(parseInt(b.getAttribute('data-th-q'), 10));
     });
 
     // stay in lockstep with the shared key, however it changes

@@ -105,7 +105,9 @@
       midiPick(); return Promise.resolve();
     }
     if (midi.access) { midiPick(); return Promise.resolve(); }
-    return navigator.requestMIDIAccess({ sysex: true }).catch(function () { return navigator.requestMIDIAccess(); }).then(function (acc) {
+    var req = A.midi && A.midi.webAccess ? A.midi.webAccess() : navigator.requestMIDIAccess({ sysex: true }).catch(function () { return navigator.requestMIDIAccess(); });
+    return req.then(function (acc) { // the app's one access (js/midi.js webAccess), never a second one
+      if (midi.access === acc) { midiPick(); return; }
       midi.access = acc; midi.err = '';
       acc.addEventListener('statechange', midiPick);
       midiPick();
@@ -891,7 +893,6 @@
     return fmt(v, p);
   }
   function plain(n) { return PLAIN[n] || String(n).replace(/([a-z])([A-Z0-9])/g, '$1 $2'); }
-  function catColor(b) { return CAT_COLOR[catLabel(b)] || '#9aa3b2'; }
   function chainBlocks() { return dev.blocks.filter(function (b) { var c = catLabel(b); return c !== 'Input' && c !== 'Output' && c !== 'Split' && c !== 'Merge'; }); }
   function mainParams(b, max) {
     max = max || 4;
