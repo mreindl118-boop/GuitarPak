@@ -460,11 +460,96 @@
 }
 .bp-loop-head { display: flex; align-items: center; gap: var(--sl-space-2); flex-wrap: wrap; }
 .bp-loop-head .bp-eyebrow { margin-right: auto; color: var(--sl-ink-muted); }
-.bp-steps { display: grid; grid-template-columns: repeat(var(--bp-n, 32), minmax(0, 1fr)); gap: 3px; height: 26px; }
-.bp-step { border-radius: 3px; background: var(--sl-surface-2); }
-.bp-step.beat { background: color-mix(in srgb, var(--sl-ink) 11%, var(--sl-surface-2)); }
-.bp-step.bar { background: color-mix(in srgb, var(--sl-ink) 24%, var(--sl-surface-2)); }
-.bp-step.now { box-shadow: 0 0 0 2px var(--sl-ink); }
+/* the loop editor (a roll): lane names on the left, the bars on a grid, hits as blocks */
+.bp-roll {
+  --bp-name: 128px;
+  --bp-cell: calc((100% - var(--bp-name)) / var(--bp-beats, 8));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--sl-line);
+  border-radius: var(--sl-radius-sm);
+  background: var(--sl-surface-2);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bp-roll[hidden] { display: none; }
+.bp-roll-ruler { display: flex; height: 22px; border-bottom: 1px solid var(--sl-line); background: var(--sl-surface); }
+.bp-roll-corner { flex: 0 0 var(--bp-name); border-right: 1px solid var(--sl-line); }
+.bp-ruler-track { position: relative; flex: 1 1 auto; }
+.bp-ruler-track i { position: absolute; top: 0; bottom: 0; padding-left: 4px; border-left: 1px solid var(--sl-line); font: 600 var(--sl-text-xs)/22px var(--sl-font-cond); font-style: normal; color: var(--sl-ink-muted); }
+.bp-ruler-track i.beat { top: 14px; border-left-color: var(--sl-line); }
+.bp-ruler-track i.bar { border-left-color: var(--sl-line-strong); color: var(--sl-ink); }
+.bp-roll-lanes { display: flex; flex-direction: column; max-height: 312px; overflow-y: auto; }
+.bp-lane { display: flex; height: 34px; border-bottom: 1px solid var(--sl-line); }
+.bp-lane:last-child { border-bottom: 0; }
+.bp-lane-name {
+  flex: 0 0 var(--bp-name);
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-content: center;
+  padding: 0 10px;
+  border-right: 1px solid var(--sl-line);
+  background: var(--sl-surface);
+  min-width: 0;
+}
+.bp-lane-dot { grid-row: 1 / 3; align-self: center; width: 10px; height: 10px; border-radius: 3px; background: var(--bp-c); }
+.bp-lane-label { font-weight: 600; font-size: var(--sl-text-sm); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bp-lane-sub { font-size: var(--sl-text-xs); color: var(--sl-ink-muted); line-height: 1.1; white-space: nowrap; }
+.bp-lane-track {
+  position: relative;
+  flex: 1 1 auto;
+  cursor: crosshair;
+  touch-action: none;
+  /* sixteenths, beats, bars (the bar line drawn by the beat that starts it) */
+  background:
+    repeating-linear-gradient(to right, color-mix(in srgb, var(--sl-ink) 30%, transparent) 0 1px, transparent 1px calc(100% * var(--bp-bpb, 4) / var(--bp-beats, 8))),
+    repeating-linear-gradient(to right, color-mix(in srgb, var(--sl-ink) 13%, transparent) 0 1px, transparent 1px calc(100% / var(--bp-beats, 8))),
+    repeating-linear-gradient(to right, color-mix(in srgb, var(--sl-ink) 5%, transparent) 0 1px, transparent 1px calc(100% / var(--bp-beats, 8) / 4));
+}
+.bp-lane:nth-child(even) .bp-lane-track { background-color: color-mix(in srgb, var(--sl-ink) 3%, transparent); }
+.bp-note {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  min-width: 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bp-c) calc(35% + var(--bp-v, 0.8) * 65%), var(--sl-surface-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bp-c) 80%, #000);
+  cursor: grab;
+}
+.bp-note::before { /* the velocity: a bar along the bottom, as long as the hit was hard (Logic's region look) */
+  content: '';
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  height: 3px;
+  width: calc((100% - 6px) * var(--bp-v, 0.8));
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--sl-ink) 70%, transparent);
+}
+.bp-note-end { position: absolute; top: 0; bottom: 0; right: 0; width: 8px; cursor: ew-resize; border-radius: 0 4px 4px 0; }
+.bp-note-end::after { content: ''; position: absolute; top: 30%; bottom: 30%; right: 3px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--sl-ink) 55%, transparent); }
+.bp-note.drag { cursor: grabbing; outline: 2px solid var(--sl-ink); outline-offset: 1px; z-index: 1; }
+.bp-note-new { opacity: 0.75; }
+.bp-roll-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--bp-name) + (100% - var(--bp-name)) * var(--bp-pos, 0));
+  width: 2px;
+  margin-left: -1px;
+  background: var(--sl-accent);
+  box-shadow: 0 0 8px var(--sl-accent);
+  pointer-events: none;
+  opacity: 0;
+}
+.bp-roll-head.on { opacity: 1; }
+.bp-recording .bp-roll-head { background: var(--sl-bad); box-shadow: 0 0 8px var(--sl-bad); }
+.bp-roll-hint { margin: 0; color: var(--sl-ink-muted); font-size: var(--sl-text-sm); }
 .bp-tipline { margin: 0; color: var(--sl-ink-muted); font-size: var(--sl-text-sm); }
 
 /* ---------- small parts, shared with the sheets ---------- */
@@ -761,7 +846,8 @@
   .bp-pad:not(.bp-face) .bp-pad-empty em { display: none; }
   .bp-pad-more { width: 30px; height: 30px; margin: -5px -5px -5px auto; }
   .bp-zonerow { gap: 8px; }
-  .bp-steps { gap: 2px; }
+  .bp-roll { --bp-name: 84px; }
+  .bp-lane-sub { display: none; }
   .bp-dials { grid-template-columns: minmax(0, 1fr); }
   .bp-sheet-card { padding-left: var(--sl-gutter); padding-right: var(--sl-gutter); }
   .bp-row > .bp-chips { flex: 1 1 100%; justify-content: flex-start; }
