@@ -1197,6 +1197,26 @@
     emit('bp:model', { what: 'pat' });
     return true;
   }
+  // THE LOOP EDITOR on the page (the roll): ONE gesture = one change = one undo step. fn gets the
+  // event list to change in place (add, remove, move, lengthen) and returns false for "nothing changed".
+  // Every event is cleaned after it: on the loop, on a grid line of at least 1/32, at least that long.
+  function editPattern(label, fn) {
+    loadModel();
+    var snap = clone(M.pat.events), L = patLen();
+    var r = false;
+    try { r = fn(M.pat.events, L); } catch (e) { console.error('beatpad edit', e); M.pat.events = snap; return false; }
+    if (r === false) { M.pat.events = snap; return false; }
+    M.pat.events = M.pat.events.filter(function (e) { return e && e.pad >= 1 && e.pad <= 18 && isFinite(e.b) && e.b >= 0 && e.b < L - 1e-9; });
+    M.pat.events.forEach(function (e) {
+      delete e.skip;
+      e.vel = clamp(Math.round(+e.vel || 100), 1, 127);
+      e.len = Math.max(0.125, Math.min(L, +e.len || 0.25));
+    });
+    pushUndo(label || 'edit', function () { M.pat.events = snap; save('pat'); });
+    save('pat');
+    emit('bp:model', { what: 'pat' });
+    return true;
+  }
   function setPatBars(n) {
     if ([1, 2, 4].indexOf(n) === -1 || n === M.pat.bars) return false;
     var was = M.pat.bars;
@@ -1930,7 +1950,7 @@
     padInfo: padInfo, padNotes: padNotes, kindOf: kindOf, state: state, wave: wave,
     press: press, release: release, pressure: pressure, releaseAll: releaseAll, cancelPress: cancelPress,
     start: start, stop: stop, toggle: toggle, record: record, panic: panic,
-    clearPattern: clearPattern, setPatBars: setPatBars,
+    clearPattern: clearPattern, setPatBars: setPatBars, editPattern: editPattern, patLen: function () { loadModel(); return patLen(); },
     setRepeat: setRepeat,
     tap: tap, setTempo: setTempo, keyStep: keyStep, scaleStep: scaleStep,
     expr: expr,

@@ -131,6 +131,25 @@ in the other half blurs this one. Off with window.SL_BIND === false (suite gear)
 viewer and in the Android / iOS apps. Suites geardock (new), oneopen, nav, gear. The Beat Pad (2.7.9, below) is the panel's third tab:
 in soundLAB App.switchTo('beatpad') opens the panel there, and the slim docked header stays one row
 with three tabs (a fourth needs a look at the 380 px panel: docs/GEAR-PANEL.md).
+2.8.8 (BETA ONLY, 2026-12-26; sw CACHE v61; numbers by merge order): THE BEAT PAD HOLDS THE CONTROLLER +
+A LOOP EDITOR (the owner: "when controller link is running and soundlab gear beatpad is maximized it
+should hold the controls", "clean up the sound beat recording interface ... visuals on beats holds ...
+more like FL studio and logic"). WHY IT LET GO (Steam's own log on his PC): the Quick Access ("...") and
+Steam buttons always open Steam's menu / on-screen keyboard, and Steam then goes back to its desktop
+mouse layout. The tab used Quick Access as its shift. js/beatpad.js: THE SHIFT IS VIEW (held); View
+tapped alone (nothing else pressed while down: viewDown / viewUsed) = all sound off on its RELEASE;
+View + LB (UNDO_PAD 2) = undo; 'qa' has no job. Never give the Steam or Quick Access button a job again.
+(Controller Link on the PC, not in this repo, re-sends steam://forceinputappid after those buttons and
+every 20 s, and its desktop shortcut starts it through Steam: Steam only hands the controller to the
+blank layout for a program it started.) THE LOOP EDITOR (paintLoop, replaces the step strip #bp-steps):
+#bp-roll = ruler (bar numbers) + one .bp-lane per (mode, bank, pad) in the loop, plus the pad played
+last (sel) ready to draw in; drums by pad, notes / chords high to low; each event a .bp-note (left = b,
+width = len, --bp-v = vel); #bp-playhead (--bp-pos, red while recording). Pointer gestures on a track
+(roll.drag stops repaints under the finger): press on empty = a hit on the grid line, drag = longer;
+tap a hit = out; drag it = move; drag its right edge (.bp-note-end) = length. Each gesture = ONE
+E.editPattern(label, fn) (js/beatpad-engine.js: snapshot -> undo step, cleans b / len / vel, save,
+bp:model). #bp-snap chips 1/8 1/16 1/32 = bp.set.quant (the recorder's quantize). Suite beatpad
+("the loop editor" block; View as shift).
 2.7.9 (BETA ONLY, 2026-12-19; sw CACHE v52; numbers by merge order): THE BEAT PAD, the third tab of
 soundLAB Gear (the owner: "fold this into sound lab Gear", "new Tab"). His Steam Controller as
 a beat pad: 12 pads x 4 banks, his own sounds dropped on pads, every sound with Clock Sync
@@ -1417,8 +1436,8 @@ js/beatpad.js     BEAT PAD (Gear only; page 'beatpad', its own tab = GROUPS gbea
                   back, E.cancelPress). FILES: dragover/drop of real files on a pad,
                   or the hidden file input (WAV / MP3 / M4A). CONTROLLER: 'ctl:*'
                   listeners (D-pad left/right bank, up play/stop, down record, Menu
-                  tap tempo, View all sound off; Quick Access held: modes, key +/-1,
-                  scale, Menu = note repeat, View = undo; left stick bend, right stick
+                  tap tempo, View tapped = all sound off; View held (the shift, 2.8.8): modes, key +/-1,
+                  scale, Menu = note repeat, LB = undo; Steam / Quick Access: no job; left stick bend, right stick
                   wide bend, either up = vibrato; left pad filter, right pad reverb /
                   echo) + rumble on every hit (hit(vel, side): the hand that played
                   it), bank change and count-in ticks. COMPUTER KEYS 1QAZ WESD 4RFV,
