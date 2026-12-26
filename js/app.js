@@ -96,10 +96,6 @@ window.App = (function () {
     gear: { label: 'soundLAB Gear', home: 'deck', tabKey: 'app.lastTab.gear' }
   };
   var space = APP_ID;
-  function spaceOf(name) {
-    var g = groupOf(name);
-    return (g && g.space) || 'practice';
-  }
   // short member names for the strip (fall back to SPACE_LABELS)
   var SUB_LABELS = {
     fretboard: 'Neck', tab: 'Tab', notation: 'Notation', piano: 'Piano',
@@ -125,7 +121,8 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.8.5';
+  var APP_VERSION = '2.8.7';
+  if (window.SLDiag) { SLDiag.version(APP_VERSION); SLDiag.page(function () { return window.App && App.active; }); } // js/diag.js: the quiet crash record
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
   function verNum(v) {
@@ -303,7 +300,6 @@ window.App = (function () {
     expand: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
     close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     sliders: '<path d="M10 8h4"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M17 16h4"/><path d="M19 12V3"/><path d="M19 21v-5"/><path d="M3 14h4"/><path d="M5 10V3"/><path d="M5 21v-7"/>',
-    cable: '<path d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"/><path d="M17 21v-2"/><path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10"/><path d="M21 21v-2"/><path d="M3 5V3"/><path d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"/><path d="M7 5V3"/>', // Lucide cable: the Gear space (2.6.2)
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
     minus: '<path d="M5 12h14"/>',
     learn: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
@@ -664,7 +660,7 @@ window.App = (function () {
   function emit(evt, data) {
     var list = busListeners[evt] || [];
     for (var i = 0; i < list.length; i++) {
-      try { list[i](data); } catch (e) { console.error('bus:' + evt, e); }
+      try { list[i](data); } catch (e) { console.error('bus:' + evt, e); if (window.SLDiag) SLDiag.note('bus', evt + ': ' + (e && e.message || e), e && e.stack ? String(e.stack).split('\n').slice(1, 3).join(' | ').trim() : ''); }
     }
   }
 
@@ -1840,6 +1836,7 @@ window.App = (function () {
       } catch (e) {
         console.error('init ' + name, e);
         el.innerHTML = '<div class="error">Module "' + name + '" crashed during init: ' + e.message + '</div>';
+        if (window.SLDiag) SLDiag.note('error', 'module ' + name + ' init: ' + (e && e.message), e && e.stack ? String(e.stack).split('\n').slice(1, 3).join(' | ').trim() : '');
       }
     });
 
@@ -1980,6 +1977,9 @@ window.App = (function () {
     register: register,
     icon: icon,
     getAudio: getAudio,
+    // the master's soft clip curve (after a 0.5 pre-gain), for a module with an
+    // AudioContext of its own (the Voice page's Hear myself, 2.8.6)
+    softClipCurve: softClipCurve,
     pluck: pluck,
     pluckSynth: pluckSynth,
     setPluckTone: setPluckTone,

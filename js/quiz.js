@@ -716,6 +716,42 @@
     };
   };
 
+  // SCALE DEGREES IN YOUR KEY (2.8.7; the Circle page's ear quiz, moved here):
+  // the app key (fb.root + fb.scale: any scale, so 5 to 7 answers), its root,
+  // then one of its notes. The answers are numbered like the scale and wear
+  // the degree colors of the neck and the keys (App.colors). q.appKey lets a key
+  // change re-ask an unanswered question (keyMoved); q.keyDoor opens the key menu.
+  var SEMI_WORD = ['the root', 'a minor 2nd', 'a major 2nd', 'a minor 3rd', 'a major 3rd', 'a perfect 4th',
+    'a tritone', 'a perfect 5th', 'a minor 6th', 'a major 6th', 'a minor 7th', 'a major 7th'];
+  function appKey() {
+    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'minorPent');
+    r = (typeof r === 'number' && r >= 0 && r < 12) ? Math.floor(r) : 9;
+    if (!Theory.SCALES[sc]) sc = 'minorPent';
+    return { root: r, scale: sc };
+  }
+  function pcText(pc, flat) { var n = Theory.pcName(pc, flat); return n.charAt(0) + n.slice(1).replace('#', '♯').replace('b', '♭'); }
+  function keyText(k) {
+    return pcText(k.root, Theory.FLAT_KEYS.has(k.root)) + ' ' + Theory.SCALES[k.scale].name.replace(/\s*\(.*\)$/, '').toLowerCase();
+  }
+  GEN.degreeKey = function () {
+    var k = appKey(), steps = Theory.SCALES[k.scale].steps, flat = Theory.FLAT_KEYS.has(k.root);
+    var m0 = 52 + mod(k.root - 4, 12); // E3..D#4, the Circle's register
+    var st = +pickW(steps.map(String), 'dk:'), d = steps.indexOf(st);
+    var name = keyText(k), note = pcText(k.root + st, flat), tonic = pcText(k.root, flat);
+    return {
+      kind: 'choice', ear: 1, auto: 1, item: 'dk:' + st, miss: 'degree ' + (d + 1) + ' (' + note + ')', sig: k.root + k.scale + ':' + st,
+      appKey: k, keyDoor: name,
+      prompt: name + ': hear the root, then a note of the scale. Which degree is it?',
+      audio: [{ m: [m0], at: 0, d: 0.8 }, { m: [m0 + st], at: 0.85, d: 1.2 }],
+      choices: steps.map(function (s, i) {
+        return { id: String(i + 1), label: String(i + 1), aria: 'Degree ' + (i + 1), st: s,
+          color: App.colors && App.colors.forPitch ? App.colors.forPitch(m0 + s) : null };
+      }),
+      correct: String(d + 1),
+      explain: 'Degree ' + (d + 1) + ' of ' + name + ' is ' + note + (st ? ', ' + SEMI_WORD[st] + ' above ' + tonic + '.' : ', the root.')
+    };
+  };
+
   function keyChoices(key, minor, withRel) {
     var lab = function (k) { return minor ? k.min + ' minor' : k.maj + ' major'; };
     var seen = {}, list = [];
@@ -942,7 +978,8 @@
     smin: '<p><b>Natural minor</b> has ♭3, ♭6 and ♭7. <b>Harmonic minor</b> raises the 7th, leaving a wide gap between 6 and 7. <b>Melodic minor</b> raises the 6th and the 7th.</p>',
     spent: '<p>Pentatonic scales skip the half steps. <b>Major pentatonic</b> = 1 2 3 5 6. <b>Minor pentatonic</b> = 1 ♭3 4 5 ♭7. The <b>blues</b> scale adds the ♭5 “blue note” to minor pentatonic.</p>',
     smod: '<p>A mode is a major scale started on another degree. <b>Dorian</b> is minor with a natural 6th, <b>Phrygian</b> minor with a ♭2, <b>Lydian</b> major with a ♯4, <b>Mixolydian</b> major with a ♭7.</p>',
-    sdeg: '<p>First hear the key (a I–IV–V–I cadence), then name the scale degree of the note that follows: 1 do · 2 re · 3 mi · 4 fa · 5 sol · 6 la · 7 ti.</p>',
+    sdeg: '<p>First hear the key (a I–IV–V–I cadence), then name the scale degree of the note that follows: 1 do · 2 re · 3 mi · 4 fa · 5 sol · 6 la · 7 ti.</p>' +
+      '<p>Level 3 is in your key, the one at the top of the app: hear its root, then one of its notes. Each answer wears that degree’s color, the same colors as the neck and the keys.</p>',
     ksh: '<p>Sharps always come in the same order: <b>F C G D A E B</b> (Father Charles Goes Down And Ends Battle). The major key is a half step above the last sharp: F♯ C♯ means D major.</p>',
     kfl: '<p>Flats come in the reverse order: <b>B E A D G C F</b>. The major key is the second-to-last flat: B♭ E♭ means B♭ major. One flat is F major.</p>',
     kall: '<p>Each key signature names a major key and its <b>relative minor</b>, a minor 3rd lower (G major and E minor). On the bass staff the same signature sits one line lower.</p>',
@@ -1064,7 +1101,10 @@
       { id: 'sdeg', name: 'Scale degrees', learn: LEARN.sdeg, modes: [
         ['ear', [
           ['Degrees 1, 3 and 5', 'degree', { degs: [1, 3, 5] }],
-          ['All seven degrees', 'degree', { degs: [1, 2, 3, 4, 5, 6, 7] }]]]
+          ['All seven degrees', 'degree', { degs: [1, 2, 3, 4, 5, 6, 7] }],
+          // the Circle page's ear quiz, moved here in 2.8.7 (keep it LAST:
+          // level ids are positional, so passed levels keep their place)
+          ['In your key', 'degreeKey', {}]]]
       ] }
     ] },
     { id: 'keys', name: 'Key signatures', blurb: 'Read key signatures and find your way around the circle of fifths.', units: [
@@ -1481,7 +1521,12 @@
     if (!box) return;
     var hear = q.audio && !q.ear
       ? '<button type="button" class="qz-hear" id="qz-hear" aria-label="Hear it" title="Hear it (Space)">' + App.icon('play', 13) + '</button>' : '';
-    box.innerHTML = '<div class="qz-prompt"><span>' + esc(q.prompt) + '</span>' + hear + '</div>' +
+    var pr = esc(q.prompt);
+    // a question in the app's key names it as a door to the one key menu (app.js data-keylink)
+    if (q.keyDoor && q.prompt.indexOf(q.keyDoor) === 0) {
+      pr = '<button type="button" class="key-link qz-keydoor" data-keylink title="Change the key (the same key as every page)">' + esc(q.keyDoor) + '</button>' + esc(q.prompt.slice(q.keyDoor.length));
+    }
+    box.innerHTML = '<div class="qz-prompt"><span>' + pr + '</span>' + hear + '</div>' +
       '<div class="qz-vis" id="qz-vis"></div><div class="qz-ans" id="qz-ans"></div>' +
       '<p id="qz-lumi-hint" class="small muted" hidden>LUMI: this exercise has no playable note target.</p>';
     box.classList.remove('qz-in');
@@ -1530,8 +1575,11 @@
     if (!box) return;
     if (q.kind === 'choice') {
       var keys = keyAnswerable(q) && keyboardIn();
-      box.innerHTML = '<div class="qz-choices' + (q.choices.length <= 2 ? ' two' : '') + '">' + q.choices.map(function (c, i) {
-        return '<button type="button" class="qz-ch" data-qzc="' + esc(c.id) + '"' + (keys ? ' aria-keyshortcuts="' + choiceKeyName(q, i) + '"' : '') + '>' +
+      // answers that wear a color (the degree colors of the neck and the keys) are a row of squares
+      var tint = q.choices.some(function (c) { return c.color; });
+      box.innerHTML = '<div class="qz-choices' + (q.choices.length <= 2 ? ' two' : '') + (tint ? ' qz-deg' : '') + '">' + q.choices.map(function (c, i) {
+        return '<button type="button" class="qz-ch" data-qzc="' + esc(c.id) + '"' + (keys ? ' aria-keyshortcuts="' + choiceKeyName(q, i) + '"' : '') +
+          (c.color ? ' style="--deg-c:' + esc(c.color) + '"' : '') + (c.aria ? ' aria-label="' + esc(c.aria) + '"' : '') + '>' +
           (i < 9 ? '<span class="k" aria-hidden="true">' + (i + 1) + '</span>' : '') +
           (keys ? '<span class="kb" title="Play this key to pick it">' + choiceKeyName(q, i) + '</span>' : '') + esc(c.label) + '</button>';
       }).join('') + '</div>' +
@@ -1684,6 +1732,17 @@
     if (again) { var qb = el('qz-q'); if (qb && qb.getBoundingClientRect().top < 0) reveal(el('qz-runshell')); }
     if (q.auto) setTimeout(function () { whenVoiceReady(function () { if (cur && cur.q === q && view === 'run' && !covered()) { cur.autoPlayed = q; playQ(q); startClock(); } }); }, 280);
     else startClock();
+  }
+
+  // the app key moved while a question in it waits for its answer: ask again in the new key
+  function keyMoved() {
+    var q = cur && cur.q;
+    if (!q || !q.appKey || cur.answered || view !== 'run' || cur.finished) return;
+    var k = appKey();
+    if (k.root === q.appKey.root && k.scale === q.appKey.scale) return;
+    clearTimeout(advT);
+    stopClock();
+    newQ();
   }
 
   function nextQ() {
@@ -2882,6 +2941,16 @@
     '.qz-ch.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 22%,var(--card2))}' +
     '.qz-ch.dim{opacity:.4}' +
     '.qz-ch:disabled{cursor:default}' +
+    // colored answers (Scale degrees in your key): the Circle's squares, each in its degree color;
+    // the right one fills with its color, a wrong pick is dashed (the color stays the note's)
+    '.qz-choices.qz-deg{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}' +
+    '.qz-deg .qz-ch{width:58px;min-height:58px;padding:0;border:2px solid var(--deg-c,var(--ctl-border));color:var(--deg-c,var(--text));font:700 23px/1 var(--font-body)}' +
+    '.qz-deg .qz-ch .k{display:none}' +
+    '.qz-deg .qz-ch:hover:not(:disabled){border-color:var(--deg-c,var(--accent));background:color-mix(in srgb,var(--deg-c,var(--accent)) 14%,var(--card2))}' +
+    '.qz-deg .qz-ch:focus-visible{border-color:var(--deg-c,var(--accent));outline:2px solid var(--accent);outline-offset:2px}' +
+    '.qz-deg .qz-ch.ok{background:var(--deg-c);border-color:var(--deg-c);color:#1c1206}' +
+    '.qz-deg .qz-ch.bad{border-style:dashed;border-color:var(--deg-c);background:var(--card2)}' +
+    '.qz-keydoor{color:var(--accent-ink)}' +
     '.qz-foot{display:flex;align-items:center;gap:14px;min-height:52px;padding-top:14px;border-top:1px solid var(--line-soft)}' +
     '.qz-fb{flex:1;min-width:0;font-size:14.5px;line-height:1.45;text-align:left}' +
     // only the verdict is colored; the explanation stays body text (beats
@@ -2935,6 +3004,9 @@
     '.qz-ring .trk{fill:none;stroke:var(--qz-track);stroke-width:5}.qz-ring .val{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .4s ease}' +
     '.qz-stat .qz-lvbadge{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 50%,transparent);font:400 24px/1 var(--font-display)}' +
     ':root[data-theme="light"] .qz-stat .qz-lvbadge{color:var(--accent-ink)}' +
+    // the bright degree colors are too light as TEXT on white: deepen them (borders keep the pure color)
+    ':root[data-theme="light"] .qz-deg .qz-ch{color:color-mix(in srgb,var(--deg-c,var(--text)) 55%,#000)}' +
+    ':root[data-theme="light"] .qz-deg .qz-ch.ok{color:#1c1206}' +
     '.qz-lvtext{display:grid;gap:4px;min-width:0;flex:1}.qz-lvtext b{font-size:15px}' +
     '.qz-stripnote{grid-column:1/-1;margin:0;padding-top:10px;border-top:1px solid var(--line-soft);font-size:13.5px;color:var(--muted)}' +
     '.qz-hometabs{display:flex;width:100%;margin:2px 0 14px}.qz-hometabs button{flex:1}' +
@@ -3091,6 +3163,19 @@
     // the white-key labels on choices follow the keyboard (plugged in, octave buttons)
     ['midi:state', 'midi:range'].forEach(function (ev) {
       App.on(ev, function () { if (App.active === 'quiz' && view === 'run' && cur && cur.q && !cur.answered && keyAnswerable(cur.q)) paintAns(); });
+    });
+    // Scale degrees in your key: a new app key re-asks an open question in it
+    // (after every other listener has stored the key); new note colors repaint the answers
+    ['fb:set', 'fb:scale'].forEach(function (ev) { App.on(ev, function () { setTimeout(keyMoved, 0); }); });
+    App.on('colors', function () {
+      var q = cur && cur.q;
+      if (!q || !q.appKey || !App.colors || !App.colors.forPitch) return;
+      var m0 = q.audio[0].m[0];
+      q.choices.forEach(function (c) { c.color = App.colors.forPitch(m0 + c.st); });
+      if (root) root.querySelectorAll('.qz-deg [data-qzc]').forEach(function (b) {
+        var c = q.choices.filter(function (x) { return x.id === b.getAttribute('data-qzc'); })[0];
+        if (c && c.color) b.style.setProperty('--deg-c', c.color);
+      });
     });
     App.on('midi:note', function (d) {
       if (!d || !Number.isInteger(d.midi) || d.midi < 0 || d.midi > 127) return;

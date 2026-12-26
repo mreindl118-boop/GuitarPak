@@ -118,6 +118,8 @@ async function contextSnapshot(page) {
       for (const theme of ['dark', 'light']) {
         await page.evaluate(theme => App.setTheme(theme), theme);
         await page.waitForTimeout(180);
+        // a busy runner can still be inside the 120 ms color transitions: finish them before reading
+        await page.evaluate(() => document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} }));
         const style = await page.locator('#ctx-btn').evaluate(b => ({ ink: getComputedStyle(b).color, paper: getComputedStyle(b).backgroundColor, svg: getComputedStyle(b.querySelector('.ic')).stroke }));
         ok(style.ink !== style.paper && style.svg !== 'none', theme + ' clef uses visible themed ink and background');
         const contrast = await page.evaluate(() => {
