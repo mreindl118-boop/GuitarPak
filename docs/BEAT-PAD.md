@@ -35,7 +35,7 @@ The numbers are the pad numbers of the shared contract (`ctl:pad {pad, on, vel, 
 the LUMI zones. A hit lights its pad in the pad's own color, as bright as the hit was hard, and the
 controller buzzes on the side of the hand that played it.
 
-| Mode (Quick Access + ...) | What a pad does |
+| Mode (View + ...) | What a pad does |
 |---|---|
 | **Drums** (X) | One hit, at once. Hitting it again starts it again. A sound with Sync on is a loop here too. |
 | **Notes** (Y) | The notes of the app key, low to high (bottom to top, left to right). Soft keys by default. |
@@ -48,14 +48,14 @@ files); six more sit on the LUMI zones. Banks B to D start empty: "+ Drop a soun
 
 ## The controller
 
-| Control | Does | With Quick Access held |
+| Control | Does | With View held |
 |---|---|---|
-| The twelve pads | play | X / Y / A / B = Drums / Notes / Chords / Clips |
+| The twelve pads | play | X / Y / A / B = Drums / Notes / Chords / Clips, LB = undo |
 | D-pad left / right | bank | scale |
 | D-pad up | play / stop | key up a half step |
 | D-pad down | record | key down a half step |
 | Menu | tap tempo | note repeat on / off |
-| View | all sound off | undo |
+| View | tapped alone: all sound off (on its release) | (View is the shift) |
 | Left stick | sideways: bend (2 or 12 half steps, Setup). Up: vibrato | |
 | Right stick | sideways: wide bend (an octave). Up: vibrato | |
 | Left trackpad | filter: sideways = cutoff, up = resonance | |
@@ -63,7 +63,11 @@ files); six more sit on the LUMI zones. Banks B to D start empty: "+ Drop a soun
 | Triggers | LT and RT are pads. How fast the trigger is pulled is how hard the hit is. While held, the pull is pressure: a held note swells, and with repeat on LT plays louder and RT plays faster the deeper it is pulled | |
 
 The four dials on the right of the tab show the sticks and the trackpads live. They, the button list
-and the Quick Access hints are only there while a controller is linked.
+and the shift hints are only there while a controller is linked.
+
+**Never the Steam or Quick Access ("...") button.** Steam always answers them (its menu, its
+on-screen keyboard) and then takes the controller back as a mouse (seen in Steam's log on the owner's
+PC, 2026-12-26). So the shift is View, and those two buttons have no job here.
 
 ## Your own sounds
 
@@ -98,10 +102,15 @@ Every sound has both.
 - **Record** (D-pad down): one bar of count-in on the app's own metronome, then every hit goes into
   the loop on the nearest grid line (1/8, 1/16, 1/16 triplets or 1/32, Setup). The loop is 1, 2 or 4
   bars. Record again while it plays = overdub, with no count-in.
-- Each take is **one Undo step** (Quick Access + View). Clear empties the loop (Undo brings it back).
+- Each take is **one Undo step** (View + LB). Clear empties the loop (Undo brings it back).
 - A held note is as long as it was held. Loops (Clips) are started, not recorded.
-- **Note repeat** (Quick Access + Menu): a held pad plays again in time, 1/4 to 1/32 with triplets.
-- The step strip under the pads shows the loop; its colors are the pads'.
+- **Note repeat** (View + Menu): a held pad plays again in time, 1/4 to 1/32 with triplets.
+- **The loop editor** under the pads (2.8.8, like FL Studio's piano roll and Logic): one row per pad in
+  the loop (and the pad played last, to draw in), drums by pad, notes and chords high to low; bar numbers
+  and beat lines; every hit a block as long as it was held, as solid as it was hard; a playhead (red
+  while recording). Tap an empty spot = a hit (drag on = longer), tap a hit = out, drag it = move, drag
+  its right edge = length. Every change snaps to the Snap chips (1/8, 1/16, 1/32 = the recorder's
+  quantize) and is one Undo step (E.editPattern).
 
 ## What is taken back
 

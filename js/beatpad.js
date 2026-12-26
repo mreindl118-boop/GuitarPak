@@ -36,7 +36,7 @@
   var E = window.SLBeatEngine;
   var root = null, $ = {}, visible = false;
   var link = { linked: false, conn: 'none', reason: null };
-  var shift = false, eaten = {};
+  var shift = false, eaten = {}, viewDown = false, viewUsed = false;
   var sel = null;                 // the pad last touched (the editor's pad)
   var gest = {};                  // pointerId -> the gesture on a pad
   var keysDown = {};              // key code -> pad it holds
@@ -48,16 +48,23 @@
   var dialDirty = true;
   var sheet = null;               // 'ed' | 'setup'
   var ed = { bank: 0, pad: 0, v0: 0, v1: 1, drag: null, gid: 0, onsets: null, pts: {}, pinch: null };
-  var filePad = null, quietT = null, lastStep = -1, fileDrag = 0, lockedShown = false;
+  var filePad = null, quietT = null, fileDrag = 0, lockedShown = false;
 
   var MODE_LABEL = { drums: 'Drums', notes: 'Notes', chords: 'Chords', clips: 'Clips' };
+  // the loop editor's snap (= the recorder's quantize, Setup's same setting)
+  var SNAPS = ['8', '16', '32'], SNAP_NAME = { '4': '1/4', '8': '1/8', '8t': '1/8T', '16': '1/16', '16t': '1/16T', '32': '1/32' };
+  var MODE_ORDER = { drums: 0, clips: 1, notes: 2, chords: 3 };
   var MODE_HINT = {
     drums: 'Hits play at once. A loop joins on the next bar.',
     notes: 'The notes of the key, low to high.',
     chords: 'The chords of the key.',
     clips: 'Every pad is a loop. It starts on the bar, press again to stop.'
   };
-  var MODE_BY_PAD = { 5: 'drums', 6: 'notes', 7: 'chords', 8: 'clips' };   // Quick Access + X / Y / A / B
+  var MODE_BY_PAD = { 5: 'drums', 6: 'notes', 7: 'chords', 8: 'clips' };   // View + X / Y / A / B
+  // THE SHIFT IS VIEW (held). Not Quick Access: Steam always answers the Quick Access and Steam
+  // buttons (its menu, its on-screen keyboard) and then takes the controller back from the blank
+  // layout (seen on the owner's PC 2026-12-26). View tapped alone = all sound off, on its release.
+  var UNDO_PAD = 2;                                                          // View + LB = undo
   var MODE_CAP = { drums: 'X', notes: 'Y', chords: 'A', clips: 'B' };
   var REG_NAME = ['Low', 'Mid', 'High', 'Top'];
   var RATE_LABEL = { '4': '1/4', '8': '1/8', '8t': '1/8T', '16': '1/16', '16t': '1/16T', '32': '1/32' };
@@ -139,8 +146,12 @@
     h += '<div class="bp-loop" id="bp-loop"><div class="bp-loop-head"><span class="bp-eyebrow">Loop</span>' +
       '<div class="bp-chips" id="bp-patbars" role="group" aria-label="Loop length">' +
         [1, 2, 4].map(function (n) { return '<button type="button" class="bp-chip" data-patbars="' + n + '">' + n + (n === 1 ? ' bar' : ' bars') + '</button>'; }).join('') + '</div>' +
+      '<div class="bp-chips" id="bp-snap" role="group" aria-label="Snap to">' +
+        SNAPS.map(function (q) { return '<button type="button" class="bp-chip" data-snap="' + q + '" title="Hits and edits land on ' + SNAP_NAME[q] + ' notes">' + SNAP_NAME[q] + '</button>'; }).join('') + '</div>' +
       '<button type="button" class="bp-chip bp-chip-quiet" id="bp-clear">' + ic('trash', 15) + '<span>Clear</span></button></div>' +
-      '<div class="bp-steps" id="bp-steps" aria-hidden="true"></div></div>';
+      '<div class="bp-roll" id="bp-roll"><div class="bp-roll-ruler" id="bp-ruler" aria-hidden="true"></div>' +
+        '<div class="bp-roll-lanes" id="bp-lanes"></div><i class="bp-roll-head" id="bp-playhead" aria-hidden="true"></i></div>' +
+      '<p class="bp-roll-hint" id="bp-rollhint"></p></div>';
     h += '<p class="bp-tipline" id="bp-tipline">Drop a WAV, MP3 or M4A file on a pad. Hold a pad to edit its sound, drag it onto another pad to swap, swipe the pads sideways for the next bank.</p>';
     h += '</section>';
     h += '<aside class="bp-side" id="bp-side">' +
@@ -156,10 +167,11 @@
         '<div class="bp-dials" id="bp-dials">' + dialHtml('ls', 'Left stick') + dialHtml('rs', 'Right stick') + dialHtml('lp', 'Left pad') + dialHtml('rp', 'Right pad') + '</div>' +
         '<ul class="bp-cheat" id="bp-cheat">' +
           cheat(['D-pad &#9664; &#9654;'], 'Bank') + cheat(['D-pad &#9650;'], 'Play / stop') + cheat(['D-pad &#9660;'], 'Record') +
-          cheat(['Menu'], 'Tap tempo') + cheat(['View'], 'Stop all sound') +
-          '<li class="bp-cheat-sep"><span class="bp-caps"><kbd>Quick Access</kbd></span><span>hold it, then:</span></li>' +
+          cheat(['Menu'], 'Tap tempo') + cheat(['View'], 'Tap: stop all sound') +
+          '<li class="bp-cheat-sep"><span class="bp-caps"><kbd>View</kbd></span><span>hold it, then:</span></li>' +
           cheat(['X', 'Y', 'A', 'B'], 'Drums, Notes, Chords, Clips') + cheat(['D-pad &#9650; &#9660;'], 'Key up / down') +
-          cheat(['D-pad &#9664; &#9654;'], 'Scale') + cheat(['Menu'], 'Repeat on / off') + cheat(['View'], 'Undo') +
+          cheat(['D-pad &#9664; &#9654;'], 'Scale') + cheat(['Menu'], 'Repeat on / off') + cheat(['LB'], 'Undo') +
+          '<li class="bp-cheat-sep"><span>Leave the Steam and Quick Access buttons alone while you play: Steam takes the controller back for them.</span></li>' +
         '</ul>' +
       '</section>' +
     '</aside>';
@@ -206,7 +218,7 @@
     root.innerHTML = h;
 
     ['root', 'eyebrow', 'key', 'tap', 'bpm', 'play', 'rec', 'rep', 'rep-rate', 'undo', 'setup', 'locked', 'stage', 'bankhint', 'gridwrap', 'grid', 'count', 'dropnote',
-      'zones', 'zonerow', 'loop', 'patbars', 'clear', 'steps', 'tipline', 'side', 'connect', 'connect-text', 'connect-btn', 'connect-hint', 'ctl', 'ctl-conn', 'dials',
+      'zones', 'zonerow', 'loop', 'patbars', 'snap', 'clear', 'roll', 'ruler', 'lanes', 'playhead', 'rollhint', 'tipline', 'side', 'connect', 'connect-text', 'connect-btn', 'connect-hint', 'ctl', 'ctl-conn', 'dials',
       'ed', 'ed-where', 'ed-title', 'ed-play', 'wave', 'wave-c', 'm-start', 'm-end', 'ed-auto', 'ed-zout', 'ed-zin', 'ed-info', 'ed-sync', 'ed-barsrow', 'ed-barsnote', 'ed-bars',
       'ed-vol', 'ed-volnote', 'ed-pitch', 'ed-pitchnote', 'ed-replace', 'ed-remove', 'setupsheet', 'su-rows', 'file', 'ghost'
     ].forEach(function (id) { $[id] = document.getElementById('bp-' + id); });
@@ -297,32 +309,80 @@
     tog($.root, 'bp-recording', st.recording && !st.counting);
     tog($.root, 'bp-pitched', pitched);
   }
+  // THE LOOP EDITOR (the owner: "clean up the beat recording interface ... visuals on beats, holds
+  // ... more like FL Studio and Logic"). A roll: one LANE per pad that is in the loop (+ the pad last
+  // played, ready to draw in), the bars and beats as a grid, every hit a block as long as it was held,
+  // its velocity in how solid it is, and the playhead. Gestures (pointer events, one undo step each):
+  // tap an empty place = a hit there (drag on = longer), tap a hit = gone, drag a hit = move it, drag
+  // its right edge = its length. Everything snaps to the Snap chips (= Setup's quantize).
+  function laneKey(mode, bank, pad) { return mode + ':' + bank + ':' + pad; }
+  function lanesNow() {
+    var M = E.model, L = E.state().patBeats, seen = {}, out = [];
+    function add(mode, bank, pad) {
+      var k = laneKey(mode, bank, pad);
+      if (seen[k]) return;
+      var info = E.padInfo(pad, mode, bank);
+      seen[k] = 1;
+      out.push({ key: k, mode: mode, bank: bank, pad: pad, info: info });
+    }
+    M.pat.events.forEach(function (e) { if (e.b < L) add(e.mode, e.bank, e.pad); });
+    if (sel && sel <= 12) { var i = E.padInfo(sel); if (i.kind !== 'empty' && !(i.loop && i.kind === 'sample')) add(M.mode, E.curBank(), sel); }
+    // drums by pad; notes and chords high to low, as on a piano roll
+    function top(l) { var m = l.info.midi; return m && m.length ? -Math.max.apply(null, m) : 0; }
+    out.sort(function (x, y) { return (MODE_ORDER[x.mode] - MODE_ORDER[y.mode]) || (top(x) - top(y)) || (x.bank - y.bank) || (x.pad - y.pad); });
+    return out;
+  }
+  function laneName(l) {
+    var n = l.info.label || (l.info.kind === 'empty' ? 'Empty pad' : '');
+    var where = l.pad <= 12 ? E.PAD_NAMES[l.pad] : 'LUMI ' + (l.pad - 12);
+    var pitched = l.mode === 'notes' || l.mode === 'chords';
+    return { name: n || where, sub: where + (pitched ? '' : ' · ' + E.BANKS[l.bank]) };
+  }
+  var roll = { sig: '', lanes: [], L: 0, drag: false };
   function paintLoop() {
-    var M = E.model, st = E.state(), per = 4, n = Math.round(st.patBeats * per), cells = $.steps.children, i;
+    if (roll.drag) { dirty.loop = true; return; }   // a hit under the finger: paint again when it is let go
+    var M = E.model, st = E.state(), L = st.patBeats, bpb = st.bpb, i;
     Array.prototype.forEach.call($.patbars.children, function (b) { tog(b, 'on', +b.dataset.patbars === M.pat.bars); });
-    if (cells.length !== n) {
-      var h = '';
-      for (i = 0; i < n; i++) h += '<i class="bp-step' + (i % (st.bpb * per) === 0 ? ' bar' : i % per === 0 ? ' beat' : '') + '"></i>';
-      $.steps.innerHTML = h;
-      $.steps.style.setProperty('--bp-n', n);
-      cells = $.steps.children; lastStep = -1;
+    Array.prototype.forEach.call($.snap.children, function (b) { tog(b, 'on', b.dataset.snap === M.set.quant); });
+    var lanes = lanesNow();
+    roll.lanes = lanes; roll.L = L;
+    $.roll.style.setProperty('--bp-beats', L);
+    $.roll.style.setProperty('--bp-bpb', bpb);
+    // the ruler: bar numbers, beat ticks
+    var rsig = L + '/' + bpb;
+    if ($.ruler.__sig !== rsig) {
+      $.ruler.__sig = rsig;
+      var rh = '<span class="bp-roll-corner"></span><span class="bp-ruler-track">';
+      for (i = 0; i < L; i++) rh += '<i class="' + (i % bpb === 0 ? 'bar' : 'beat') + '" style="left:' + (i * 100 / L) + '%">' + (i % bpb === 0 ? (i / bpb + 1) : '') + '</i>';
+      $.ruler.innerHTML = rh + '</span>';
     }
-    var by = [];
-    M.pat.events.forEach(function (e) {
-      if (e.b >= st.patBeats) return;
-      var c = Math.min(n - 1, Math.floor(e.b * per + 1e-6));
-      (by[c] = by[c] || []).push(E.padInfo(e.pad, e.mode, e.bank).color || 'var(--sl-accent)');
+    // the lanes: rebuilt only when the rows change; the blocks every paint (a few hundred at most)
+    var sig = lanes.map(function (l) { return l.key + '=' + l.info.label + l.info.color; }).join('|');
+    if (roll.sig !== sig) {
+      roll.sig = sig;
+      $.lanes.innerHTML = lanes.map(function (l) {
+        var nm = laneName(l);
+        return '<div class="bp-lane" data-lane="' + l.key + '" style="--bp-c:' + (l.info.color || 'var(--sl-accent)') + '">' +
+          '<div class="bp-lane-name"><i class="bp-lane-dot"></i><span class="bp-lane-label">' + esc(nm.name) + '</span><span class="bp-lane-sub">' + esc(nm.sub) + '</span></div>' +
+          '<div class="bp-lane-track" data-lane="' + l.key + '"></div></div>';
+      }).join('');
+    }
+    var tracks = {};
+    Array.prototype.forEach.call($.lanes.querySelectorAll('.bp-lane-track'), function (t) { tracks[t.dataset.lane] = t; t.__html = ''; });
+    M.pat.events.forEach(function (e, idx) {
+      if (e.b >= L) return;
+      var t = tracks[laneKey(e.mode, e.bank, e.pad)];
+      if (!t) return;
+      var w = Math.min(e.len, L - e.b);
+      t.__html += '<b class="bp-note" data-ev="' + idx + '" title="' + (Math.floor(e.b / bpb) + 1) + '.' + (Math.floor(e.b % bpb) + 1) + ' · velocity ' + e.vel + '" style="left:' + (e.b * 100 / L) + '%;width:' + (w * 100 / L) + '%;--bp-v:' + (e.vel / 127).toFixed(2) + '"><i class="bp-note-end"></i></b>';
     });
-    for (i = 0; i < n; i++) {
-      var cols = by[i], bg = '';
-      if (cols) {
-        cols = cols.filter(function (c, j) { return cols.indexOf(c) === j; }).slice(0, 3);
-        bg = cols.length === 1 ? cols[0] : 'linear-gradient(to top, ' + cols.map(function (c, j) { return c + ' ' + Math.round(j * 100 / cols.length) + '% ' + Math.round((j + 1) * 100 / cols.length) + '%'; }).join(', ') + ')';
-      }
-      if (cells[i].__bg !== bg) { cells[i].__bg = bg; cells[i].style.background = bg; tog(cells[i], 'on', !!bg); }
-    }
+    Object.keys(tracks).forEach(function (k) { if (tracks[k].__last !== tracks[k].__html) { tracks[k].__last = tracks[k].__html; tracks[k].innerHTML = tracks[k].__html; } });
     var has = M.pat.events.length > 0;
     if ($.clear.disabled !== !has) $.clear.disabled = !has;
+    $.roll.hidden = !lanes.length;
+    txt($.rollhint, !lanes.length ? 'Press Record (D-pad down, or Enter) and play: every hit lands here on the beat grid, as long as you held it.'
+      : has ? 'Tap a hit to take it out, drag it to move it, drag its right edge to make it longer. Tap an empty spot in a row to add one.'
+      : 'Tap the row to draw hits for ' + laneName(lanes[0]).name + ', or press Record and play.');
   }
   function paintSide() {
     var L = ctl(), st = L && L.state ? L.state() : null, ready = link.linked && link.conn !== 'none';
@@ -372,12 +432,9 @@
     if (dirty.loop) { dirty.loop = false; paintLoop(); }
     if (dirty.side) { dirty.side = false; paintSide(); }
     if (dialDirty) { dialDirty = false; paintDials(); }
-    var st = E.state(), cells = $.steps.children, step = st.running && !st.counting ? Math.min(cells.length - 1, Math.floor(st.pos * cells.length)) : -1;
-    if (step !== lastStep) {
-      if (lastStep >= 0 && cells[lastStep]) cells[lastStep].classList.remove('now');
-      if (step >= 0 && cells[step]) cells[step].classList.add('now');
-      lastStep = step;
-    }
+    var st = E.state(), on = st.running && !st.counting;
+    if ($.playhead.__on !== on) { $.playhead.__on = on; tog($.playhead, 'on', on); }
+    if (on) $.playhead.style.setProperty('--bp-pos', st.pos.toFixed(4));
     if (st.running) {
       // loops: where each one is in its round, and queued / stopping states as they change
       for (var p in $.pads) {
@@ -420,7 +477,7 @@
     var p = e.pressure;
     return e.pointerType !== 'mouse' && p > 0 && p < 1 && p !== 0.5 ? clamp(Math.round(40 + p * 87), 1, 127) : 100;
   }
-  function select(pad) { if (sel !== pad) { sel = pad; mark('pads'); kick(); } }
+  function select(pad) { if (sel !== pad) { sel = pad; mark('pads'); mark('loop'); kick(); } }
 
   function onPadDown(e) {
     if (e.button != null && e.button > 0) return;
@@ -905,7 +962,7 @@
     var L = ctl(), st = null;
     try { st = L && L.state ? L.state() : null; } catch (e) { st = null; }
     link = { linked: !!(st && st.linked), conn: (st && st.conn) || 'none', reason: st ? st.reason : null };
-    if (!link.linked) { shift = false; resetDials(); }
+    if (!link.linked) { shift = false; viewDown = viewUsed = false; resetDials(); }
     mark('side'); mark('bar'); kick();
   }
   function resetDials() {
@@ -956,7 +1013,9 @@
       E.release(pad);
       return;
     }
+    if (shift) viewUsed = true;
     if (shift && MODE_BY_PAD[pad]) { eaten[pad] = true; setMode(MODE_BY_PAD[pad], true); return; }
+    if (shift && pad === UNDO_PAD) { eaten[pad] = true; doUndo(); return; }
     var p = E.press(pad, d.vel || 100, d.src === 'trigger' ? 'trigger' : 'button');
     if ($.pads[pad]) $.pads[pad].classList.add('down');
     if (p && p.kind !== 'empty') { select(pad); rumbleHit(pad, d.vel || 100); }
@@ -965,8 +1024,17 @@
   App.on('ctl:press', function (d) { if (d && live()) E.pressure(d.pad | 0, +d.amt || 0); }, true);
   App.on('ctl:btn', function (d) {
     if (!d || !live()) return;
-    if (d.name === 'qa') { shift = !!d.on; mark('bar'); kick(); return; }
+    if (d.name === 'view') {
+      // held = the shift; tapped alone (nothing else used while it was down) = all sound off
+      if (d.on) { viewDown = true; viewUsed = false; shift = true; mark('bar'); kick(); return; }
+      var tapped = viewDown && !viewUsed;
+      viewDown = false; shift = false; mark('bar'); kick();
+      if (tapped) { E.panic(); rumble('both', 60, 0.5); }
+      return;
+    }
+    if (d.name === 'qa') return;   // Steam's own button: it opens Steam's menu, so the tab gives it no job
     if (!d.on) return;
+    if (shift) viewUsed = true;
     if (d.name === 'dleft' || d.name === 'dright') {
       var dir = d.name === 'dright' ? 1 : -1;
       if (shift) { E.scaleStep(dir); toast(keyName()); } else bankStep(dir, true);
@@ -977,8 +1045,6 @@
     } else if (d.name === 'menu') {
       if (shift) { E.setRepeat(!E.model.set.repOn); toast('Repeat ' + (E.model.set.repOn ? 'on, ' + RATE_LABEL[E.model.set.rep] : 'off') + '.'); }
       else { E.tap(); rumble('both', 16, 0.35); }
-    } else if (d.name === 'view') {
-      if (shift) doUndo(); else { E.panic(); rumble('both', 60, 0.5); }
     }
   }, true);
   App.on('ctl:stick', function (d) {
@@ -1131,6 +1197,81 @@
     $.setup.addEventListener('click', function () { openSheet('setup'); paintSetup(); });
     $.tap.addEventListener('click', function () { E.tap(); $.tap.blur(); });
     $.clear.addEventListener('click', function () { if (E.clearPattern()) toast('Loop cleared. Undo brings it back.'); $.clear.blur(); });
+    // ---- the loop editor's gestures (see paintLoop) ----
+    $.snap.addEventListener('click', function (e) { var b = e.target.closest('[data-snap]'); if (b) { E.setSetting('quant', b.dataset.snap); b.blur(); mark('loop'); kick(); } });
+    var rg = null;
+    function rollAt(track, x) { var r = track.getBoundingClientRect(); return clamp((x - r.left) / Math.max(1, r.width), 0, 1) * roll.L; }
+    function snapG() { return E.GRID[E.model.set.quant] || 0.25; }
+    function place(el, b, len) { el.style.left = (b * 100 / roll.L) + '%'; el.style.width = (Math.min(len, roll.L - b) * 100 / roll.L) + '%'; }
+    function sameSpot(x, y) { return x !== y && x.pad === y.pad && x.bank === y.bank && x.mode === y.mode && Math.abs(x.b - y.b) < 1e-6; }
+    $.lanes.addEventListener('pointerdown', function (e) {
+      if (e.button > 0 || rg) return;
+      var track = e.target.closest('.bp-lane-track');
+      if (!track) return;
+      var lane = null;
+      roll.lanes.forEach(function (l) { if (l.key === track.dataset.lane) lane = l; });
+      if (!lane) return;
+      e.preventDefault();
+      try { track.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ }
+      var g = snapG(), b = rollAt(track, e.clientX), note = e.target.closest('.bp-note');
+      if (note) {
+        var ev = E.model.pat.events[+note.dataset.ev];
+        if (!ev) return;
+        var r = note.getBoundingClientRect(), edge = e.clientX > r.right - Math.max(6, Math.min(14, r.width / 3));
+        roll.drag = true;
+        rg = { kind: edge ? 'len' : 'move', id: e.pointerId, track: track, el: note, ev: ev, b0: b, x0: e.clientX, nb: ev.b, nl: ev.len, moved: false };
+        note.classList.add('drag');
+      } else {
+        var at = Math.min(roll.L - g, Math.floor(b / g + 1e-9) * g);
+        var gh = document.createElement('b');
+        gh.className = 'bp-note bp-note-new'; gh.style.setProperty('--bp-v', '0.79');
+        track.appendChild(gh); place(gh, at, g);
+        roll.drag = true;
+        rg = { kind: 'draw', id: e.pointerId, track: track, el: gh, lane: lane, nb: at, nl: g, x0: e.clientX, moved: false };
+      }
+    });
+    $.lanes.addEventListener('pointermove', function (e) {
+      if (!rg || e.pointerId !== rg.id) return;
+      if (Math.abs(e.clientX - rg.x0) > 4) rg.moved = true;
+      if (!rg.moved) return;
+      var g = snapG(), b = rollAt(rg.track, e.clientX);
+      if (rg.kind === 'move') {
+        rg.nb = clamp(Math.round((rg.ev.b + b - rg.b0) / g) * g, 0, roll.L - g);
+        place(rg.el, rg.nb, rg.ev.len);
+      } else if (rg.kind === 'len') {
+        rg.nl = clamp(Math.round((rg.ev.b + rg.ev.len + b - rg.b0) / g) * g - rg.ev.b, g, roll.L - rg.ev.b);
+        place(rg.el, rg.ev.b, rg.nl);
+      } else {
+        rg.nl = clamp(Math.ceil(b / g - 1e-9) * g - rg.nb, g, roll.L - rg.nb);
+        place(rg.el, rg.nb, rg.nl);
+      }
+    });
+    function rollEnd(e, cancel) {
+      if (!rg || (e && e.pointerId !== rg.id)) return;
+      var g0 = rg; rg = null; roll.drag = false;
+      g0.el.classList.remove('drag');
+      if (cancel) { mark('loop'); kick(); return; }
+      if (g0.kind === 'draw') {
+        var l = g0.lane;
+        E.editPattern('add a hit', function (evs) {
+          for (var i = evs.length - 1; i >= 0; i--) if (sameSpot(evs[i], { pad: l.pad, bank: l.bank, mode: l.mode, b: g0.nb })) evs.splice(i, 1);
+          evs.push({ b: g0.nb, pad: l.pad, bank: l.bank, mode: l.mode, vel: 100, len: g0.nl });
+        });
+      } else if (g0.kind === 'move' && !g0.moved) {
+        E.editPattern('take a hit out', function (evs) { var i = evs.indexOf(g0.ev); if (i < 0) return false; evs.splice(i, 1); });
+      } else if (g0.kind === 'move') {
+        E.editPattern('move a hit', function (evs) {
+          if (evs.indexOf(g0.ev) < 0 || Math.abs(g0.ev.b - g0.nb) < 1e-6) return false;
+          g0.ev.b = g0.nb;
+          for (var i = evs.length - 1; i >= 0; i--) if (sameSpot(evs[i], g0.ev)) evs.splice(i, 1);
+        });
+      } else {
+        E.editPattern('a hit\u2019s length', function (evs) { if (evs.indexOf(g0.ev) < 0 || Math.abs(g0.ev.len - g0.nl) < 1e-6) return false; g0.ev.len = g0.nl; });
+      }
+      mark('loop'); kick();
+    }
+    $.lanes.addEventListener('pointerup', function (e) { rollEnd(e, false); });
+    $.lanes.addEventListener('pointercancel', function (e) { rollEnd(e, true); });
     $.patbars.addEventListener('click', function (e) { var b = e.target.closest('[data-patbars]'); if (b) { E.setPatBars(+b.dataset.patbars); b.blur(); } });
     $['connect-btn'].addEventListener('click', function () { connect(true); });
     $.locked.addEventListener('pointerdown', function () { $.locked.hidden = true; });
@@ -1227,7 +1368,7 @@
     closeSheet();
     clearDropMarks();
     Object.keys(gest).forEach(function (id) { clearTimeout(gest[id].longT); });
-    gest = {}; keysDown = {}; lumiDown = {}; shift = false; eaten = {};
+    gest = {}; keysDown = {}; lumiDown = {}; shift = false; viewDown = viewUsed = false; eaten = {};
     E.hide();
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     Array.prototype.forEach.call(root.querySelectorAll('.bp-pad.down'), function (el) { el.classList.remove('down'); });
