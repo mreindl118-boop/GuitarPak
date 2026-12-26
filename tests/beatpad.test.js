@@ -92,7 +92,7 @@ function helpers() {
     up: pad => App.emit('ctl:pad', { pad, on: false, vel: 100, src: 'button', ts: performance.now() }),
     tap: (pad, vel, src) => { window.__bp.hit(pad, vel, src); window.__bp.up(pad); },
     btn: name => { App.emit('ctl:btn', { name, on: true, ts: performance.now() }); App.emit('ctl:btn', { name, on: false, ts: performance.now() }); },
-    shift: fn => { App.emit('ctl:btn', { name: 'qa', on: true }); try { fn(); } finally { App.emit('ctl:btn', { name: 'qa', on: false }); } },
+    shift: fn => { App.emit('ctl:btn', { name: 'view', on: true }); try { fn(); } finally { App.emit('ctl:btn', { name: 'view', on: false }); } },
     beat: () => { const E = window.SLBeatEngine; return E._.beatAt(E.audio().currentTime); },
     untilBeat: (b, ms) => until(() => window.SLBeatEngine.state().running && window.__bp.beat() >= b, ms || 9000),
     // a hit while the beat runs, kept away from the edge between two grid lines: says the line it has to land on
@@ -359,52 +359,63 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
   const md = await page.evaluate(async () => {
     const E = SLBeatEngine, o = {}, g = id => document.getElementById(id), last = () => E.log[E.log.length - 1];
     const n0 = E.log.length;
-    App.emit('ctl:btn', { name: 'qa', on: true });                                                                        // Quick Access held ...
+    App.emit('ctl:btn', { name: 'view', on: true });                                                                      // View held ...
     o.shiftCls = !!(await __bp.until(() => g('bp-root').classList.contains('bp-shift'), 1000));
     __bp.tap(6);                                                                                                          // ... + Y
-    App.emit('ctl:btn', { name: 'qa', on: false });
+    App.emit('ctl:btn', { name: 'view', on: false });
     await __bp.sleep(60);
     o.notes = { mode: E.model.mode, shiftCls: o.shiftCls, silent: E.log.length - n0, names: __bp.names(), sub: __bp.pad(4).querySelector('.bp-pad-sub').textContent, eyebrow: g('bp-eyebrow').textContent, on: document.querySelector('.bp-mode.on').dataset.mode,
       toast: __bp.toast(), hint: g('bp-bankhint').textContent, stored: App.store.get('bp.mode'),
       colour: __bp.pad(4).style.getPropertyValue('--bp-c') === App.colors.forPitch(57) && __bp.pad(1).style.getPropertyValue('--bp-c') === App.colors.forPitch(64) && App.colors.forPitch(57) !== App.colors.forPitch(64) };
     __bp.hit(4, 90); o.n4 = last(); o.heldNotes = (E.held[4].notes || []).slice(); __bp.up(4);
     __bp.btn('dright'); await __bp.sleep(40); o.reg = { bank: E.curBank(), first: __bp.names()[3], drums: E.model.bank, hint: g('bp-bankhint').textContent }; __bp.btn('dleft');
-    // the key is the app's: Quick Access + D-pad up / down moves it for the whole app
+    // the key is the app's: View + D-pad up / down moves it for the whole app
     __bp.shift(() => __bp.btn('dup')); await __bp.sleep(60);
     o.keyUp = { root: App.store.get('fb.root'), first: __bp.names()[3], door: g('bp-key').textContent, chip: g('ctx-btn').textContent.replace(/\s+/g, ' ').trim() };
     __bp.shift(() => __bp.btn('ddown')); await __bp.sleep(60);
     o.keyBack = { root: App.store.get('fb.root'), first: __bp.names()[3] };
     __bp.shift(() => __bp.btn('dright')); await __bp.sleep(60); o.scale = App.store.get('fb.scale');
     __bp.shift(() => __bp.btn('dleft')); await __bp.sleep(60); o.scaleBack = App.store.get('fb.scale');
-    __bp.shift(() => __bp.tap(7)); await __bp.sleep(60);                                                                  // Quick Access + A
+    __bp.shift(() => __bp.tap(7)); await __bp.sleep(60);                                                                  // View + A
     o.chords = { mode: E.model.mode, names: __bp.names(), sub: [4, 3, 2].map(p => __bp.pad(p).querySelector('.bp-pad-sub').textContent) };
     __bp.hit(4, 100); o.c4 = last(); __bp.up(4);
     // Scale Lock is for notes and chords, never for drums
     App.scaleLock.set(true); await __bp.sleep(40);
     __bp.hit(3); o.locked = last().midi.slice(); __bp.up(3);            // B dim in A minor pentatonic: only its D is in the scale
-    __bp.shift(() => __bp.tap(5)); await __bp.sleep(40);                // Quick Access + X = Drums
+    __bp.shift(() => __bp.tap(5)); await __bp.sleep(40);                // View + X = Drums
     const n1 = E.log.length; __bp.tap(1); o.drumLocked = { mode: E.model.mode, n: E.log.length - n1, id: last().id };
     App.scaleLock.set(false);
-    __bp.shift(() => __bp.tap(8)); await __bp.sleep(60);                // Quick Access + B = Clips
+    __bp.shift(() => __bp.tap(8)); await __bp.sleep(60);                // View + B = Clips
     o.clips = { mode: E.model.mode, loop: document.querySelectorAll('#bp-grid .bp-pad.loop').length, kind: E.kindOf('clips', 0, 1) };
     document.querySelector('.bp-mode[data-mode="drums"]').click(); await __bp.sleep(40); o.click = E.model.mode;
     return o;
   });
   ok(md.notes.mode === 'notes' && md.notes.on === 'notes' && md.notes.silent === 0 && md.notes.shiftCls && md.notes.stored === 'notes' && /^Notes\./.test(md.notes.toast),
-    'Quick Access + Y = Notes; the Y press itself makes no sound; the mode is kept: ' + J([md.notes.mode, md.notes.toast, md.notes.silent, md.notes.shiftCls, md.notes.stored]));
+    'View + Y = Notes; the Y press itself makes no sound; the mode is kept: ' + J([md.notes.mode, md.notes.toast, md.notes.silent, md.notes.shiftCls, md.notes.stored]));
   ok(md.notes.names.join(' ') === 'E4 D4 C4 A3 C5 D5 G4 A4 C6 A5 G5 E5' && md.notes.sub === '1' && md.notes.eyebrow === 'Notes · mid' && /Mid register/.test(md.notes.hint),
     'Notes = the notes of the app key (A minor pentatonic), low to high up each column: ' + md.notes.names.join(' '));
   ok(md.notes.colour, 'note pads wear the app\'s color of their pitch (App.colors.forPitch)');
   ok(md.n4.type === 'notes' && J(md.n4.midi) === '[57]' && md.n4.vel === 90 && J(md.heldNotes) === '[57]', 'a note pad plays its note on the synth voice, held while the button is down: ' + J(md.n4));
   ok(md.reg.bank === 2 && md.reg.first === 'A4' && md.reg.drums === 0 && /High register/.test(md.reg.hint), 'in Notes the bank buttons are the register (an octave up), and the drum bank stays where it was: ' + J(md.reg));
   ok(md.keyUp.root === 10 && /^A#|^B♭|^Bb/.test(md.keyUp.first) && md.keyUp.door !== 'A minor pent' && md.keyUp.chip.indexOf(md.keyUp.door) === 0 && md.keyBack.root === 9 && md.keyBack.first === 'A3',
-    'Quick Access + D-pad up moves the APP key (the key chip says the same), down moves it back: ' + J([md.keyUp, md.keyBack]));
-  ok(md.scale !== 'minorPent' && md.scaleBack === 'minorPent', 'Quick Access + D-pad right / left steps the app scale: ' + J([md.scale, md.scaleBack]));
+    'View + D-pad up moves the APP key (the key chip says the same), down moves it back: ' + J([md.keyUp, md.keyBack]));
+  ok(md.scale !== 'minorPent' && md.scaleBack === 'minorPent', 'View + D-pad right / left steps the app scale: ' + J([md.scale, md.scaleBack]));
   ok(md.chords.mode === 'chords' && md.chords.names[3] === 'Am' && md.chords.names[1] === 'C' && md.chords.sub[0] === 'i' && J(md.c4.midi) === '[57,60,64]',
-    'Quick Access + A = Chords: the chords of the key (Am on L5, with its roman numeral), three notes at once: ' + J([md.chords.names, md.chords.sub, md.c4.midi]));
+    'View + A = Chords: the chords of the key (Am on L5, with its roman numeral), three notes at once: ' + J([md.chords.names, md.chords.sub, md.c4.midi]));
   ok(J(md.locked) === '[62]', 'Scale Lock on: of B dim only the note inside the scale sounds: ' + J(md.locked));
-  ok(md.drumLocked.mode === 'drums' && md.drumLocked.n === 1 && md.drumLocked.id === 'kit:kick', 'Quick Access + X = Drums, and Scale Lock does not touch drums');
-  ok(md.clips.mode === 'clips' && md.clips.loop === 12 && md.clips.kind === 'clip' && md.click === 'drums', 'Quick Access + B = Clips: every pad is a loop; a tap on a mode button does the same: ' + J(md.clips));
+  const vw = await page.evaluate(async () => {
+    const E = SLBeatEngine, g = id => document.getElementById(id), o = {};
+    let panics = 0; const orig = E.panic; E.panic = function () { panics++; return orig.apply(this, arguments); };
+    App.emit('ctl:btn', { name: 'qa', on: true }); o.qaShift = g('bp-root').classList.contains('bp-shift') || SLBeatPad.state().shift; App.emit('ctl:btn', { name: 'qa', on: false });
+    const m0 = E.model.mode; __bp.shift(() => __bp.tap(6)); o.used = panics; o.mode = E.model.mode; o.m0 = m0;
+    __bp.btn('view'); o.tapped = panics;
+    E.panic = orig; E.setMode(m0);
+    return o;
+  });
+  ok(!vw.qaShift && vw.used === 0 && vw.tapped === 1 && vw.mode === 'notes',
+    'View is the shift: View + Y switches the mode without stopping the sound, View tapped alone stops all sound, Quick Access (Steam\'s button) does nothing here: ' + JSON.stringify(vw));
+  ok(md.drumLocked.mode === 'drums' && md.drumLocked.n === 1 && md.drumLocked.id === 'kit:kick', 'View + X = Drums, and Scale Lock does not touch drums');
+  ok(md.clips.mode === 'clips' && md.clips.loop === 12 && md.clips.kind === 'clip' && md.click === 'drums', 'View + B = Clips: every pad is a loop; a tap on a mode button does the same: ' + J(md.clips));
 
   // ==========================================================================
   console.log('# your own sounds: drag and drop');
@@ -674,7 +685,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
     E.setBank(0); E.setMode('drums'); E.setSetting('quant', '16'); E.setSetting('click', true);
     E.clearPattern();
     document.querySelector('#bp-patbars [data-patbars="1"]').click(); await __bp.sleep(40);
-    o.bars = { bars: E.model.pat.bars, cells: document.querySelectorAll('#bp-steps .bp-step').length };
+    await __bp.sleep(40); o.bars = { bars: E.model.pat.bars, cells: document.querySelectorAll('#bp-ruler .bp-ruler-track i').length * 4 };
     App.on('bp:count', d => o.counts.push(d.n + '/' + d.of));
     window.__ctl.length = 0;
     E.log.length = 0;
@@ -691,7 +702,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
     await __bp.untilBeat(2.55); const h3 = await __bp.hitSafe(9, 70); __bp.up(9);
     o.hits = [h1, h2, h3]; o.take1 = ev(); o.inPass = pat().length;
     await __bp.sleep(120);
-    o.cells = [...document.querySelectorAll('#bp-steps .bp-step.on')].length;
+    o.cells = [...document.querySelectorAll('#bp-lanes .bp-note')].length;
     await __bp.untilBeat(7.7);                                          // the loop came round: the hits play back by themselves
     o.replay = pat();
     __bp.btn('dup');                                                    // D-pad up: stop
@@ -711,12 +722,12 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
     __bp.btn('ddown');                                                  // record off, the loop plays on
     o.overEnd = { recording: E.state().recording, running: E.state().running, undo: E.state().undoLabel };
     __bp.btn('dup');
-    __bp.shift(() => __bp.btn('view')); o.undo1 = ev(); o.undoToast = __bp.toast();   // Quick Access + View = undo
-    __bp.shift(() => __bp.btn('view')); o.undo2 = ev();
+    __bp.shift(() => __bp.tap(2)); o.undo1 = ev(); o.undoToast = __bp.toast();       // View + LB = undo
+    __bp.shift(() => __bp.tap(2)); o.undo2 = ev();
     E.setSetting('quant', '16');
     return o;
   });
-  ok(rec.bars.bars === 1 && rec.bars.cells === 16, 'the loop length chips set the pattern to 1 bar (16 steps on the strip)');
+  ok(rec.bars.bars === 1 && rec.bars.cells === 16, 'the loop length chips set the pattern to 1 bar (4 beats on the loop editor\'s ruler)');
   ok(rec.start.running && rec.start.recording && rec.start.counting && rec.start.met === true && rec.counts.join() === '1/4,2/4,3/4,4/4',
     'D-pad down counts one bar in on the app\'s own metronome (App.metronome), then records: ' + J([rec.start, rec.counts]));
   ok(/^Count \d$/.test(rec.recLabel) && rec.countCls && rec.afterCount.events === 0 && !rec.afterCount.counting && rec.afterCount.recCls && rec.afterCount.ticks.join() === '44,24,24,24',
@@ -724,7 +735,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
   const qOk = rec.hits.every((h, i) => { const e = rec.take1[i]; return e && near(e.b, ((h.q % 4) + 4) % 4, 1e-6) && near(e.b * 4, Math.round(e.b * 4), 1e-6); });
   ok(rec.take1.length === 3 && qOk && rec.take1.map(e => e.pad + ':' + e.vel).join() === '1:110,7:90,9:70' && rec.take1.every(e => e.bank === 0 && e.mode === 'drums'),
     'three hits land on the nearest sixteenth, with their pad and velocity: played at ' + rec.hits.map(h => h.b.toFixed(3)).join(', ') + ' -> kept at ' + rec.take1.map(e => e.b).join(', '));
-  ok(rec.inPass === 0 && rec.cells >= 2, 'a hit just played by hand is not played a second time by the loop in the same round; the strip shows the hits: ' + J([rec.inPass, rec.cells]));
+  ok(rec.inPass === 0 && rec.cells >= 2, 'a hit just played by hand is not played a second time by the loop in the same round; the loop editor shows the hits: ' + J([rec.inPass, rec.cells]));
   const rp = rec.take1.map(e => rec.replay.filter(x => x.pad === e.pad && near(x.b, 4 + e.b, 0.004) && x.vel === e.vel).length);
   ok(rp.every(n => n === 1) && rec.replay.every(x => near(x.b * 4, Math.round(x.b * 4), 0.02)), 'the next time round every hit plays back by itself, exactly on its grid line: ' + J(rec.replay.map(x => x.pad + '@' + x.b.toFixed(3))));
   ok(!rec.stopped.running && !rec.stopped.recording && rec.stopped.undo === 'take' && rec.stopped.met === false && rec.stored === 3, 'D-pad up stops; the take is one Undo step, the click stops with it, the loop is saved: ' + J(rec.stopped));
@@ -734,7 +745,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
     'Record while it plays adds to the loop with no count-in (overdub); with "Record snaps to 1/8" the new hit lands on an eighth: ' + J([rec.h4.b.toFixed(3), e4q && e4q.b]));
   ok(!rec.overEnd.recording && rec.overEnd.running && rec.overEnd.undo === 'take', 'Record again ends the take, the loop plays on');
   ok(rec.undo1.length === 3 && J(rec.undo1.map(e => e.pad)) === '[1,7,9]' && /Undid the last take/.test(rec.undoToast) && rec.undo2.length === 0,
-    'Quick Access + View undoes the last take only (the first three hits stay); once more takes the first take back too: ' + J([rec.undo1.length, rec.undo2.length]));
+    'View + View undoes the last take only (the first three hits stay); once more takes the first take back too: ' + J([rec.undo1.length, rec.undo2.length]));
 
   const rc2 = await page.evaluate(async () => {
     const E = SLBeatEngine, o = {}, ev = () => JSON.parse(JSON.stringify(E.model.pat.events));
@@ -759,6 +770,58 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
   ok(rc2.note && rc2.note.mode === 'notes' && rc2.note.pad === 4 && rc2.note.len >= 1 && rc2.note.len <= 1.75, 'a recorded note keeps how long it was held (about 1.3 beats -> ' + (rc2.note && rc2.note.len) + ')');
   ok(rc2.cleared.n === 0 && rc2.cleared.off && /Loop cleared/.test(rc2.cleared.toast) && rc2.uncleared === 1, 'Clear empties the loop, Undo brings it back');
   ok(rc2.metClaim === true && rc2.jamClaim === false, 'another transport taking the beat (Jam) stops the Beat Pad; its own click does not: ' + J([rc2.metClaim, rc2.jamClaim]));
+
+  // ==========================================================================
+  console.log('# the loop editor: hits on the beat grid, as long as they were held');
+  const le = await page.evaluate(async () => {
+    const E = SLBeatEngine, o = {}, g = id => document.getElementById(id), frame = () => new Promise(r => requestAnimationFrame(() => r()));
+    E.stop(); E.clearPattern(); E.setMode('drums'); E.setBank(0); E.setPatBars(1); E.setSetting('quant', '16');
+    __bp.tap(1); await __bp.sleep(40); await frame();
+    o.empty = { lanes: [...document.querySelectorAll('#bp-lanes .bp-lane')].map(l => l.dataset.lane), name: (document.querySelector('#bp-lanes .bp-lane-label') || {}).textContent, hint: g('bp-rollhint').textContent, ruler: document.querySelectorAll('#bp-ruler .bp-ruler-track i').length };
+    const track = () => document.querySelector('#bp-lanes .bp-lane-track[data-lane="drums:0:1"]');
+    const xAt = beat => { const r = track().getBoundingClientRect(); return r.left + r.width * beat / 4; };
+    const yMid = () => { const r = track().getBoundingClientRect(); return r.top + r.height / 2; };
+    const pe = (el, type, x) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: yMid() }));
+    const u0 = E.state().undoLabel;
+    // draw: press on beat 2 (b = 1), drag to b = 1.6: a hit 3 sixteenths long
+    pe(track(), 'pointerdown', xAt(1.05)); pe(track(), 'pointermove', xAt(1.3)); pe(track(), 'pointermove', xAt(1.6)); pe(track(), 'pointerup', xAt(1.6));
+    await frame();
+    o.drawn = E.model.pat.events.map(e => [e.b, e.len, e.pad, e.mode, e.vel]);
+    const note = () => document.querySelector('#bp-lanes .bp-note');
+    o.block = note() ? { left: parseFloat(note().style.left), width: parseFloat(note().style.width) } : null;
+    // move it a beat later (grab its middle)
+    let r = note().getBoundingClientRect();
+    pe(note(), 'pointerdown', r.left + 4); pe(track(), 'pointermove', r.left + 4 + (xAt(2) - xAt(1)) / 2); pe(track(), 'pointermove', r.left + 4 + (xAt(2) - xAt(1))); pe(track(), 'pointerup', r.left + 4 + (xAt(2) - xAt(1)));
+    await frame(); o.moved = E.model.pat.events.map(e => [e.b, e.len]);
+    // its right edge: half a beat longer
+    r = note().getBoundingClientRect();
+    pe(note(), 'pointerdown', r.right - 2); pe(track(), 'pointermove', r.right - 2 + (xAt(0.5) - xAt(0)) / 2); pe(track(), 'pointermove', r.right - 2 + (xAt(0.5) - xAt(0))); pe(track(), 'pointerup', r.right - 2 + (xAt(0.5) - xAt(0)));
+    await frame(); o.longer = E.model.pat.events.map(e => [e.b, e.len]);
+    // a tap on it takes it out; Undo brings it back (each gesture was one step)
+    r = note().getBoundingClientRect();
+    pe(note(), 'pointerdown', r.left + 6); pe(track(), 'pointerup', r.left + 6);
+    await frame(); o.gone = { n: E.model.pat.events.length, blocks: document.querySelectorAll('#bp-lanes .bp-note').length };
+    o.undo = [E.undo(), E.model.pat.events.length, E.undo(), JSON.stringify(E.model.pat.events.map(e => [e.b, e.len]))];
+    // the snap chips are the recorder's quantize
+    document.querySelector('#bp-snap [data-snap="32"]').click(); await frame();
+    o.snap = { quant: E.model.set.quant, on: document.querySelector('#bp-snap .on').dataset.snap };
+    E.setSetting('quant', '16');
+    // the playhead runs with the loop
+    E.toggle(); await __bp.untilBeat(1.2); await frame(); await frame();
+    o.head = { on: g('bp-playhead').classList.contains('on'), pos: +g('bp-playhead').style.getPropertyValue('--bp-pos') };
+    E.stop(); await frame(); await frame(); o.headOff = !g('bp-playhead').classList.contains('on');
+    o.u0 = u0;
+    E.clearPattern(); E.setPatBars(2);
+    return o;
+  });
+  ok(le.empty.lanes.join() === 'drums:0:1' && le.empty.ruler === 4 && /Tap the row/.test(le.empty.hint), 'an empty loop shows one row, the pad played last, ready to draw in, under a ruler of 4 beats: ' + J(le.empty));
+  ok(le.drawn.length === 1 && le.drawn[0][0] === 1 && Math.abs(le.drawn[0][1] - 0.75) < 1e-9 && le.drawn[0][2] === 1 && le.drawn[0][3] === 'drums' && le.block && Math.abs(le.block.left - 25) < 0.01 && Math.abs(le.block.width - 18.75) < 0.01,
+    'press on a row and drag = a hit on the grid line, as long as the drag (beat 2, 3 sixteenths), drawn as a block that long: ' + J([le.drawn, le.block]));
+  ok(J(le.moved) === '[[2,0.75]]', 'dragging a hit moves it on the grid (a beat later), its length kept: ' + J(le.moved));
+  ok(J(le.longer) === '[[2,1.25]]', 'dragging its right edge makes it longer (half a beat): ' + J(le.longer));
+  ok(le.gone.n === 0 && le.gone.blocks === 0 && le.undo[1] === 1 && le.undo[3] === '[[2,0.75]]', 'a tap on a hit takes it out; Undo brings it back, and each gesture is one undo step: ' + J(le.undo));
+  ok(le.snap.quant === '32' && le.snap.on === '32', 'the Snap chips set the grid (the same setting the recorder quantizes to)');
+  ok(le.head.on && le.head.pos > 0.2 && le.head.pos < 0.6 && le.headOff, 'the playhead runs over the loop while it plays and goes when it stops: ' + J(le.head));
 
   // ==========================================================================
   console.log('# scheduled sounds: stopped, taken over, in order');
@@ -959,7 +1022,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
     const E = SLBeatEngine, o = {}, c = E.audio(), g = id => document.getElementById(id), reps = pad => E.log.filter(x => x.src === 'repeat' && x.pad === pad && !x.cancelled);
     const gaps = l => l.slice(1).map((x, i) => x.when - l[i].when);
     E.setSetting('rep', '16');
-    __bp.shift(() => __bp.btn('menu')); await __bp.sleep(40);          // Quick Access + Menu
+    __bp.shift(() => __bp.btn('menu')); await __bp.sleep(40);          // View + Menu
     o.on = { repOn: E.model.set.repOn, btn: g('bp-rep').getAttribute('aria-pressed'), rate: g('bp-rep-rate').textContent, toast: __bp.toast(), bpm: App.store.get('met.bpm') };
     // held, the beat stopped: again and again, a sixteenth apart (62.5 ms at 240)
     E.log.length = 0;
@@ -1005,8 +1068,8 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
   });
   const mult = (gs, unit) => gs.length > 0 && gs.every(g => { const k = g / unit; return Math.round(k) >= 1 && Math.abs(k - Math.round(k)) < 0.03; });
   const mostly = (gs, unit) => gs.filter(g => near(g, unit, 0.002)).length >= Math.ceil(gs.length / 2);
-  ok(nr.on.repOn && nr.on.btn === 'true' && nr.on.rate === '1/16' && /Repeat on, 1\/16/.test(nr.on.toast), 'Quick Access + Menu switches note repeat on (the tempo is not tapped by it: ' + nr.on.bpm + ')');
-  ok(nr.on.bpm === 240, 'and Menu with Quick Access held is not a tempo tap');
+  ok(nr.on.repOn && nr.on.btn === 'true' && nr.on.rate === '1/16' && /Repeat on, 1\/16/.test(nr.on.toast), 'View + Menu switches note repeat on (the tempo is not tapped by it: ' + nr.on.bpm + ')');
+  ok(nr.on.bpm === 240, 'and Menu with View held is not a tempo tap');
   ok(nr.free.n >= 5 && near(nr.free.first, 0.0625, 0.002) && mult(nr.free.gaps, 0.0625) && mostly(nr.free.gaps, 0.0625) && nr.free.vel === 96 && nr.free.id === 'kit:snare' && nr.after === 0,
     'a held pad plays again every sixteenth, in time to the sample (62.5 ms at 240 BPM), and stops when let go: ' + nr.free.n + ' repeats, gaps ' + J(nr.free.gaps.map(g => +(g * 1000).toFixed(2))));
   ok(mult(nr.rt.slow, 0.0625) && mult(nr.rt.fast, 0.03125) && mostly(nr.rt.fast, 0.03125), 'on the RT pad a deeper pull plays faster (sixteenths, then thirty-seconds): ' + J([nr.rt.slow.map(g => +(g * 1000).toFixed(1)), nr.rt.fast.map(g => +(g * 1000).toFixed(1))]));
@@ -1392,8 +1455,8 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
         o.rumble = SLControllerLink.sent().filter(e => e.m.t === 'rumble').map(e => e.m.side);
         frame(1 << B.DRIGHT); frame(0); o.bank = E.curBank();
         frame(1 << B.DLEFT); frame(0);
-        frame(1 << B.QA); frame((1 << B.QA) | (1 << B.Y)); frame(1 << B.QA); frame(0); o.mode = E.model.mode;
-        frame(1 << B.QA); frame((1 << B.QA) | (1 << B.X)); frame(1 << B.QA); frame(0); o.modeBack = E.model.mode;
+        frame(1 << B.VIEW); frame((1 << B.VIEW) | (1 << B.Y)); frame(1 << B.VIEW); frame(0); o.mode = E.model.mode;
+        frame(1 << B.VIEW); frame((1 << B.VIEW) | (1 << B.X)); frame(1 << B.VIEW); frame(0); o.modeBack = E.model.mode;
         // a trigger pulled fast and deep is a hard hit on its pad
         const n1 = E.log.length;
         frame(0, { rt: 3000 }); frame(0, { rt: 32000 }); await __bp.sleep(40);
@@ -1405,7 +1468,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
       ok(rl2.shown.ctl && !rl2.shown.connect && rl2.shown.conn === 'USB cable' && rl2.shown.wanted === true && rl2.quiet.join() === 'true', 'the tab shown: it connects silently and asks Steam to let go (quiet on), once: ' + J([rl2.shown, rl2.quiet]));
       ok(rl2.x.n === 1 && rl2.x.e.pad === 5 && rl2.x.e.id === 'kit:clap' && rl2.x.down && rl2.xUp, 'the X bit of a helper frame plays pad X (Clap) and lets go with it: ' + J(rl2.x.e));
       ok(rl2.rumble.length >= 1 && rl2.rumble[0] === 'r', 'the hit is answered with a rumble message for the right grip: ' + J(rl2.rumble));
-      ok(rl2.bank === 1 && rl2.mode === 'notes' && rl2.modeBack === 'drums', 'D-pad right = the next bank, Quick Access + Y = Notes, + X = Drums, from the real frames');
+      ok(rl2.bank === 1 && rl2.mode === 'notes' && rl2.modeBack === 'drums', 'D-pad right = the next bank, View + Y = Notes, + X = Drums, from the real frames');
       ok(rl2.rt.n === 1 && rl2.rt.e.pad === 9 && rl2.rt.e.id === 'kit:hat' && rl2.rt.e.vel >= 100 && rl2.rtUp, 'the right trigger pulled fast and deep is a hard hit on RT (velocity ' + (rl2.rt.e && rl2.rt.e.vel) + ')');
     }
     ok(errs.length === 0, 'no page errors with the real module' + (errs.length ? ': ' + errs.join(' | ') : ''));
