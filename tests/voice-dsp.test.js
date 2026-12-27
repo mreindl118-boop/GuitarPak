@@ -183,6 +183,29 @@ console.log('# auto-tune: a take');
   const blk = new Float32Array(128), o = new Float32Array(128);
   for (let i = 0; i < 40; i++) sh.process(blk, o, 1.03, 1.03, sr / 220);
   ok(sh.latency() / sr < 0.03, 'live delay at A3: ' + (sh.latency() / sr * 1000).toFixed(1) + ' ms');
+
+  // 2.8.9 the live head: as close behind the voice as it can be, never ahead of it
+  const live = (x, r, P) => {
+    const s = T.shifter(sr, { live: true }), y = new Float32Array(x.length), lat = [];
+    for (let i = 0; i + 128 <= x.length; i += 128) { s.process(x.subarray(i, i + 128), y.subarray(i, i + 128), r, r, P); lat.push(s.latency() / sr * 1000); }
+    return { y, lat };
+  };
+  const f0 = 150, P = sr / f0, N = sr * 2;
+  const tone = Float32Array.from({ length: N }, (_, i) => 0.4 * Math.sin(2 * Math.PI * i / P) + 0.2 * Math.sin(4 * Math.PI * i / P + 1));
+  const step = a => { let m = 0; for (let i = 3000; i < a.length - 200; i++) m = Math.max(m, Math.abs(a[i] - a[i - 1])); return m; };
+  [1.03, 0.97, 1.12, 0.89].forEach(r => {
+    const L = live(tone, r, P), mean = L.lat.reduce((a, b) => a + b, 0) / L.lat.length, top = Math.max(...L.lat);
+    let up = 0, a = -1, b = -1;   // the pitch, by rising zero crossings of the fundamental
+    let lp = 0, was = 0;
+    for (let i = 0; i < N - 200; i++) { lp += (L.y[i] - lp) * 0.02; if (i > 4000 && was < 0 && lp >= 0) { if (a < 0) a = i; else up++; b = i; } was = lp; }
+    const cents = 1200 * Math.log2(up * sr / (b - a) / f0), want = 1200 * Math.log2(r);
+    ok(Math.abs(cents - want) < 6, 'live ' + (r > 1 ? 'up' : 'down') + ' ' + Math.round(Math.abs(want)) + ' c: lands within ' + Math.abs(cents - want).toFixed(1) + ' c');
+    ok(Math.min(...L.lat) * sr / 1000 >= 3 && top < 12 && mean < 7, '  its delay: ' + mean.toFixed(1) + ' ms on average, ' + top.toFixed(1) + ' at most (150 Hz)');
+    ok(step(L.y) < step(tone) * 1.35, '  no clicks (biggest step ' + step(L.y).toFixed(3) + ', the voice itself ' + step(tone).toFixed(3) + ')');
+  });
+  const gap = new Float32Array(N); gap.set(tone.subarray(0, sr)); // one second of voice, then silence
+  const G = live(gap, 0.97, P);
+  ok(G.lat[G.lat.length - 1] < 1.5, 'a quiet moment brings the head back to the front: ' + G.lat[G.lat.length - 1].toFixed(2) + ' ms');
 }
 
 console.log('# a take with a key change: tuned in the key of each moment (2.6.3)');

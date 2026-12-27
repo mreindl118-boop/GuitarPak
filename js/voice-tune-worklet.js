@@ -28,7 +28,7 @@
       this.since = 0;
       this.tracker = SLVoiceDSP.tracker({ lag: 1, gate: o.gate || 0.004 });
       this.plan = SLVoiceTune.planner(o);
-      this.shift = SLVoiceTune.shifter(sampleRate);
+      this.shift = SLVoiceTune.shifter(sampleRate, { live: true });
       this.r = 1; this.rTo = 1; this.period = NaN; this.midi = NaN; this.corr = 0;
       this.bypass = !!o.bypass;
       this.tell = 0;
