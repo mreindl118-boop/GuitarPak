@@ -72,7 +72,8 @@
  *   knob is the zero-delay way.
  * AUTO-TUNE (js/voice-tune.js, one engine): notes = the key (vx.atScale 'key')
  *   or all 12, speed (vx.atSpeed ms), amount (vx.atAmt %), keep vibrato
- *   (vx.atVib). LIVE = "Tune what I hear" (vx.atLive) puts the AudioWorklet
+ *   (vx.atVib). LIVE = the Auto-tune switch beside Hear myself (2.8.9: Off |
+ *   Natural | Strong; it turns Hear myself on, never stored) puts the AudioWorklet
  *   'sl-voice-tune' (js/voice-tune-worklet.js) into Hear myself. TAKES =
  *   Play tuned / Save tuned WAV render the selected take (SLVoiceTune.render)
  *   and the graph draws the tuned line (dashed) over the sung one.
@@ -145,6 +146,9 @@
   var strip = [], noteNow = null, stripKey = ''; // live note readouts
   var toneAt = 0, toneHtml = '';
   var squeal = 0;        // blocks in a row that look like feedback while Hear myself is on
+  var tuneOn = false;    // Auto-tune is on (what Hear myself plays is tuned)
+  var tuneHear = false;  // Auto-tune turned Hear myself on, so its Off turns it off again
+  var tuneAsk = '';      // the Auto-tune choice waiting for the headphones answer
   var hpAsk = false, outName = '', tuneInfo = null, tuneFail = '';
   var STATS_SEC = 30, KC_SHOW = 8000, KC_AHEAD = 30;
   var stats = [];        // frames of the last STATS_SEC s (the live score card)
@@ -271,7 +275,12 @@
   function atAmt() { var v = parseInt(store('atAmt', 100), 10); return isFinite(v) ? Math.max(0, Math.min(100, v)) : 100; }
   function atScale() { return store('atScale', 'key') === 'chrom' ? 'chrom' : 'key'; }
   function atVib() { return store('atVib', 'on') !== 'off'; }
-  function atLive() { return store('atLive', 'off') === 'on'; }
+  // the Auto-tune switch beside Hear myself (2.8.9): Off | Natural | Strong. A choice
+  // writes the same speed / amount / vibrato the sliders do, so the switch shows what the
+  // sliders say. Like Hear myself it is Off on every visit (never stored).
+  var AT_PRESETS = { natural: { atSpeed: 120, atAmt: 100, atVib: 'on' }, strong: { atSpeed: 10, atAmt: 100, atVib: 'off' } };
+  function atLive() { return tuneOn; }
+  function atStyle() { return atSpeed() > 60 ? 'natural' : 'strong'; }
   function tuneOpts() {
     var T = window.SLVoiceTune;
     return { mask: T ? T.allowed(keyRoot(), atScale() === 'key' ? keySteps() : null) : null, speed: atSpeed(), amount: atAmt() / 100, keepVibrato: atVib() };
@@ -636,6 +645,7 @@
     if (g) g.sideOn = false;
     stClose();
     if (els.stSeg) setSeg(els.stSeg, 'off');
+    tuneOn = tuneHear = false;
     status(msg, true);
     if (visible) paint();
   }
@@ -717,8 +727,11 @@
     if (!listening) { els.lat.innerHTML = 'Start listening first. Use headphones.'; return; }
     var lat = Math.round(sideDelay() * 1000), tuned = !!(st && st.tune), ain = App.audioIn && App.audioIn.state;
     if (tuned && tuneInfo && isFinite(tuneInfo.latency)) lat += Math.round(tuneInfo.latency * 1000);
-    var h = 'Hear myself adds about <b>' + lat + ' ms</b> of delay' + (tuned ? ' with auto-tune' : '') + (lat > 20 ? ' (you may hear an echo)' : '') +
-      '. For zero delay, use the UR24C <b>MIX</b> knob instead.';
+    var h = tuneOn && tuneFail ? '<b>' + esc(tuneFail) + '</b> ' : '';
+    // tuned: the plain voice from the UR24C (or any other monitor) would double it
+    if (tuned) h += '<b class="vx-tuned">Tuned to ' + esc(atScale() === 'key' ? keyName() : 'the nearest note') + '.</b> Hear two voices? Turn the UR24C <b>MIX</b> knob all the way to <b>DAW</b>. ';
+    h += 'Hear myself adds about <b>' + lat + ' ms</b> of delay' + (tuned ? ' with auto-tune' : '') + (lat > 20 ? ' (you may hear an echo)' : '') +
+      (tuned ? '.' : '. For zero delay, use the UR24C <b>MIX</b> knob instead.');
     if (st && g && g.sideOn) { var w = stWords(st); if (w) h += ' ' + w; }
     if (ain && ain.mic) h += ' <b>Headphones only:</b> this input is a microphone, speakers will squeal.';
     if (els.lat.innerHTML !== h) els.lat.innerHTML = h;
@@ -738,16 +751,35 @@
       if (hpAsk) paint();
     }, function () { /* no list */ });
   }
+  // Hear myself on / off. Off takes Auto-tune with it: nothing plays that could be tuned
+  function setHear(on) {
+    setSeg(els.stSeg, on ? 'on' : 'off');
+    if (!on) tuneOn = tuneHear = false;
+    if (on && !listening) start().then(function () { if (listening) applySidetone(); else if (!starting) { setHear(false); paint(); } }); else applySidetone();
+  }
+  function setTune(v) {
+    var p = AT_PRESETS[v], hearing = sidetoneWanted();
+    if (!p) {
+      tuneOn = false;
+      if (tuneHear) setHear(false); else routeTune();
+      return;
+    }
+    if (!hearing && !hpOk()) { tuneAsk = v; askHeadphones(); return; }
+    Object.keys(p).forEach(function (k) { put(k, p[k]); });
+    tuneSettingsChanged();
+    tuneOn = true;
+    if (hearing) routeTune(); else { tuneHear = true; setHear(true); }
+  }
   function askHeadphones() { hpAsk = true; findOutName(); paint(); }
   function answerHeadphones(yes) {
-    hpAsk = false;
+    var want = tuneAsk;
+    hpAsk = false; tuneAsk = '';
     if (yes) {
       var h = store('hp', {});
       if (!h || typeof h !== 'object') h = {};
       h[outKey()] = outName || true;
       put('hp', h);
-      setSeg(els.stSeg, 'on');
-      if (!listening) start().then(applySidetone); else applySidetone();
+      if (want) setTune(want); else setHear(true);
     }
     paint();
   }
@@ -760,8 +792,7 @@
     squeal = pk >= 0.97 && pure ? squeal + 1 : Math.max(0, squeal - 1);
     if (squeal >= 6) {
       squeal = 0;
-      setSeg(els.stSeg, 'off');
-      applySidetone();
+      setHear(false);
       status('Hear myself stopped: it started to squeal. Use headphones, or turn the input gain down.', true);
       paint();
     }
@@ -964,6 +995,7 @@
     listening = false; starting = false;
     try { App.wake.release('vx-listen'); } catch (e) { /* ok */ }
     if (els.stOn) setSeg(els.stSeg, 'off');
+    tuneOn = tuneHear = false; tuneAsk = '';
     live = []; toneLive = []; noteNow = null; hpAsk = false; tracker = null;
     stats = []; liveCard = null; keyLog = [];
     paint();
@@ -1771,6 +1803,7 @@
         '<div class="vx-side">' +
           '<div class="row tight">' +
             '<label class="field">Hear myself' + seg('vx-st', [['off', 'Off'], ['on', 'On']]) + '</label>' +
+            '<label class="field" title="Your voice in Hear myself, pulled to the notes of the key">Auto-tune' + seg('vx-atlive', [['off', 'Off'], ['natural', 'Natural'], ['strong', 'Strong']]) + '</label>' +
             '<label class="field">Level <input type="range" id="vx-stgain" min="0" max="150" step="5"></label>' +
             '<label class="field">Room <input type="range" id="vx-stverb" min="0" max="60" step="5"></label>' +
           '</div>' +
@@ -1781,7 +1814,7 @@
           '</div>' +
           '<div class="muted small" id="vx-lat"></div>' +
         '</div>' +
-        '<details class="tips vx-at" id="vx-atd"><summary>Auto-tune <span class="muted small" id="vx-atsum"></span></summary>' +
+        '<details class="tips vx-at" id="vx-atd"><summary>Auto-tune settings <span class="muted small" id="vx-atsum"></span></summary>' +
           '<div class="row tight">' +
             '<label class="field">Tune to' + seg('vx-atscale', [['key', 'The key'], ['chrom', 'All 12 notes']]) + '</label>' +
             '<label class="field">Speed <span class="muted" id="vx-atspeedv"></span><input type="range" id="vx-atspeed" min="0" max="400" step="5"></label>' +
@@ -1789,7 +1822,6 @@
             '<label class="field">Keep vibrato' + seg('vx-atvib', [['on', 'On'], ['off', 'Off']]) + '</label>' +
           '</div>' +
           '<div class="row tight">' +
-            '<label class="field">Tune what I hear' + seg('vx-atlive', [['off', 'Off'], ['on', 'On']]) + '</label>' +
             '<button type="button" class="btn" id="vx-playt" disabled>' + App.icon('play', 14) + ' <span>Play take tuned</span></button>' +
             '<button type="button" class="btn" id="vx-savet" disabled>Save tuned WAV</button>' +
           '</div>' +
@@ -1800,7 +1832,8 @@
             '<li>Plug the mic into the Helix, Helix XLR out into <b>UR24C input 2</b>. A plain USB or laptop mic works too: pick <b>Both</b>.</li>' +
             '<li>Pick the UR24C (or the mic) in <a href="#" id="vx-settings">Settings &gt; Sound input</a>.</li>' +
             '<li>Put on headphones. Press <b>Start listening</b> and sing: the <b>R</b> meter should move.</li>' +
-            '<li>To hear yourself with no delay, turn the UR24C <b>MIX</b> knob toward INPUT. Or use Hear myself here (a little delay; it can be auto-tuned).</li>' +
+            '<li>To hear yourself with no delay, turn the UR24C <b>MIX</b> knob toward INPUT. Or use Hear myself here (a little delay).</li>' +
+            '<li>To hear yourself <b>auto-tuned</b> to the key, press <b>Natural</b> or <b>Strong</b> and turn the <b>MIX</b> knob all the way to DAW, so you hear one voice.</li>' +
             '<li>Press <b>Record</b>, sing after the 4 clicks, and read your score.</li>' +
           '</ol>' +
           'Keys: Space = record / stop, H = hear the notes, P = play the take.' +
@@ -2086,14 +2119,13 @@
     // auto-tune
     setSeg(els.atScaleSeg, atScale());
     setSeg(els.atVibSeg, atVib() ? 'on' : 'off');
-    setSeg(els.atLiveSeg, atLive() ? 'on' : 'off');
+    setSeg(els.atLiveSeg, atLive() ? atStyle() : 'off');
     els.atSpeed.value = atSpeed(); els.atAmt.value = atAmt();
     els.atSpeedV.textContent = atSpeed() + ' ms, ' + speedWord(atSpeed());
     els.atAmtV.textContent = atAmt() + '%';
     els.atSum.textContent = '· ' + (atScale() === 'key' ? keyName() : 'all 12 notes') + ', ' + speedWord(atSpeed()) + (atLive() ? ', live' : '');
     var sideOn = !!(g && g.sideOn);
-    els.atNote.textContent = tuneFail || (atLive() ? (sideOn ? (st && st.tune ? 'Live: what you hear in Hear myself is tuned to ' + (atScale() === 'key' ? keyName() : 'the nearest note') + '.' : 'Starting the live tuner…') :
-      'Live tuning works through Hear myself: turn it On (headphones).') : 'Tune a take: record, then press Play take tuned. The dashed line on the graph is the tuned pitch.');
+    els.atNote.textContent = tuneFail || (atLive() ? (sideOn && st && st.tune ? 'Live: what you hear in Hear myself is tuned to ' + (atScale() === 'key' ? keyName() : 'the nearest note') + '.' : 'Starting the live tuner…') : 'Tune a take: record, then press Play take tuned. The dashed line on the graph is the tuned pitch.');
     // headphones question
     els.hp.hidden = !hpAsk;
     if (hpAsk) {
@@ -2193,11 +2225,10 @@
     segClick(els.refSeg, function (v) { put('ref', v); });
     els.noteSel.addEventListener('change', function () { put('note', parseInt(els.noteSel.value, 10)); paint(); });
     segClick(els.stSeg, function (v) {
+      tuneAsk = '';
       if (v === 'on' && !hpOk()) { setSeg(els.stSeg, 'off'); askHeadphones(); return; }
-      hpAsk = false;
-      setSeg(els.stSeg, v);
-      if (v === 'on' && !listening) start().then(applySidetone);
-      applySidetone();
+      hpAsk = false; tuneHear = false;
+      setHear(v === 'on');
     });
     els.hp.addEventListener('click', function (e) { var b = e.target.closest('[data-hp]'); if (b) answerHeadphones(b.getAttribute('data-hp') === 'yes'); });
     segClick(els.tolSeg, function (v) { put('tol', parseInt(v, 10)); stripKey = ''; rescore(); });
@@ -2206,7 +2237,7 @@
     segClick(els.hintsSeg, function (v) { put('hints', v); });
     segClick(els.atScaleSeg, function (v) { put('atScale', v); tuneSettingsChanged(); });
     segClick(els.atVibSeg, function (v) { put('atVib', v); tuneSettingsChanged(); });
-    segClick(els.atLiveSeg, function (v) { put('atLive', v); routeTune(); });
+    segClick(els.atLiveSeg, function (v) { hpAsk = false; tuneAsk = ''; setTune(v); });
     els.atSpeed.addEventListener('input', function () { put('atSpeed', parseInt(els.atSpeed.value, 10)); tuneSettingsChanged(); paint(); });
     els.atAmt.addEventListener('input', function () { put('atAmt', parseInt(els.atAmt.value, 10)); tuneSettingsChanged(); paint(); });
     els.playt.addEventListener('click', function () {

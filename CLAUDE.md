@@ -131,6 +131,17 @@ in the other half blurs this one. Off with window.SL_BIND === false (suite gear)
 viewer and in the Android / iOS apps. Suites geardock (new), oneopen, nav, gear. The Beat Pad (2.7.9, below) is the panel's third tab:
 in soundLAB App.switchTo('beatpad') opens the panel there, and the slim docked header stays one row
 with three tabs (a fourth needs a look at the 380 px panel: docs/GEAR-PANEL.md).
+2.8.9 (BETA ONLY, 2026-12-27; sw CACHE v62; numbers by merge order): AUTO-TUNE IS ONE TAP BESIDE HEAR
+MYSELF (the owner: "add an auto tune feature to my mixer (key signature based) for my mic inputs", then
+moved from his desktop Mixer widget into soundLAB). Voice page: #vx-atlive = Off | Natural | Strong in the
+Hear myself row (it was On / Off inside the Auto-tune fold, and needed Hear myself On first). js/vocal.js
+setTune(v): AT_PRESETS writes the same vx.atSpeed / atAmt / atVib the sliders do (atStyle() = the switch
+shows what the sliders say), turns Hear myself on (tuneHear: its Off then turns it off again) after the
+headphones question (tuneAsk); setHear(false) takes it along; tuneOn is never stored (vx.atLive has no
+reader). #vx-lat names the key and says MIX knob to DAW (the UR24C's plain voice would double it). LIVE
+DELAY: SLVoiceTune.shifter(sr, {live: true}) keeps the read head 0-1.25 voice periods behind (3-5 ms on
+average at 150 Hz, was ~17) and goes back to the front in quiet moments; render() is unchanged. Suites
+voice-dsp, vocal.
 2.8.8 (BETA ONLY, 2026-12-26; sw CACHE v61; numbers by merge order): THE BEAT PAD HOLDS THE CONTROLLER +
 A LOOP EDITOR (the owner: "when controller link is running and soundlab gear beatpad is maximized it
 should hold the controls", "clean up the sound beat recording interface ... visuals on beats holds ...
