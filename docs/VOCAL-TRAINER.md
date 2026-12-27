@@ -95,7 +95,7 @@ and NOT yet on Matt's real voice + UR24C: check them on the first real session.
   (clarity >= 0.95) for 6 blocks in a row (~0.25 s).
 - **Auto-tune** (folded): Tune to the key / all 12 notes (`vx.atScale`), Speed
   0-400 ms (`vx.atSpeed`, default 40: robot / tight / natural / gentle), Amount
-  (`vx.atAmt`), Keep vibrato (`vx.atVib`), **Tune what I hear** (`vx.atLive`,
+  (`vx.atAmt`), Keep vibrato (`vx.atVib`), **Tune what I hear** (since 2.8.9 the Auto-tune switch,
   live, through Hear myself: chan -> worklet -> side), **Play take tuned** and
   **Save tuned WAV** (the selected take, rendered once per setting, dashed line
   on the graph). The delay readout adds the tuner's delay (~10-30 ms).
@@ -192,6 +192,22 @@ Voice, in the Sing to row: no new page, no new section.
 - Fixed on the way: `label.field` is `inline-flex`, which beats the `hidden`
   attribute, so the Sing to row always showed Start octave AND Note (and would have
   shown every new field). `.vx-modes > label.field[hidden]` hides them now.
+
+## 2.8.9: auto-tune in one tap (the owner, 2026-12-27)
+
+He asked for key-based auto-tune on his mic inputs in his desktop Mixer, then moved it into soundLAB.
+The tuner was here since 2.6.0, but two switches deep in a fold.
+
+- **Auto-tune: Off | Natural | Strong** (`#vx-atlive`) sits beside Hear myself. Natural = 120 ms, 100 %,
+  vibrato kept; Strong = 10 ms, 100 %, vibrato flattened. They write the settings the sliders in
+  **Auto-tune settings** write, and the switch shows what the sliders say (over 60 ms = Natural).
+- It turns Hear myself on by itself (headphones question first). Its Off turns Hear myself off again only
+  if it turned it on. Hear myself Off, Stop listening and leaving the page turn it off. Never stored.
+- The key is the app key, so Follow Spotify's song key and its key changes reach the live tuner.
+- **Two voices**: the UR24C's MIX knob plays the plain voice; the line under Hear myself says to turn it
+  to DAW while the tuner runs.
+- **Less delay**: `shifter(sr, {live: true})` keeps the read head 0 to 1.25 periods behind the voice (at
+  150 Hz: 3.7-5.1 ms on average, 8.4 at most; it was about 17) and brings it back in quiet moments.
 
 ## 2.8.6: the score in parts, sliding into home (the owner, 2026-12-21)
 
@@ -306,7 +322,7 @@ Stops on: page leave, app hidden, a foreign `transport:claim`. Remote: NEXT = Re
   in time with the original, the live delay.
 - `tests/vocal.test.js` also covers 2.6.0: key signatures, the door, feedback
   options, the note strip + tone chips, the headphones question, the squeal guard,
-  a take tuned, the worklet tuning A3 +40 c offline, and Tune what I hear in
+  a take tuned, the worklet tuning A3 +40 c offline, and the Auto-tune switch in
   Hear myself.
 
 - 2.6.3: `tests/vocal-analysis.test.js` "measured against the key" (keys, a change
