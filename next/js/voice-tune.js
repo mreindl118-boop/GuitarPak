@@ -18,7 +18,9 @@
  * leaves its band the read head jumps by whole periods of the voice (so the
  * waveform lines up) with a one-period crossfade. Corrections are small (a
  * fraction of a semitone), so the formant shift that comes with it is under
- * 6 % and the delay is a few periods: about 8-30 ms live.
+ * 6 %. Live (opts.live, 2.8.9) the read head stays as close behind the voice as
+ * it can: 0 to 1.25 periods (0-8 ms at 150 Hz), and it goes back to the front
+ * in every quiet moment. A take is rendered with a fixed middle delay instead.
  */
 (function (root, factory) {
   'use strict';
@@ -147,19 +149,24 @@
     return out;
   }
 
-  /* shifter(sampleRate) -> {process(x, y, r0, r1, period), latency()}
+  /* shifter(sampleRate, {live}) -> {process(x, y, r0, r1, period), latency()}
    *   x, y: Float32Arrays of equal length (y may be x for in place? no: separate)
    *   r0 -> r1: the read speed ramps linearly across the block
    *   period: the voice's period in samples (NaN / 0 = keep the last one)
    */
-  function shifter(sr) {
+  var QUIET = 0.003;   // a block under this peak hides the head's way back to the front (live)
+  function shifter(sr, opts) {
+    var live = !!(opts && opts.live);
     var N = 1;
     while (N < sr * 0.25) N *= 2; // 250 ms of history, a power of 2
     var buf = new Float32Array(N), mask = N - 1;
     var w = 0, P = sr / 200, Pmin = sr / 1100, Pmax = sr / 60;
-    var read = -band().mid, xf = null;
+    var fast = 1, read = -band().mid, xf = null;
     function band() {
       var L = Math.round(Math.min(P, sr * 0.012));
+      // while a jump back fades over, the old head keeps reading for L samples: it gains
+      // (r - 1) L on the voice, so the front keeps that much room (and half as much again)
+      if (live) { var f = 6 + Math.ceil(1.5 * L * Math.max(0, fast - 1)); return { L: L, lo: f, mid: f, hi: f + 1.25 * P }; }
       var lo = L + 4, mid = lo + 1.5 * P;
       return { L: L, lo: lo, mid: mid, hi: mid + 1.5 * P };
     }
@@ -171,15 +178,24 @@
     return {
       process: function (x, y, r0, r1, period) {
         if (period > 0 && isFinite(period)) P = Math.max(Pmin, Math.min(Pmax, period));
-        var n = x.length, B = band();
         r0 = isFinite(r0) && r0 > 0 ? r0 : 1; r1 = isFinite(r1) && r1 > 0 ? r1 : r0;
+        fast = Math.max(r0, r1);
+        var n = x.length, B = band(), home = false;
+        if (live && w - read > B.lo + 1) {
+          home = true;
+          for (var q = 0; q < n && home; q++) if (Math.abs(x[q]) > QUIET) home = false;
+        }
         for (var k = 0; k < n; k++) {
           var r = r0 + (r1 - r0) * (k / n);
           buf[w & mask] = x[k]; w++;
           var d = w - read;
-          if (!xf && (d < B.lo || d > B.hi || d > N - 8)) {
+          if (home && !xf) {
+            xf = { pos: read, left: B.L, len: Math.max(1, B.L) };
+            read = w - B.lo; home = false;
+          } else if (!xf && (d < B.lo || d > B.hi || d > N - 8)) {
             var step = Math.max(1, P), jump;
-            if (d < B.lo) jump = -step * Math.ceil((B.mid - d) / step);
+            if (live) jump = d < B.lo ? -step * Math.ceil((B.lo - d) / step) : step * Math.floor((d - B.lo) / step);
+            else if (d < B.lo) jump = -step * Math.ceil((B.mid - d) / step);
             else jump = step * Math.ceil((d - B.mid) / step);
             if (w - (read + jump) > N - 8 || w - (read + jump) < 2) jump = (w - B.mid) - read; // lost: re-centre
             xf = { pos: read, left: B.L, len: Math.max(1, B.L) };
