@@ -72,7 +72,8 @@
       { sel: '#vx-mode', t: 'What to sing', x: 'Warm-up: ready-made ones; Rounds moves each round a half step. My notes: press Play it in and play your own on the LUMI or MODX, in time with the clicks, then sing it back.' },
       { sel: '#vx-rec', t: 'Record a take', x: 'Press Record, wait for the 4 clicks, then sing. When it stops you get a score and one tip. Play it back alone or with the notes.' },
       { sel: '#vx-card', t: 'Your score in parts', x: 'Five parts make the score: Pitch, Sliding into home (how you reach each note: right on, a clean slide, overshot or searching), Steady, Timing and Tone. The lowest one gets the tip. All the numbers and every note are folded further down.' },
-      { sel: '#vx-st', t: 'Hear myself', x: 'Plays your voice into your headphones, with a crackle guard that smooths over gaps. For zero delay, use the MIX knob on the UR24C instead.' }
+      { sel: '#vx-st', t: 'Hear myself', x: 'Plays your voice into your headphones, with a crackle guard that smooths over gaps. For zero delay, use the MIX knob on the UR24C instead.' },
+      { sel: '#vx-atlive', t: 'Auto-tune', x: 'Natural or Strong pulls what you hear to the notes of the key at the top (the song\'s key with Follow Spotify on). Turn the UR24C MIX knob all the way to DAW, or you hear your plain voice too.' }
     ],
     quiz: [
       { t: 'Exercises', x: 'A course in short levels of 10 questions: Notes, Intervals, Chords, Scales and Key signatures. Every right answer earns XP; quick answers and runs of 5 earn more.' },
