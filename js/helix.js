@@ -864,10 +864,7 @@
   // its main knobs in plain words, "All settings" = every parameter), Undo
   // (also Ctrl+Z), Tap, Tuner and Save. Every write goes through the same
   // functions as the other views, so the safety rules (Arm, allow-list) hold.
-  // Tile colors follow Matt's stomp LED colors (drive orange, reverb teal,
-  // mod blue, fuzz red, delay green, misc purple, EQ/basics yellow).
-  var CAT_COLOR = { Dist: '#ff8a1f', Drive: '#ff8a1f', Fuzz: '#ff4d4d', Delay: '#3ddc84', Reverb: '#22d3c5', Mod: '#4c8dff', Dyn: '#ffd23f', EQ: '#ffd23f', Vol: '#ffd23f',
-    Pitch: '#b07cff', Synth: '#b07cff', Wah: '#b07cff', Filter: '#b07cff', Amp: '#efe6d6', Preamp: '#efe6d6', Cab: '#c9bfae', 'FX loop': '#9aa3b2', 'FX Loop': '#9aa3b2', Looper: '#9aa3b2', Input: '#7c8494', Output: '#7c8494', Split: '#7c8494', Merge: '#7c8494' };
+  // Tile colors: HX_CAT below (the Helix's own category colors, since 2.6.8).
   var MAIN = {
     Amp: ['Drive', 'Bass', 'Mid', 'Treble', 'Presence', 'ChVol', 'Master'], Preamp: ['Drive', 'Bass', 'Mid', 'Treble', 'ChVol'],
     Dist: ['Drive', 'Gain', 'Distortion', 'Fuzz', 'Tone', 'Level'], Delay: ['Time', 'Feedback', 'Mix', 'Level'], Reverb: ['Decay', 'Predelay', 'PreDelay', 'Mix', 'Level'],
