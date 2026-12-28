@@ -376,7 +376,7 @@ synthundo.
 view 'deck' (button Play, first; prefix hxd-, one-time marker hx.play1 opens it):
 route pill (status.route usb|network), preset name + Prev/Next (CC9 12/13 over
 MIDI, else the list neighbour over the Link), 8 named snapshots, the chain as
-stomp tiles in Matt's LED colors (CAT_COLOR), main knobs per category in plain
+stomp tiles (Matt's LED colors; HX_CAT since 2.6.8), main knobs per category in plain
 words (MAIN, PLAIN, deckFmt = the pedal's units), Undo + Ctrl+Z (one step per
 drag, userParam/noteUndo; the Blocks view records too), Tap, Tuner, Save. All
 writes reuse gate()/writeParam/setEnabled. tools/helix-bridge.js 0.2.0: no
