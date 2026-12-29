@@ -17,7 +17,8 @@
  *   are decoded when the tab is shown. The controller is connected only while
  *   this tab shows and only after Connect was pressed once (bp.linkWanted);
  *   from then on silently on show. On show quiet(true) (Steam lets go of the
- *   controller), 3 s after the tab or the app is hidden quiet(false).
+ *   controller), 3 s after the tab is left quiet(false). A hidden window (minimized,
+ *   covered) keeps it: the beat stops, the controller stays with the Beat Pad (2.8.10).
  * - ONLY WHAT IS THERE: no controller = one calm Connect card; the dials and the
  *   button list come with the controller, the LUMI zones with a LUMI input, the
  *   MIDI out rows with a MIDI output. Nothing is greyed out, it is not shown.
@@ -971,12 +972,12 @@
     E.expr({ bend: 0, wide: 0, vib: 0, cutoff: 1, res: 0, rev: 0, dly: 0, fb: 0 });
     dialDirty = true;
   }
-  // Steam gets the controller back 3 s after the tab or the app is no longer in front
+  // Steam gets the controller back 3 s after this tab is left (not when the window is only hidden)
   function quietSoon() {
     clearTimeout(quietT);
     quietT = setTimeout(function () {
       var L = ctl();
-      if (L && !live()) { try { L.quiet(false); } catch (e) { /* off already */ } }
+      if (L && !(visible && App.active === 'beatpad')) { try { L.quiet(false); } catch (e) { /* off already */ } }
     }, 3000);
   }
   function setMode(m, how) {
@@ -1333,7 +1334,10 @@
     });
     document.addEventListener('visibilitychange', function () {
       if (!visible) return;
-      if (document.hidden) { E.stop('hidden'); quietSoon(); }
+      // hidden (minimized, or covered by another window): the beat stops, but the controller is
+      // NOT handed back to Steam. It stays a beat pad while this tab is open (2.8.10, the owner:
+      // "it should hold the controls"); leaving the tab, closing Gear or Disconnect give it back.
+      if (document.hidden) { E.stop('hidden'); }
       else {
         clearTimeout(quietT);
         var L = ctl();
