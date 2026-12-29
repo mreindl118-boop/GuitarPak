@@ -1212,7 +1212,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
   ok(lv.before.running && !lv.left.running && lv.left.voices === 0 && lv.deaf === 0, 'leaving the tab stops the beat and every sound, and the controller plays nothing from another tab: ' + J(lv.left.voices));
   ok(lv.left.early.length === 0 && lv.backSoon.join() === 'connect:false,quiet:true', 'back within 3 seconds: Steam was never handed the controller back (' + J(lv.backSoon) + ')');
   ok(lv.gone.join() === 'quiet:false', '3 seconds after leaving the tab Steam gets the controller back (quiet off), and the link is not closed: ' + J(lv.gone));
-  ok(lv.hiddenStop === false && lv.hidden.join() === 'quiet:false' && lv.shownAgain.join() === 'quiet:false,quiet:true', 'the same when the app is hidden: the beat stops, quiet off after 3 s, quiet on again when it is back: ' + J([lv.hidden, lv.shownAgain]));
+  ok(lv.hiddenStop === false && lv.hidden.join() === '' && lv.shownAgain.join() === 'quiet:true', 'the app hidden (minimized or covered): the beat stops, but Steam is NOT handed the controller back; back in front it only says quiet on again (the link sends nothing it already said): ' + J([lv.hidden, lv.shownAgain]));
 
   // Disconnect in Setup forgets the wish; a reload then connects nothing
   const un = await page.evaluate(async () => {
