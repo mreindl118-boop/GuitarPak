@@ -16,6 +16,12 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.10 (BETA ONLY, 2026-12-29; sw CACHE v63): THE LUMI BAND KEEPS UP (the owner, on the Deck's LUMI
+band: "this aint working"). Two faults: (1) Gear has no painter (2.7.6), so the LUMI's octave buttons moved
+the band only once a note fell outside the old window; js/midi.js now follows soundLAB's midi.rangeLo by
+storage event, in Gear only (setWindow(at, true)). (2) js/midihub.js onRaw took a LUMI key's release for the
+echo of the key an octave below (band moved, octaves played): the MODX note hung and the key then stayed
+dead; a LUMI message is never an echo. Suites lumiplays, geardock.
 2.8.7 (BETA ONLY, 2026-12-23; sw CACHE v60; numbers by merge order): THE CIRCLE'S EAR QUIZ IS AN
 EXERCISES LEVEL (the owner's card "Move the Circle page's ear quiz into Exercises?" -> "Yes, move it": two
 quizzes did one job, and only Exercises scores and saves). Exercises > Scales > Scale degrees > Ear level 3
