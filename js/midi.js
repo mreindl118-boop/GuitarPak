@@ -1490,6 +1490,10 @@
     if (!e || e.newValue == null) return;
     if (e.key === 'guitarlab.midi.bendOn') bendSwitched(bendOn());
     else if (e.key === 'guitarlab.midi.bendRange') { bendRange = bendClamp(App.store.get('midi.bendRange', 48)); App.emit('midi:bendon', { on: bendOn(), range: bendRange }); }
+    // ... and where the LUMI's 24 keys are now: only soundLAB runs the painter, which hears the
+    // LUMI's octave buttons at once (NO_LUMI_OUT). Gear alone hears its notes, and an octave up
+    // still plays 12 keys inside the old window, so its band stayed behind
+    else if (e.key === 'guitarlab.midi.rangeLo' && NO_LUMI_OUT) { var at = parseInt(e.newValue, 10); if (at >= 0) setWindow(at, true); }
     // ... and the keyboard to listen to: Settings > MIDI keyboard is soundLAB's while Gear is its
     // panel, so the choice made there is this document's too (a port this one does not have
     // falls back as at start, and the two settle on one value)

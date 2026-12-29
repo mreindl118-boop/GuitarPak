@@ -143,6 +143,10 @@ octave buttons (Gear sends a LUMI nothing, 2.7.6), so the Hub moves the notes it
 (`lumiShiftRoom()`); bus `midihub:lumishift`. A key down keeps the note it went out as
 (`lumiNote`), so a move while it is held never strands it; the hold pedal and the bend are
 not moved. The map lights a LUMI key where it sounds. The band = `range()` + the shift.
+Since 2.8.10 the LUMI's own octave buttons move the band at once in Gear too: soundLAB's
+painter hears them and stores `midi.rangeLo`, and Gear follows that storage event (alone,
+Gear learns it from the first note outside the old window). The Hub never takes a LUMI
+message for an echo of its own sends (it dropped releases when octaves were played).
 
 ## Key splits (Hub › Rules)
 
