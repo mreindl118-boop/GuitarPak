@@ -336,6 +336,19 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
   ok(mv.drag04 === 'LUMI C2–B3' && mv.drag11 === 'LUMI C3–B4' && mv.dragM16 === 'LUMI C0–B1' && mv.dragStore === -2 && mv.backTag === 'LUMI C2–B3',
     'dragging snaps it from C to C (less than half an octave stays): ' + J([mv.drag04, mv.drag11, mv.dragM16, mv.dragStore, mv.backTag]));
 
+  console.log('# octaves with the band moved an octave (2.8.10): no key hangs or goes dead');
+  const oc = await page.evaluate(async () => {
+    const was = SLMidiHub.api.lumiShift(), count = (st, n) => __got().filter(m => (m.split(' ')[0] & 0xF0) === st && m.split(' ')[1] === String(n)).length;
+    SLMidiHub.api.lumiShift(1); __clear();
+    await __play([0x90, 48, 90], 10); await __play([0x90, 60, 90], 10); await __play([0x80, 48, 0], 10); await __play([0x80, 60, 0], 40);
+    const o = { on: count(0x90, 72), off: count(0x80, 72) };
+    SLMidiHub.api.lumiShift(0); await __wait(60); __clear();
+    await __play([0x90, 60, 90], 10); o.again = count(0x90, 60); await __play([0x80, 60, 0], 40);
+    SLMidiHub.api.lumiShift(was); __clear();
+    return o;
+  });
+  ok(oc.on === 5 && oc.off === 5 && oc.again === 5, 'both keys of an octave let go on the synth, and the key plays again after the next move: ' + J(oc));
+
   if (process.env.SL_SHOTS) {
     await page.evaluate(async () => { __fromLumi([0x90, 52, 90]); __fromLumi([0x90, 55, 90]); __fromLumi([0x90, 59, 90]); await __wait(200); __q('#dx-mapcard').scrollIntoView({ block: 'center' }); await __wait(300); });
     await page.locator('#dx-mapcard').screenshot({ path: path.join(process.env.SL_SHOTS, 'lumiplays-map.png') });

@@ -18,7 +18,7 @@
  *   this tab shows and only after Connect was pressed once (bp.linkWanted);
  *   from then on silently on show. On show quiet(true) (Steam lets go of the
  *   controller), 3 s after the tab is left quiet(false). A hidden window (minimized,
- *   covered) keeps it: the beat stops, the controller stays with the Beat Pad (2.8.10).
+ *   covered) keeps it: the beat stops, the controller stays with the Beat Pad (2.8.11).
  * - ONLY WHAT IS THERE: no controller = one calm Connect card; the dials and the
  *   button list come with the controller, the LUMI zones with a LUMI input, the
  *   MIDI out rows with a MIDI output. Nothing is greyed out, it is not shown.
@@ -1335,7 +1335,7 @@
     document.addEventListener('visibilitychange', function () {
       if (!visible) return;
       // hidden (minimized, or covered by another window): the beat stops, but the controller is
-      // NOT handed back to Steam. It stays a beat pad while this tab is open (2.8.10, the owner:
+      // NOT handed back to Steam. It stays a beat pad while this tab is open (2.8.11, the owner:
       // "it should hold the controls"); leaving the tab, closing Gear or Disconnect give it back.
       if (document.hidden) { E.stop('hidden'); }
       else {

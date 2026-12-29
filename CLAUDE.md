@@ -16,6 +16,21 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+2.8.11 (BETA ONLY, 2026-12-29; sw CACHE v64; numbers by merge order): THE BEAT PAD KEEPS THE CONTROLLER
+WHILE ITS WINDOW IS HIDDEN (the owner, 12-29: "how we doing on the no controls when beat pad soundlab is the
+highlighted app"). Controller Link's log of 12-26 showed the page itself sending quiet off 2-7 s after it
+connected: quietSoon() ran on visibilitychange (Chrome calls a minimized OR fully covered window hidden), so
+Steam took the controller back. js/beatpad.js: hidden = the beat stops (E.stop('hidden')) but quiet stays on;
+quiet(false) only 3 s after the TAB is left (onHide), on pagehide (controllerlink.js) or Disconnect. Controller
+Link on the PC (not in this repo) now counts quiet PER SOCKET since 12-29 (any page that wants quiet keeps
+Steam away; a closed socket = its flag off, Steam back 3 s after the last one unless a page asks again), so a
+reloading or closing Gear page no longer cancels another page's quiet. Suite beatpad (the hidden-app check).
+2.8.10 (BETA ONLY, 2026-12-29; sw CACHE v63): THE LUMI BAND KEEPS UP (the owner, on the Deck's LUMI
+band: "this aint working"). Two faults: (1) Gear has no painter (2.7.6), so the LUMI's octave buttons moved
+the band only once a note fell outside the old window; js/midi.js now follows soundLAB's midi.rangeLo by
+storage event, in Gear only (setWindow(at, true)). (2) js/midihub.js onRaw took a LUMI key's release for the
+echo of the key an octave below (band moved, octaves played): the MODX note hung and the key then stayed
+dead; a LUMI message is never an echo. Suites lumiplays, geardock.
 2.8.7 (BETA ONLY, 2026-12-23; sw CACHE v60; numbers by merge order): THE CIRCLE'S EAR QUIZ IS AN
 EXERCISES LEVEL (the owner's card "Move the Circle page's ear quiz into Exercises?" -> "Yes, move it": two
 quizzes did one job, and only Exercises scores and saves). Exercises > Scales > Scale degrees > Ear level 3
@@ -131,15 +146,6 @@ in the other half blurs this one. Off with window.SL_BIND === false (suite gear)
 viewer and in the Android / iOS apps. Suites geardock (new), oneopen, nav, gear. The Beat Pad (2.7.9, below) is the panel's third tab:
 in soundLAB App.switchTo('beatpad') opens the panel there, and the slim docked header stays one row
 with three tabs (a fourth needs a look at the 380 px panel: docs/GEAR-PANEL.md).
-2.8.10 (BETA ONLY, 2026-12-29; sw CACHE v63; numbers by merge order): THE BEAT PAD KEEPS THE CONTROLLER
-WHILE ITS WINDOW IS HIDDEN (the owner, 12-29: "how we doing on the no controls when beat pad soundlab is the
-highlighted app"). Controller Link's log of 12-26 showed the page itself sending quiet off 2-7 s after it
-connected: quietSoon() ran on visibilitychange (Chrome calls a minimized OR fully covered window hidden), so
-Steam took the controller back. js/beatpad.js: hidden = the beat stops (E.stop('hidden')) but quiet stays on;
-quiet(false) only 3 s after the TAB is left (onHide), on pagehide (controllerlink.js) or Disconnect. Controller
-Link on the PC (not in this repo) now counts quiet PER SOCKET since 12-29 (any page that wants quiet keeps
-Steam away; a closed socket = its flag off, Steam back 3 s after the last one unless a page asks again), so a
-reloading or closing Gear page no longer cancels another page's quiet. Suite beatpad (the hidden-app check).
 2.8.9 (BETA ONLY, 2026-12-27; sw CACHE v62; numbers by merge order): AUTO-TUNE IS ONE TAP BESIDE HEAR
 MYSELF (the owner: "add an auto tune feature to my mixer (key signature based) for my mic inputs", then
 moved from his desktop Mixer widget into soundLAB). Voice page: #vx-atlive = Off | Natural | Strong in the
@@ -1465,7 +1471,7 @@ js/beatpad.js     BEAT PAD (Gear only; page 'beatpad', its own tab = GROUPS gbea
                   RULES: nothing at boot (init builds DOM only; kit + sounds when
                   shown); controller only while shown and after Connect once
                   (bp.linkWanted; quiet(true) on show, quiet(false) 3 s after the tab
-                  is left, NOT when the window is only hidden (2.8.10); the link is NOT
+                  is left, NOT when the window is only hidden (2.8.11); the link is NOT
                   closed on hide); ONLY WHAT IS
                   THERE (no controller = one Connect card #bp-connect, the dials +
                   button list #bp-ctl come with the link, the zones row with a LUMI

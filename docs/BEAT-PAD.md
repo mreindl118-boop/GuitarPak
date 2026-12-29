@@ -17,7 +17,7 @@ Esc = all sound off, Ctrl+Z = undo.
   whenever the tab is shown (`bp.linkWanted`), and never at boot.
 - While the tab is open, Steam lets go of the controller (`quiet(true)`); 3 s after the tab is left
   Steam gets it back (`quiet(false)`). A hidden window (minimized, or covered by another window) keeps
-  it since 2.8.10: the beat stops, the controller stays a beat pad. The link itself stays up.
+  it since 2.8.11: the beat stops, the controller stays a beat pad. The link itself stays up.
   Controller Link counts quiet per page (12-29): any open page that wants it keeps Steam away.
 - **Sound** comes out of the app's one audio device (`App.getAudio()`, master volume and the soft
   clipper apply). A browser keeps sound off until the page was clicked once, and a controller button
