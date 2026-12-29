@@ -585,7 +585,10 @@
     var ownsRelease = (t === 0x80 || (t === 0x90 && b[2] === 0)) && Object.prototype.hasOwnProperty.call(sentSources, source);
     hubEchoes = hubEchoes.filter(function (x) { return x.until > performance.now(); });
     var echoIndex = hubEchoes.findIndex(function (x) { return x.key === b.join(','); });
-    var reflected = !ownsRelease && t !== 0x90 && echoIndex >= 0;
+    // (never a LUMI's own message: the Hub sends a LUMI nothing, so it has no echo. With the
+    // band moved an octave, a key's release looked like the echo of the key an octave below
+    // let go just before it, was dropped, and that key hung on the synth, then stayed dead)
+    var reflected = !ownsRelease && t !== 0x90 && echoIndex >= 0 && !/lumi/i.test(d.port || '');
     if (reflected) hubEchoes.splice(echoIndex, 1);
     if (splitLearn && t === 0x90 && b[2] > 0) { splitLearn = false; if (els.splitat) els.splitat.value = String(b[1]); toast('Split key: ' + noteName(b[1]) + ' — tap Two zones'); }
     // Key Bend off (top bar / Settings): a LUMI's key wiggle never reaches the synth

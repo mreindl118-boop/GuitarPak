@@ -439,6 +439,14 @@ const J = JSON.stringify;
   const k2 = await sl.evaluate(async () => { __fromLumi([0x90, 62, 100]); __fromLumi([0x80, 62, 0]); __fromKeys([0x90, 64, 100]); __fromKeys([0x80, 64, 0]); await __wait(60); return { notes: window.__notes.splice(0), lumi: App.midi.mutedFrom('LUMI Keys BLOCK'), keys: App.midi.mutedFrom('KeyStep 37'), all: App.midi.muted }; });
   ok(k1.fwd === 'lumi' && k2.lumi && !k2.keys && !k2.all, 'the panel on a Synth page sends the LUMI to the MODX, so soundLAB keeps quiet for the LUMI only: ' + J([k1, k2.lumi, k2.keys]));
   ok(J(k2.notes) === '["LUMI Keys BLOCK:62:mute","KeyStep 37:64:sound"]', 'soundLAB still sees the LUMI key (lights, grading) but does not sound it; another keyboard sounds: ' + J(k2.notes));
+  // 2.8.10: the LUMI's octave buttons: soundLAB (the painter) knows the new window at once, Gear's band follows
+  const lw0 = await fr.evaluate(() => { window.__rng = []; App.on('midi:range', r => window.__rng.push([r.prev, r.lo])); return App.midi.range().lo; });
+  await sl.evaluate(lo => App.midi.learnRange(lo + 24), lw0);
+  await fr.waitForFunction(lo => App.midi.range().lo === lo + 12, lw0, { timeout: 3000 }).catch(() => {});
+  const lw1 = await fr.evaluate(() => ({ lo: App.midi.range().lo, ev: window.__rng }));
+  ok(lw1.lo === lw0 + 12 && J(lw1.ev) === J([[lw0, lw0 + 12]]), 'the LUMI moved an octave in soundLAB: Gear follows, once: ' + J([lw0, lw1]));
+  await sl.evaluate(lo => App.midi.learnRange(lo), lw0);
+  await fr.waitForFunction(lo => App.midi.range().lo === lo, lw0, { timeout: 3000 }).catch(() => {});
   const k3 = await fr.evaluate(async () => { window.__sent.modx.length = 0; __fromLumi([0x90, 62, 100]); await __wait(60); __fromLumi([0x80, 62, 0]); await __wait(60); return window.__sent.modx.filter(b => (b[0] & 0xF0) === 0x90 && b[2] > 0).length; });
   ok(k3 >= 1, 'and Gear plays it on the MODX (' + k3 + ' note-on, one per keyboard Part)');
   await fr.evaluate(() => { App.store.set('midihub.hear', true); }); await until(sl, () => !App.midi.mutedFrom('LUMI Keys BLOCK'));

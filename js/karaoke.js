@@ -107,7 +107,7 @@
   var host = null, els = {}, timer = 0, songId = null, html = { head: '', body: '', msg: '' };
   var lyr = {};          // songId -> {state loading|ok|plain|none|error, lines, plain}
   var voice = [];        // recent voice frames in song time {t, midi, ok}
-  var lineAt = -2, wordsKey = '';
+  var wordsKey = '';
   function store(k, d) { return App.store.get('kar.' + k, d); }
   function put(k, v) { App.store.set('kar.' + k, v); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
