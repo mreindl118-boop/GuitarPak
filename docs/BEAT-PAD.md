@@ -15,8 +15,10 @@ Esc = all sound off, Ctrl+Z = undo.
   `js/controllerlink.js` (`App.controllerLink`, see the header of that file). Until Connect was pressed
   once the tab shows one calm card, "Connect your Steam Controller". After that it connects by itself
   whenever the tab is shown (`bp.linkWanted`), and never at boot.
-- While the tab is in front, Steam lets go of the controller (`quiet(true)`); 3 s after the tab or the
-  app is hidden Steam gets it back (`quiet(false)`). The link itself stays up.
+- While the tab is open, Steam lets go of the controller (`quiet(true)`); 3 s after the tab is left
+  Steam gets it back (`quiet(false)`). A hidden window (minimized, or covered by another window) keeps
+  it since 2.8.11: the beat stops, the controller stays a beat pad. The link itself stays up.
+  Controller Link counts quiet per page (12-29): any open page that wants it keeps Steam away.
 - **Sound** comes out of the app's one audio device (`App.getAudio()`, master volume and the soft
   clipper apply). A browser keeps sound off until the page was clicked once, and a controller button
   does not count as a click: the tab then says "Click or tap this page once to turn on sound.",
