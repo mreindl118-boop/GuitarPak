@@ -6,7 +6,17 @@ it began as a plug-in, before soundLAB 2.0 removed the plug-in API.
 Nothing connects when soundLAB starts: the page asks for
 MIDI access when you open it only once you have said yes to MIDI somewhere in
 soundLAB (otherwise *Connect MIDI* does), and the bridge connects only after you
-press *Connect bridge* once. It uses two routes at once:
+press *Connect bridge* once.
+
+**Since 3.0** the Gear section is part of the one soundLAB app (from 2.7 to 2.8 it was a second
+app, soundLAB Gear; an old `gear.html` link forwards into the app). **My gear**, the cable button
+in the top bar, has a Helix row: Helix Link and its route (USB cable or Wi-Fi), the Helix's MIDI
+port when this page holds one, and an **Open** button to this page. The row only reads this
+page's state. The app's search for a synth never asks a Helix or Line 6 port who it is
+(`js/rig.js`, `SKIP_RE`). Arming, the port allow-list and "nothing connects at start" did not
+change.
+
+It uses two routes at once:
 
 | Route | Needs | Gives |
 |---|---|---|

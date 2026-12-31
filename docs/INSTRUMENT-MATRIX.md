@@ -5,6 +5,14 @@ First written 2026-11-14 (pull request #105, never merged). **Redone 2026-12-18 
 space). Every cell, count and finding below was checked again on that code; the section "What changed since the
 November version" near the end lists what moved.
 
+**Since 3.0 (2026-12-31)** the sections have other names and Gear is one of them: Practice (Exercises,
+Plan, Woodshed, Circle), Guitar (Neck, Chords, Tab, Notation, Tuner), Keys (Piano, Charts, Pads), Voice,
+Songs (Songs, Jam) and Gear (Synth, Live sets, Helix, Beat Pad, MIDI). Where this page says Learn, Play or
+Train, read it so: Learn > Exercises, Plan or Circle and Train > Woodshed are in Practice; Learn > Chords
+and Train > Tuner are in Guitar; Train > Voice is Voice; Play > Songs or Jam is Songs. The move itself
+changed no cell of the table: the page ids are the same. A learning tool that 3.0 adds or changes gets its
+line in the change list at the end.
+
 The roadmap says: "Four instruments, one kit. Guitar, bass (incl. 5-string fretless), keys and drums each
 get lessons, exercises, Woodshed, Help levels, plan blocks and progress. Note input on every practice page:
 audio interface direct input (pitch detection), any MIDI source (incl. a MIDI guitar), and later the FL
@@ -245,7 +253,7 @@ release.
 | Row | Evidence |
 |---|---|
 | Categories | `js/learn-instruments.js`: `IDS`, `MODES` (which Exercises modes each category gets), `ENTRIES`. The same seven names in `js/practice-progress.js` (`IDS`), `js/practice-progress-ui.js` and `js/practiceplan.js` (`INSTRUMENTS`) |
-| Tabs and pages | `js/app.js`: `GROUPS`, `SPACES` (Practice and Gear) |
+| Tabs and pages | `js/app.js`: `GROUPS`, `SPACES` (Practice and Gear). 3.0: `GROUPS` alone (six sections); `SPACES` is gone |
 | Lessons | Keys: `js/keylessons.js` `LESSONS` (25) and `STEPS` (10). Guitar runner: `js/fretboard.js` `prGuide`; the plan calls it a "casual tool" with no completion: `js/practiceplan.js`, the guitar scale rule. Rudiments: `js/woodshed.js` `RUDIMENTS` (40) |
 | Exercises | `SLQuiz.levels()` per category: Piano and Synth 137, Guitar and Bass 111 (neck 4), Voice and Other 107, Drums 10 (theory). Bass neck: `js/quiz.js`, "Four-string bass neck" (MIDI 28 33 38 43) |
 | Woodshed | "+ Scale (your key)" is a guitar scale when the Woodshed's instrument is guitar, else piano: `js/woodshed.js` `scaleScore`. Six-line tab only: `TAB_TUNING`. Drums: amplitude onsets, any hit counts. Credit: `recordRun` → `App.xp.finishLevel` |
@@ -284,6 +292,11 @@ The November page described `v2` at commit `a914df2` plus soundLAB 2.1.0. Since 
   cell).
 - **2.6.2**: Gear is a second set of tabs in the same app: the Synth tab and Helix moved there. The practice
   tabs are Learn, Guitar, Keys, Play and Train (decision 2).
+
+- **3.0** (31 December): one app with six sections (Practice, Guitar, Keys, Voice, Songs, Gear), one
+  wiring for the keyboards, the synth, the Helix and the controller (`docs/RIG.md`), and a new look
+  (`docs/DESIGN-SYSTEM.md`). Decision 2 now reads: bass shares the Guitar section. These three changed no
+  cell.
 
 Phase B has not started. Its November plan (`docs/plans/phase-b/`) was never merged and stays on branch
 `claude/verify-project-files-4bchk6-v2-b0`; read it for the reasoning and check every line it names against

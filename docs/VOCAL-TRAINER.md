@@ -1,4 +1,6 @@
-# Voice trainer (page `vocal`, Train > Voice)
+# Voice trainer (page `vocal`, the Voice section)
+
+(3.0: Voice is a section of its own in the tab bar. Where this page says Train > Voice, that is it.)
 
 Plan and research: Music-Studio/soundlab/VOCAL-TRAINER-PLAN.md (project files).
 Built: **part A, Sing & see** (2.x beta), in 2.6.0 **listening + feedback +

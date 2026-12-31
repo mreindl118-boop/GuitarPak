@@ -16,6 +16,162 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+3.0.0 (BETA ONLY, 2026-12-31; sw CACHE v65; numbers by merge order): ONE APP, ONE WIRING, A NEW LOOK (the
+owner: "theres some sort of block between soundlab and soundlab gear where i lose control of the mod via lumi
+keys", "we need this to be a seamless app", "iron out all the double tap overload midi mess mixed wires ...
+first", "all things should feel seamless and linked not a tangle of wires", "rename anything you need to make
+this app more legible and simple ... relaunch it with a new look too so i know its happened. 3.0"). Read
+docs/RIG.md before touching js/rig.js, the MIDI page's output, Thru or who sounds a key, and
+docs/DESIGN-SYSTEM.md before a new control or color. WHAT THE ENTRIES BELOW SAY ABOUT "soundLAB Gear" AS A
+SECOND APP IS HISTORY (2.6.2 to 2.8.11: the Gear space, gear.html's own shell, the side panel, the pop-out
+window, js/bind.js, js/geardock.js, js/gear-inbox.js, App.appId / openApp / docked, window.SL_APP,
+NO_LUMI_OUT, App.midi.mute / muteFrom, the Hub's "App voice" and "LUMI plays" boxes): that code is gone. What
+each feature DOES still holds; WHERE it runs and WHO sounds a key is this entry.
+STAGE 1, ONE DOCUMENT: the Gear pages are normal pages of index.html. js/app.js: PAGES = one flat list of 20
+(HOME = PAGES[0] 'quiz', the last page in app.tab), GROUPS = six sections named for what is in them: Practice
+(gtheory: quiz, practiceplan, shed, theory) | Guitar (ginst: fretboard, chords, tab, notation, tuner) | Keys
+(gkeys: piano, chart, pads) | Voice (gvoice: vocal) | Songs (gplay: songs, jam) | Gear (ggear: deck, liveset,
+helix, beatpad, midihub = the pills Synth | Live sets | Helix | Beat Pad | MIDI). Learn / Play / Train were
+three words for practice; gprac, gsynth, ghelix and gbeat are gone (a section still remembers its page in
+app.gtab.<gid>). PAGE IDS DID NOT CHANGE: App.switchTo(id) and every bus link work as before. OLDER TEXT,
+READ IT SO: Learn > Exercises / Plan / Circle and Train > Woodshed = Practice > ...; Learn > Chords and Train >
+Tuner = Guitar > ...; Train > Voice = Voice; Play > Songs / Jam = Songs > ...; Synth > Deck / Live / Hub =
+Gear > Synth / Live sets / MIDI ("the Hub" = the MIDI page, "the Deck" = the Synth page); the Helix tab and
+the Beat Pad tab = Gear > Helix / Beat Pad. index.html
+loads the Gear modules after js/pads.js (midihub, synthtab, synthlive, synthdeck-maps, synthdeck-scope,
+synthdeck, modx-lib, synthdeck-modx, helix, controllerlink, beatpad-dsp, beatpad-engine, beatpad) and
+css/beatpad.css. gear.html = a FORWARDER with no app code: it reads guitarlab.app.lastTab.gear (deck | liveset
+| midihub | helix | beatpad, else deck), writes guitarlab.app.tab and location.replace()s to index.html; it
+stays in sw.js ASSETS so an old shortcut or link still lands. DELETED (suite gear checks that they stay off
+the disk): js/bind.js, js/geardock.js, js/gear-inbox.js, gear.webmanifest, icons/gear.svg + gear-192.png +
+gear-512.png + gear.ico, docs/GEAR-PANEL.md (in its place: docs/RIG.md "What replaced the Gear panel"; never
+add a file of that name while the suite checks it), tests/geardock.test.js. WHAT REPLACED WHAT:
+App.openApp('gear', page) / App.appUrl -> App.switchTo(page); App.appId, App.docked, App.space / setSpace,
+window.SL_APP, window.SL_BIND, html.sl-docked, .tabbar-gear, the GEAR badge (.tag-gear) -> nothing, it is one
+app (a module never asks where it runs); App.bind.owner() / mine() / leader() -> App.rig.owner (stage 2);
+App.bind.busy(tag, on) -> nothing (no rule moves or closes a page any more; a new module with a transport
+makes no such call); Songs' "Play on synth" -> SLMidiHub.player.loadFile(name, buf) / loadScore(score) +
+show() in THIS window, with a toast (no BroadcastChannel 'soundlab-gear'); Hear input's yield to the other
+window, the pedal's "where the hand was last", the docked key menu and 2.8.10's range follow by storage event
+-> removed, not needed. Two WINDOWS of soundLAB still share the one store by storage events: key / scale /
+mode, tempo and time signature (source 'other-app'), theme, accent, volume, Scale Lock, Help level, note
+colors, Key Bend + its strength, the keyboard input. NEW: App.moduleOf(page) = a page's module or null (for
+the master transport). js/help.js welcome() is ONE first-run tour again: the six sections + My gear. NEVER
+AGAIN: a second document, iframe or window for a part of the app; a module that checks which app it is in.
+Suites: gear, nav, trim rewritten; geardock deleted; assets, beatpad, context-global, diag, flow, helix,
+lumi-painter, midihub, oneopen, prompts, quiz, synthtab, vocal brought to one app; env.GEAR_URL is still
+gear.html ON PURPOSE (those suites start like an old shortcut and must land in the one app).
+STAGE 2, ONE WIRING = js/rig.js (App.rig = window.SLRig, loaded right after js/midi.js; sheet 'rig' "My
+gear" behind the cable button #rig-btn; store rig.keys, rig.found; bus 'rig' = status() on every change).
+WHAT WAS WRONG: the LUMI reached the synth only on three pages; the synth was known by its USB port NAME
+only, so a MODX behind a MIDI box (out "MIDIOUT3 (U6MIDI Pro)", its answers on "MIDIIN2 (U6MIDI Pro)") got
+one channel instead of every keyboard Part, no MODX view, and its own keys doubled by soundLAB's piano; key
+lights went to whatever output was selected (a synth played them as notes); three pages muted soundLAB's
+piano by themselves; two windows both drove the gear. NOW ONE MODULE ANSWERS, FOR EVERY PAGE:
+(1) WHO DRIVES: one window at a time, Web Lock 'soundlab-rig' (App.rig.owner null | true | false; take() =
+steal). The window that is USED takes it (a pointerdown / keydown in a window that is not driving, at most
+every 1.5 s); a window that is not the owner sends no lights (lightOutputRoute() null), passes no keys on
+and keeps its piano quiet for MIDI keys; losing the lock = App.midi.handover(reason) (flush, lights dark,
+painter stopped). No Web Locks, the claude.ai viewer, or no answer in 1.5 s = owner. The live 2.8.11 does not
+know the lock: a 2.8.11 window and a 3.0 window open together both drive.
+(2) WHAT THE LUMI PLAYS: App.rig.keys() 'app' | 'synth' | 'both' (rig.keys; the first value comes from the
+old midihub.lumiPlays / midihub.hear). ONE setting in three places: My gear ("The LUMI plays": soundLAB |
+Synth | Both), the MIDI page's #mh-keys (the same three), the Synth page's #dx-lumibtn (its short form: On =
+Synth, Off = soundLAB, Both reads On; SLMidiHub.api.lumiPlays). Synth / Both
+= the LUMI plays the synth ON EVERY PAGE, but only while keysToSynth() (owner, a Hub output that is there,
+trusted and not a LUMI); else it plays soundLAB: NEVER A SILENT LUMI. 2.7.0 / 2.7.5 / 2.8.3 (every keyboard
+Part's channel, the bend in each Part's own range, the band's octave shift) are unchanged; LUMI_PAGES is gone.
+(3) WHICH KEYS soundLAB SOUNDS: js/midi.js mutedFrom(port) = voice Never || (voice Auto && selfSounding(port))
+|| App.rig.quiet(port). quiet(): not the owner -> true; a LUMI -> only while keys() is 'synth' and
+keysToSynth(); another keyboard -> only while Thru really forwards it to a trusted output and keys() is not
+'both'. selfSounding() is also true for the input a synth ANSWERED on (rig.synthIn). GONE: App.midi.mute(owner,
+on), muteFrom, the Hub's #mh-hear "App voice" and #mh-lumiplays, and the three per-page mutes (Hub, Synth
+tab, Live sets). Never add a per-page mute: ask App.rig.
+(4) WHICH PORT IS WHAT: the synth is ASKED (Universal Identity Request F0 7E 7F 06 01 F7: no sound; 380 ms
+per port; only the owner, only Web MIDI with SysEx, only after the user connected MIDI). Asked by itself: the
+Hub's output when it was picked by hand, else every output not in SKIP_RE (never a LUMI / ROLI, a Helix /
+Line 6, Windows' Wavetable, a virtual or loop port); "Find my gear" asks them all. The output asked and the
+input that answered are a PAIR kept BY PORT NAME in rig.found[out] {in, label, kind, maker, t} (cap 16).
+kind 'modx' only for Yamaha family 00 41 (MONTAGE / MODX / MODX+ by member byte, label e.g. "MODX8+"), else
+'device'. found(out), synthIn(in), synthOut() (of several: one answering now first, port 1 of one instrument,
+else the newest), ownKeys(in, out), plainPort(name).
+(5) IS THE SYNTH ON: alive(out) / off(out) / deaf(out), this session only. It is asked again while the LUMI
+is played (nudge() per LUMI note-on, at most every 15 s; My gear opening and the window coming back ask too;
+any message from the paired input counts as an answer). Answered here before: off after 2 misses; never
+answered here: after 1. Off = the chip turns amber ("<label> not answering"), the LUMI plays soundLAB, and it
+is asked every 20 s while keys are played until it is back. App.rig.settled() = no automatic look pending or
+running.
+THE MIDI PAGE'S OUTPUT (js/midihub.js outInfo() {id, name, shared, none, picked, trusted, missing}): a port
+picked by hand is saved with its NAME (midihub.outName) and found again by name when Chrome renumbers; picked
+but not connected = a synth that answered, else NO output and "<name> (not connected)": NEVER ANOTHER
+DEVICE. Nothing picked ("Find it for me") = rig.synthOut(), else a port NAMED like a synth (port 1 first;
+never a LUMI or the Wavetable), else none. The Device profile goes to Yamaha ONCE and quietly (autoProfile(),
+no toast) for a MODX / MONTAGE by name or by answer; js/synthdeck-modx.js isModx() also takes
+rig.found(out).kind 'modx'. THRU: a LUMI message NEVER takes Thru (lumiMsg only); the synth's own keys are
+not sent back to it (ownKeys) unless "Its own keys too" (#mh-loop, midihub.loop; channel messages only).
+LIGHTS (js/midi.js): only the owner lights; key lights go to a LUMI, found by its name (unless midi.lumi is
+false); another LED keyboard only after Lights On for THAT keyboard (lights.other = its name) and never the
+Hub's output. LIVE NOTES: a note that came through Thru or from the LUMI is 'live' (bindMusicalOutput(id,
+live), flushMusicalOutputs(reason, lumiOnly, keepLive)): a window that loses focus or a page change no longer
+cuts a held key (pagehide, All notes off and a changed Hub output still do); onstatechange acts only when a
+port came, went or changed (inventoryPrint: a port's open / close used to cut every sounding note) and
+announces ONE 'midi:state' per change (announceOnce). THE LOWEST-KEY DOUBLE-TAP (remote.dbl) is switched off
+ONCE (marker remote.dbl3): while on, that key is reserved and silent on every page that declares remoteKey
+(most pages), which read as a dead key (the owner chose "Just play (shortcut off)" on 2026-12-18); Settings or
+App.remote.setDoubleTap(on) turn it on again. MY GEAR (rig.js paint()): "Connect my gear" (#rig-connect, one
+press = App.midi.enable(), the one MIDI question), rows LUMI / Synth / Helix / Controller, "Synth plays
+through" (#rig-out), "The LUMI plays", the HUSH LINES (.rig-hush, data-rigfix lock | voice | dbl: Scale Lock
+on, "soundLAB plays my keys" on Never, the double-tap; each says it can keep a key silent and has its own
+Turn off), "Find my gear" (#rig-find), "All notes off" (#rig-panic), "Sound in and out", and a banner +
+"Use this window" (#rig-take) while another window drives. It is rebuilt only when its HTML changes and
+keeps the focus. Chip #rig-btn: .rig-off | .rig-warn | .rig-ok (a dot) + words (.rig-words) from 1400 px.
+NEVER AGAIN: a LUMI through raw Thru; the synth guessed as "any other port"; another device standing in for
+a lost port id; note-ons as "lights" to anything but a LUMI or a keyboard the user turned lights on for; a
+mute held by a page; a second requestMIDIAccess. TESTS: suite rig (stand-in ports named like the
+owner's: a LUMI, a U6MIDI Pro box with a MODX8+ behind MIDIOUT3 / MIDIIN2, a silent "MODX-1", the Wavetable,
+a Helix). tests/env.js gives EVERY suite an identity answer: a stand-in output NAMED MODX / MONTAGE answers
+as a MODX8+ on the input of the same name (noIdentity: true on the output = it stays silent;
+window.__rawIdentity = true = off; the question never reaches a stand-in's recorder); a suite that reads
+'midi:out' or the Monitor awaits App.rig.settled() first. All of this ran on stand-ins: docs/RIG.md "Still to
+try on the real rig" is the list for the first session with the real LUMI and MODX.
+STAGE 3, THE LOOK ("console": a cool graphite ground, tube amber the ONE accent, flat surfaces, hairlines).
+(a) HIDDEN MEANS HIDDEN: css/style.css `[hidden] { display: none !important; }`. An element with the hidden
+attribute stayed on screen wherever a class gave it a display of its own (.row, .mh-chk, label.field: the
+MIDI page's Connect button after connecting, "Its own keys too", the Player's Change key row, the Synth
+page's Add bank and "+ lane" forms, a stray dot on Songs). The ONE element shown on purpose says so itself
+(js/synthtab.js: the MIDI page's Control view while the Synth page borrows it). Suite gear sweeps every
+page, the three sheets, the MIDI page's views and the key menu for a hidden element still on screen: never
+work around `hidden` with a class, never drop the rule. (b) TOKENS, both layers together: css/style.css
+:root dark --bg #0d1014, --panel #12161b, --card #171b22, --card2 #20262f, --inset #0a0c10, --line #252b35,
+--text #eef1f5, --muted #98a1ae, --label #c0c7d2, --accent #ffab47 (unchanged); light --bg #f2f4f7, --card
+#ffffff, --text #1b1f27, --accent #d97e0f. css/tokens.css dark --sl-bg #0d1014, --sl-bg-raised #12161b,
+--sl-surface #171b22, --sl-surface-2 #20262f, --sl-ink #eef1f5, --sl-ink-muted #98a1ae, --sl-accent #ffab47;
+light --sl-bg #f2f4f7, --sl-surface #ffffff, --sl-ink #1b1f27, --sl-accent #c96f0a, --sl-accent-text
+#8a4a00. The theme-color meta and manifest.webmanifest follow (#0d1014; light #f2f4f7). (c) TYPE: titles are
+Barlow Condensed in PLAIN CASE (--font-display, --font-condensed, --sl-font-display). Bebas Neue (caps only)
+is not loaded any more: no @font-face, not in sw.js ASSETS; fonts/bebasneue-400.ttf stays on disk for
+docs/design/home-mockup.html. THE CASING RULE: plain case everywhere (titles, labels, tabs, buttons, chips);
+caps only for a small kicker or a badge. Left in caps on purpose: .brand (the wordmark), .np-state,
+.bp-eyebrow / .bp-pad-tag / .bp-ed-where / .bp-mark span, .hx-cat, .hxd-route, .kl-badge, .ps-eyebrow,
+.ps-len small / .ps-m small, .pp-kicker, .qz-eyebrow, .qz-nstart, the MODX view's small labels (.dx-lab,
+.dx-sllab, .dx-ax, .dx-clip). (d) CHROME: the tab bar's open section = bright words + a 2.5 px amber line
+under them (it was an outlined amber box); phone bottom bar = the open section's icon on --accent-soft; the
+sub-page strip's open page = a filled chip in plain ink (--card2 + an inset --ctl-border: amber is the
+section's line above); .card h2 = 24 px / 600 plain case, no amber dot; label.field / .ctl-label 13 px /
+500 plain case; the tag by the wordmark reads 3.0. TOP-BAR TOOLS, in this order: key chip (#ctx-btn), My
+gear (#rig-btn), metronome (#met-btn), Lights & help (#lights-btn; hidden at <= 640 px: it opens from My
+gear there), page help (#help-btn), Settings (#settings-btn). (e) NAMES: page labels in app.js SPACE_LABELS /
+SUB_LABELS (Synth, Live sets, MIDI, Circle of fifths, Practice plan, Chord charts); Settings' MIDI keyboard
+card points to My gear (#set-open-rig "Open My gear"); TOURS.rig (js/help.js) opens from the (?) in the
+sheet head (data-sheet-help, as on the other two sheets). A new control: plain case, --sl-* tokens only
+(suite tokens), amber for ONE thing per view.
+THE REST OF 3.0: one marked line per part, each written by its own builder (nothing under a marker = not
+described here yet; read that module's own header).
+<!-- 3.0: transport -->
+<!-- 3.0: clock -->
+<!-- 3.0: practice -->
+<!-- 3.0: notes -->
+<!-- 3.0: drills -->
 2.8.11 (BETA ONLY, 2026-12-29; sw CACHE v64; numbers by merge order): THE BEAT PAD KEEPS THE CONTROLLER
 WHILE ITS WINDOW IS HIDDEN (the owner, 12-29: "how we doing on the no controls when beat pad soundlab is the
 highlighted app"). Controller Link's log of 12-26 showed the page itself sending quiet off 2-7 s after it
@@ -80,7 +236,8 @@ popOut() also leaves gear.float.want {x, y, w, h, t} and js/bind.js (FLOAT && TO
 window to it ONCE (resizeTo + moveTo) when it came out another size; then it keeps its box every
 1.5 s while on screen and 300 ms after a resize, only after two equal reads 400 ms apart, never on
 pagehide (a closing window reads its page's box: kept, it shrank every next window). Still
-popup=yes,noopener. docs/GEAR-PANEL.md "The popped-out window is a full window". Suite geardock;
+popup=yes,noopener. docs/GEAR-PANEL.md "The popped-out window is a full window". Suite geardock
+(3.0: the pop-out, that doc and that suite are gone, see 3.0.0 at the top);
 real windows: popout-full.js in the owner's project files (gear-app/tools). Never give a real-window
 browser --window-size / --window-position: Chromium applies them to window.open's pop-ups too.
 2.8.3 (2026-12-21; sw CACHE v56; the owner said beta + live): MOVE THE LUMI ON THE MODX
@@ -121,7 +278,9 @@ block in Layout ("2.8.1") and docs/VOCAL-TRAINER.md "2.8.1". Suite vocal.
 2.8.0 (BETA ONLY, 2026-12-19; sw CACHE v53; numbers by merge order): soundLAB GEAR IS soundLAB's PANEL
 (the owner: "Gear needs to be a panel extension of soundLAB, not a whole separate app ... a detachable
 thing where I can open and close each from their own source, they bind together when both open ... and
-work together without structural overlap"). Read docs/GEAR-PANEL.md before touching js/bind.js,
+work together without structural overlap"). (3.0: THE PANEL IS GONE. Gear is one section of the one app;
+docs/GEAR-PANEL.md, js/bind.js and js/geardock.js are deleted: 3.0.0 at the top, docs/RIG.md "What replaced
+the Gear panel". The rest of this entry is history.) Read docs/GEAR-PANEL.md before touching js/bind.js,
 js/geardock.js, App.docked or gear.html's header. In short: gear.html stays its own page with its own
 icon (2.7.3), and soundLAB can HOLD it: the last button of soundLAB's tab bar (.tabbar-gear "Gear",
 not a section tab) opens an iframe of gear.html under the ONE top bar (js/geardock.js, App.gearDock):
@@ -510,19 +669,24 @@ one phase per draft PR into `v2`; the owner merges. Beta + live share
 The Studio/DAW, sampler and plug-in API are cut on `v2` (2.5.0). Gear control
 (the Synth tab + Helix) is soundLAB Gear, its own page (gear.html) since 2.7.0
 (the owner's choice, after 2.6.2's Gear space) and, since 2.8.0, soundLAB's
-detachable side panel (docs/GEAR-PANEL.md).
+detachable side panel (docs/GEAR-PANEL.md). 3.0 (the owner: "Yes, one window"): Gear is
+one section of the one app again; no second page, no panel; gear.html only forwards
+(3.0.0 at the top).
 
 ## Layout
 
 ```
 index.html        tab shell; loads theory → app → modules → App.boot()
-gear.html         soundLAB Gear (2.7.0): the same shell, window.SL_APP 'gear', only the
-                  Synth tab + Helix + Beat Pad modules (+ js/gear-inbox.js,
-                  js/controllerlink.js); gear.webmanifest.
-                  2.8.0: also runs as an iframe inside index.html (the Gear panel);
-                  a head script sets html.sl-docked before the first paint
-js/diag.js        QUIET CRASH RECORD (stability pass 2026-12-21; SLDiag; loaded FIRST on
-                  both pages, before theory.js; no DOM): localStorage guitarlab.diag.log
+gear.html         3.0: a FORWARDER with no app code (2.7.0 to 2.8.11 it was soundLAB Gear's own
+                  shell, and 2.8.0's panel ran it in an iframe): reads
+                  guitarlab.app.lastTab.gear (deck | liveset | midihub | helix | beatpad, else
+                  deck), writes guitarlab.app.tab, location.replace('index.html' + search).
+                  It stays in sw.js ASSETS so an old shortcut or link still lands.
+                  gear.webmanifest and the Gear icons are deleted. The Gear pages are pages
+                  of index.html (3.0.0 at the top).
+js/diag.js        QUIET CRASH RECORD (stability pass 2026-12-21; SLDiag; loaded FIRST,
+                  before theory.js; no DOM; 3.0: one page, a row's app is always 'main'):
+                  localStorage guitarlab.diag.log
                   (<= 60, repeats counted in n) of error / rejection / bus (app.js emit) /
                   stall (long task >= 2 s) / unclean (a window's row in guitarlab.diag.open
                   stopped beating > 75 s with no pagehide = browser/PC crash, kill or a
@@ -532,17 +696,16 @@ js/diag.js        QUIET CRASH RECORD (stability pass 2026-12-21; SLDiag; loaded 
                   owner's PC crashed 12-09 + 12-20 in its own MIDI service ("Detected
                   dangling raw_ptr", MidiServiceThread / IO thread). Never add a second
                   requestMIDIAccess. Suite diag.
-js/bind.js        THE BIND (2.8.0, both pages, right after js/app.js; App.bind,
-                  docs/GEAR-PANEL.md): who else is open (BroadcastChannel + one
-                  Web Lock per document), which Gear window may close itself,
-                  busy(tag?, on?), owner() / mine() / leader(), the Gear window's
-                  "Dock in soundLAB" button and the docked panel's pop-out / close
-js/geardock.js    THE GEAR PANEL (2.8.0, index.html only; App.gearDock): the
-                  iframe, its three layouts, the divider, the stand-in scrollbar,
-                  pop out, and the rules that move a Gear window into the panel
-css/style.css     design system ("stage gear": #131114 ground, #ffab47 amber,
-                  Bebas Neue display + Barlow body from fonts/; chord names
-                  use --font-condensed — Bebas is caps-only)
+                  (3.0: js/bind.js = App.bind, js/geardock.js = App.gearDock and
+                  js/gear-inbox.js, the bind and the Gear panel of 2.8.0, are DELETED. Who
+                  drives the gear is js/rig.js, below.)
+css/style.css     design system (3.0 "console": #0d1014 graphite ground, #ffab47 amber the ONE
+                  accent, flat cards, hairlines; titles = Barlow Condensed in plain case,
+                  body = Barlow, both from fonts/; `[hidden] { display: none !important; }`.
+                  Until 3.0 it was "stage gear": #131114 ground, Bebas Neue caps for
+                  titles). docs/DESIGN-SYSTEM.md
+css/tokens.css    the --sl-* token layer for 2.0+ components (suite tokens); since 3.0 its
+                  grounds, inks and fonts are the same values as style.css's :root
 js/theory.js      pure music-theory engine (scales, tunings, chords, diatonic
                   harmony, progressions) — no DOM
 js/app.js         shell: module registry, tab switching, shared AudioContext +
@@ -593,6 +756,12 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   lights fold() into it. LUMI auto-detected by port name
                   (midi.lumi null|true|false); lights.on default on for a
                   LUMI, off for other outputs (a synth would play note-ons).
+                  3.0: KEY LIGHTS GO ONLY TO A LUMI, found by its name
+                  (configuredLumiRoute; not when midi.lumi is false); another
+                  LED keyboard only after Lights On for THAT keyboard
+                  (lights.other = its port name, otherLedRoute; never the MIDI
+                  page's output); and only the window that drives the gear
+                  lights (lightOutputRoute() is null unless App.rig.owner).
                   Exact LUMI colors: js/lumi-blocks.js below (the old benob
                   SysEx is removed). Loaded right after app.js.
                   v0.78.0 RAW TAP for the MIDI Hub: 'midi:raw' {bytes} for
@@ -624,6 +793,17 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   quiz, range learning and lights still react (unlike
                   tone-in's silent:true). A synth that sounds itself is
                   never doubled.
+                  3.0: App.midi.mute / muteFrom and midihub.hear are GONE.
+                  mutedFrom(port) = voice Never || (voice Auto &&
+                  selfSounding(port)) || App.rig.quiet(port) (js/rig.js):
+                  soundLAB keeps quiet only for keys that really go on to a
+                  synth that is there. Also 3.0: LIVE notes (bindMusicalOutput
+                  (id, live), flushMusicalOutputs(reason, lumiOnly, keepLive):
+                  a held key passed on to the synth survives a window blur
+                  and a page change), App.midi.handover(reason) (this window
+                  stops driving: flush, lights dark, painter stopped),
+                  repaint(), ONE 'midi:state' per port change (announceOnce;
+                  a port's open / close is no change: inventoryPrint).
                   v0.79.0 lights.display remains the legacy Guide focus style
                   (App.midi.display / setDisplay, 'lights:display'): target-only
                   versus scale-alongside-target, with steady current and
@@ -647,6 +827,28 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   played (the 2-octave guess from rangeLo left it dark until a
                   touch). Suites read the window via __lit (filtered to range());
                   tests/lumi-fallback.test.js covers it.
+js/rig.js         THE ONE WIRING (3.0; App.rig = window.SLRig; loaded right after
+                  js/midi.js; sheet 'rig' "My gear" behind the cable button
+                  #rig-btn, prefix rig-; docs/RIG.md; suite rig). For every page:
+                  WHO DRIVES THE GEAR (Web Lock 'soundlab-rig': owner null | true
+                  | false, take(); the window that is used takes it), WHAT THE
+                  LUMI PLAYS (keys() 'app' | 'synth' | 'both', store rig.keys;
+                  keysToSynth()), WHICH KEYS soundLAB KEEPS QUIET FOR
+                  (quiet(port), asked by midi.js mutedFrom), WHICH PORT IS WHAT
+                  (the identity request F0 7E 7F 06 01 F7; the output asked +
+                  the input that answered = a pair kept by port NAME in
+                  rig.found; found / synthIn / synthOut / ownKeys / plainPort;
+                  probe(opts) = Find my gear; identity(bytes)), IS THE SYNTH ON
+                  (alive / off / deaf, nudge(force), refresh, settled(),
+                  tune({win, stale, retry, again}) for suites), status() + bus
+                  'rig' on every change, open(). It sends NOTHING but the
+                  identity request, and nothing before the user connected
+                  MIDI. The sheet: Connect my gear, rows LUMI / Synth / Helix /
+                  Controller, Synth plays through (#rig-out), The LUMI plays,
+                  the hush lines (what can keep a key silent, each with its
+                  Turn off), Find my gear, All notes off, Use this window.
+                  Read 3.0.0 at the top and docs/RIG.md before changing it.
+<!-- 3.0: the Layout entries of the other new 3.0 modules (transport, clock, practice, notes, drills) go here -->
 js/midiguitar.js  MIDI GUITAR (2.0 beta / v2, docs/MIDI-GUITAR.md): a guitar
                   with one MIDI channel per string (the Rock Band 3 Squier via
                   the UR24C's MIDI IN). FOUND BY ITSELF from one strum (mg.port
@@ -824,7 +1026,8 @@ js/audioin.js     SOUND INPUT (App.audioIn): the ONE shared live-input service.
                   Loaded right after tonein.js.
 js/karaoke.js     KARAOKE (2.8.5, Train > Voice, Sing to: Spotify song; App.karaoke): see
                   2.8.5 at the top and docs/VOCAL-TRAINER.md "2.8.5". Loaded right before vocal.js.
-js/vocal.js       VOICE TRAINER (page 'vocal', Train pill "Voice", prefix vx-,
+js/vocal.js       VOICE TRAINER (page 'vocal'; 3.0: its own section "Voice", a Train
+                  pill before; prefix vx-,
                   store vx.*; docs/VOCAL-TRAINER.md): part A Sing & see - shared
                   input via App.audioIn.hold/tap('vocal'), side pick L/R/Both
                   (UR24C in 2 = Right), ScriptProcessor -> SLPitchDetector frames,
@@ -916,7 +1119,10 @@ js/remote.js      CONTROLLER REMOTE (App.remote, 2.0 beta / v2; docs/CONTROLLER-
                   while typing); remote.dbl = double-tap the lowest key
                   (range().lo; only the LUMI's when one is connected) = next,
                   on pages whose module declares remoteKey (that key is then
-                  reserved: claimed, silent, never graded). Bound MIDI is
+                  reserved: claimed, silent, never graded; 3.0: switched OFF
+                  once, marker remote.dbl3, because a reserved key is a dead
+                  key; Settings or App.remote.setDoubleTap(on) turn it on
+                  again, and My gear names it while it is on). Bound MIDI is
                   CLAIMED by midi.js setInputClaim BEFORE 'midi:raw' (no Thru,
                   no grading, no dispatch; 'midi:remote' instead; a release of
                   a note the app already got is never claimed). Fires through
@@ -1001,7 +1207,11 @@ js/keylessons.js  │ SCALE LESSONS on the Keys page (mounted into #pn-lessons
                   │  clean notes ('off'/miss/wrong break it); kl.speedup
                   │  adds +4 bpm per clean loop (max +60); best streak per
                   │  level in kl.prog[id].inf[step] (runs get inf + bpm).
-                  │  DOUBLE-TAP CONTROL (v0.79.0, kl.dbltap default on):
+                  │  DOUBLE-TAP CONTROL (v0.79.0, kl.dbltap default on; OFF by
+                  │  default since 2.3.2, old values reset once via kl.dbltap2,
+                  │  and a start needs 1.5 s with no other key first. It is NOT
+                  │  remote.dbl, the remote's lowest-key double-tap, which 3.0
+                  │  switched off once: see 3.0 at the top):
                   │  two strikes of the CONTROL KEY (App.midi.range().lo,
                   │  a LUMI's leftmost key) within 350 ms start the lesson
                   │  from list/done, and stop a run unless the 2nd strike
@@ -1072,6 +1282,9 @@ js/theorytab.js   │ (theory: circle of fifths + key guide; its ear quiz is Exe
                   │  Scale degrees > In your key since 2.8.7)
 js/settings.js    ┘ (settings: app-level prefs — theme dark/light/auto; MIDI
                      ports + bend; lighting moved to Lights & help)
+                     3.0: the MIDI keyboard card points to My gear (#set-open-rig
+                     "Open My gear" = App.switchTo('rig')): what is connected
+                     and what plays what is answered there.
                      1.4.0 GEAR CARDS (rebuilt, not patched): MIDI keyboard =
                      Connect -> "Found:" chips per device (what soundLAB does
                      with it) -> Keyboard / Key lights selects -> "soundLAB
@@ -1177,7 +1390,8 @@ js/xp.js          Compatible SLXP/App.xp question-stat facade over the ONE
                   ledger, per-answer bonus balance, history seeding or new
                   ws.xp balance. Pending failures support retry/export.
                   Consult docs/LEARN-INSTRUMENTS.md and PRACTICE-PROGRESS.md.
-js/practiceplan.js PRACTICE PLAN ('practiceplan', Learn group pill "Plan",
+js/practiceplan.js PRACTICE PLAN ('practiceplan', pill "Plan" of the Practice section
+                  (3.0; the Learn group before),
                   v0.81.0, prefix pp-; built by null, see docs/PRACTICE-PLAN.md):
                   teacher notes (paste / .txt / .md / Google Docs JSON export;
                   the Doc link is only a bookmark, nothing is fetched) ->
@@ -1217,8 +1431,8 @@ js/practicesession.js PRACTICE SESSION (v2 beta, prefix ps-, store ps.*; docs/
                   practiceplan.js.
 js/help.js        (?) button + guided page tours (TOURS per page id, spotlight
                   ring + card overlay, first-run welcome; help.seen/help.done)
-js/helix.js       HELIX STADIUM page ('helix', the Helix tab of the Gear space
-                  since 2.6.2, a Guitar pill before; 0.82.0; prefix hx-, store hx.*; built in — it began as a
+js/helix.js       HELIX STADIUM page ('helix'; 3.0: the Helix pill of the Gear section; the Helix
+                  tab of Gear since 2.6.2, a Guitar pill before; 0.82.0; prefix hx-, store hx.*; built in — it began as a
                   plug-in, before 2.0 removed the plug-in API).
                   NOTHING CONNECTS AT BOOT: init builds the
                   DOM only; Web MIDI on show only once midi.wanted is set
@@ -1251,7 +1465,8 @@ js/helix.js       HELIX STADIUM page ('helix', the Helix tab of the Gear space
                   docs/HELIX-STADIUM.md, suite tests/helix.test.js (fake MIDI
                   ports + fake bridge, incl. port isolation), hook
                   window.SLHelix.
-js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
+js/midihub.js     MIDI HUB page ('midihub'; 3.0: the "MIDI" pill of the Gear section, and "the
+                  MIDI page" in the app's own words; v0.78.0;
                   prefix mh-): read / write / reshape plain MIDI for ANY
                   device on App.midi's ports — device-AGNOSTIC by design,
                   PROFILES (generic default / yamaha MODX-MONTAGE / roland)
@@ -1275,13 +1490,20 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   sheet + profile notes, export/import/reset). Keys played
                   here emit note:input {src:'midihub'}. Warns when
                   key lights are on for a non-LUMI output (a synth would
-                  play the "lights"). Panic = 123/120/64/bend on 16 chans.
+                  play the "lights"; 3.0: that warning never shows, lights no
+                  longer go there). Panic = 123/120/64/bend on 16 chans.
                   window.SLMidiHub = test hook (decode, applyRules,
                   PROFILES, parseHex, hex, rules). Suite tests/midihub.test.js.
                   v0.80.0 SYNTH CONTROL: the Hub sends through its OWN output
                   (midihub.outId: a port id | 'shared' = the key-light
                   output | unset = auto: a synth-named port, port 1 first,
-                  never LUMI / Microsoft GS Wavetable) via App.midi.sendTo
+                  never LUMI / Microsoft GS Wavetable; 3.0: outInfo() - the
+                  port's NAME is saved too (midihub.outName) and wins over a
+                  renumbered id; auto = a synth that ANSWERED
+                  (App.rig.synthOut()) before a synth-named port; a picked
+                  port that is gone = NO output, never another device; the
+                  select reads Find it for me | ports | Same as key lights)
+                  via App.midi.sendTo
                   (portId, bytes) - Web MIDI only; native = send(). The
                   header's 'Synth out' select sets it. New first view
                   'control' (default): Part 1-16 buttons (= midihub.ch),
@@ -1302,11 +1524,21 @@ js/midihub.js     MIDI HUB page ('midihub', Keys group, pill "MIDI", v0.78.0;
                   forwards to a LUMI-named output; views renamed Deck / Keys
                   / CCs (ids unchanged). The MIDI Hub is the 'Hub' pill of
                   the SYNTH group (app.js GROUPS gsynth: deck, liveset,
-                  midihub; in the Gear space since 2.6.2), no longer under Keys.
+                  midihub; in the Gear space since 2.6.2), no longer under Keys
+                  (3.0: the MIDI pill of the Gear section, ggear).
                   2.6.6 LUMI PLAYS THE SYNTH on those pages (every keyboard
                   Part's channel since 2.7.0, see 2.6.6 + 2.7.0 at the top;
                   suite lumiplays). 2.7.5: its bend in each Part's own range
                   and Scale Lock's glide (see 2.7.5 at the top).
+                  3.0: THE LUMI PLAYS THE SYNTH ON EVERY PAGE, by App.rig.keys()
+                  (#mh-keys here = the same switch as My gear's; #mh-lumiplays
+                  and #mh-hear "App voice" are gone); a LUMI message never
+                  takes Thru; Thru does not send the synth's own keys back to
+                  it unless #mh-loop "Its own keys too" (midihub.loop);
+                  forwards(name), flushHub(reason, keepLive); the Device
+                  profile goes to Yamaha once, quietly, for a MODX / MONTAGE
+                  (autoProfile). New HUB_API: outInfo, thruOn, forwards,
+                  pickOut, flush, panic, setProfile(k, quiet).
                   v1.1.0 PLAYER view ('player', after Control): opens .mid/
                   .midi (own reader: tempo map, running status; program/
                   other CC/SysEx dropped + reported), MusicXML (.musicxml/
@@ -1431,7 +1663,8 @@ js/pads.js        drum pads page ('pads', Keys group pill "Pads"; prefix pd-).
                   the 8 mapped keys and flashes them on every hit (pads.leds).
                   Stores pads.mode / base / leds / map ONLY: never st.*,
                   pads.track or app.click.
-js/controllerlink.js CONTROLLER LINK (Gear only; App.controllerLink, hook
+js/controllerlink.js CONTROLLER LINK (loaded by index.html since 3.0, by gear.html before;
+                  App.controllerLink, hook
                   window.SLControllerLink; suite controllerlink with
                   tests/fake-controller-link.js): the page side of the owner's Steam
                   Controller. A service: no DOM, no sound, no store. A WebSocket to
@@ -1448,7 +1681,8 @@ js/controllerlink.js CONTROLLER LINK (Gear only; App.controllerLink, hook
                   go of the controller) / rumble(side, ms, amp) / hit(vel, side) /
                   tune. Read the file's own header (protocol, Chrome's local network
                   question, reconnect rules) before changing it.
-js/beatpad.js     BEAT PAD (Gear only; page 'beatpad', its own tab = GROUPS gbeat, icon
+js/beatpad.js     BEAT PAD (page 'beatpad'; 3.0: the Beat Pad pill of the Gear section in
+                  index.html; until 3.0 Gear only, its own tab gbeat with the icon
                   'pads'; prefix bp-, store bp.*; docs/BEAT-PAD.md; hook
                   window.SLBeatPad / App.beatPad). THE PAGE: what is drawn, the
                   gestures, and what every control does. Pads 1-12 laid out like the
@@ -1488,9 +1722,10 @@ js/beatpad.js     BEAT PAD (Gear only; page 'beatpad', its own tab = GROUPS gbea
                   controller button is no click): #bp-locked says so, the first hit
                   is kept, later ones are dropped, nothing plays late. onRemote: next
                   = play / stop, stop = stop. Help tour TOURS.beatpad. app.js: page in
-                  ALL_PAGES + GEAR_PAGES, ICONS pads / undo / trash / repeat /
-                  gamepad / more / upload / zoomin / zoomout / wand (lucide-static).
-                  Suite tests/beatpad.test.js (env.GEAR_URL; App.emit('ctl:pad', ...)
+                  PAGES (3.0; ALL_PAGES + GEAR_PAGES before), ICONS pads / undo / trash /
+                  repeat / gamepad / more / upload / zoomin / zoomout / wand (lucide-static).
+                  Suite tests/beatpad.test.js (env.GEAR_URL = gear.html, which forwards
+                  into the one app since 3.0; App.emit('ctl:pad', ...)
                   with a stand-in App.controllerLink; an AnalyserNode on the master
                   output measures what really sounds; a wrapped AudioContext plays the
                   locked browser; ends with the real controllerlink.js fed frames).
@@ -1643,7 +1878,8 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
 - ONE PAGE SET (js/app.js): `PAGES` = the one flat page list, `HOME =
   PAGES[0]` ('quiz'), `GROUPS` = a plain array of the tab groups, the last
   page is stored in `app.tab` (`TAB_KEY`). Gone: the Studio space (2.6.2 brought
-  SPACES, App.space and App.setSpace back for Gear, with new store keys), the
+  SPACES, App.space and App.setSpace back for Gear, with new store keys; 3.0
+  took them out again: one flat page set, as this bullet says), the
   `space` event, #space-btn, #wipe, <html data-space>,
   #cx-rec, the pages 'arrange' / 'tracks' / 'song' / 'ideas', js/studio.js,
   js/arrange.js. SPACE_LABELS keeps its name (page labels).
@@ -1740,7 +1976,7 @@ A2b (2.5.2: the Synth page under Keys removed; the second of A2's folds):
   Charts | Pads | LUMI then), the re-parenting and '#panel-synth #pn-lessons'.
   `MOVED.synth` sends an old link to Piano and says where the sound is picked.
   The Synth TAB (group gsynth: deck, liveset, midihub) is another thing and is
-  not touched.
+  not touched. (3.0: those pages are pills of the Gear section, ggear.)
 - ONE SOUND SETTING: #pn-voice on Piano, labelled "Keyboard sound" (it was
   "Voice"; not just "Sound": the runner strip on the same card has a Sound
   checkbox, #pn-sound, the November plan missed that):
@@ -1820,7 +2056,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   App.nowPlaying.following().
 - DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
 - Suites: `lumi-practice` and `practice-router` are deleted with their files
-  (82 suites in tests/run.sh); `trim` (A2c checks, incl. the two Exercises
+  (82 suites in tests/run.sh then; 108 after 3.0's stages 1 to 3); `trim` (A2c checks, incl. the two Exercises
   levels handing their keys to App.midi.guide); `display-master` drives a
   shared-engine lesson target instead of the page and covers the saved empty
   display output and the reason text; `remote-plan` is the
@@ -1863,7 +2099,13 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   Keyboard sound picker on Piano (#pn-voice, App.keys.setVoice). See "The
   trim", A2b.
 - SECTION TAB BAR (v0.70.0; app.js GROUPS + populateNav): the main nav is a
-  tab bar of GROUPS (icon + label), not a drop-down. PRACTICE space: Learn
+  tab bar of GROUPS (icon + label), not a drop-down. 3.0: SIX SECTIONS, ONE
+  APP, NO SPACES: Practice (quiz=Exercises HOME/practiceplan/shed/theory),
+  Guitar (fretboard/chords/tab/notation/tuner), Keys (piano/chart/pads), Voice
+  (vocal), Songs (songs/jam), Gear (deck/liveset/helix/beatpad/midihub). No
+  Gear button: .tabbar-gear and .tabbar-sep are gone. The open section = bright
+  words + an amber line under them; the open page in the pill strip = a filled
+  chip in plain ink. What follows is the history up to 2.8. PRACTICE space: Learn
   (quiz=Exercises HOME/chords/theory/practiceplan), Guitar (fretboard/tab/
   notation; 2.6.2: Helix went to Gear), Keys (piano/chart/pads; 2.5.2: the
   Synth page left it, 2.5.3: the LUMI practice page), Play (songs/jam), Train
@@ -1889,7 +2131,8 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   Exercises answer lights, the keybed. Set on the Keys page or in Lights &
   help; never add a per-page copy.
 - OVERLAY SHEETS (v0.70.0; app.js SHEETS/openSheet/closeSheet; v0.74.0 adds
-  'lights' = Lights & help): the METRONOME
+  'lights' = Lights & help; 3.0 adds 'rig' = My gear, js/rig.js, behind the
+  cable button #rig-btn): the METRONOME
   is not a page — #met-btn (top-right corner) opens #sheet-metronome OVER the
   current page (App.active unchanged, so runners keep going); X, backdrop,
   Esc or the icon close it; Tab is trapped inside; the click keeps running
@@ -1915,7 +2158,9 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   implement onBack.
 - Context bar (index.html #ctxbar, wired in app.js): the single home for key/
   scale/mode/BPM/time signature. Since v0.78.0 it is a DROPDOWN behind the
-  treble-clef header button #ctx-btn (Tabler icon, beside lights + metronome):
+  treble-clef header button #ctx-btn (Tabler icon, beside lights + metronome;
+  3.0: it is the FIRST of the top-bar tools, in this order: key chip, My gear,
+  metronome, Lights & help, page help, Settings):
   html.ctx-open shows it; a tap outside, the clef again, Esc, Back, a page
   switch or the bar auto-hiding tuck it away (app.js setCtx/closeCtx,
   App.ctx(on)); the button's title/aria-label names the key + BPM; the clef
@@ -2008,8 +2253,12 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   tokens name it the other way round: --sl-accent-text = amber as text,
   --sl-accent-ink = text ON amber (suite tokens). --h-ctl =
   the one toolbar control height; --warn; light theme re-inks the status
-  colors. Casing: uppercase only for Bebas headings and small field labels
-  (label.field, .cx-field, .ctl-label); everything else title/sentence case.
+  colors. Casing (3.0): PLAIN CASE everywhere - titles (Barlow Condensed, no
+  Bebas any more), labels, tabs, buttons, chips; capitals only for a small
+  kicker or a badge (the ones left on purpose are listed in 3.0.0 at the top).
+  Until 3.0: uppercase for Bebas headings and small field labels (label.field,
+  .cx-field, .ctl-label). An element with the `hidden` attribute is never on
+  screen (3.0: `[hidden] { display: none !important; }`, suite gear sweeps it).
   details.tips = the quiet disclosure for long page hints. SVG text inside a
   rotated group (vertical neck, portrait keyboard) is counter-rotated.
 - Note colors: one bright color per scale degree (DEG_COLORS in fretboard.js);
@@ -2031,11 +2280,20 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   (fake media device), btmidi (a fake Android MidiBridge), trim (what left
   the app in 2.5.0 stays gone, older saved data untouched), assets (pure Node:
   index.html scripts <-> disk <-> sw.js ASSETS), bothhands (the Piano hand
-  switch's Both), gear (the Practice and Gear spaces), beatpad (the Beat Pad
-  tab: pads, banks, modes, clock sync, the recorder, what is taken back, the
+  switch's Both), gear (3.0: the one app - six sections, gear.html forwards,
+  nothing of the second app left, the "hidden means hidden" sweep), rig (3.0:
+  the one wiring on a stand-in copy of the owner's ports), beatpad (the Beat Pad
+  page: pads, banks, modes, clock sync, the recorder, what is taken back, the
   LUMI never sent to) and controllerlink (the Steam Controller service against
   a fake helper). Run them
   before every release and add a suite or checks for new features.
+  3.0, MIDI STAND-INS: tests/env.js adds an init script to every context: a
+  stand-in output NAMED MODX or MONTAGE answers the identity request as a
+  MODX8+ on the input of the same name (noIdentity: true on the output = it
+  stays silent; window.__rawIdentity = true switches the helper off, suite rig
+  does). The question itself is not handed to the stand-in's recorder. A suite
+  that reads 'midi:out' or the MIDI page's Monitor awaits App.rig.settled()
+  first. env.GEAR_URL is gear.html on purpose: it must forward into the one app.
   A TEST MUST PASS AT ANY TIME OF DAY: the suites run on every pull request
   and again before the beta site is rebuilt, whenever a merge happens. A
   simulated clock starts at a fixed time of day (noon UTC of today), never at
