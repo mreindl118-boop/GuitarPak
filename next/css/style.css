@@ -1,7 +1,7 @@
-/* GuitarLab design system — "stage gear" identity, native-app finish.
-   Warm near-black ground, tube-amber accent, flat platform-style surfaces:
-   solid fills, hairline borders, soft radii — no gradient chrome.
-   Display face: Bebas Neue (poster caps). Body face: Barlow.
+/* soundLAB design system. 3.0 "console": a cool graphite ground, tube amber as the ONE
+   accent, flat surfaces with quiet hairlines, soft radii, no gradient chrome.
+   Titles: Barlow Condensed in plain case (until 3.0: Bebas Neue, caps only). Body: Barlow.
+   Caps are for small kickers and badges only; labels, tabs and buttons are plain case.
    Class contracts used by modules (do not rename): card, row, tight, spread,
    grid2, muted, small, big-display, mid-display, btn (primary/danger/big/sm),
    field, seg, chip, legend-dot, list, error, good, bad, tab, tabs, panel. */
@@ -30,28 +30,22 @@
   font-weight: 700;
   src: url('../fonts/barlowcond-700.woff2') format('woff2');
 }
-/* display face — iconic poster caps (single weight; caps-only, so anything
-   mixed-case that must stay readable pins itself to Barlow Condensed) */
-@font-face {
-  font-family: 'Bebas Neue';
-  font-style: normal;
-  font-weight: 400 700;
-  src: url('../fonts/bebasneue-400.ttf') format('truetype');
-}
 
 :root {
   color-scheme: dark;
-  --bg: #131114;
-  --panel: #191518;
-  --card: #1e191c;
-  --card2: #292328;
-  --inset: #141114;       /* sunken tracks: seg controls, sliders, LEDs */
-  --line: #342c2f;
+  /* 3.0 "console": a cool graphite ground (it was warm near-black), amber kept as the ONE accent */
+  --bg: #0d1014;
+  --panel: #12161b;
+  --card: #171b22;
+  --card2: #20262f;
+  --inset: #0a0c10;       /* sunken tracks: seg controls, sliders, LEDs */
+  --line: #252b35;
   --line-soft: rgba(255, 255, 255, 0.05);
-  --text: #ede8e0;
-  --muted: #a29889;
-  --label: #c9beac;       /* form labels — brighter than muted for legibility */
-  --ctl-border: #4d4247;  /* control borders — hairline but visible on cards */
+  --text: #eef1f5;
+  --muted: #98a1ae;
+  --label: #c0c7d2;       /* form labels — brighter than muted for legibility */
+  --ctl-border: #3a4350;  /* control borders — hairline but visible on cards */
+  --bar-bg: rgba(13, 16, 20, 0.88);   /* the top bar and the phone tab bar: the ground, a little see-through */
   --accent: #ffab47;        /* tube amber */
   --accent-dim: #c97f26;
   --accent-glow: rgba(255, 171, 71, 0.35);
@@ -60,18 +54,19 @@
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 60%, transparent);
   --accent-ink: var(--accent);  /* accent as TEXT (deepened in the light theme) */
+  --focus-ring: var(--accent);  /* the keyboard focus ring (the deeper amber in the light theme) */
   --warn: #ffb36b;
   --h-ctl: 34px;          /* one height for toolbar controls (38 on touch) */
   --teal: #4cc9b0;
   --green: #77d98b;
-  --red: #ff6f6f;
+  --red: #ff7a7a;
   --blue: #6ea8fe;
   --purple: #b48ef0;
-  --radius: 16px;
+  --radius: 14px;
   --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.22);
   --font-body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'Bebas Neue', 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif;
-  --font-condensed: 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif; /* mixed-case display (chord names) */
+  --font-display: 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif;   /* 3.0: titles in plain case (it was Bebas Neue, caps only) */
+  --font-condensed: 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif; /* the same face: chord names, big numbers */
 }
 
 /* ---------- light theme (persisted app.theme) ----------
@@ -80,23 +75,25 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f3efe8;
-  --panel: #efe9df;
-  --card: #fffdf9;
-  --card2: #f1ebe1;
-  --inset: #e7e0d3;
-  --line: #d8cfc1;
+  --bg: #f2f4f7;
+  --panel: #eaedf1;
+  --card: #ffffff;
+  --card2: #eef1f5;
+  --inset: #e2e6ec;
+  --line: #d6dbe3;
   --line-soft: rgba(0, 0, 0, 0.05);
-  --text: #2b241d;
-  --muted: #756b5c;
-  --label: #6e6355;
-  --ctl-border: #c2b6a2;
+  --text: #1b1f27;
+  --muted: #5d6673;
+  --label: #4c5461;
+  --ctl-border: #b8c0cb;
+  --bar-bg: rgba(246, 248, 250, 0.92);
   --accent: #d97e0f;        /* amber, darkened for contrast on light */
   --accent-dim: #b96a10;
   --accent-glow: rgba(217, 126, 15, 0.28);
   /* accent-colored labels (active tab / pill / seg / chip) need >= 4.5:1 on
      the pale cards; follows Settings › Accent via the inline --accent */
   --accent-ink: color-mix(in srgb, var(--accent) 70%, #000);
+  --focus-ring: var(--accent-ink);   /* the fill amber is under 3:1 on the grey grounds */
   --warn: #9a5a0c;
   /* status colors re-inked for text on a light card (>= 4.5:1) */
   --teal: #12806b;
@@ -108,19 +105,24 @@
 }
 @media (pointer: coarse) { :root { --h-ctl: 38px; } }
 
-:root[data-theme="light"] .topbar {
-  background: rgba(250, 247, 242, 0.92);
-}
 /* chevron re-inked for the light face; every layer keeps explicit repeat/
    position so nothing can ever tile it */
 :root[data-theme="light"] select {
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23b96a10' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235d6673' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 12px 7px;
 }
 
 * { box-sizing: border-box; }
+
+/* An element with the hidden attribute is NOT shown, whatever its class says (3.0). Until
+   then any class with a display of its own (.row, .mh-chk, label.field ...) beat the
+   attribute: parts meant to be folded away stayed on the page (the MIDI page's Connect
+   button after connecting, the Synth page's Add bank form, the Player's Change key row).
+   The one place that shows a hidden element on purpose says so with !important itself:
+   the Synth page borrowing the MIDI page's Control view (js/synthtab.js). */
+[hidden] { display: none !important; }
 
 /* no double-tap-to-zoom ANYWHERE. touch-action does NOT inherit, so the old
    html,body rule left every other element zoomable — this hits them all.
@@ -170,7 +172,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
   padding-left: calc(18px + env(safe-area-inset-left, 0px));
   padding-right: calc(18px + env(safe-area-inset-right, 0px));
-  background: rgba(25, 21, 24, 0.9);
+  background: var(--bar-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
@@ -217,17 +219,17 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 }
 
 .brand .tag {
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 1.8px;
-  text-transform: uppercase;
+  font-family: var(--font-condensed);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.3px;
+  text-transform: none;
   color: var(--accent-ink);
   background: var(--accent-soft);
-  border: 1px solid var(--accent-line);
-  border-radius: 999px;
-  padding: 3px 9px;
-  margin-left: 2px;
+  border-radius: 7px;
+  padding: 4px 7px 3px;
+  margin-left: 0;
   text-shadow: none;
 }
 
@@ -244,24 +246,33 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 13px;
-  border: 1px solid transparent;
-  border-radius: 11px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
   background: transparent;
-  color: var(--label);
+  color: var(--muted);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.1px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+  transition: color 120ms ease, background 120ms ease;
 }
 @media (hover: hover) { .tabbar-btn:hover { color: var(--text); background: var(--card2); } }
-.tabbar-btn.active {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+/* 3.0: the open section is bright words with an amber line under them (it was an outlined
+   amber box: six of them in a row read as six buttons, not as "you are here") */
+.tabbar-btn.active { color: var(--text); background: transparent; }
+.tabbar-btn.active .ic { color: var(--accent-ink); }
+.tabbar-top .tabbar-btn.active::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 /* accountability: a dot on Learn until today's XP goal is met (js/xp.js) */
@@ -277,11 +288,6 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--bg);
 }
-
-/* soundLAB GEAR (2.7.0, gear.html): its own app. The "GEAR" tag by the
-   wordmark is a solid amber badge and stays on at every width: it is how the
-   two windows tell apart at a glance. */
-.brand .tag.tag-gear { display: inline-block; background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); border-color: transparent; letter-spacing: 2.4px; }
 
 /* corner tools: help, settings, the clef, lights, metronome — the five
    icons are quiet borderless squares (one size, one icon size), so the
@@ -306,7 +312,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
-  background: rgba(8, 7, 9, 0.55);
+  background: rgba(5, 7, 10, 0.6);
 }
 .sheet[hidden] { display: none; }
 .sheet-card {
@@ -330,10 +336,10 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   flex: 1;
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 25px;
   font-weight: 600;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
+  line-height: 1.1;
+  letter-spacing: 0.1px;
 }
 
 /* ---------- page pills + persistent context bar (key / scale / bpm / time) ---------- */
@@ -347,9 +353,9 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   order: 1;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex-wrap: wrap;
-  padding: 2px 0 0;
+  padding: 0;
 }
 
 .subnav[hidden] { display: none; }
@@ -358,24 +364,25 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  padding: 0 14px;
+  padding: 0 13px;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-size: 13.5px;
+  border: 0;
+  border-radius: 9px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.2px;
-  color: var(--label);
+  letter-spacing: 0.1px;
+  color: var(--muted);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+  transition: color 120ms ease, background 120ms ease;
 }
 @media (hover: hover) { .subtab:hover { color: var(--text); background: var(--card2); } }
 
+/* the open page: a filled chip in plain ink (amber is the section's line above) */
 .subtab.active {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+  color: var(--text);
+  background: var(--card2);
+  box-shadow: inset 0 0 0 1px var(--ctl-border);
 }
 
 /* key / scale / mode / tempo / time: a dropdown under the clef button
@@ -422,7 +429,7 @@ html:not(.ctx-open) .ctxbar, .ctxbar[hidden] { display: none; }
 .key-link { cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
 .key-link::after { content: ''; flex: none; width: 6px; height: 6px; border-right: 1.5px solid var(--label); border-bottom: 1.5px solid var(--label); transform: translateY(-2px) rotate(45deg); }
 @media (hover: hover) { .key-link:hover { color: var(--accent-ink); } }
-.key-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.key-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 6px; }
 /* "Use it on": the key travels to another tool */
 .cx-go { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .cx-go-label { font-size: 12.5px; color: var(--muted); margin-right: 2px; }
@@ -447,11 +454,10 @@ html:not(.ctx-open) .ctxbar, .ctxbar[hidden] { display: none; }
 .cx-field {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
   color: var(--label);
 }
 
@@ -505,38 +511,26 @@ main {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px 22px;
-  margin-bottom: 18px;
-  box-shadow: var(--shadow-1);
+  margin-bottom: 16px;
 }
 
+/* 3.0: a card's title is plain-case condensed type, a size up, with no dot before it */
 .card h2 {
   margin: 0 0 14px;
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 600;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
+  line-height: 1.12;
+  letter-spacing: 0.1px;
   text-wrap: balance;
-}
-
-.card h2::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin: 0 10px 2px 0;
-  background: var(--accent);
-  box-shadow: 0 0 9px var(--accent-glow);
 }
 
 .card h3 {
   margin: 0 0 10px;
-  font-size: 11.5px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 1.8px;
+  color: var(--label);
+  letter-spacing: 0.1px;
 }
 
 .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
@@ -584,7 +578,7 @@ details.tips > :not(summary) { margin-top: 4px; line-height: 1.55; }
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  letter-spacing: 1px;
+  letter-spacing: 0;
   text-shadow: 0 0 30px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
@@ -619,6 +613,10 @@ details.tips > :not(summary) { margin-top: 4px; line-height: 1.55; }
 @media (hover: hover) { .btn:hover { border-color: var(--accent-line); } }
 .btn:active { transform: translateY(1px); background: var(--inset); }
 
+/* a label dressed as a button (a file picker's "Import" or "Open file") centers its words the way
+   a real button does; it sat at the top of its box until 3.0 */
+label.btn { display: inline-flex; align-items: center; justify-content: center; }
+
 .btn.primary {
   background: var(--accent);
   color: #221302;
@@ -634,12 +632,12 @@ details.tips > :not(summary) { margin-top: 4px; line-height: 1.55; }
 
 .btn.big {
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 600;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  padding: 14px 38px;
-  border-radius: 13px;
+  line-height: 1.15;
+  letter-spacing: 0.3px;
+  padding: 13px 36px;
+  border-radius: 12px;
 }
 
 .btn.sm { font-size: 13px; padding: 6px 12px; border-radius: 9px; }
@@ -655,22 +653,20 @@ label.field {
   display: inline-flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
   color: var(--label);
 }
 
 /* the one small control label for inline toolbars ('Position', 'Perform',
    'Energy'…) — same voice as label.field, without the column layout.
-   Casing rule: caps only for Bebas headings and these small field labels;
-   nav, pills, buttons and chips are title case. */
+   Casing rule (3.0): plain case everywhere - titles, labels, tabs, buttons and
+   chips. Caps only for a small kicker or a badge. */
 .ctl-label {
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
   color: var(--label);
 }
 
@@ -685,6 +681,20 @@ select, input[type="number"], input[type="text"] {
   font-weight: 500;
   font-family: var(--font-body);
 }
+/* 3.0: every other typing field (no type, password, search, date ...) and text area wears the same
+   face. Until then they kept the browser's grey box (the note under a chart keyboard, the GitHub key
+   in Settings). :where() has no weight of its own, so a module's own class still wins. */
+:where(input:not([type]), input[type="password"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="date"], textarea) {
+  background-color: var(--card2);
+  color: var(--text);
+  border: 1px solid var(--ctl-border);
+  border-radius: 10px;
+  padding: 6px 12px;
+  min-height: var(--h-ctl);
+  font-size: 15px;
+  font-weight: 500;
+}
+:where(input:not([type]), input[type="password"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="date"], textarea)::placeholder { color: var(--muted); opacity: 0.85; }
 
 /* Dropdowns read as flat app buttons with a chevron. The chevron is the ONLY
    background image, and it carries explicit repeat/position/size — a shorthand
@@ -695,7 +705,7 @@ select {
   padding: 6px 36px 6px 13px;
   font-weight: 600;
   cursor: pointer;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23ffab47' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2398a1ae' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 12px 7px;
@@ -710,10 +720,10 @@ select option { background: var(--card); color: var(--text); font-weight: 500; }
 /* typing fields + dropdowns: an accent halo instead of the outline; every
    other control (sliders, checkboxes, buttons) keeps the global ring */
 select:focus, input[type="number"]:focus, input[type="text"]:focus { outline: none; border-color: var(--accent-line); }
-select:focus-visible, input[type="number"]:focus-visible, input[type="text"]:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+select:focus-visible, input[type="number"]:focus-visible, input[type="text"]:focus-visible { border-color: var(--focus-ring); box-shadow: 0 0 0 3px var(--accent-soft); }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 6px; }
 
 input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
 
@@ -939,12 +949,11 @@ button .ic, .chip .ic { display: inline-block; }
     z-index: 60;
     gap: 0;
     padding: 4px calc(6px + env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px));
-    background: rgba(25, 21, 24, 0.96);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--bar-bg);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-top: 1px solid var(--line);
   }
-  :root[data-theme="light"] .tabbar-bottom { background: rgba(250, 247, 242, 0.96); }
   .tabbar-bottom .tabbar-btn {
     flex: 1 1 0;
     min-width: 0;
@@ -953,8 +962,8 @@ button .ic, .chip .ic { display: inline-block; }
     padding: 6px 2px 4px;
     border: 0;
     border-radius: 10px;
-    font-size: 11px;
-    letter-spacing: 0.3px;
+    font-size: 12px;
+    letter-spacing: 0.2px;
   }
   .tabbar-bottom .tabbar-btn.active { background: transparent; }
   /* the active section gets a soft pill behind its icon, not color alone */
@@ -988,7 +997,7 @@ button .ic, .chip .ic { display: inline-block; }
 @media (max-width: 640px) {
   /* the clef dropdown spans the screen: Key | Scale, then BPM | Time | ▶ */
   .ctxbar { left: 12px; right: 12px; width: auto; max-width: none; gap: 10px; padding: 14px; }
-  .cx-field { gap: 5px; font-size: 10px; letter-spacing: 1px; }
+  .cx-field { gap: 5px; font-size: 12.5px; }
   .cx-field.cx-scale { flex: 1 1 calc(100% - 120px); min-width: 0; }
   .cx-field.cx-scale select { flex: 1 1 0; min-width: 0; }
   .ctxbar input[type="number"] { width: 58px; }
@@ -1017,7 +1026,7 @@ button .ic, .chip .ic { display: inline-block; }
 @media (max-width: 900px) { .vx-wrap { grid-template-columns: minmax(0, 1fr); } }
 .vx-inrow, .vx-modes, .vx-tr { margin-bottom: var(--sl-space-3); }
 .vx-meters { display: grid; gap: 4px; min-width: 110px; }
-.vx-m { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--sl-ink-muted); }
+.vx-m { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sl-ink-muted); }
 .vx-m i { flex: 1; height: 7px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); overflow: hidden; }
 .vx-m b { display: block; height: 100%; width: 0; background: var(--sl-ok); transition: width 60ms linear; }
 .vx-m b.clip { background: var(--sl-bad); }
@@ -1044,13 +1053,13 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-hint.bad { color: var(--sl-bad); }
 .vx-sub { min-height: 16px; }
 .vx-tone { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
-.vx-chip { font-size: 11px; line-height: 1.2; padding: 3px 8px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); border: 1px solid var(--sl-line); color: var(--sl-ink); }
+.vx-chip { font-size: 12px; line-height: 1.2; padding: 3px 8px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); border: 1px solid var(--sl-line); color: var(--sl-ink); }
 .vx-chip.good { border-color: var(--sl-ok); }
 .vx-chip.ok { border-color: var(--sl-accent); }
 .vx-chip.bad { border-color: var(--sl-bad); }
 .vx-chip.idle { color: var(--sl-ink-muted); }
 .vx-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; margin-bottom: var(--sl-space-3); }
-.vx-n { display: inline-flex; flex-direction: column; align-items: center; min-width: 48px; padding: 3px 8px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--sl-line); font-size: 11px; color: var(--sl-ink-muted); font-variant-numeric: tabular-nums; }
+.vx-n { display: inline-flex; flex-direction: column; align-items: center; min-width: 48px; padding: 3px 8px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--sl-line); font-size: 12px; color: var(--sl-ink-muted); font-variant-numeric: tabular-nums; }
 .vx-n b { font-size: 15px; color: var(--sl-ink); }
 .vx-n.good { border-bottom-color: var(--sl-ok); }
 .vx-n.ok { border-bottom-color: var(--warn); }
@@ -1075,6 +1084,8 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-pat { margin: calc(var(--sl-space-2) * -1) 0 var(--sl-space-3); }
 /* label.field is inline-flex, which beats the hidden attribute: the Sing to row hides its fields here */
 .vx-modes > label.field[hidden], .vx-pat[hidden], .vx-pin[hidden] { display: none; }
+/* a phone: "Warm-up" stays one word in the Sing to switch (it broke after its hyphen) */
+@media (max-width: 480px) { #vx-mode button { padding-left: 10px; padding-right: 10px; } #vx-mode button:first-child { white-space: nowrap; } }
 .vx-pcs { display: flex; flex-wrap: wrap; gap: 4px; }
 .vx-pc { min-width: 30px; padding: 3px 7px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--c, var(--sl-line-strong)); color: var(--sl-ink); font-size: 13px; font-weight: 700; text-align: center; }
 .vx-patw { margin: 4px 0 0; }
@@ -1141,7 +1152,7 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-stat.good { border-left-color: var(--sl-ok); }
 .vx-stat.ok { border-left-color: var(--sl-accent); }
 .vx-stat.bad { border-left-color: var(--sl-bad); }
-.vx-sl { font-size: 11px; text-transform: uppercase; letter-spacing: var(--sl-caps-ls); color: var(--sl-ink-muted); }
+.vx-sl { font-size: 12px; letter-spacing: 0.1px; color: var(--sl-ink-muted); }
 .vx-stat b { font-size: 17px; color: var(--sl-ink); }
 /* THE SCORE IN PARTS (2.8.6): five rows under the grade, each a bar, its score
    and one line of its numbers; everything else is folded (.vx-more) */
@@ -1219,7 +1230,7 @@ button .ic, .chip .ic { display: inline-block; }
 .np-art { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2) center / cover no-repeat; color: var(--sl-ink-faint); box-shadow: var(--sl-shadow-1); }
 .np-art.has-art .ic { display: none; }
 .np-meta { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
-.np-state { font-size: 11px; font-weight: 600; letter-spacing: var(--sl-eyebrow-ls); text-transform: uppercase; color: var(--sl-ink-muted); }
+.np-state { font-size: 12px; font-weight: 600; letter-spacing: var(--sl-eyebrow-ls); text-transform: uppercase; color: var(--sl-ink-muted); }
 .np-title { font-size: var(--sl-text-md); font-weight: 600; line-height: 1.25; }
 .np-title, .np-artist, .np-album { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-artist { font-size: var(--sl-text-sm); color: var(--sl-ink); }
@@ -1246,7 +1257,7 @@ button .ic, .chip .ic { display: inline-block; }
 .np-why { margin: 0; font-size: var(--sl-text-xs); line-height: var(--sl-leading); color: var(--sl-ink-muted); }
 .np-alts { display: flex; align-items: center; gap: var(--sl-space-2); flex-wrap: wrap; padding-top: 4px; }
 .np-altlabel { font-size: var(--sl-text-xs); color: var(--sl-ink-muted); }
-.np-alts .chip small { font-size: 11px; color: var(--sl-ink-muted); }
+.np-alts .chip small { font-size: 12px; color: var(--sl-ink-muted); }
 .np-alts .np-again { border-color: var(--sl-accent-line); color: var(--sl-accent-text); background: var(--sl-accent-soft); }
 /* 2.5.3 right or wrong: two quiet thumbs at the end of the key line; a bar once 5 songs are marked wrong */
 .np-vote { margin-left: auto; display: inline-flex; gap: 4px; }
@@ -1265,167 +1276,64 @@ button .ic, .chip .ic { display: inline-block; }
 /* the key chip follows a song: a small live mark (here and on the full-screen key chip) */
 html.np-follow #ctx-btn::before, html.np-follow .fs-key::before { content: ''; position: absolute; top: 3px; left: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--sl-ok); box-shadow: 0 0 0 2px var(--sl-bg); pointer-events: none; }
 html.np-follow .fs-key { position: relative; }
-html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #131114; } /* the full-screen chip is dark in both themes */
+html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #0d1014; } /* the full-screen chip is dark in both themes */
 @media (max-width: 480px) {
   .np-song { flex-wrap: wrap; }
   .np-ctl { flex-basis: 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .np-track, .np-knob, .np-ico { transition: none; } }
 
-/* ---------- soundLAB GEAR AS soundLAB's SIDE PANEL (2.8.0; js/geardock.js + js/bind.js) ----------
-   In soundLAB (the host): the Gear button ends the tab bar, the panel (#gd-dock,
-   an iframe of gear.html) sits under the ONE top bar. html.gd-open while it is
-   there; gd-split = beside the page (window >= 1280 px), gd-over = a drawer over
-   the page, gd-full = it covers the page (phones). --gd-w / --gd-top / --gd-bot
-   are set by geardock.js layout(). */
-.tabbar-sep { flex: 0 0 auto; width: 1px; height: 22px; margin: 0 7px 0 5px; background: var(--line); }
-.tabbar-gear {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 13px;
-  border: 1px solid var(--ctl-border);
-  border-radius: 11px;
-  background: transparent;
-  color: var(--label);
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 120ms ease, background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
-}
-@media (hover: hover) { .tabbar-gear:hover { color: var(--text); background: var(--card2); } }
-.tabbar-gear:focus-visible { outline: none; box-shadow: var(--sl-focus, 0 0 0 3px var(--accent-soft)); }
-/* open: the solid amber of the GEAR badge on the panel it opened */
-.tabbar-gear.on { background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); border-color: transparent; }
-@media (hover: hover) { .tabbar-gear.on:hover { background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); filter: brightness(1.06); } }
-/* out: Gear is in its own window */
-.tabbar-gear.out { color: var(--accent-ink); border-style: dashed; border-color: var(--accent-line); }
 
-.gd-dock {
-  position: fixed;
-  top: var(--gd-top, 0px);
-  right: 0;
-  bottom: var(--gd-bot, 0px);
-  width: var(--gd-w, 440px);
-  z-index: 45;
-  background: var(--bg);
-  border-left: 1px solid var(--line);
-  transform: translateX(102%);
-  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+/* ---- My gear (3.0, js/rig.js): the cable button in the top bar + its sheet ---- */
+#rig-btn { position: relative; }
+/* the words beside the cable ("LUMI plays MODX8+"): on a wide window the button is a chip like the key chip */
+.rig-words { display: none; }
+@media (min-width: 1400px) {
+  .tb-tools #rig-btn { width: auto; gap: 7px; padding: 0 14px 0 9px; color: var(--text); border-color: var(--ctl-border); background: var(--card2); font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+  .tb-tools #rig-btn .rig-words { display: inline; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
+  .tb-tools #rig-btn .rig-words:empty { display: none; }
+  .tb-tools #rig-btn::after { position: static; order: 2; flex: none; margin-left: 1px; box-shadow: none; }
 }
-.gd-dock[hidden] { display: none; }
-.gd-dock.in { transform: none; }
-.gd-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); opacity: 0; transition: opacity 160ms ease; }
-.gd-frame.ready { opacity: 1; }
-.gd-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--muted); font-size: 14px; pointer-events: none; }
-.gd-wait[hidden] { display: none; }
-.gd-wait-tag { font-size: 11px; font-weight: 600; letter-spacing: 2.4px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); }
-.gd-shield { position: absolute; inset: 0; z-index: 3; cursor: col-resize; }
-.gd-shield[hidden] { display: none; }
-/* the divider between the page and the panel */
-.gd-grip { position: absolute; top: 0; bottom: 0; left: -1px; width: 10px; z-index: 4; cursor: col-resize; touch-action: none; outline: none; }
-.gd-grip[hidden] { display: none; }
-.gd-grip::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: transparent; transition: background 120ms ease; }
-.gd-grip::after { content: ''; position: absolute; top: 50%; left: -2px; width: 6px; height: 46px; margin-top: -23px; border-radius: 6px; background: var(--ctl-border); border: 1px solid var(--bg); box-sizing: border-box; transition: background 120ms ease; }
-@media (hover: hover) { .gd-grip:hover::before { background: var(--accent-line); } .gd-grip:hover::after { background: var(--accent); } }
-.gd-grip:focus-visible::before, html.gd-drag .gd-grip::before { background: var(--accent-line); }
-.gd-grip:focus-visible::after, html.gd-drag .gd-grip::after { background: var(--accent); }
-html.gd-drag, html.gd-drag * { cursor: col-resize !important; -webkit-user-select: none !important; user-select: none !important; }
-
-/* the ONE top bar spans both halves and stays put while the panel is open */
-html.gd-open .topbar.bar-hidden { transform: none; }
-html.gd-split { --gd-pad: var(--gd-w); }
-html.gd-split body { padding-right: var(--gd-pad); }
-html.gd-split .topbar { margin-right: calc(-1 * var(--gd-pad)); }
-/* the page's scrollbar stands at the divider (geardock.js sbSync), not beyond the panel */
-html.gd-sb-on { --gd-pad: calc(var(--gd-w) + 10px); scrollbar-width: none; }
-html.gd-sb-on::-webkit-scrollbar { display: none; }
-.gd-sb { position: fixed; top: var(--gd-top, 0px); bottom: 0; right: var(--gd-w, 0px); width: 10px; z-index: 44; overflow-x: hidden; overflow-y: scroll; overscroll-behavior: contain; }
-.gd-sb[hidden] { display: none; }
-.gd-sb.idle { visibility: hidden; }
-.gd-sb > div { width: 1px; }
-html.gd-over .gd-dock { box-shadow: -18px 0 50px rgba(0, 0, 0, 0.45); }
-html.gd-full .gd-dock { border-left: 0; }
-/* a phone: the panel covers the page, so the page's own row of buttons and its lit tab step back */
-html.gd-full .topbar .subnav { display: none; }
-html.gd-full .tabbar-bottom .tabbar-btn.active { color: var(--label); }
-html.gd-full .tabbar-bottom .tabbar-btn.active .ic { background: transparent; }
-/* things fixed to the window keep to the page's half */
-html.gd-split #snd-hint, html.gd-split #back-hint, html.gd-split #app-toast, html.gd-split #app-update, html.gd-split #ws-flash { left: calc((100vw - var(--gd-w)) / 2); }
-html.gd-split #remote-hud { right: calc(16px + var(--gd-w)); }
-/* a full-screen neck or keyboard takes the page's half; the panel then runs the full height beside it */
-html.gd-split .fb-board.fb-max, html.gd-split .pn-card.pn-max { right: var(--gd-w); }
-html.gd-split.fs-on .gd-dock { top: 0; z-index: 201; }
-@media (prefers-reduced-motion: reduce) { .gd-dock, .gd-frame { transition: none; } }
-/* paper has no panel: a printed page (a chord chart) gets the whole sheet */
-@media print { .gd-dock, .gd-sb { display: none !important; } html.gd-split body { padding-right: 0; } html.gd-split .topbar { margin-right: 0; } }
-
-@media (max-width: 900px) {
-  .tabbar-bottom .tabbar-sep { align-self: center; height: 30px; margin: 0 2px; }
-  .tabbar-bottom .tabbar-gear { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 2px 4px; border: 0; border-radius: 10px; font-size: 11px; letter-spacing: 0.3px; }
-  .tabbar-bottom .tabbar-gear .ic { box-sizing: content-box; width: 22px; height: 22px; padding: 4px 18px; border-radius: 999px; transition: background 150ms ease, color 150ms ease; }
-  .tabbar-bottom .tabbar-gear.on { background: transparent; color: var(--accent-ink); filter: none; }
-  .tabbar-bottom .tabbar-gear.on .ic { background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); }
-  .tabbar-bottom .tabbar-gear.out .ic { box-shadow: inset 0 0 0 1px var(--accent-line); }
-}
-/* six buttons on a narrow phone: slimmer icon pills */
-@media (max-width: 430px) {
-  .tabbar-bottom .tabbar-gear .ic, .tabbar-bottom:has(.tabbar-gear) .tabbar-btn .ic { padding: 4px 11px; }
-  .goal-due .tabbar-bottom:has(.tabbar-gear) .tabbar-btn[data-group="gtheory"]::after { right: calc(50% - 24px); }
-}
-
-/* IN GEAR, DOCKED (html.sl-docked, set by gear.html before the first paint; App.docked):
-   soundLAB's bar is the one bar. Gear keeps a slim header - its GEAR badge, its
-   tabs, Help, pop out, close - and its page buttons under it. No wordmark, key
-   chip, Settings, Lights or metronome button, no bottom tab bar, no footer. */
-html.sl-docked .topbar { padding: 7px 8px 7px 12px; gap: 6px 8px; background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
-html.sl-docked .topbar.bar-hidden { transform: none; }
-html.sl-docked .brand { gap: 0; }
-html.sl-docked .brand .wordmark { display: none; }
-html.sl-docked .brand .tag.tag-gear { margin-left: 0; font-size: 11px; padding: 4px 10px; transition: box-shadow 160ms ease; }
-html.sl-docked.gd-focus .brand .tag.tag-gear { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 16px var(--accent-glow); }
-html.sl-docked #settings-btn, html.sl-docked #ctx-btn, html.sl-docked #lights-btn, html.sl-docked #met-btn, html.sl-docked #ctxbar { display: none !important; }
-/* ONE ROW at every panel width, for any number of Gear tabs: the badge and the three
-   buttons keep their size and the tabs share what is left. A narrower panel first
-   drops the names of the tabs that are not open (two tabs: from 470 px down; three or
-   more, when the Beat Pad comes: from 540), then tightens the row (430), and before
-   anything would wrap, the tabs scroll sideways. A tab shown without its name keeps
-   it as title and aria-label (js/app.js populateNav). */
-html.sl-docked .tabbar-top { display: flex; flex: 1 1 0; min-width: 0; margin: -4px 0; padding: 4px; overflow-x: auto; scrollbar-width: none; }
-html.sl-docked .tabbar-top::-webkit-scrollbar { display: none; }
-html.sl-docked .tabbar-bottom { display: none; }
-html.sl-docked .tabbar-btn { flex: 0 0 auto; padding: 7px 11px; font-size: 13.5px; }
-html.sl-docked .tb-tools { flex: 0 0 auto; gap: 2px; }
-html.sl-docked .tb-tools .icon-btn { width: 36px; height: 36px; }
-html.sl-docked .subnav { padding-top: 0; }
-html.sl-docked main { padding: 16px 14px 40px; }
-html.sl-docked .foot { display: none; }
-html.sl-docked #snd-hint, html.sl-docked #back-hint, html.sl-docked #app-toast, html.sl-docked #app-update { bottom: 18px; }
-/* the bars two Gear pages pin above a phone's bottom tab bar: there is none here */
-html.sl-docked .sdk-ub { bottom: 14px; right: 12px; }
-html.sl-docked .hxd-bar { bottom: 8px; }
-html.sl-docked .hx-toast, html.sl-docked .mh-toast { bottom: 22px; }
-@media (max-width: 470px) {
-  html.sl-docked .tabbar-btn:not(.active) span { display: none; }
-  html.sl-docked .tabbar-btn { padding: 7px 9px; }
-}
-@media (max-width: 540px) {
-  html.sl-docked .tabbar-top:has(.tabbar-btn:nth-child(3)) .tabbar-btn:not(.active) span { display: none; }
-  html.sl-docked .tabbar-top:has(.tabbar-btn:nth-child(3)) .tabbar-btn { padding: 7px 9px; }
-}
-@media (max-width: 430px) {
-  html.sl-docked .topbar:has(.tabbar-btn:nth-child(3)) { padding-left: 10px; padding-right: 6px; column-gap: 4px; }
-  html.sl-docked .topbar:has(.tabbar-btn:nth-child(3)) .brand .tag.tag-gear { padding: 4px 7px; }
-  html.sl-docked .topbar:has(.tabbar-btn:nth-child(3)) .tabbar-btn { padding: 7px; gap: 5px; }
-  html.sl-docked .topbar:has(.tabbar-btn:nth-child(3)) .tb-tools .icon-btn { width: 32px; }
-}
-/* a Gear WINDOW while soundLAB is on screen: one button puts it back */
-.gd-dockin { gap: 7px; white-space: nowrap; border-color: var(--accent-line); color: var(--accent-ink); }
-.gd-dockin[hidden], .gd-tool[hidden] { display: none; }
-@media (max-width: 760px) { .gd-dockin span { display: none; } .tb-tools .gd-dockin { width: var(--h-ctl); padding: 0; justify-content: center; } }
-/* that window, taken by soundLAB as its panel: a word before it closes */
-.gd-moving { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--bg); color: var(--text); font-size: 17px; }
-.gd-moving b { font-size: 11px; font-weight: 600; letter-spacing: 2.4px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: var(--sl-accent, #ffab47); color: var(--sl-accent-ink, #131114); }
+/* a phone's top row holds the logo and five buttons: Lights & help opens from My gear there */
+@media (max-width: 640px) { .tb-tools #lights-btn { display: none; } }
+#rig-btn::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--sl-ink-faint); box-shadow: 0 0 0 2px var(--sl-surface); }
+#rig-btn.rig-ok::after { background: var(--sl-ok); }
+#rig-btn.rig-warn::after { background: var(--sl-warn); }
+#panel-rig { display: grid; gap: var(--sl-space-3); font-size: var(--sl-text-md); }
+.rig-say { margin: 0; color: var(--sl-ink); line-height: var(--sl-leading); }
+.rig-row { display: grid; grid-template-columns: 14px 1fr auto; gap: var(--sl-space-3); align-items: center; padding: var(--sl-space-3) var(--sl-space-4); border: 1px solid var(--sl-line); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); }
+.rig-led { width: 12px; height: 12px; border-radius: 50%; background: var(--sl-ink-faint); }
+.rig-row.ok .rig-led { background: var(--sl-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-ok) 22%, transparent); }
+.rig-what { display: grid; gap: 2px; min-width: 0; }
+.rig-what b { font-weight: 700; color: var(--sl-ink); }
+.rig-what span { color: var(--sl-ink-muted); font-size: var(--sl-text-sm); overflow-wrap: anywhere; }
+.rig-what .rig-name { color: var(--sl-accent-text); font-weight: 700; }
+.rig-sub { margin-top: calc(var(--sl-space-2) * -1); padding: 0 var(--sl-space-4); }
+.rig-field { display: grid; gap: var(--sl-space-1); font-size: var(--sl-text-sm); color: var(--sl-ink-muted); }
+.rig-field select { min-height: var(--sl-control-h); max-width: 100%; }
+.rig-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sl-space-3); margin-top: var(--sl-space-2); }
+.rig-lab { font-weight: 700; color: var(--sl-ink); }
+.rig-keys .seg button { min-height: var(--sl-tap-min); padding: 0 var(--sl-space-4); font-size: var(--sl-text-md); }
+.rig-hint, .rig-note { margin: 0; color: var(--sl-ink-muted); font-size: var(--sl-text-sm); line-height: var(--sl-leading); }
+.rig-hush { display: grid; gap: var(--sl-space-2); padding: var(--sl-space-3) var(--sl-space-4); border-radius: var(--sl-radius-md); background: color-mix(in srgb, var(--sl-warn) 12%, transparent); }
+.rig-hush p { display: flex; align-items: center; gap: var(--sl-space-3); margin: 0; color: var(--sl-ink); font-size: var(--sl-text-sm); line-height: var(--sl-leading); }
+.rig-hush p span { flex: 1; min-width: 0; }
+.rig-hush .btn { flex: none; }
+.rig-note { color: var(--sl-ink); }
+.rig-acts { display: flex; flex-wrap: wrap; gap: var(--sl-space-2); margin-top: var(--sl-space-2); }
+.rig-other { display: grid; gap: var(--sl-space-2); padding: var(--sl-space-3) var(--sl-space-4); border: 1px solid var(--sl-warn); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); color: var(--sl-ink); }
+.rig-other span { color: var(--sl-ink-muted); font-size: var(--sl-text-sm); }
+.rig-other .btn { justify-self: start; }
+.rig-what .rig-bad { color: var(--sl-bad); font-weight: 700; }
+/* My gear > Tempo (js/clock.js): one switch per device that gets soundLAB's tempo */
+.rig-tempo { display: grid; gap: var(--sl-space-2); margin-top: var(--sl-space-2); padding-top: var(--sl-space-3); border-top: 1px solid var(--sl-line); }
+.rig-trow { display: grid; grid-template-columns: 1fr auto; gap: var(--sl-space-2) var(--sl-space-4); align-items: center; min-height: var(--sl-tap-min); padding: var(--sl-space-2) var(--sl-space-4); border: 1px solid var(--sl-line); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); }
+.rig-tfield { grid-column: 1 / -1; padding-bottom: var(--sl-space-1); }
+.rig-sw { position: relative; flex: none; width: 54px; height: 32px; padding: 0; border: 0; border-radius: var(--sl-radius-pill); background: var(--sl-line-strong); cursor: pointer; transition: background var(--sl-dur) var(--sl-ease); }
+.rig-sw::before { content: ''; position: absolute; inset: -6px -4px; } /* 44 px to tap */
+.rig-sw i { position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--sl-key-white); box-shadow: var(--sl-shadow-1); transition: transform var(--sl-dur) var(--sl-ease); }
+.rig-sw[aria-checked="true"] { background: var(--sl-accent); }
+.rig-sw[aria-checked="true"] i { transform: translateX(22px); }
+.rig-sw:focus-visible { outline: 2px solid var(--sl-accent-text); outline-offset: 3px; }
+.rig-clash { display: grid; gap: var(--sl-space-1); padding: var(--sl-space-3) var(--sl-space-4); border: 1px solid var(--sl-warn); border-radius: var(--sl-radius-md); background: color-mix(in srgb, var(--sl-warn) 12%, transparent); }
+.rig-clash p { margin: 0; color: var(--sl-ink); font-size: var(--sl-text-sm); line-height: var(--sl-leading); }

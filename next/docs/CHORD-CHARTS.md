@@ -47,4 +47,5 @@ Private song charts (like Matt's) live in the project files, never in this repo.
   chords you need (tap = pick that keyboard) and the song order, then each part's name, repeats and chords
   above its keyboards. Cards carry `part` + `times`; the chart carries `order` + `key`. Charts saved before
   2.7.1 read the part from the first card's text ("Verse ×3 · i").
-- Play > Songs "Open in Charts" opens the song's chart here; "Open on Songs" goes back.
+- Songs > Songs (Play > Songs before 3.0) "Open in Charts" opens the song's chart here; "Open on Songs"
+  goes back.

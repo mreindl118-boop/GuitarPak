@@ -21,9 +21,9 @@ const read = name => fs.readFileSync(path.join(env.ROOT, name), 'utf8');
 const isFile = name => { try { return fs.statSync(path.join(env.ROOT, name)).isFile(); } catch (e) { return false; } };
 const list = a => a.length ? '\n    ' + a.join('\n    ') : '';
 
-const PAGES = ['index.html', 'gear.html']; // 2.7.0: soundLAB Gear is its own page
+const PAGES = ['index.html']; // 3.0: one app again (gear.html only forwards an old link: no scripts, checked below)
 // modules removed from the app: a leftover <script> would print "failed to load" at boot
-const GONE = ['studio', 'arrange', 'plugins'];
+const GONE = ['studio', 'arrange', 'plugins', 'bind', 'geardock', 'gear-inbox']; // 3.0: the three two-app files
 
 // a path as the browser asks for it, relative to the page: no query, no hash, no './'
 const local = ref => /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(ref) ? null : path.posix.normalize(ref.replace(/[?#].*$/, ''));
@@ -70,6 +70,18 @@ for (const name of PAGES) {
   ok(cached.has(name), name + ' itself is in sw.js ASSETS');
   const gone = r.scripts.filter(f => GONE.includes(path.basename(f, '.js')));
   ok(gone.length === 0, name + ': no <script> for a removed module (' + GONE.join(', ') + ')' + list(gone));
+}
+
+// 3.0: gear.html is not an app any more. It sends an old link, bookmark or installed Gear icon on to
+// index.html, so it carries no app code, and it stays in the offline cache so that link works offline
+console.log('# gear.html, the forwarder');
+{
+  const html = read('gear.html'), r = refs(html);
+  ok(r.scripts.length === 0 && r.styles.length === 0, 'gear.html loads no app script and no stylesheet: ' + r.scripts.length + ' scripts, ' + r.styles.length + ' stylesheets');
+  ok(/location\.replace\(\s*['"]index\.html['"]/.test(html), 'gear.html sends the visitor on to index.html');
+  ok(cached.has('gear.html'), 'gear.html is in sw.js ASSETS (an old Gear link opens offline too)');
+  const left = ['js/bind.js', 'js/geardock.js', 'js/gear-inbox.js', 'gear.webmanifest'].filter(f => isFile(f) || cached.has(f));
+  ok(left.length === 0, 'the two-app files are off the disk and out of ASSETS' + list(left));
 }
 
 console.log(fails ? 'FAILED ' + fails : 'ALL PASS');

@@ -5,6 +5,12 @@ grouped together in some way, etc." This extends the UI primer (docs/PRIMER-UI-A
 with the whole app in one table. Each row: what is doubled, where, the proposal, and who does it in
 1.3 (phase A/B = the UI session; Synth = this branch; "decide" = Matt's call). Page ids never change.
 
+(3.0, 2026-12-31: this page is the 1.3 proposal, kept as it was written. Two of its rows are settled in
+another way since: **MIDI ports** and **App voice on/off while a synth plays** are the My gear sheet and
+`js/rig.js` (docs/RIG.md). The Hub's "App voice" box is gone; one switch, "The LUMI plays" soundLAB / Synth
+/ Both, and one rule, `App.rig.quiet`, decide who sounds a key. The sections that part 1 (Tabs and pills)
+talks about are Practice, Guitar, Keys, Voice, Songs and Gear now.)
+
 ## 1. Tabs and pills (the navigation itself)
 
 | Doubled | Where today | Proposal | 1.3 |

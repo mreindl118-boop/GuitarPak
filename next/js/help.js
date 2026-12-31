@@ -13,13 +13,14 @@
 
   var TOURS = {
     practiceplan: [
-      { t: 'Practice plan', x: 'A short session built from your teacher’s notes. Open Teacher’s lesson notes, paste or import the text, review the mapping and accept it. Each student keeps a separate plan on this device.' },
-      { sel: '#pp-today', t: 'One block at a time', x: 'Start opens the linked tool with its supported settings. New lesson runs and recorded playing or answering time measure completion. Old scores and idle page time do not finish today’s blocks. A Next pedal or synth button (Settings › Hands-free control) opens the next unfinished block from here, and Back opens the last one again.' },
-      { sel: '#pp-gaps', t: 'What to build next', x: 'Unmatched assignments and missing setup hooks become module gaps with their original text. Export them to choose future improvements. Google Doc links are bookmarks; no account connection is required.' },
-      { sel: '#pp-prompts', t: 'Random practice prompts', x: 'Not sure what to play? Tap a button and it deals you a key, a mode, a chord or a challenge. When the prompt has a key, Go sets up the Fretboard for it and starts the runner.' }
+      { t: 'Today', x: 'One practice session with two lanes. Technique is skills: fingers, scales, chords, theory. Songs is one song at a time. Pick your instrument and the minutes, then press Start.' },
+      { sel: '#ps-card', t: 'Set it up', x: 'Pick one instrument or more, how long you have, and what you want today: Technique, Songs or Both. The minutes are shared out for you. Start opens the first block in the right tool. A clock in the top bar counts down, and a short check-in comes when the time is up.' },
+      { sel: '#ps-lanes', t: 'Two lanes', x: 'Tap any block to start that one. In the Songs lane, pick the song you are working on: its blocks open that song. A Next pedal or synth button (Settings › Hands-free control) starts the next open block, Back opens the running block’s tool again and Stop pauses it.' },
+      { sel: '#pp-notesd', t: 'Teacher’s notes', x: 'Copy your teacher’s lesson notes and press Paste. They are saved at once and show up beside the blocks and songs above. They stay on this device. The link to the doc is only a bookmark.' },
+      { sel: '#pp-prompts', t: 'Random ideas', x: 'Not sure what to play? Tap a button and it deals you a key, a mode, a chord or a challenge. When the prompt has a key, Go sets up the Fretboard for it and starts the runner.' }
     ],
     metronome: [
-      { t: 'Metronome', x: 'It opens over whatever page you’re on and keeps clicking after you close it — the icon in the top corner glows and pulses on the beat while it runs. Its tempo is the ONE shared tempo: the Jam band and the practice runners follow it.' },
+      { t: 'Metronome', x: 'It opens over whatever page you’re on and keeps clicking after you close it — the icon in the top corner glows and pulses on the beat while it runs. Its tempo is the one shared tempo: the Jam band and the practice runners follow it.' },
       { sel: '#met-tap', t: 'Tap tempo', x: 'Tap along to a song and the BPM follows your taps. −5 / −1 / +1 / +5 and the slider fine-tune it.' },
       { sel: '#met-dots', t: 'Accents', x: 'Tap a beat dot to cycle it between accent, normal and muted.' },
       { sel: '#met-trbox', t: 'Tempo trainer', x: 'Speeds you up automatically: +N BPM every M bars until the target. Sounds lets you pick each click’s voice.' }
@@ -90,7 +91,7 @@
       { sel: '#st-now', t: 'Your synth, on this screen', x: 'The sound the synth is on, its Part and program. Prev and Next step programs; Save preset keeps the sound, the strips, the buttons, the Scene, the key split and the app’s key as one preset. The grid under it is your Live set page (or your pinned sounds).' },
       { sel: '.st-strips', t: 'Strips, not knobs', x: 'Tap or drag anywhere along a strip; drag up or down away from it for fine steps. The Super Knob is the wide one. The row picker is the synth’s knob-function button: Favourites is yours, the others follow the MODX rows; Assign knobs are named by what the Performance wired them to.' },
       { sel: '#st-chips', t: 'Buttons and Scenes', x: 'Arp and Motion seq are the panel buttons; Split sends the keys below a point to another Part; Assign 1 and 2 are the two switches by the Super Knob; Scenes 1–8 recall what the Performance stored in them.' },
-      { sel: '#st-explain', t: 'Explain', x: 'Switch on the ? and every control gets a line about what it does on the synth and what it sends. Edit shows everything the deck has: knob pages, every button, your Sounds with the bank browser, the Scope and the Map.' }
+      { sel: '#st-explain', t: 'Explain', x: 'Switch on Explain and every control gets a line about what it does on the synth and what it sends. Edit shows everything: knob pages, every button, your Sounds with the bank browser, the Scope and the Map.' }
     ],
     liveset: [
       { sel: '#st-lvgrid', t: 'Pages of 16', x: 'A Live set is pages of 16 slots, like the synth’s own Live Sets. Edit slots, then tap a slot to put a preset on it (or a MODX Live Set slot). Tap a filled slot to load it; Next and Prev step through them across pages.' },
@@ -100,13 +101,13 @@
     ],
     midihub: [
       { sel: '#mh-views', t: 'Player', x: 'Open a MIDI or MusicXML file and play it on your synth: tempo, a loudest-note cap, transpose, and Change key to move a piece into any key or scale. Open as tab turns it into guitar tab on the Songs page.' },
-      { sel: '#mh-views', t: 'Control your synth', x: 'Control is the Synth Deck: your current sound at the top, the big knobs (filter, envelope, effects, volume), buttons for scenes, arpeggiator and Motion Sequencer, sounds you save and load with one tap, and a Scope that draws what the synth is playing. Your synth’s own knobs move the ones here too.' },
+      { sel: '#mh-views', t: 'Control your synth', x: 'Deck is every control of your synth (the Synth page’s Edit shows the same): your current sound at the top, the big knobs (filter, envelope, effects, volume), buttons for scenes, arpeggiator and Motion Sequencer, sounds you save and load with one tap, and a Scope that draws what the synth is playing. Your synth’s own knobs move the ones here too.' },
       { sel: '#sdk-now', t: 'Your current sound', x: 'The name, Part and program the synth is on, and the port it goes to. Prev and Next step through programs, the star pins a sound up here, Save sound keeps the program plus the knobs and buttons as they are now. Nothing is sent until you tap a sound.' },
       { sel: '#sdk-tabs', t: 'Knobs · Buttons · Sounds · Scope · Map', x: 'Knobs adds pages of extra knobs. Buttons has scenes, arp and Motion Sequencer switches, Part mute and the pedals. Sounds is your library and the synth’s banks by name. Scope shows the arpeggiator and sequencer notes against the beat and the controller curves the synth sends. Map is where every number lives: a ? means it came from documentation, so tap Learn and move the control on the synth to make it yours.' },
-      { t: 'MIDI Hub', x: 'Everything on the MIDI cable, for any device: a synth, a controller, a DAW port. Connect, pick In and Out, and the Monitor shows every message decoded as you play or turn knobs.' },
-      { sel: '#mh-views', t: 'Eight views', x: 'Player plays a MIDI or MusicXML file on the synth. Play sends notes, bend, mod and program changes. Controls is a wall of CC sliders plus transport and clock. Rules reshape messages. SysEx talks to the deep settings. Monitor reads everything. Learn explains it all.' },
-      { sel: '#mh-hear', t: 'Only the device sounds', x: 'While this page is open soundLAB keeps its own piano quiet, so a synth is never doubled. Tick App voice to hear both. For every other page the same switch lives in Settings › MIDI keyboard.' },
-      { sel: '#mh-thru', t: 'Thru and Rules', x: 'Thru passes In to Out through your Rules — remap a knob, transpose, force a channel, block aftertouch. Rules can also change what soundLAB itself hears, on every page.' },
+      { t: 'The MIDI page', x: 'Everything on the MIDI cable, for any device: a synth, a controller, a DAW port. Your gear connects once, in My gear (the cable button at the top). Here you can pick In and Out by hand, and the Monitor shows every message decoded as you play or turn knobs.' },
+      { sel: '#mh-views', t: 'The views', x: 'Deck controls the synth. Player plays a MIDI or MusicXML file on it. Keys sends notes, bend, mod and program changes. CCs is a wall of sliders plus transport and clock. Rules reshape messages. SysEx talks to the deep settings. Monitor reads everything. Learn explains it all.' },
+      { sel: '#mh-keys', t: 'Where the LUMI plays', x: 'soundLAB, the synth, or both: the same switch as in My gear, and it works on every page. Set to Synth, soundLAB stays quiet for those keys, so the synth is never doubled.' },
+      { sel: '#mh-thru', t: 'Thru and Rules', x: 'Thru passes In to Out through your Rules: remap a knob, transpose, force a channel, block aftertouch. The synth’s own keys are not sent back to it, and a LUMI has its own switch instead. Rules can also change what soundLAB itself hears, on every page.' },
       { sel: '#mh-profile', t: 'Device profiles', x: 'Generic speaks plain MIDI to anything. A profile adds named knobs and ready-made SysEx builders for that maker (Yamaha MODX/MONTAGE, Roland…) — nothing else changes.' }
     ],
     helix: [
@@ -129,6 +130,13 @@
       { t: 'Drum pads', x: 'Finger drums. Eight pads play the drum kit — tap them, use Z X C V / A S D F, or hit them from MIDI keys with real velocity.' },
       { sel: '#pd-mode', t: 'MIDI mapping', x: 'ROLI octave maps eight keys from a base note — with key lights showing the kit on a LUMI, flashing with every hit. GM drums speaks the standard drum-pad map.' }
     ],
+    rig: [
+      { t: 'My gear', x: 'One place for everything you plug in. Press Connect once: soundLAB finds your LUMI, your synth and your Helix by itself, and every page uses them. A green dot means it is there and answering.' },
+      { sel: '.rig-keys', t: 'Where the LUMI plays', x: 'soundLAB’s own sound, the synth, or both. It works on every page. Set to Synth, soundLAB stays quiet for those keys, so nothing sounds twice. If the synth is switched off, the LUMI plays soundLAB until it is back.' },
+      { sel: '#rig-out', t: 'Synth plays through', x: 'The MIDI output your synth listens on. “Find it for me” asks each output who is there (that makes no sound) and remembers the answer by name. Pick one by hand only if your synth does not answer.' },
+      { sel: '#rig-find', t: 'Find my gear', x: 'Looks again, after you plug something in or switch a synth on. All notes off stops a stuck note. Lights opens the LUMI’s light settings.' },
+      { sel: '.rig-tempo', t: 'One tempo for the gear', x: 'soundLAB’s tempo, the number beside the key, goes to your synth and your Helix as MIDI clock, so arpeggios, the synth’s tempo light and delays keep soundLAB’s time. One switch per device. Each device has to be told once to follow: the line under the switches says where.' }
+    ],
     lights: [
       { t: 'Lights & help', x: 'One place for how much the app helps you. The Help level is the difficulty: Full shows the scale in color with names, fingers and the next note; None is a bare keyboard. It applies to the Keys page, Scale lessons, Exercises and your keyboard’s own lights.' },
       { t: 'Your keyboard’s lights', x: 'A LUMI lights every key of the scale in the same color as the screen (Color notes by: Interval = by scale degree, Note = every C one color), and follows the app’s key on every page. Play a note after pressing its octave buttons and the app follows the new octave too.' },
@@ -136,7 +144,7 @@
       { sel: '#lc-remote', t: 'Hands-free', x: 'A pedal, a button on your synth or a page-turner pedal can press Next, Back and Stop on the practice pages, so you never reach for the screen. Set up opens Settings › Hands-free control.' }
     ],
     settings: [
-      { t: 'Settings', x: 'App-wide preferences, grouped by section: theme and accent color, one master volume for everything, screen wake, MIDI setup and hands-free control.' },
+      { t: 'Settings', x: 'App-wide preferences, grouped by section: theme and accent color, one master volume for everything, screen wake, sound in and out, and hands-free control. Your keyboards and gear connect in My gear, the cable button at the top.' },
       { sel: '#set-remote-card', t: 'Hands-free control', x: 'Press Learn beside Next, Back or Stop, then the pedal, synth button or page-turner key. From then on it only moves practice on — it never plays a note, sustains or answers a question. Try it here: the screen says it works.' }
     ]
   };
@@ -243,40 +251,21 @@
   }
 
   function welcome() {
-    // 2.7.4: soundLAB and soundLAB Gear each greet with their own tour.
-    // 2.8.0: Gear is soundLAB's panel too (js/geardock.js): the tours say how the two go together
-    // (the old wording where there is no panel: the claude.ai viewer, the Android / iOS apps).
-    var bound = !!(App.bind && !App.bind.off);
-    if (App.appId === 'gear') {
-      openTour(null, [
-        { t: 'Welcome to soundLAB Gear', x: bound
-          ? 'Your gear: the Synth tab (Deck, Live, Hub) for the MODX, the Helix tab for your Helix Stadium and the Beat Pad tab for your Steam Controller. Gear is a part of soundLAB that can stand alone: opened from its own icon it is this window; with soundLAB on screen it moves in beside the page, as soundLAB’s Gear panel.'
-          : 'Your gear in its own window: the Synth tab (Deck, Live, Hub) for the MODX, the Helix tab for your Helix Stadium and the Beat Pad tab for your Steam Controller. The practice tools are in soundLAB, the other app.' },
-        { t: 'One key, both apps', x: 'The clef at the top shows your key and tempo, the same as in soundLAB: change it in either app and the other follows. Its menu has Follow Spotify too, so the key of the song playing comes here by itself.' },
-        { sel: '#met-btn', t: 'The metronome', x: 'Always one tap away in the top corner: it opens over any page and keeps playing when you close it.' },
-        { t: 'Whenever you’re lost', x: 'Tap the ? in the top bar — it explains whichever page you’re on, step by step.' }
-      ]);
-      return;
-    }
-    var panel = !!(App.gearDock && App.gearDock.can()), gearBtn = null;
-    if (panel) { try { gearBtn = window.matchMedia('(max-width: 900px)').matches ? '#tabbar-m .tabbar-gear' : '#tabbar .tabbar-gear'; } catch (e) { gearBtn = '#tabbar .tabbar-gear'; } }
-    var steps = [
-      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, a jam band, a voice trainer and a tuner. They all share one key and one tempo. ' +
-        (panel ? 'Your synth, Helix and Beat Pad are soundLAB Gear, one press away.' : 'Your synth, Helix and Beat Pad have their own app, soundLAB Gear.') },
+    // 3.0: one app, one tour (soundLAB Gear was a second page with a tour of its own)
+    openTour(null, [
+      { t: 'Welcome to soundLAB', x: 'Start with Exercises: a short theory and ear-training course you answer by playing. Around it are the tools: guitar, keys, a jam band, a voice trainer and a tuner, and under Gear the controls for your synth, Helix and Beat Pad. They all share one key, one tempo and one MIDI connection.' },
       { t: 'One musical brain', x: 'The clef at the top always shows your key and tempo. They are shared by EVERYTHING. Tap it to change them once: the fretboard re-colors, the keys follow, the chords and the jam band move to the new key. Tap any page’s key title to do the same. Its metronome ▶ starts the click from any page.' },
-      { t: 'Sections', x: 'The tabs (along the bottom on phones) are the app’s sections: Learn, Guitar, Keys, Play, Train. The pills at the top of a page switch pages inside a section (Neck / Tab / Notation, Piano / Charts / Pads…).' }
-    ];
-    if (panel) steps.push({ sel: gearBtn, t: 'Gear', x: 'Your synth, Helix and Beat Pad controls. Press Gear and they open here, beside the page, under the same key and tempo. The arrow at the top of the panel pops Gear out into its own window. Gear has its own icon too: open both and they join into one window.' });
-    steps.push(
+      { sel: '#tp', t: 'One Play button', x: 'Play, Stop and Record sit beside the key on every page. Play starts what the page you are on plays: a scale run, the jam band, a chord progression. On a page with nothing to play it starts the metronome. Stop stops everything at once.' },
+      { t: 'Sections', x: 'The tabs (along the bottom on phones) are the app’s sections: Practice, Guitar, Keys, Voice, Songs, Gear. The buttons under them switch pages inside a section (Neck / Chords / Tab, Piano / Charts / Pads…).' },
+      { sel: '#rig-btn', t: 'My gear', x: 'The cable button connects your keyboards, synth and Helix once, for every page. It shows what soundLAB found, and one switch says where your LUMI plays: soundLAB, the synth, or both.' },
       { sel: '#met-btn', t: 'The metronome', x: 'Always one tap away in the top corner: it opens over any page and keeps playing when you close it.' },
       { t: 'Whenever you’re lost', x: 'Tap the ? in the top bar — it explains whichever page you’re on, step by step. Try it on every page once.' }
-    );
-    openTour(null, steps);
+    ]);
   }
 
   function init() {
     App.injectCSS('help',
-      '#hp-ov{position:fixed;inset:0;z-index:500;background:rgba(8,7,9,0.5)}' +
+      '#hp-ov{position:fixed;inset:0;z-index:500;background:rgba(5,7,10,0.55)}' +
       '.hp-ring{position:absolute;border:2.5px solid var(--accent);border-radius:12px;' +
         'box-shadow:0 0 22px var(--accent-glow);background:rgba(255,255,255,0.06);pointer-events:none}' +
       '.hp-card{position:absolute;width:min(320px,86vw);padding:16px 18px;z-index:2;' +
@@ -301,8 +290,7 @@
     }
 
     // fresh install: say hello once
-    // (not in Gear as soundLAB's panel, 2.8.0: a tour would open inside the panel the moment it opens)
-    if (!store().get('help.seen', false) && !App.docked) {
+    if (!store().get('help.seen', false)) {
       store().set('help.seen', true);
       setTimeout(welcome, 700);
     }

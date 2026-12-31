@@ -48,8 +48,8 @@
   function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
 
   function scaleScore(instr) {
-    var rootPc = App.store.get('fb.root', 0);
-    var scaleId = App.store.get('fb.scale', 'major');
+    var rootPc = App.store.get('fb.root', 9);   // nothing stored = the app's default key, A minor pentatonic
+    var scaleId = App.store.get('fb.scale', 'minorPent');
     if (!Theory.SCALES[scaleId] || Theory.SCALES[scaleId].steps.length < 5) scaleId = 'major';
     var steps = Theory.SCALES[scaleId].steps;
     var base = (instr === 'guitar' ? 45 : 48) + Theory.mod12(rootPc);
@@ -97,7 +97,7 @@
   // Original practice material: structured melody, repeated attacks, triads
   // and rests in the user's selected scale. No copyrighted song content.
   function guidedScore(chords) {
-    var root = Theory.mod12(App.store.get('fb.root', 0)), id = App.store.get('fb.scale', 'major');
+    var root = Theory.mod12(App.store.get('fb.root', 9)), id = App.store.get('fb.scale', 'minorPent');
     var scale = Theory.SCALES[id] || Theory.SCALES.major, steps = scale.steps;
     function degree(i) { return 48 + root + steps[i % steps.length] + 12 * Math.floor(i / steps.length); }
     var notes = [];
@@ -542,6 +542,7 @@
     if (!rafId) rafId = requestAnimationFrame(draw);
     if (S.mode === 'wait') lightsUpdate(ctx.currentTime); // no clock in Wait: light the first note now
     paintHud();
+    tpNote();
   }
 
   function endRun(finished) {
@@ -553,6 +554,7 @@
     App.wake.release('ws-run');
     lightsOff();
     if (finished) finishReport();
+    tpNote();
   }
 
   function tickRun() {
@@ -828,7 +830,7 @@
 
   // canvas inks, re-read from the theme tokens every frame (a canvas can't use
   // CSS variables): INK = --text, RULE = --muted, BUBBLE = --card, ACC = --accent
-  var INK = '#ede8e0', RULE = '#a29889', BUBBLE = '#1e191c', ACC = '#ffab47';
+  var INK = '#eef1f5', RULE = '#98a1ae', BUBBLE = '#171b22', ACC = '#ffab47';
   function lightTheme() { return document.documentElement.getAttribute('data-theme') === 'light'; }
   function noteColor(j) {
     if (lightTheme()) { // deeper inks so judged notes (and the HUD counts) read on the pale card
@@ -1111,6 +1113,7 @@
   }
 
   function paintHud() {
+    tpNote();
     if (view !== 'session') return;
     var el = document.getElementById('ws-hud');
     if (!el || !S) return;
@@ -1141,6 +1144,7 @@
   }
 
   function renderLib() {
+    tpNote();
     if(progressUI){progressUI.unmount();progressUI=null;}
     var weak = weakQueue();
     var h =
@@ -1201,6 +1205,7 @@
   }
 
   function renderSession() {
+    tpNote();
     els.root.innerHTML =
       '<div class="card">' +
         '<div class="row spread">' +
@@ -1266,15 +1271,17 @@
   }
 
   function renderCal() {
+    tpNote();
     els.root.innerHTML =
       '<div class="card"><h2>Timing calibration</h2>' +
-      '<div class="muted">Eight clicks are playing. Tap along with EVERY input you use — MIDI keys, typing keys, the touch piano. ' +
+      '<div class="muted">Eight clicks are playing. Tap along with every input you use — MIDI keys, typing keys, the touch piano. ' +
       'The median offset per input is stored and silently applied to all scoring.</div>' +
       '<div class="jam-now" id="ws-cal-count" style="margin-top:10px">0 / 8</div></div>';
   }
 
   function renderReport(acc, score, prevBest, xp, days) {
     view = 'report';
+    tpNote();
     var st = stars(acc);
     var hits = S.judged;
     var bias = hits.length ? Math.round(hits.reduce(function (a, b) { return a + b.err; }, 0) / hits.length) : 0;
@@ -1526,7 +1533,57 @@
     micStop(); lightsOff();
     view = 'performance';
     PerformancePlayer.open(els.root, sc, Object.assign({instrument:selectedInstrument()}, opts || {}, {mode:mode === 'tempo' ? 'tempo' : 'wait',onBack:function(){view='lib';renderLib();}}));
+    tpNote();
   }
+
+  // THE MASTER TRANSPORT (the top bar's Play / Stop; Pause too while a guided performance is open).
+  // Play = Count-in / Start (Again on a report), Stop = end the run unscored and stay: what the
+  // remote's NEXT and STOP do here. The library has nothing to start: canPlay() says so (the top
+  // bar's Play is the click's then). A guided performance answers for itself (PerformancePlayer.transport).
+  function runBusy() { return !!(S && view === 'session' && ((S.running && (S.timer || S.waitIdx > 0)) || S.autoT)); }
+  function pfTransport() { return view === 'performance' && window.PerformancePlayer && PerformancePlayer.transport ? PerformancePlayer.transport : null; }
+  function tpState() {
+    var pf = pfTransport();
+    if (pf) return pf.state();
+    return { playing: runBusy(), paused: false, recording: false };
+  }
+  function tpCanPlay() {
+    var pf = pfTransport();
+    return pf ? pf.canPlay() : !!S && (view === 'session' || view === 'report');
+  }
+  function tpLabel() {
+    var pf = pfTransport();
+    if (pf) return pf.label();
+    return S && S.sc && (view === 'session' || view === 'report') ? String(S.sc.title || 'Practice run') : 'Practice run';
+  }
+  var tpSig = '';
+  function tpNote() {
+    var s = tpState(), sig = view + (s.playing ? 'p' : s.paused ? 'h' : '-') + (tpCanPlay() ? 'y' : 'n') + tpLabel();
+    if (sig === tpSig) return;
+    tpSig = sig;
+    App.emit('transport:changed', { page: 'shed' });
+  }
+  function tpPlay() {
+    if (App.active !== 'shed') return;       // a run only ever plays while this page shows
+    var pf = pfTransport();
+    if (pf) { pf.play(); return; }
+    if (S && view === 'session') { if (!runBusy()) startRun(); return; }
+    if (S && view === 'report') { if (Date.now() - reportAt >= 600) again(); return; }   // the score just appeared: let it show
+    if (App.toast) App.toast('Pick something to practice first');
+  }
+  function tpPause() { var pf = pfTransport(); if (pf) pf.pause(); }
+  function tpStop() {
+    var pf = pfTransport();
+    if (pf) { pf.stop(); return; }
+    if (runBusy()) { endRun(false); paintHud(); }
+  }
+  var transport = {
+    label: tpLabel, state: tpState, play: tpPlay, pause: tpPause, stop: tpStop,
+    canPlay: tpCanPlay,
+    canPause: function () { return !!pfTransport(); }   // a guided performance can pause, a classic run cannot
+  };
+  // the top bar's Stop stops everything (a guided performance listens for itself)
+  App.on('transport:claim', function (d) { if (d && d.owner === 'master' && runBusy()) { endRun(false); paintHud(); } });
 
   function init(rootEl) {
     App.injectCSS('woodshed',
@@ -1547,7 +1604,7 @@
       '.ws-combo{font-family:var(--font-condensed,var(--font-display));font-size:26px;font-weight:700;color:var(--accent-ink);min-width:52px}' +
       '.ws-pbar{display:flex;flex-direction:column;align-items:center;gap:2px;width:22px}' +
       '.ws-pbar div{width:14px;border-radius:3px 3px 0 0;align-self:center}' +
-      '.ws-pbar span{font-size:9px;color:var(--muted)}' +
+      '.ws-pbar span{font-size:12px;color:var(--muted)}' +
       '#ws-flash{position:fixed;left:50%;transform:translateX(-50%);bottom:70px;z-index:450;background:var(--card);' +
         'border:1px solid var(--accent);border-radius:10px;padding:8px 16px;transition:opacity 0.4s;opacity:0;pointer-events:none}'
     );
@@ -1604,6 +1661,7 @@
         e.preventDefault();
         inputNote(38, e.code === 'KeyX' ? 118 : 90, 'qwerty');
       }
-    }
+    },
+    transport: transport
   });
 })();

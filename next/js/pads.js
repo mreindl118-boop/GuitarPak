@@ -165,8 +165,8 @@
       ':root[data-theme="light"] .pd-pad:not(.pd-hit){background:linear-gradient(180deg,#fff,var(--card2));' +
         'box-shadow:inset 0 -3px 0 rgba(0,0,0,0.08)}' +
       // 'Pads follow' reads like the 'From key' field label beside it
-      '.pd-lbl{display:inline-flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:600;letter-spacing:1.4px;' +
-        'text-transform:uppercase;color:var(--label)}' +
+      '.pd-lbl{display:inline-flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;letter-spacing:.1px;' +
+        'color:var(--label)}' +
       // phones: square pads with room under the color bar, so a two-word
       // name ('Open hat' at 360px) wraps without running into it
       '@media (max-width:640px){.pd-grid{gap:8px}.pd-pad{aspect-ratio:1;padding:17px 4px 6px;gap:3px}' +
@@ -185,7 +185,7 @@
           'Recording a beat comes back when Pads becomes rhythm practice.</div>' +
       '</div>' +
       '<div class="card">' +
-        '<h2>MIDI &amp; ROLI</h2>' +
+        '<h2>Play the pads from a keyboard</h2>' +
         '<div class="row">' +
           '<div class="pd-lbl">Pads follow<div class="seg" id="pd-mode">' +
             '<button type="button" data-pdm="roli">ROLI octave</button>' +

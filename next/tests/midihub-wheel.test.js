@@ -22,6 +22,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.GEAR_URL);
   await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
+  await page.evaluate(() => App.rig.settled());       // (3.0: soundLAB asks the port who it is once, right after Connect)
   await page.evaluate(() => { App.switchTo('midihub'); });
   await page.waitForSelector('.mh-knob[data-cc="7"]', { state: 'visible' });
   const vol = page.locator('.mh-knob[data-cc="7"]');

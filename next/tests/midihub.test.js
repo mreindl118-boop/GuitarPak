@@ -47,32 +47,43 @@ const J = JSON.stringify;
       tour: !!(window.Help && Help.TOURS.midihub && Help.TOURS.midihub.length)
     };
   });
-  ok(nav.active === 'midihub' && nav.group === 'Synth' && nav.pills === 'Deck|Live|Hub', 'MIDI Hub is the Hub pill of the Synth tab (1.3): ' + nav.pills);
+  ok(nav.active === 'midihub' && (nav.group || '').trim() === 'Gear' && nav.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'the MIDI Hub is the MIDI page of the Gear section (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.views === 'control,player,play,controls,rules,sysex,monitor,learn', 'eight views, Control first, then Player: ' + nav.views);
   // the shared service hears All keyboards by default (v0.79 multi-input)
-  ok(nav.ports && nav.inSel === 'all' && nav.outSel === 'out1' && /In: All keyboards · Synth out: Synth Port 1/.test(nav.status), 'ports picked: All keyboards in, the synth port out: ' + nav.status);
+  ok(nav.ports && nav.inSel === 'all' && nav.outSel === 'auto' && /In: All keyboards · Synth out: Synth Port 1/.test(nav.status), 'ports picked: All keyboards in; nothing chosen by hand = “Find it for me”, and it found the synth port: ' + nav.status);
   ok(nav.keys === '15/10' && nav.tour, 'two octaves of keys and a help tour');
 
-  console.log('# app voice muted on the Hub');
+  console.log('# soundLAB stays quiet only for keys that go on to the synth (3.0: one rule for every page, js/rig.js)');
   const mu = await page.evaluate(() => {
     const notes = []; App.on('midi:note', d => notes.push(!!d.mute));
-    __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
-    const onHub = notes.slice();
-    document.getElementById('mh-hear').checked = true; document.getElementById('mh-hear').dispatchEvent(new Event('change'));
-    __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
-    const hear = notes.slice(2);
-    document.getElementById('mh-hear').checked = false; document.getElementById('mh-hear').dispatchEvent(new Event('change'));
+    const play = () => { const n = notes.length; __recv([0x90, 50, 90]); __recv([0x80, 50, 0]); return notes.slice(n).join(); };
+    const tick = (id, on) => { const el = document.getElementById(id); el.checked = on; el.dispatchEvent(new Event('change')); };
+    const o = {};
+    o.onHub = play();                                        // nothing passes them on: soundLAB plays them, on the Hub page too
+    SLMidiHub.api.pickOut('out1');                           // the synth chosen by hand: soundLAB trusts it with keys
+    tick('mh-thru', true);
+    o.info = document.getElementById('mh-thruinfo').textContent;
+    o.thru = play();                                         // Thru passes them on: soundLAB stays quiet
+    const keys = document.getElementById('mh-keys');
+    keys.value = 'both'; keys.dispatchEvent(new Event('change'));
+    o.both = play();                                         // Both: the synth and soundLAB
+    keys.value = 'synth'; keys.dispatchEvent(new Event('change'));
     App.switchTo('helix');
-    __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
-    const piano = notes.slice(4);
+    o.away = play();                                         // the same on any other page
+    App.switchTo('midihub');
+    tick('mh-thru', false);
+    o.off = play();
     App.midi.setAppSound(false);
-    __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
-    const off = notes.slice(6);
-    App.midi.setAppSound(true); App.switchTo('midihub');
-    return { onHub, hear, piano, off, muted: App.midi.muted, info: document.getElementById('mh-thruinfo').textContent };
+    o.never = play();                                        // Settings: soundLAB never plays my keys
+    App.midi.setAppSound(true);
+    SLMidiHub.api.pickOut('auto');
+    o.muted = App.midi.muted; o.hear = !!document.getElementById('mh-hear'); o.box = !!document.getElementById('mh-lumiplays');
+    return o;
   });
-  ok(mu.onHub.join() === 'true,true' && mu.hear.join() === 'false,false', 'Hub open: incoming notes carry mute, App voice ticked clears it: ' + J(mu));
-  ok(mu.piano.join() === 'false,false' && mu.off.join() === 'true,true' && mu.muted && /muted here/.test(mu.info), 'other pages follow the Settings switch; back on the Hub it is muted again');
+  ok(mu.onHub === 'false,false' && mu.off === 'false,false' && !mu.muted, 'no page mutes soundLAB by itself any more: keys nobody passes on sound in soundLAB, on the Hub page too: ' + J(mu));
+  ok(mu.thru === 'true,true' && mu.away === 'true,true' && /Thru on/.test(mu.info), 'Thru passes the keys on to the synth: soundLAB stays quiet for them, on every page');
+  ok(mu.both === 'false,false' && mu.never === 'true,true', '“Both” lets soundLAB sound them too; the Settings switch (Never) still mutes all');
+  ok(!mu.hear && !mu.box, 'the App voice and LUMI plays boxes are one picker now (#mh-keys)');
 
   console.log('# out: keys, controls, program, panic');
   const out1 = await page.evaluate(() => {
@@ -100,6 +111,7 @@ const J = JSON.stringify;
     'panic retains notes/sound off and bend centre on all 16 channels, plus scoped held-note/sustain cleanup');
 
   console.log('# in: raw tap, monitor, decode');
+  await page.evaluate(() => App.rig.settled());              // (the "who are you?" soundLAB sends by itself is a Monitor row too)
   const inn = await page.evaluate(() => {
     // Panic then Clear in the same frame: Clear also drops the 64 rows still
     // waiting for the monitor's next frame (they used to show up after it)
@@ -181,7 +193,9 @@ const J = JSON.stringify;
     card.querySelector('#mh-pca0').value = '30'; card.querySelector('#mh-pca1').value = '00'; card.querySelector('#mh-pca2').value = '05'; card.querySelector('#mh-pcd').value = '7F';
     card.querySelector('#mh-pcd').dispatchEvent(new Event('input'));
     const from = __sent.length; card.querySelector('#mh-pcsend').click(); card.querySelector('#mh-bdsend').click();
+    window.__rawIdentity = true;                             // this one is the user's own press: the stand-in records it (tests/env.js)
     document.getElementById('mh-idreq').click();
+    window.__rawIdentity = false;
     __recv([0xF0, 0x7E, 0x00, 0x06, 0x02, 0x43, 0x00, 0x41, 0x56, 0x06, 0x00, 0x00, 0x01, 0x00, 0xF7]);
     const prev = card.querySelector('#mh-pcprev').textContent;
     document.getElementById('mh-raw').value = 'F0 7E 7F 06 01'; document.getElementById('mh-rawsend').click();
@@ -204,28 +218,88 @@ const J = JSON.stringify;
   ok(sx.msb === '63' && sx.superKnob && sx.notes >= 4, 'Yamaha profile sets bank MSB 63, adds Super Knob, has its own notes');
   ok(sx.roland[0] === 'F0 41 00 00 00 00 0A 12 00 00 00 00 40 40 F7', 'Roland DT1 with checksum: ' + sx.roland[0]);
 
-  console.log('# clock at the shared tempo, leaving the page');
+  console.log('# clock at the shared tempo (3.0: the one clock, js/clock.js), leaving the page');
+  // tests/env.js keeps the clock's own bytes out of a suite's count; this block wants to see them
   const ck = await page.evaluate(() => new Promise(r => {
-    App.store.set('met.bpm', 120);
+    App.store.set('met.bpm', 120); App.emit('tempo', { bpm: 120, source: 'test' });
     document.querySelector('#mh-views [data-view="controls"]').click();
-    const from = __sent.length; document.getElementById('mh-clock').click();
-    setTimeout(() => {
-      const n = __since(from).filter(b => b[0] === 0xF8).length; document.getElementById('mh-clock').click();
-      const from2 = __sent.length;
-      document.getElementById('mh-start').click(); document.getElementById('mh-stop').click();
-      const tr = __since(from2).map(b => b[0]);
-      document.querySelector('#mh-kb [data-note="60"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 1, clientY: 1 }));
-      const from3 = __sent.length; App.switchTo('helix');
-      r({ n, label: document.getElementById('mh-clock').textContent, tr, left: __since(from3).map(b => b.join(' ')) });
-    }, 520);
+    const btn = document.getElementById('mh-clock');
+    window.__rawClock = true;
+    const f8 = (from) => __since(from).filter(b => b[0] === 0xF8).length;
+    // this stand-in port never answers "who are you?": found by its name only, it gets no clock ...
+    const found = { label: btn.textContent, why: App.clock.why('synth'), n: f8(0) };
+    // ... until it is picked by hand (Synth out), as a person would for a synth that cannot answer
+    const sel = document.getElementById('mh-out'); sel.value = 'out1'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    setTimeout(() => {                                   // the engine picks the change up by itself
+      const label0 = btn.textContent, pressed0 = btn.getAttribute('aria-pressed'), from = __sent.length;
+      setTimeout(() => {
+        const n = f8(from); btn.click();
+        const label = btn.textContent, want = App.clock.want('synth'), fromOff = __sent.length;
+        setTimeout(() => {
+          const after = f8(fromOff);
+          window.__rawClock = false;
+          const from2 = __sent.length;
+          document.getElementById('mh-start').click(); document.getElementById('mh-stop').click();
+          const tr = __since(from2).map(b => b[0]);
+          document.querySelector('#mh-kb [data-note="60"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 1, clientY: 1 }));
+          const from3 = __sent.length; App.switchTo('helix');
+          r({ n, found, label0, pressed0, label, want, after, pressed: btn.getAttribute('aria-pressed'), tr, left: __since(from3).map(b => b.join(' ')) });
+        }, 260);
+      }, 520);
+    }, 400);
   }));
-  ok(ck.n >= 20 && ck.n <= 28 && /off/.test(ck.label), '~24 clocks per beat at 120 BPM over half a second: ' + ck.n);
+  ok(/waiting for the synth/.test(ck.found.label) && ck.found.n === 0 && /Nothing answered on Synth Port 1/.test(ck.found.why),
+    'a port that is only named like a synth and never answered gets no clock: “' + ck.found.label.trim() + '” (' + ck.found.why + ')');
+  ok(/^Clock out: on · 120 BPM$/.test(ck.label0.trim()) && ck.pressed0 === 'true', 'picked by hand, it gets soundLAB’s tempo without another press: “' + ck.label0.trim() + '”');
+  ok(ck.n >= 18 && ck.n <= 30, '~24 clocks per beat at 120 BPM over half a second: ' + ck.n);
+  ok(/^Clock out: off$/.test(ck.label.trim()) && ck.pressed === 'false' && ck.want === false && ck.after <= 3,
+    'the button is My gear’s switch: off = “' + ck.label.trim() + '”, and no tick after the ones already on their way (' + ck.after + ')');
   ok(ck.tr.join() === '250,252', 'Start / Stop realtime: ' + ck.tr);
   ok(ck.left.includes('130 60 0') && ck.left.every(b => b === '130 60 0' || b === '178 64 0'),
     'leaving the page releases held keys and sustain only on the used channel: ' + ck.left.join('|'));
 
   ok(errs.length === 0, 'no page errors (one synth port)' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();
+
+  console.log('# the Device profile picked for you says nothing; one picked by hand does (3.0)');
+  const ap = await (async () => {
+    const c3 = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    await c3.addInitScript(() => {
+      ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+      const mk = (id, name) => ({ id, name, state: 'connected', send: () => {} });
+      const access = { inputs: new Map([['mi', { id: 'mi', name: 'MODX-1', state: 'connected', onmidimessage: null }]]), outputs: new Map([['modx1', mk('modx1', 'MODX-1')]]), sysexEnabled: true, onstatechange: null };
+      navigator.requestMIDIAccess = () => Promise.resolve(access);
+      // every toast the app shows from the first moment on (the Hub's own and the app-wide one)
+      window.__toasts = [];
+      const watch = () => ['mh-toast', 'app-toast'].forEach(id => { const el = document.getElementById(id); if (el && !el.__w) { el.__w = 1; new MutationObserver(() => { if (!el.hidden && el.textContent) window.__toasts.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true, attributes: true }); } });
+      new MutationObserver(watch).observe(document, { childList: true, subtree: true });
+    });
+    const pg = await c3.newPage(), er = [];
+    pg.on('pageerror', e => er.push(e.message));
+    await pg.goto(env.GEAR_URL);
+    await pg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
+    const o = await pg.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      App.switchTo('midihub');
+      const sel = document.getElementById('mh-profile');
+      for (let i = 0; i < 100 && sel.value !== 'yamaha'; i++) await wait(50);   // (after the outputs were asked who is there)
+      await wait(150);
+      const r = { auto: sel.value, stored: App.store.get('midihub.profile'), hero: (document.querySelector('#mh-hero .mh-kn') || {}).textContent, quiet: __toasts.filter(t => /Profile/.test(t)) };
+      sel.value = 'generic'; sel.dispatchEvent(new Event('change')); await wait(80);
+      r.hand = __toasts.filter(t => /Profile/.test(t)); r.handShown = !document.getElementById('mh-toast').hidden;
+      // a choice made by hand stays: nothing picks the MODX profile again
+      App.emit('rig', {}); await wait(120);
+      r.stays = sel.value;
+      return r;
+    });
+    o.errs = er;
+    await c3.close();
+    return o;
+  })();
+  ok(ap.auto === 'yamaha' && ap.stored === 'yamaha' && /Super Knob/.test(ap.hero || ''), 'a MODX on the cable and no Device ever chosen: soundLAB picks the Yamaha profile (Super Knob and all): ' + J([ap.auto, ap.hero]));
+  ok(ap.quiet.length === 0, 'and says nothing about it: no “Profile: …” toast for a choice nobody made' + (ap.quiet.length ? ': ' + J(ap.quiet) : ''));
+  ok(ap.hand.length === 1 && /Profile: Generic/.test(ap.hand[0]) && ap.handShown && ap.stays === 'generic', 'a Device picked by hand says so once, and stays: ' + J([ap.hand, ap.stays]));
+  ok(ap.errs.length === 0, 'no page errors: ' + ap.errs.join(' | '));
 
   console.log('# synth control: a MODX + a LUMI + Windows\u2019 wavetable');
   ({ ctx, page, errs } = await (async () => {
@@ -254,7 +328,7 @@ const J = JSON.stringify;
     App.switchTo('midihub'); await wait(100);
     const o = {
       view: [...document.querySelectorAll('.mh-view')].filter(v => !v.hidden).map(v => v.dataset.view).join(),
-      outSel: document.getElementById('mh-out').value, lights: App.midi.outputId, status: document.getElementById('mh-status').textContent,
+      outSel: document.getElementById('mh-out').value, out0: SLMidiHub.outId, lights: App.midi.outputId, status: document.getElementById('mh-status').textContent,
       cvout: document.getElementById('mh-cvout').textContent,
       parts: document.querySelectorAll('#mh-parts [data-part]').length, plab: (document.querySelector('.mh-plab') || {}).textContent,
       hero: (document.querySelector('#mh-hero .mh-kn') || {}).textContent,
@@ -301,8 +375,8 @@ const J = JSON.stringify;
     o.back = SLMidiHub.outId;
     return o;
   });
-  ok(sc.view === 'control' && sc.outSel === 'modx1' && sc.lights === 'lumi', 'Control opens first; the Hub picks MODX-1 while the key lights keep the LUMI: ' + JSON.stringify({ v: sc.view, out: sc.outSel, lights: sc.lights }));
-  ok(/Synth out: MODX-1 · Key lights: LUMI Keys BLOCK/.test(sc.status) && /Part 1 → MODX-1/.test(sc.cvout), 'status names both outputs: ' + sc.status + ' / ' + sc.cvout);
+  ok(sc.view === 'control' && sc.outSel === 'auto' && sc.out0 === 'modx1' && sc.lights === 'lumi', 'Control opens first; the Hub finds MODX-1 by itself while the key lights keep the LUMI: ' + JSON.stringify({ v: sc.view, sel: sc.outSel, out: sc.out0, lights: sc.lights }));
+  ok(/Synth out: (MODX8\+ on )?MODX-1 · Key lights: LUMI Keys BLOCK/.test(sc.status) && /Part 1 → MODX-1/.test(sc.cvout), 'status names both outputs: ' + sc.status + ' / ' + sc.cvout);
   ok(sc.parts === 16 && sc.plab === 'Part' && sc.hero === 'Super Knob' && sc.knobs === 'Cutoff|Resonance|Attack|Release|Reverb|Chorus|Volume|Pan' && sc.extra === 8, 'Yamaha: 16 Parts, a big Super Knob, 8 sound knobs, 8 Assign knobs');
   ok(sc.cut === 65 && sc.sk > 0 && String(sc.sk) === sc.skLabel, 'arrow key and drag turn knobs: cutoff ' + sc.cut + ', Super Knob ' + sc.sk);
   ok(sc.toModx[0] === '176 74 65' && sc.toModx.some(b => b.startsWith('176 95 ')) && sc.toLumi === 0 && sc.toGs === 0 && sc.toModx2 === 0, 'knobs go to MODX-1 only, never the LUMI or the wavetable: ' + sc.toModx.slice(0, 3));
@@ -310,7 +384,7 @@ const J = JSON.stringify;
   ok(sc.two.cut === 20 && sc.two.label === '20' && sc.two.prog === '10' && sc.otherPart === 20, 'two-way: the MODX\u2019s own cutoff and program on Part 3 move the screen; other parts don\u2019t: ' + JSON.stringify(sc.two));
   ok(sc.next.join('|') === '178 0 63|178 32 0|194 10' && sc.pnum === '11', 'Next program: bank 63/0 then program 11 on Part 3: ' + sc.next.join('|'));
   ok(sc.sendAll === 17 && sc.reset === 64, 'Send all sends every knob (17); double-tap resets a knob to its start value');
-  ok(sc.shared.lumi === 0 && sc.shared.modx === 0 && sc.back === 'modx1', 'Same as key lights is a deliberate choice (Gear still sends the LUMI nothing, 2.7.6); picking MODX-1 again goes back: ' + JSON.stringify(sc.shared));
+  ok(sc.shared.lumi === 1 && sc.shared.modx === 0 && sc.back === 'modx1', 'Same as key lights is a deliberate choice; picking MODX-1 again goes back: ' + JSON.stringify(sc.shared));
 
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();

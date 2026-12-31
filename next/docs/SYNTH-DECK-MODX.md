@@ -6,6 +6,12 @@ actively influence waveforms and parameters", "use this as a dummy and know
 what I'm doing ... learn with this tool". Built from the MODX Controller v0.2
 Live screen (Music-Studio/MODX-Controller), blended into Synth > Deck (Perform).
 
+3.0: the page is Gear › Synth. The view shows for a MODX or MONTAGE that is known by what it answers
+(`js/rig.js` asks the output for its name: docs/RIG.md "How the synth is found"), not only by a USB port
+named MODX or MONTAGE. So it also shows for one behind a MIDI box. When nothing has answered, a plain port
+picked by hand counts while the MIDI page's Device says Yamaha MODX / MONTAGE (`isModx()` in
+`js/synthdeck-modx.js`).
+
 ## What the page shows (top to bottom)
 
 1. **Now card**: the real Performance name (edit-buffer dump 0E 25 00), tempo,

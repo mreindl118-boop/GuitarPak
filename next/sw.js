@@ -5,7 +5,7 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v64';
+var CACHE = PREFIX + 'v65';
 var WAITS = PREFIX + 'waits'; // marker: the active worker understands 'skip-waiting'
 var ASSETS = [
   '.',
@@ -18,22 +18,22 @@ var ASSETS = [
   'fonts/barlow-500.woff2',
   'fonts/barlowcond-600.woff2',
   'fonts/barlowcond-700.woff2',
-  'fonts/bebasneue-400.ttf',
   'fonts/slmusic.woff2',
   'js/theory.js',
   'js/diag.js',
   'js/app.js',
-  'js/bind.js',
-  'js/geardock.js',
   'js/learn-instruments.js',
   'js/note-palette.js',
   'js/lumi-blocks.js',
   'js/midi.js',
+  'js/rig.js',
+  'js/clock.js',
   'js/midiguitar.js',
   'js/remote.js',
   'js/tonein.js',
   'js/audioin.js',
   'js/metronome.js',
+  'js/transport.js',
   'js/fretboard.js',
   'js/chords.js',
   'js/piano.js',
@@ -77,7 +77,6 @@ var ASSETS = [
   'js/practice-input.js',
   'js/pads.js',
   'js/midihub.js',
-  'js/gear-inbox.js',
   'js/synthdeck-maps.js',
   'js/synthdeck-scope.js',
   'js/synthdeck.js',
@@ -88,6 +87,8 @@ var ASSETS = [
   'data/modx-performances.json',
   'js/xp.js',
   'js/quiz.js',
+  'js/teachernotes.js',
+  'js/songlist.js',
   'js/practicesession.js',
   'js/practiceplan.js',
   'js/helix.js',
@@ -97,10 +98,6 @@ var ASSETS = [
   'js/beatpad.js',
   'js/help.js',
   'manifest.webmanifest',
-  'gear.webmanifest',
-  'icons/gear.svg',
-  'icons/gear-192.png',
-  'icons/gear-512.png',
   'icons/icon-192.png',
   'icons/logo.svg',
   'icons/icon.svg',

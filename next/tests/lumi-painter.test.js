@@ -220,24 +220,38 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(r.lit === 8 && r.pad === 8 && r.screen, 'Pads: only its 8 pad keys, each in its pad\'s on-screen tint, on a dark LUMI (no night-mode setting needed)');
   ok(r.back, 'leaving Pads: the scale is back');
 
-  console.log('# soundLAB Gear never lights the LUMI (2.7.6): only soundLAB paints it');
-  // 2.7.0 put the Synth pages in soundLAB Gear; 2.7.6 (the owner: "lumi keys only lit by soundlab
-  // main source ... gear doesnt need it ... flashing white resetting"): Gear sends the LUMI nothing,
-  // not even with a key split, so two windows never fight over its lights.
+  console.log('# Synth pages: split zones colored per Part');
+  // 3.0: the Synth pages are pages of the one app again, so the ONE painter shows a key split's zones
+  // on the LUMI (2.7.0-2.8.11 had them in a second document, which was told to send the LUMI nothing).
+  // Opened here through the old Gear link, which lands on the Synth page.
   const gear = await newPage(browser, { url: env.GEAR_URL });
+  await gear.page.waitForFunction(() => App.midi.painter.state === 'on', null, { timeout: 15000 });
   r = await gear.page.evaluate(async () => {
     App.switchTo('deck');
-    await new Promise(res => setTimeout(res, 600));
-    SLMidiHub.split.set({ at: 60, parts: [2], port: 'LUMI', on: true });
     await new Promise(res => setTimeout(res, 300));
+    const before = same(__keys(), __want(48, __cmaj));
+    SLMidiHub.split.set({ at: 60, parts: [2], port: 'LUMI', on: true });
+    await new Promise(res => setTimeout(res, 200));
+    const k = __keys(), p2 = SLLumiBlocks.led(SLNotePalette.table[SLNotePalette.nearest('#ff9a3c')], 0.8, false), p1 = SLLumiBlocks.led(SLNotePalette.table[SLNotePalette.nearest('#4d7dff')], 0.8, false);
+    const o = { before, low: k.slice(0, 12).every(v => v === p2), high: k.slice(12).every(v => v === p1) };
     App.switchTo('liveset');
     await new Promise(res => setTimeout(res, 250));
+    o.live = same(__keys(), k);
     SLMidiHub.split.set(null);
     await new Promise(res => setTimeout(res, 200));
-    return { sent: __sent.length, state: App.midi.painter.state, starts: __dev.apiStarts };
+    o.off = same(__keys(), __want(48, __cmaj));
+    App.switchTo('fretboard');
+    await new Promise(res => setTimeout(res, 250));
+    o.away = same(__keys(), __want(48, __cmaj));
+    o.starts = __dev.apiStarts;
+    return o;
   });
-  ok(r.sent === 0 && r.state !== 'on' && !r.starts, 'Gear sends the LUMI nothing, even with a key split: ' + JSON.stringify(r));
-  ok(gear.errs.length === 0, 'no page errors in soundLAB Gear: ' + gear.errs.join(' | '));
+  ok(r.before, 'Synth page with no split: the app\'s normal lights');
+  ok(r.low && r.high, 'a key split (below C4 -> Part 2): the LUMI lights each zone in its Part\'s keyboard-map color');
+  ok(r.live, 'the Live sets page shows the same zones');
+  ok(r.off && r.away, 'split removed, and on the Neck page: the normal lights again');
+  ok(r.starts === 1, 'one light program for the whole visit: the painter started once (' + r.starts + ')');
+  ok(gear.errs.length === 0, 'no page errors on the Synth pages: ' + gear.errs.join(' | '));
   await gear.ctx.close();
 
   console.log('# LED scale off = dark; lights off / Display off = the LUMI\'s own program');
@@ -360,7 +374,16 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await ctx.close();
 
   console.log('# another LED keyboard: note-ons, never the painter');
+  // 3.0: lights go to a LUMI only. Another LED keyboard gets them after its lights were switched on
+  // for THAT keyboard (the Lights sheet's On stores its name in lights.other); until then nothing
   ({ ctx, page, errs } = await newPage(browser, { name: 'Launchkey 49', notLumi: true, seed: { 'lights.on': true } }));
+  await wait(500);
+  r = await page.evaluate(() => { App.midi.repaint(); return { lit: Object.keys(__lit()).length, sysex: __sysex() }; });
+  ok(r.lit === 0 && r.sysex === 0, 'a keyboard that is not a LUMI gets no lights by itself (a synth there would play them): ' + r.lit);
+  r = await page.evaluate(() => { App.midi.setLightsOn(true); return { other: App.store.get('lights.other', ''), lit: Object.keys(__lit()).length }; });
+  ok(r.other === 'Launchkey 49' && r.lit > 0, 'Lights On in the Lights sheet switches them on for that keyboard: ' + JSON.stringify(r));
+  await ctx.close();
+  ({ ctx, page, errs } = await newPage(browser, { name: 'Launchkey 49', notLumi: true, seed: { 'lights.on': true, 'lights.other': 'Launchkey 49' } }));
   await wait(500);
   r = await page.evaluate(() => {
     App.midi.repaint();                                 // (the Hub's boot-time 'midi:state' flush can release LED notes sent as music)

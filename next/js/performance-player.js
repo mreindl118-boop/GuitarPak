@@ -170,6 +170,7 @@
     if (voice && voice.dispose) voice.dispose(); voice = null;
     if(audioInput)audioInput.dispose();audioInput=null;
     root = null; engine = null; score = null; rawStatus = {}; inputToken=null;inputIds=[];metrics=null;
+    tpNote();
   }
   function guide(s) {
     if (!App.midi || !App.midi.guide) return;
@@ -183,6 +184,7 @@
   }
   function notesText(g) { return g && g.notes.length ? g.notes.map(name).join(' + ') : 'Rest'; }
   function paint(s) {
+    tpNote();
     if (!root || !el('status')) return;
     var running = active(s), isPause = s.status === 'paused';
     options.tempo=s.tempo;if(document.activeElement!==el('tempo'))el('tempo').value=s.tempo;
@@ -325,7 +327,7 @@
     el('report').focus({preventScroll:true});
   }
   function build() {
-    App.injectCSS('performance', '.pf-top,.pf-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pf-controls label{display:flex;gap:5px;align-items:center;font-size:13px}.pf-controls input[type=number]{width:76px}.pf-now{font-size:clamp(24px,4vw,38px);font-weight:750;margin:12px 0 6px}.pf-upcoming{display:flex;gap:8px;list-style:none;padding:0;overflow-x:auto;margin:8px 0}.pf-upcoming li{flex:0 0 auto;border:1px solid var(--line);border-radius:8px;padding:8px 12px}.pf-upcoming span{display:block;font-size:12px;color:var(--muted)}.pf-roll{width:100%;height:210px;display:block;background:var(--card2);border:1px solid var(--line);border-radius:8px}.pf-keys{display:flex;overflow-x:auto;touch-action:none;padding:3px 0 8px}.pf-key{flex:1 0 30px;min-height:105px;padding:6px 2px;border:1px solid #666;border-radius:0 0 5px 5px;background:#f4f1eb;color:#15151b;display:flex;flex-direction:column;justify-content:space-between;align-items:center;touch-action:none}.pf-key span{font-size:10px}.pf-key i{font-style:normal;font-size:22px;height:28px}.pf-black{background:#25212a;color:#fff;min-height:80px}.pf-key{border-top:8px solid var(--pf-pitch)}.pf-target{box-shadow:inset 0 0 0 4px var(--pf-pitch)}.pf-held{transform:translateY(2px)}.pf-hit{outline:3px solid var(--pf-pitch);outline-offset:-7px}.pf-wrong{box-shadow:inset 0 0 0 4px #e64961}.pf-feedback{min-height:27px;font-weight:600;padding:6px 0}.pf-feedback[data-kind=wrong],.pf-feedback[data-kind=extra]{text-decoration:underline;text-decoration-style:wavy}.pf-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.pf-results div{border:1px solid var(--line);padding:12px;border-radius:8px}.pf-results dt{font-size:12px;color:var(--muted)}.pf-results dd{font-size:24px;font-weight:650;margin:4px 0 0}.pf-player progress{width:100%;height:14px}.pf-player select{max-width:100%}.pf-player .small{overflow-wrap:anywhere}.pf-unsupported{margin:8px 0}.pf-section{display:flex;gap:8px;flex-wrap:wrap}@media(max-width:520px){.pf-controls{gap:12px}.pf-now{font-size:26px}.pf-key{flex-basis:29px}.pf-player .card{padding:12px}.pf-top .btn{flex:1 1 auto}}');
+    App.injectCSS('performance', '.pf-top,.pf-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pf-controls label{display:flex;gap:5px;align-items:center;font-size:13px}.pf-controls input[type=number]{width:76px}.pf-now{font-size:clamp(24px,4vw,38px);font-weight:750;margin:12px 0 6px}.pf-upcoming{display:flex;gap:8px;list-style:none;padding:0;overflow-x:auto;margin:8px 0}.pf-upcoming li{flex:0 0 auto;border:1px solid var(--line);border-radius:8px;padding:8px 12px}.pf-upcoming span{display:block;font-size:12px;color:var(--muted)}.pf-roll{width:100%;height:210px;display:block;background:var(--card2);border:1px solid var(--line);border-radius:8px}.pf-keys{display:flex;overflow-x:auto;touch-action:none;padding:3px 0 8px}.pf-key{flex:1 0 30px;min-height:105px;padding:6px 2px;border:1px solid #666;border-radius:0 0 5px 5px;background:#f4f1eb;color:#15151b;display:flex;flex-direction:column;justify-content:space-between;align-items:center;touch-action:none}.pf-key span{font-size:12px}.pf-key i{font-style:normal;font-size:22px;height:28px}.pf-black{background:#25212a;color:#fff;min-height:80px}.pf-key{border-top:8px solid var(--pf-pitch)}.pf-target{box-shadow:inset 0 0 0 4px var(--pf-pitch)}.pf-held{transform:translateY(2px)}.pf-hit{outline:3px solid var(--pf-pitch);outline-offset:-7px}.pf-wrong{box-shadow:inset 0 0 0 4px #e64961}.pf-feedback{min-height:27px;font-weight:600;padding:6px 0}.pf-feedback[data-kind=wrong],.pf-feedback[data-kind=extra]{text-decoration:underline;text-decoration-style:wavy}.pf-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.pf-results div{border:1px solid var(--line);padding:12px;border-radius:8px}.pf-results dt{font-size:12px;color:var(--muted)}.pf-results dd{font-size:24px;font-weight:650;margin:4px 0 0}.pf-player progress{width:100%;height:14px}.pf-player select{max-width:100%}.pf-player .small{overflow-wrap:anywhere}.pf-unsupported{margin:8px 0}.pf-section{display:flex;gap:8px;flex-wrap:wrap}@media(max-width:520px){.pf-controls{gap:12px}.pf-now{font-size:26px}.pf-key{flex-basis:29px}.pf-player .card{padding:12px}.pf-top .btn{flex:1 1 auto}}');
     var warnings=['PDFs, images and prose are not parsed scores. MIDI notes carry pitches and durations; ASCII rhythm is approximate. Ties are represented only by a single sustained note, never inferred from an image.', 'Exact pitches and octaves are required. Wait for Me grades chord attacks together and skips held-note duration after a correct answer. Play at Tempo matches each chord onset within ±120 ms; a rolled chord may qualify. Hold measurements are separate.'];
     root.innerHTML='<div class="pf-player"><div class="card"><div class="pf-top"><button type="button" class="btn sm" id="pf-back">← Library</button><h2 style="margin:0">'+esc(score.title)+'</h2><b id="pf-status" role="status">Ready</b></div>'+
       '<div class="pf-controls" style="margin-top:14px"><label>Instrument <select id="pf-instrument">'+INSTRUMENTS.map(function(id){return '<option value="'+id+'">'+id.charAt(0).toUpperCase()+id.slice(1)+'</option>';}).join('')+'</select></label><label>Mode <select id="pf-mode"><option value="wait">Wait for Me</option><option value="tempo">Play at Tempo</option></select></label><label>Tempo <input id="pf-tempo" type="number" min="20" max="300" step="1" aria-label="Tempo in beats per minute"></label><label>Count-in <select id="pf-countin"><option value="0">None</option><option value="4">4 beats</option><option value="8">8 beats</option></select></label><label>Transpose <input id="pf-transpose" type="number" min="-24" max="24" value="0" step="1" aria-label="Transpose semitones"></label></div>'+
@@ -419,5 +421,34 @@
     if(INSTRUMENTS.indexOf(options.instrument)===-1)options.instrument='piano';el('instrument').value=options.instrument;
     configure();paintProgress();
   }
-  window.PerformancePlayer={open:open,close:close,stop:stop,pause:pause,remote:remote,remoteKey:remoteKey,hide:function(){pause('Practice paused when leaving this page.');if(engine)engine.releaseInput();unrouteInput();},show:routeInput,note:note,tick:function(){if(engine){engagement();engine.tick();}},snapshot:function(){if(!engine)return null;return Object.assign({},engine.snapshot(),{practice:metrics?{id:metrics.id,instrument:metrics.instrument,recorded:metrics.recorded}:null});},listenAudio:listenAudio,get audioInput(){return audioInput;},get engine(){return engine;}};
+  // THE MASTER TRANSPORT (the top bar's Play / Pause / Stop; js/woodshed.js hands this on while a
+  // guided performance is open): the same functions as Start / Pause / Resume / Stop here, by the
+  // rules of the remote's NEXT and STOP. canPlay() false = no performance is open.
+  var tpSig='';
+  function tpStatus(){return engine&&root?engine.snapshot().status:'';}
+  function tpState(){var st=tpStatus();return {playing:st==='countin'||st==='running',paused:st==='paused',recording:false};}
+  function tpNote(){
+    var st=tpStatus(),sig=st==='countin'||st==='running'?'p':st==='paused'?'h':st?'-':'';
+    if(sig===tpSig)return;
+    tpSig=sig;App.emit('transport:changed',{page:'shed'});
+  }
+  var transport={
+    label:function(){return score&&score.title?String(score.title):'Guided practice';},
+    state:tpState,
+    play:function(){
+      var st=tpStatus(),p;
+      if(!st||st==='countin'||st==='running')return;
+      if(st==='complete'&&Date.now()-(options.doneAt||0)<600)return; // just finished: let the report show
+      if(options.inputKind==='audio'&&hasChords()){if(App.toast)App.toast('Audio input cannot grade chords: choose the arpeggio version or MIDI.');return;}
+      p=st==='paused'?resume():start(st==='complete');
+      // audio input opens the device first: say so when it did not start
+      if(p&&p.then)p.then(function(){if(root&&engine&&!active(engine.snapshot())&&App.toast)App.toast(el('audio-status').textContent||'Audio input did not start.');});
+    },
+    pause:function(){var st=tpStatus();if(st==='countin'||st==='running')pause();},
+    stop:function(){var st=tpStatus();if(st==='countin'||st==='running'||st==='paused')stop();},
+    canPlay:function(){return !!tpStatus();}
+  };
+  // the top bar's Stop stops everything: a running or paused performance ends (its report shows)
+  App.on('transport:claim',function(d){if(d&&d.owner==='master')transport.stop();});
+  window.PerformancePlayer={transport:transport,open:open,close:close,stop:stop,pause:pause,remote:remote,remoteKey:remoteKey,hide:function(){pause('Practice paused when leaving this page.');if(engine)engine.releaseInput();unrouteInput();},show:routeInput,note:note,tick:function(){if(engine){engagement();engine.tick();}},snapshot:function(){if(!engine)return null;return Object.assign({},engine.snapshot(),{practice:metrics?{id:metrics.id,instrument:metrics.instrument,recorded:metrics.recorded}:null});},listenAudio:listenAudio,get audioInput(){return audioInput;},get engine(){return engine;}};
 })();

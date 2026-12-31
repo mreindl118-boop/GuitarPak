@@ -100,8 +100,8 @@
     '#met-bpm-display{min-width:3ch;}',
     '.met-go{display:flex;gap:10px;justify-content:center;width:100%}',
     '.met-go #met-startstop{flex:1;max-width:260px}',
-    '.met-tap{min-width:96px;min-height:58px;font-family:var(--font-display);font-size:20px;' +
-      'font-weight:700;letter-spacing:2.5px;text-transform:uppercase;' +
+    '.met-tap{min-width:96px;min-height:58px;font-family:var(--font-display);font-size:22px;' +
+      'font-weight:700;letter-spacing:.3px;' +
       'border-color:var(--accent-line);touch-action:manipulation;}',
     '.met-tap:active{transform:none;border-color:var(--accent);' +
       'box-shadow:0 0 14px var(--accent-glow),inset 0 2px 5px rgba(0,0,0,0.4);}',

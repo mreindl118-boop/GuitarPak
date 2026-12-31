@@ -1,6 +1,7 @@
-// LUMI PLAYS THE SYNTH (js/midihub.js, the band in js/synthdeck-modx.js): on the
-// Synth pages (Deck, Live, Hub) a LUMI's keys play the synth on the Hub's output
-// like the synth's own keys: since 2.7 each note goes to the channel of every Part
+// LUMI PLAYS THE SYNTH (js/midihub.js + js/rig.js, the band in js/synthdeck-modx.js): on
+// EVERY page since 3.0 (the three Synth pages only, before) a LUMI's keys play the synth
+// on the Hub's output like the synth's own keys, by the one switch App.rig.keys (soundLAB |
+// Synth | Both), and soundLAB's own piano stays quiet for the keys that went to the synth: since 2.7 each note goes to the channel of every Part
 // with Keyboard Control on (the MODX's Multi mode gives Part N channel N only; the
 // MODX filters by range, mute and Scene), MPE channels fold into them, the hold
 // pedal, bends only with Key Bend on (2.7.5: as far as soundLAB bends, in each Part's
@@ -193,20 +194,36 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
     __clear(); await __play([0x90, 67, 99]); o.held = __got();
     App.switchTo('helix'); await __wait(150);
     __clear(); await __play([0x80, 67, 0]); o.release = __got();
+    __clear(); await __play([0x90, 69, 99]); await __play([0x80, 69, 0]); o.helix = __got();
+    // 3.0: every page, and soundLAB's own piano stays quiet for the keys that went to the synth
+    const mutes = []; App.on('midi:note', d => { if (d.on) mutes.push(!!d.mute); });
+    App.switchTo('quiz'); await __wait(150);
     __clear(); await __play([0x90, 69, 99]); await __play([0x80, 69, 0]); o.quiz = __got();
-    App.switchTo('helix'); await __wait(150);
+    App.switchTo('piano'); await __wait(150);
     __clear(); await __play([0x90, 69, 99]); await __play([0x80, 69, 0]); o.piano = __got();
+    o.quiet = mutes.slice();
+    // the one switch (My gear, the Hub, the Deck): Both = the synth and soundLAB; soundLAB = nothing goes to the synth
+    App.rig.keys('both'); mutes.length = 0;
+    __clear(); await __play([0x90, 69, 99]); await __play([0x80, 69, 0]); o.both = __got(); o.bothQuiet = mutes.slice();
+    App.rig.keys('app'); mutes.length = 0;
+    __clear(); await __play([0x90, 69, 99]); await __play([0x80, 69, 0]); o.app = __got(); o.appQuiet = mutes.slice();
+    o.appStore = App.store.get('midihub.lumiPlays', null);
+    App.rig.keys('synth');
     App.switchTo('liveset'); await __wait(200);
     __clear(); await __play([0x90, 70, 99]); await __play([0x80, 70, 0]); o.live = __got();
     App.switchTo('midihub'); await __wait(250);
     __clear(); await __play([0x90, 71, 99]); await __play([0x80, 71, 0]); o.hub = __got();
-    o.hubBox = !!(__q('#mh-lumiplays') && __q('#mh-lumiplays').checked);
+    o.hubBox = __q('#mh-keys') && __q('#mh-keys').value;
     return o;
   });
   ok(J(c.held) === J(fan(144, 67, 99)) && J(c.release) === J(fan(128, 67, 0)), 'a key held on the Deck is released on the MODX after leaving: ' + J([c.held, c.release]));
-  ok(c.quiz.length === 0 && c.piano.length === 0, 'off the Synth pages (Helix) the LUMI does not play the MODX: ' + J([c.quiz, c.piano]));
+  const A69 = J(fan(144, 69, 99).concat(fan(128, 69, 0)));
+  ok(J(c.helix) === A69 && J(c.quiz) === A69 && J(c.piano) === A69, '3.0: the LUMI plays the MODX on EVERY page (Helix, Exercises, Piano), each key once per Part: ' + J([c.helix.length, c.quiz.length, c.piano.length]));
+  ok(c.quiet.join() === 'true,true', 'and soundLAB\u2019s own piano stays quiet for those keys (no doubled sound): ' + J(c.quiet));
+  ok(J(c.both) === A69 && c.bothQuiet.join() === 'false', 'the LUMI plays Both: the synth gets the key and soundLAB sounds it too: ' + J([c.both.length, c.bothQuiet]));
+  ok(c.app.length === 0 && c.appQuiet.join() === 'false' && c.appStore === false, 'the LUMI plays soundLAB: nothing goes to the synth, soundLAB sounds it (the old setting is kept in step): ' + J([c.app, c.appQuiet, c.appStore]));
   ok(J(c.live) === J(fan(144, 70, 99).concat(fan(128, 70, 0))), 'on Live it does: ' + J(c.live));
-  ok(J(c.hub) === J(fan(144, 71, 99).concat(fan(128, 71, 0))) && c.hubBox, 'on the Hub it does, and its LUMI plays box is ticked: ' + J(c.hub));
+  ok(J(c.hub) === J(fan(144, 71, 99).concat(fan(128, 71, 0))) && c.hubBox === 'synth', 'on the Hub it does, and its “LUMI plays” picker says Synth: ' + J([c.hub.length, c.hubBox]));
 
   console.log('# a release follows its press; a program change; another synth');
   const r = await page.evaluate(async () => {
@@ -278,7 +295,7 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
     btn.click(); await __wait(80);
     o.offBtn = { text: btn.textContent, pressed: btn.getAttribute('aria-pressed') }; o.offBand = band.hidden; o.store = App.store.get('midihub.lumiPlays', null);
     __clear(); await __play([0x90, 60, 90]); await __play([0x80, 60, 0]); o.offNotes = __got();
-    o.hubBox = __q('#mh-lumiplays').checked;
+    o.hubBox = __q('#mh-keys').value;
     btn.click(); await __wait(80);
     o.onBtn = btn.textContent; o.onBand = !band.hidden;
     __clear(); await __play([0x90, 60, 90]); await __play([0x80, 60, 0]); o.onNotes = __got();
@@ -291,7 +308,7 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
   ok(f.range2.lo === f.range.lo + 12 && f.tag2 === 'LUMI C3–B4' && f.lo2.l - f.lo.l > 50 && Math.abs(f.bandBox2.l - f.lo2.l) <= 4, 'an octave up slides the band one octave right: ' + J([f.tag2, f.bandBox2, f.lo2]));
   ok(f.tag3 === 'LUMI C2–B3', 'and back down: ' + f.tag3);
   ok(f.offBtn.text === 'LUMI plays: Off' && f.offBtn.pressed === 'false' && f.offBand && f.store === false, 'tap = off: the switch says Off, the band goes, it is saved: ' + J([f.offBtn, f.offBand, f.store]));
-  ok(f.offNotes.length === 0 && f.hubBox === false, 'off: the LUMI no longer plays the MODX, the Hub\u2019s box is clear too: ' + J([f.offNotes, f.hubBox]));
+  ok(f.offNotes.length === 0 && f.hubBox === 'app', 'off: the LUMI no longer plays the MODX, the Hub\u2019s picker says soundLAB too: ' + J([f.offNotes, f.hubBox]));
   ok(f.onBtn === 'LUMI plays: On' && f.onBand && J(f.onNotes) === J(fan(144, 60, 90).concat(fan(128, 60, 0))), 'tap again = on: ' + J([f.onBtn, f.onNotes]));
 
   console.log('# moving the band (2.8.3): drag it, its arrows or the arrow keys move the LUMI an octave at a time');

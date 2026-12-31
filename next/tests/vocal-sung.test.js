@@ -50,13 +50,17 @@ fs.writeFileSync(wav, buf);
   const r = res.right, l = res.left;
   const fit = await p.evaluate(() => {
     const h = App.practiceProgress.history('voice');
-    const plan = App.practicePlan.preview('Sing the C major scale for 5 minutes\nPlay C major scale right hand');
-    return { sessions: h.length, last: h[h.length - 1], guide: window.__guide, plan: (plan.items || []).map(i => i.page + ':' + i.instrument) };
+    // 3.0: Practice > Today builds the session; its Voice blocks open this page
+    const S = App.practiceSession, pages = () => S.state().parts.map(x => x.lane + ' ' + x.inst + ':' + x.blocks.map(b => b.page).join('/'));
+    S.setLength(60); S.setKind('both'); S.setPicks(['voice']); const alone = pages();
+    S.setPicks(['keys']); const keys = pages();
+    return { sessions: h.length, last: h[h.length - 1], guide: window.__guide, alone, keys };
   });
   console.log('# fits the rest of the app');
   ok(fit.sessions === 2 && fit.last.mode === 'voice' && fit.last.status === 'complete' && fit.last.engagedSeconds > 2, 'each finished take is a voice practice session: ' + fit.sessions + ', ' + (fit.last && fit.last.engagedSeconds.toFixed(1)) + ' s sung');
   ok(fit.guide.some(g => g[0] === '57') && fit.guide[fit.guide.length - 1].join('|') === '|', 'key lights: the target A3 lit during the take, cleared after');
-  ok(fit.plan[0] === 'vocal:shared' && fit.plan.includes('piano:piano'), 'Plan: a "sing" line opens Voice for any Learn category; a "play" line stays on Keys: ' + fit.plan.join(', '));
+  ok(fit.alone.join(' | ') === 'tech voice:vocal/quiz | song voice:vocal/vocal' && fit.keys.every(x => !/vocal/.test(x)),
+    'Practice > Today: the Voice blocks open the Voice page (ear training opens Exercises); a Keys session has none: ' + fit.alone.join(' | ') + ' ; ' + fit.keys.join(' | '));
   console.log('# right = the voice');
   ok(r.sung === 1 && r.oct === 0, 'held A3 found in its own octave');
   ok(r.inTune > 0.9, 'in tune ' + Math.round(r.inTune * 100) + '% (vibrato centre)');

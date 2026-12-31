@@ -118,7 +118,7 @@
   function mod12(n) { return ((n % 12) + 12) % 12; }
   function flats() {
     var k = np() && np().songKey ? np().songKey() : null, minorish, parent;
-    if (!k) { var r = App.store.get('fb.root', 0), sc = App.store.get('fb.scale', 'major'); k = { pc: r, mode: sc }; }
+    if (!k) { var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'minorPent'); k = { pc: r, mode: sc }; }
     minorish = /min|aeol|dor|phry|loc/.test(String(k.mode || ''));
     parent = mod12(minorish ? k.pc + 3 : k.pc);
     return [1, 3, 5, 6, 8, 10].indexOf(parent) !== -1;

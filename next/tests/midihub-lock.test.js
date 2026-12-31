@@ -38,11 +38,32 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       App.switchTo('midihub'); App.store.set('midihub.outId', 'sound');
       App.store.set('fb.root', 0); App.store.set('fb.scale', 'major'); App.scaleLock.set(true);
       const thru = document.getElementById('mh-thru'); thru.checked = true; thru.dispatchEvent(new Event('change'));
+      // 3.0: Thru does not send a synth's OWN keys back to it by itself (every key played twice).
+      // This suite is the set-up that wants it: the MODX's keys through Scale Lock and the Rules,
+      // with Local Control off on the MODX = the "Its own keys too" box beside Thru
+      window.__loopShown = !document.getElementById('mh-looplab').hidden;
+      const loop = document.getElementById('mh-loop'); loop.checked = true; loop.dispatchEvent(new Event('change'));
       window.rule = (add, channel = 0) => ({ id: 'test', on: true, m: { type: 'note', ch: 0, lo: 0, hi: 127 },
         a: { block: false, ch: channel, num: '', add, scale: 100, to: 'same' } });
       window.tapHub = n => { document.querySelector('#mh-kb [data-note="' + n + '"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); window.dispatchEvent(new PointerEvent('pointerup')); };
       window.rawHub = text => { document.getElementById('mh-raw').value = text; document.getElementById('mh-rawsend').click(); };
     });
+    console.log('# the synth\u2019s own keys: not sent back to it unless asked');
+    const own = await page.evaluate(() => {
+      const loop = document.getElementById('mh-loop'), o = { shown: window.__loopShown };
+      loop.checked = false; loop.dispatchEvent(new Event('change'));
+      __clearSound(); __receive([0x90, 60, 87]); __receive([0x80, 60, 23]);
+      o.guarded = __sound().length;
+      loop.checked = true; loop.dispatchEvent(new Event('change'));
+      __clearSound(); __receive([0x90, 60, 87]); __receive([0x80, 60, 23]);
+      o.looped = __sound();
+      __clearSound(); __receive([0xF0, 0x43, 0x10, 0x7F, 0x1C, 0x07, 0x30, 0x00, 0x05, 0x7F, 0xF7]); __receive([0xF8]);
+      o.sysex = __sound().length;
+      return o;
+    });
+    ok(own.shown && own.guarded === 0, 'Thru on: the MODX\u2019s own keys are not sent back to it (no doubled notes); the “Its own keys too” box is offered');
+    ok(same(own.looped, [[0x90, 60, 87], [0x80, 60, 23]]) && own.sysex === 0, 'ticked (Local Control off on the synth): its keys pass, its SysEx answers and its clock never do');
+
     console.log('# global scope and post-rule membership');
     const chromatic = await page.evaluate(() => {
       __clearSound();

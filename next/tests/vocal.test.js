@@ -32,13 +32,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await page.evaluate(() => App.switchTo('vocal'));
   await wait(300);
   const nav = await page.evaluate(() => ({
-    pill: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent.trim()),
+    pill: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent.trim()), strip: document.getElementById('subnav').hidden,
+    tab: ((document.querySelector('#tabbar .tabbar-btn.active') || {}).textContent || '').trim(),
     shown: !document.getElementById('panel-vocal').hidden && document.getElementById('panel-vocal').classList.contains('active'),
     gum: window.__gum, listening: SLVocal.listening
   }));
-  ok(nav.pill.includes('Voice'), 'Train group shows a Voice pill: ' + nav.pill.join(' / '));
+  ok(nav.tab === 'Voice' && nav.strip && nav.pill.length === 0, 'Voice is a section of its own (3.0), one page with no buttons under it: ' + nav.tab + ' / ' + nav.pill.join(' / '));
   ok(nav.gum === 0 && !nav.listening, 'no input opened just by showing the page');
   ok(await page.evaluate(() => !!document.querySelector('#vx-graph') && /score shows here/.test(document.getElementById('vx-card').textContent)), 'graph + empty score card rendered');
+  // 3.0: with nothing stored the app's key is A minor pentatonic; the Voice page fell back to "major" and showed A major, 3 sharps
+  const K0 = await page.evaluate(() => ({ stored: App.store.get('fb.scale', null), chip: document.getElementById('ctx-key').textContent, name: document.getElementById('vx-keyname').textContent, sig: SLVocal.keySig(), sigt: document.getElementById('vx-sig').textContent }));
+  ok(K0.stored == null && /minor pent/i.test(K0.chip) && /minor pent/i.test(K0.name) && K0.sig === 0 && /no sharps or flats/.test(K0.sigt), 'a fresh install: the Voice page shows the app\'s own key (A minor pentatonic, no sharps or flats), the same as the key chip: ' + JSON.stringify(K0));
 
   console.log('# start listening');
   await page.click('#vx-listen');

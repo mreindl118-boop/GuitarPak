@@ -13,8 +13,8 @@
  *
  * Clock model (state().source): >= 24 F8 in the last 2 s -> 'synth' (bpm from
  * the median tick interval of the last 48, beat phase = ticks since FA mod
- * 24); else outgoing F8 seen on midi:out in the last 2 s -> 'hub' (the Hub's
- * own clock at met.bpm); else 'app' (met.bpm, phase from met:beat while the
+ * 24); else outgoing F8 seen in the last 2 s -> 'hub' (soundLAB's own clock at
+ * met.bpm, js/clock.js 'clock:out'); else 'app' (met.bpm, phase from met:beat while the
  * metronome runs, free-running otherwise). Beats per bar from met.sig.
  *
  * Interface (singleton):
@@ -258,7 +258,7 @@
   }
   function clockText(ck) {
     if (ck.source === 'synth') return 'Clock: synth ' + ck.bpm.toFixed(1) + ' BPM';
-    if (ck.source === 'hub') return 'Clock: Hub out ' + Math.round(ck.bpm);
+    if (ck.source === 'hub') return 'Clock: soundLAB sends ' + Math.round(ck.bpm);
     return 'No clock — grid from app tempo ' + Math.round(ck.bpm);
   }
   function statText(now) {
@@ -473,6 +473,8 @@
       if (!S.active || !d || d.kind !== 'music' || !isSynthPort(d.portId)) return;
       feed(d.bytes, 'out', performance.now(), d.portId);
     });
+    // soundLAB's clock (3.0, js/clock.js) tells its ticks on its own event, with the time each one sounds
+    App.on('clock:out', function (d) { if (!S.active || !d || d.kind !== 'synth') return; feed(d.bytes, 'out', d.at > 0 ? d.at : performance.now(), d.portId); });
     App.on('met:beat', function (d) { S.metBeat = { t: performance.now(), beat: (d && d.beat) || 0 }; });
     App.on('met:state', function (d) { S.metRunning = !!(d && d.running); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
@@ -494,7 +496,7 @@
       '.sdk-canvas{display:block;width:100%;max-width:100%;height:240px;border-radius:10px;background:var(--card2);touch-action:pan-y;cursor:pointer}' +
       '@media (max-width:700px){.sdk-canvas{height:200px}}' +
       '.sdk-parts{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}' +
-      '.sdk-pd{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--muted);font-style:normal;font-size:10.5px;font-family:var(--font-condensed);transition:background 120ms ease,color 120ms ease,border-color 120ms ease}' +
+      '.sdk-pd{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--muted);font-style:normal;font-size:12px;font-family:var(--font-condensed);transition:background 120ms ease,color 120ms ease,border-color 120ms ease}' +
       '.sdk-pd.lit{background:var(--accent);border-color:var(--accent);color:var(--card)}' +
       '.sdk-sstat{margin-top:6px;min-height:1.4em}' +
       '@media (pointer:coarse){.sdk-stool .seg button{min-height:44px}.sdk-lane,#sdk-addlane,#sdk-sfreeze{min-height:44px}}'
