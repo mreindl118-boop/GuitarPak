@@ -21,14 +21,19 @@
  *              soundLAB's identity request, or it was picked by hand (and is not known to
  *              be switched off). Never a LUMI, never "same as key lights".
  *   the Helix  its own MIDI port (js/helix.js's allow-list, SLHelix.clock.send). Where
- *              soundLAB reaches the Helix only through its one shared output (the phone
- *              and tablet apps), four taps of its Tap button after a tempo change,
- *              through the Helix page's own Arm gate (SLHelix.clock.taps). Helix Link
- *              alone cannot set the Helix's tempo: My gear says so.
+ *              the browser lists no MIDI port of the Helix itself, its MIDI IN can hang
+ *              on a port of a MIDI box, and no name says which: the owner names it in My
+ *              gear (rig.clock.helixOut, a port NAME; cablePorts() = the plain ports that
+ *              can be it, never the synth's, never a LUMI), and ticks go there, nothing
+ *              else ever. Where soundLAB reaches the Helix only through its one shared
+ *              output (the phone and tablet apps), four taps of its Tap button after a
+ *              tempo change, through the Helix page's own Arm gate (SLHelix.clock.taps).
+ *              Helix Link alone cannot set the Helix's tempo: My gear says so.
  *   Only from the window that drives the gear (App.rig.owner), only after MIDI was
  *   connected, never inside the claude.ai viewer.
- * THE SWITCHES  store rig.clock {synth, helix}, both ON until switched off; in the My
- *   gear sheet (js/rig.js draws them from status()) and the MIDI page's Clock out button.
+ * THE SWITCHES  store rig.clock {synth, helix, helixOut}, both switches ON until switched
+ *   off; in the My gear sheet (js/rig.js draws them from status()), the MIDI page's Clock
+ *   out button and the Helix page's "follow tempo changes" tick.
  * TIMING  ticks are handed to the port LOOK ms ahead with their own timestamps (Web
  *   MIDI keeps the time, a busy page does not make the tempo wobble), from a loop a
  *   Worker drives (page timers slow down in a covered window). A device that follows
@@ -77,7 +82,12 @@
   function sw() {
     var o = S.get('rig.clock', null);
     o = o && typeof o === 'object' ? o : {};
-    return { synth: o.synth !== false, helix: o.helix !== false };
+    return { synth: o.synth !== false, helix: o.helix !== false, helixOut: typeof o.helixOut === 'string' ? o.helixOut : '' };
+  }
+  function save(o) {
+    var v = { synth: o.synth, helix: o.helix };
+    if (o.helixOut) v.helixOut = o.helixOut;
+    S.set('rig.clock', v);
   }
   function setSw(kind, on) {
     if (kind !== 'synth' && kind !== 'helix') return sw();
@@ -87,7 +97,7 @@
     // a device that was started is told to stop before its clock goes away
     if (!on && kind === 'synth' && run.began) { transport(0xFC, now()); run.began = false; }
     o[kind] = on;
-    S.set('rig.clock', o);
+    save(o);
     refresh();
     if (on && kind === 'helix') tapsSoon(50);
     return o;
@@ -104,9 +114,39 @@
     if (o.shared) return bridged() && !isHelix(o.name) ? { kind: 'synth', id: null, name: o.name || '' } : null;
     return { kind: 'synth', id: o.id, name: o.name || '' };
   }
+  // A HELIX ON A PLAIN MIDI CABLE: the outputs that can be it (a port of a MIDI box that
+  // names no device; never the Synth out, never a LUMI, never a program's own port)
+  var SOFT_RE = /virtual|loopback|loopmidi|loopbe|\biac\b|thru|through|wavetable|microsoft|midi mapper/i;
+  function cablePorts() {
+    var m = M(), r = R(), h = H(), list = [];
+    if (!m || !m.ready || bridged()) return list;
+    var syn = h && h.outInfo ? h.outInfo().name || '' : '';
+    (m.outputs || []).forEach(function (p) {
+      var n = p.name || '';
+      if (!n || n === syn || isLumi(n) || isHelix(n) || SOFT_RE.test(n) || (r && r.plainPort && !r.plainPort(n))) return;
+      if (!list.some(function (q) { return q.name === n; })) list.push({ id: p.id, name: n });
+    });
+    return list;
+  }
+  function cable() {
+    var want = sw().helixOut, list, i;
+    if (!want) return null;
+    list = cablePorts();
+    for (i = 0; i < list.length; i++) if (list[i].name === want) return list[i];
+    return null;
+  }
+  function setHelixOut(name) {
+    name = name == null ? '' : String(name);
+    var o = sw();
+    if (name && !cablePorts().some(function (q) { return q.name === name; })) return false;
+    if (o.helixOut !== name) { o.helixOut = name; save(o); refresh(); }
+    return true;
+  }
   function helixTarget() {
-    var x = X(), mode = x ? x.mode() : 'none';
-    return mode === 'none' ? null : { kind: 'helix', mode: mode, name: x.name() || 'Helix' };
+    var x = X(), mode = x ? x.mode() : 'none', c;
+    if (mode !== 'none') return { kind: 'helix', mode: mode, name: x.name() || 'Helix' };
+    c = cable();
+    return c ? { kind: 'helix', mode: 'cable', id: c.id, name: c.name } : null;
   }
   function owns() { var r = R(), m = M(); return !!(m && m.ready && r && r.owner === true && !window.SL_ARTIFACT); }
   // the ports that get ticks right now (looked up again every 250 ms and after every change)
@@ -116,7 +156,7 @@
     var list = [], s = sw(), t;
     if (owns()) {
       if (s.synth && (t = synthTarget())) list.push(t);
-      if (s.helix && (t = helixTarget()) && t.mode === 'midi') list.push(t);
+      if (s.helix && (t = helixTarget()) && t.mode !== 'taps') list.push(t);
     }
     cache = list; cacheAt = now();
     return list;
@@ -141,7 +181,8 @@
   var sentAt = [], sentN = 0, sentLog = null;   // (sentLog: a suite's record, off in the app)
   function out(t, byte, at) {
     var ok = false;
-    if (t.kind === 'helix') { var x = X(); ok = !!(x && x.send([byte], at)); }
+    if (t.kind === 'helix' && byte !== 0xF8) return false;   // a Helix gets ticks, nothing else
+    if (t.kind === 'helix' && t.mode !== 'cable') { var x = X(); ok = !!(x && x.send([byte], at)); }
     else { var m = M(); ok = !!(m && m.sendClock && m.sendClock(t.id, [byte], at)); }
     if (ok) App.emit('clock:out', { bytes: [byte], at: at, portId: t.id == null ? null : t.id, port: t.name, kind: t.kind });
     if (sentLog) sentLog.push({ b: byte, at: at, to: t.kind, ok: ok });
@@ -357,23 +398,30 @@
         say: !s.synth ? 'Off' : !own ? 'The other soundLAB window sends it.'
           : on && keeps.synth ? 'Gets soundLAB’s tempo (' + b + '), but keeps its own.' : 'Gets soundLAB’s tempo: ' + b });
     }
+    // a Helix without a MIDI port of its own: the port its MIDI IN is plugged into can be named
+    // (for someone who has a Helix: Helix Link is on, was used before, or a port was named)
+    var linked = !!(st && st.helix && st.helix.link), pick = null;
+    if (ready && own && !bridged() && (!hx || hx.mode === 'cable') && (linked || s.helixOut || S.get('hx.bridgeAuto', false) === true)) {
+      pick = { want: s.helixOut, options: cablePorts().map(function (q) { return q.name; }) };
+    }
     if (hx) {
-      var hon = s.helix && own && hx.mode === 'midi' && run.on && has('helix');
-      rows.push({ kind: 'helix', label: 'Helix', on: s.helix, mode: hx.mode, sending: hon, keeps: hon && keeps.helix,
+      var hon = s.helix && own && hx.mode !== 'taps' && run.on && has('helix');
+      rows.push({ kind: 'helix', label: 'Helix', on: s.helix, mode: hx.mode, sending: hon, keeps: hon && keeps.helix, pick: pick,
         say: !s.helix ? 'Off' : !own ? 'The other soundLAB window sends it.'
           : hx.mode === 'taps' ? (x && x.armed() ? 'Tempo by taps: four taps after every tempo change.' : 'Tempo by taps, while its output is armed on the Helix page.')
           : hon && keeps.helix ? 'Gets soundLAB’s tempo (' + b + '), but keeps its own.' : 'Gets soundLAB’s tempo: ' + b });
-    } else if (st && st.helix && st.helix.link) {
-      // there, but nothing soundLAB sends can set its tempo
-      rows.push({ kind: 'helix', label: 'Helix', on: false, mode: 'none', fixed: true, sending: false, keeps: false,
-        say: 'Its tempo needs a MIDI cable (USB, or MIDI IN). Helix Link cannot set it.' });
+    } else if (pick || linked) {
+      // there, but nothing soundLAB sends reaches its tempo yet
+      var gone = s.helixOut && pick ? ((m.outputs || []).some(function (q) { return (q.name || '') === s.helixOut; }) ? s.helixOut + ' is the synth’s port now.' : s.helixOut + ' is not connected.') : '';
+      rows.push({ kind: 'helix', label: 'Helix', on: false, mode: 'none', fixed: true, sending: false, keeps: false, pick: pick,
+        say: gone || 'Its tempo needs a MIDI cable (USB, or MIDI IN). Helix Link cannot set it.' });
     }
     var hints = [];
     rows.forEach(function (row) {
       if (!row.on || row.fixed) return;
       if (row.kind === 'synth' && /modx|montage/i.test(row.label + ' ' + ((syn && syn.name) || ''))) hints.push('To make the MODX follow: UTILITY > Tempo Settings > MIDI Sync = MIDI. Knob Flash on the same screen switches the Super Knob’s light on or off.');
       else if (row.kind === 'synth' && row.keeps) hints.push('To make it follow, set its tempo sync to external MIDI clock on the device.');
-      if (row.kind === 'helix' && row.mode === 'midi') hints.push('The Helix follows by itself unless Receive MIDI Clock is Off (Global Settings > Tempo/Click). Its TAP light flashes blue while it follows.');
+      if (row.kind === 'helix' && (row.mode === 'midi' || row.mode === 'cable')) hints.push('The Helix follows by itself unless Receive MIDI Clock is Off (Global Settings > Tempo/Click). Its TAP light flashes blue while it follows.');
     });
     return { on: run.on, bpm: b, owner: own, playing: master || click, rows: rows, hints: hints,
       foreign: others,
@@ -397,7 +445,11 @@
     status: status,
     // the switches: set('synth' | 'helix', on); want(kind)
     set: setSw,
-    want: function (kind) { return !!sw()[kind]; },
+    want: function (kind) { return kind === 'synth' || kind === 'helix' ? sw()[kind] : false; },
+    // the plain port the Helix's MIDI IN is plugged into: helixOut() reads its name, helixOut(name | '') sets it
+    // (false when that port cannot be it); cablePorts() = the names that can
+    helixOut: function (name) { return name === undefined ? sw().helixOut : setHelixOut(name); },
+    cablePorts: function () { return cablePorts().map(function (q) { return q.name; }); },
     // ticks go to this kind of device right now
     sending: function (kind) { return run.on && (kind ? has(kind) : true); },
     why: why,

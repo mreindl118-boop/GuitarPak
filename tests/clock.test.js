@@ -84,7 +84,8 @@ async function open(browser, opts) {
   console.log('# 24 ticks for every beat, by itself, to the synth and the Helix only');
   const a = await open(browser, {});
   const page = a.page;
-  await page.waitForFunction(() => App.clock.on);
+  // (the Helix's port is known by its name at once, the synth a moment later: when it has answered)
+  await page.waitForFunction(() => App.clock.on && __f8('o3').length > 0 && __f8('hx').length > 0, null, { timeout: 8000 }).catch(() => {});
   r = await page.evaluate(async () => {
     const real = { o3: __f8('o3').length, hx: __f8('hx').length, t: App.clock.targets(), st: App.clock.status() };
     __clear(); __sim(10000);
@@ -499,12 +500,50 @@ async function open(browser, opts) {
       App.emit('rig', {}); await __wait(50);
       App.switchTo('rig'); await __wait(100);
       const rows = __rows();
+      const o = { rows, mode: SLHelix.clock.mode(), targets: App.clock.targets().map(t => t.kind), why: App.clock.why('helix') };
+      // ... but its MIDI IN can hang on a port of the MIDI box: no name says which, so My gear asks
+      const sel = () => document.getElementById('rig-helixout'), pick = (v) => { const el = sel(); el.focus(); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+      o.label = sel().closest('label').firstChild.textContent; o.options = [...sel().options].map(x => x.textContent);
+      o.refused = ['MIDIOUT3 (U6MIDI Pro)', 'ROLI LUMI Keys BLOCK', 'MODX-1', 'Microsoft GS Wavetable Synth', 'No such port'].map(n => App.clock.helixOut(n));
+      o.still = App.clock.helixOut();
+      __clear(); await __wait(300); o.before = [__f8('o1').length, __f8('o2').length];
+      pick('MIDIOUT2 (U6MIDI Pro)'); await __wait(200);
+      o.rows2 = __rows(); o.targets2 = App.clock.targets().map(t => t.kind + ':' + t.mode + ':' + t.name); o.store = App.store.get('rig.clock');
+      o.hints = App.clock.status().hints; o.focus = document.activeElement && document.activeElement.id;
+      __clear(); await __wait(500);
+      App.emit('transport:master', { playing: true, recording: false, owner: 'test', action: 'play' }); await __wait(200);
+      App.emit('transport:master', { playing: false, recording: false, owner: 'test', action: 'stop' }); await __wait(60);
+      o.o2 = __f8('o2').length; o.o3 = __f8('o3').length; o.o1 = (__by.o1 || []).length;
+      o.o2other = (__by.o2 || []).filter(x => !(x.b.length === 1 && x.b[0] === 0xF8)).length; o.o3tr = __tr('o3');
+      o.sameTimes = JSON.stringify(__f8('o2')) === JSON.stringify(__f8('o3'));
+      // its own switch, and the port taken away again
+      __q('#panel-rig .rig-sw[data-rigclock="helix"]').click(); await __wait(150); __clear(); await __wait(300);
+      o.off = [__rows()[1], __f8('o2').length, __f8('o3').length > 0];
+      __q('#panel-rig .rig-sw[data-rigclock="helix"]').click(); await __wait(150);
+      // the synth moves onto that port: never two devices' clock on one port
+      SLMidiHub.api.pickOut('o2'); await __wait(250);
+      o.taken = { rows: __rows().map(x => x.name + ':' + x.say), targets: App.clock.targets().map(t => t.kind + ':' + t.name), options: [...sel().options].map(x => x.textContent) };
+      SLMidiHub.api.pickOut('auto'); await __wait(250);
+      o.back = App.clock.targets().map(t => t.kind + ':' + t.name);
+      pick(''); await __wait(200);
+      o.rows3 = __rows(); o.store3 = App.store.get('rig.clock'); __clear(); await __wait(250); o.o2none = __f8('o2').length;
       br.open = false;
-      return { rows, mode: SLHelix.clock.mode(), targets: App.clock.targets().map(t => t.kind), why: App.clock.why('helix') };
+      return o;
     });
     ok(r.mode === 'none' && J(r.targets) === J(['synth']), 'no Helix MIDI port: the Helix is no target');
     ok(r.rows.length === 2 && r.rows[1].name === 'Helix' && r.rows[1].sw === null && r.rows[1].say === 'Its tempo needs a MIDI cable (USB, or MIDI IN). Helix Link cannot set it.', 'its row has no switch and says why: ' + J(r.rows[1]));
     ok(/MIDI cable/.test(r.why), 'why(): ' + r.why);
+    console.log('# ... until its MIDI IN is plugged into the MIDI box and My gear is told which port');
+    ok(/Its MIDI IN is plugged into/.test(r.label) && J(r.options) === J(['Nothing', 'U6MIDI Pro', 'MIDIOUT2 (U6MIDI Pro)']), 'My gear asks, and offers the free ports of the box only: ' + J(r.options));
+    ok(r.refused.every(x => x === false) && r.still === '' && J(r.before) === J([0, 0]), 'never the synth’s port, a LUMI, a named device or a port that is not there: ' + J(r.refused));
+    ok(J(r.targets2) === J(['synth:midi:MIDIOUT3 (U6MIDI Pro)', 'helix:cable:MIDIOUT2 (U6MIDI Pro)']) && r.store.helixOut === 'MIDIOUT2 (U6MIDI Pro)' && r.rows2[1].sw === 'true' && /Gets soundLAB’s tempo: 120/.test(r.rows2[1].say),
+      'picked: the Helix gets soundLAB’s tempo on that port, with its own switch: ' + J([r.targets2, r.rows2[1]]));
+    ok(r.o2 >= 10 && r.sameTimes && r.o2other === 0 && J(r.o3tr) === J([0xFA, 0xFC]) && r.o1 === 0, 'ticks only on that port, the same ones the synth gets (' + r.o2 + '); Start and Stop go to the synth alone: ' + J([r.o2other, r.o3tr, r.o1]));
+    ok(r.hints.some(h => /Receive MIDI Clock/.test(h)) && r.focus === 'rig-helixout', 'with the Helix’s one setting; the list keeps the focus: ' + J([r.focus]));
+    ok(r.off[0].sw === 'false' && r.off[0].say === 'Off' && r.off[1] === 0 && r.off[2], 'its switch off: no tick on that port, the synth keeps its own: ' + J(r.off));
+    ok(J(r.taken.targets) === J(['synth:MIDIOUT2 (U6MIDI Pro)']) && /is the synth’s port now/.test(r.taken.rows[1] || '') && J(r.back) === J(['synth:MIDIOUT3 (U6MIDI Pro)', 'helix:MIDIOUT2 (U6MIDI Pro)']),
+      'the synth moved onto that port: one clock there, the Helix’s row says why; moved back, the Helix has it again: ' + J([r.taken.rows, r.back]));
+    ok(r.rows3[1].sw === null && !r.store3.helixOut && r.o2none === 0, '“Nothing” again: no tick there, the row is as before');
     ok(d.errs.length === 0, 'no page errors: ' + J(d.errs));
     await d.ctx.close();
   }

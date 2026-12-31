@@ -367,6 +367,7 @@
     try {
       if (hx && hx.bridge && hx.bridge.open) { o.link = true; o.route = hx.bridge.status && hx.bridge.status.route === 'usb' ? 'USB cable' : hx.bridge.status ? 'Wi-Fi' : ''; }
       if (hx && hx.midi && hx.midi.mode === 'web' && hx.midi.out) o.midi = hx.midi.out.name || 'MIDI';
+      else if (hx && hx.clock && hx.clock.mode() === 'midi') o.midi = hx.clock.name() || 'MIDI';   // its MIDI port is listed (the Helix page was not opened yet)
     } catch (e) { /* the Helix page is not there */ }
     return o;
   }
@@ -443,6 +444,13 @@
     if (id === 'shared') h += '<option value="shared" selected>Same as key lights</option>';
     return '<label class="rig-field">Synth plays through<select id="rig-out">' + h + '</select></label>';
   }
+  // a Helix whose MIDI IN hangs on a port of a MIDI box: no name says which port, so it is asked
+  function cableSelect(pick) {
+    var h = '<option value=""' + (pick.want ? '' : ' selected') + '>Nothing</option>';
+    pick.options.forEach(function (n) { h += '<option value="' + esc(n) + '"' + (n === pick.want ? ' selected' : '') + '>' + esc(n) + '</option>'; });
+    if (pick.want && pick.options.indexOf(pick.want) < 0) h += '<option value="' + esc(pick.want) + '" selected>' + esc(pick.want) + ' (not there)</option>';
+    return '<label class="rig-field rig-tfield">Its MIDI IN is plugged into<select id="rig-helixout">' + h + '</select></label>';
+  }
   function paint() {
     if (!root) return;
     var st = status(), m = M(), h = '';
@@ -497,14 +505,20 @@
     if (hx.link || hx.midi) h += row('ok', 'Helix', (hx.link ? 'Helix Link' + (hx.route ? ' (' + hx.route + ')' : '') : '') + (hx.link && hx.midi ? ' · ' : '') + (hx.midi ? 'MIDI: ' + esc(hx.midi) : ''), '<button type="button" class="btn sm" data-riggo="helix">Open</button>');
     else h += row('', 'Helix', 'Not connected.', '<button type="button" class="btn sm" data-riggo="helix">Open</button>');
     if (st.controller) h += row('ok', 'Controller', 'Steam Controller linked.', '<button type="button" class="btn sm" data-riggo="beatpad">Open</button>');
+    h += '<div class="rig-acts"><button type="button" class="btn sm" id="rig-find"' + (st.probing ? ' disabled' : '') + '>' + (st.probing ? 'Looking…' : 'Find my gear') + '</button>' +
+      '<button type="button" class="btn sm danger" id="rig-panic" title="Stops every note on the synth">All notes off</button>' +
+      '<button type="button" class="btn sm" data-riggo="settings">Sound in and out</button></div>' +
+      (note ? '<p class="rig-note" role="status">' + esc(note) + '</p>' : '');
     // TEMPO (js/clock.js, the one clock): soundLAB's tempo goes to the gear that is there.
-    // One switch per device; a device that is not there has no row.
+    // One switch per device; a device that is not there has no row. Below the buttons: what
+    // was in reach before (All notes off) stays where it was.
     var tp = App.clock && App.clock.status ? App.clock.status() : null;
     if (tp && tp.rows.length) {
       h += '<div class="rig-tempo"><span class="rig-lab">Send soundLAB’s tempo to</span>' +
         tp.rows.map(function (r) {
           return '<div class="rig-trow' + (r.sending ? ' on' : '') + '"><div class="rig-what"><b>' + esc(r.label) + '</b><span>' + esc(r.say) + '</span></div>' +
-            (r.fixed ? '' : '<button type="button" class="rig-sw" role="switch" aria-checked="' + (r.on ? 'true' : 'false') + '" data-rigclock="' + r.kind + '" aria-label="Send soundLAB’s tempo to ' + esc(r.label) + '"><i></i></button>') + '</div>';
+            (r.fixed ? '' : '<button type="button" class="rig-sw" role="switch" aria-checked="' + (r.on ? 'true' : 'false') + '" data-rigclock="' + r.kind + '" aria-label="Send soundLAB’s tempo to ' + esc(r.label) + '"><i></i></button>') +
+            (r.pick ? cableSelect(r.pick) : '') + '</div>';
         }).join('') +
         tp.hints.map(function (t) { return '<p class="rig-hint">' + esc(t) + '</p>'; }).join('') +
         (tp.foreign.length ? '<div class="rig-clash" role="status">' + tp.foreign.map(function (n) {
@@ -512,10 +526,6 @@
         }).join('') + (tp.fix ? '<p>' + esc(tp.fix) + '</p>' : '') + '</div>' : '') +
         '</div>';
     }
-    h += '<div class="rig-acts"><button type="button" class="btn sm" id="rig-find"' + (st.probing ? ' disabled' : '') + '>' + (st.probing ? 'Looking…' : 'Find my gear') + '</button>' +
-      '<button type="button" class="btn sm danger" id="rig-panic" title="Stops every note on the synth">All notes off</button>' +
-      '<button type="button" class="btn sm" data-riggo="settings">Sound in and out</button></div>' +
-      (note ? '<p class="rig-note" role="status">' + esc(note) + '</p>' : '');
     setHtml(h);
   }
   function say(t) { note = t || ''; paint(); }
@@ -551,6 +561,7 @@
   function onChange(e) {
     var t = e.target, h = H();
     if (t.id === 'rig-out' && h && h.pickOut) { note = ''; h.pickOut(t.value); lastKey = ''; autoProbe(); emit(); }
+    if (t.id === 'rig-helixout' && App.clock && App.clock.helixOut) { App.clock.helixOut(t.value); paint(); }
   }
 
   App.register('rig', {

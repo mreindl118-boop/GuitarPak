@@ -1306,6 +1306,7 @@ html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #0d1014; } /* the full-sc
 /* My gear > Tempo (js/clock.js): one switch per device that gets soundLAB's tempo */
 .rig-tempo { display: grid; gap: var(--sl-space-2); margin-top: var(--sl-space-2); padding-top: var(--sl-space-3); border-top: 1px solid var(--sl-line); }
 .rig-trow { display: grid; grid-template-columns: 1fr auto; gap: var(--sl-space-4); align-items: center; min-height: var(--sl-tap-min); padding: var(--sl-space-2) var(--sl-space-4); border: 1px solid var(--sl-line); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); }
+.rig-tfield { grid-column: 1 / -1; padding-bottom: var(--sl-space-1); }
 .rig-sw { position: relative; flex: none; width: 54px; height: 32px; padding: 0; border: 0; border-radius: var(--sl-radius-pill); background: var(--sl-line-strong); cursor: pointer; transition: background var(--sl-dur) var(--sl-ease); }
 .rig-sw::before { content: ''; position: absolute; inset: -6px -4px; } /* 44 px to tap */
 .rig-sw i { position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--sl-key-white); box-shadow: var(--sl-shadow-1); transition: transform var(--sl-dur) var(--sl-ease); }
