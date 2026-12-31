@@ -250,10 +250,10 @@ async function open(browser, opts) {
   ok(wOff.off && wOff.shown && wOff.t === 'MODX8+ not answering' && wOff.fits && wOff.back === 'LUMI plays MODX8+', 'the synth switched off: “MODX8+ not answering”, and back when it answers: ' + J(wOff));
   const wctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await wctx.addInitScript(rigScript, { syx: SYX, seed: {}, wanted: false });
-  const w4 = await open(browser, { ctx: wctx, wanted: false });
-  const wNone = await w4.page.evaluate(async () => { await __wait(300); const w = __q('#rig-btn .rig-words'); return { t: w ? w.textContent : null, shown: !!w && getComputedStyle(w).display !== 'none' && w.offsetWidth > 0, asks: __asks }; });
+  const wFresh = await open(browser, { ctx: wctx, wanted: false });
+  const wNone = await wFresh.page.evaluate(async () => { await __wait(300); const w = __q('#rig-btn .rig-words'); return { t: w ? w.textContent : null, shown: !!w && getComputedStyle(w).display !== 'none' && w.offsetWidth > 0, asks: __asks }; });
   ok(wNone.shown && wNone.t === 'Connect gear' && wNone.asks === 0, 'before Connect it says “Connect gear” (and still asks for nothing): ' + J(wNone));
-  ok(w4.errs.length === 0, 'no page errors: ' + w4.errs.join(' | '));
+  ok(wFresh.errs.length === 0, 'no page errors: ' + wFresh.errs.join(' | '));
   await wctx.close();
 
   console.log('# the ways in: Settings\u2019 button, the sheet\u2019s own help tour, the welcome tour');
@@ -274,8 +274,8 @@ async function open(browser, opts) {
     return o;
   });
   ok(ways.btn === 'Open My gear' && /MIDI keyboard/.test(ways.card || '') && ways.sheet === 'rig', 'Settings \u203a MIDI keyboard has “Open My gear”, and it opens the sheet: ' + J([ways.btn, ways.card, ways.sheet]));
-  ok(ways.tour && ways.title === 'My gear' && /^1 of 4$/.test(ways.count || '') && ways.steps === 4 && ways.missing.length === 0, 'the ? on the sheet starts the My gear tour; each step points at a part of the sheet: ' + J([ways.title, ways.count, ways.missing]));
-  ok(J(ways.titles) === J(['My gear', 'Where the LUMI plays', 'Synth plays through', 'Find my gear']) && ways.closed, 'four steps in plain words, Done closes it: ' + J(ways.titles));
+  ok(ways.tour && ways.title === 'My gear' && /^1 of 5$/.test(ways.count || '') && ways.steps === 5 && ways.missing.length === 0, 'the ? on the sheet starts the My gear tour; each step points at a part of the sheet: ' + J([ways.title, ways.count, ways.missing]));
+  ok(J(ways.titles) === J(['My gear', 'Where the LUMI plays', 'Synth plays through', 'Find my gear', 'One tempo for the gear']) && ways.closed, 'five steps in plain words (the last one: the Tempo block), Done closes it: ' + J(ways.titles));
   // a first start (nothing stored): the welcome tour introduces the cable button
   const fctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await fctx.addInitScript(() => { window.__rawIdentity = true; localStorage.setItem('guitarlab.qz.landed', 'true'); });

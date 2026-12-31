@@ -117,7 +117,7 @@ async function checkIn(page, focus, fit) {
   let tech = s.parts[0].blocks, song = s.parts[1].blocks;
   ok(tech.map(b => b.title).join(' > ') === 'Five-finger exercise > Scale > Chord shapes > Theory > Improvise', 'Technique: ' + tech.map(b => b.title).join(' > '));
   ok(tech.map(b => b.uid).join() === 'keys.five,keys.scale,keys.shapes,keys.read,keys.improv', 'blocks that stayed keep their ids');
-  ok(/Fingers low, close to the keys/.test(tech[0].hint) && /Root, first, second inversion/.test(tech[2].hint), 'each block has its one-line hint');
+  ok(/Stay close to the keys/.test(tech[0].hint) && /Root, first, second inversion/.test(tech[2].hint), 'each block has its one-line hint');
   ok(song.map(b => b.title).join(' > ') === 'Slow, one hand at a time > Loop the hard 4 bars > Hands together' && song[1].uid === 'keys.piece', 'Songs: ' + song.map(b => b.title).join(' > '));
   let chips = await page.evaluate(() => [...document.querySelectorAll('.ps-method span')].map(c => c.textContent).join('|'));
   ok(chips === 'Go slow|Loop a small part|One hand, then both', 'the method line on top of the Songs lane: ' + chips);
@@ -215,7 +215,7 @@ async function checkIn(page, focus, fit) {
   let has = await page.evaluate(() => ({ list: !!App.songList, ex: !!App.exercises, five: !!(App.keysLessons.LESSONS || []).filter(l => l.id === 'five-r')[0], notes: !!window.SLTeacherNotes }));
   await page.click('[data-ps-open="keys.five"]');
   let five = await page.evaluate(() => ({ page: App.active, inst: App.practiceInstrument.get() }));
-  ok(five.page === 'piano' && five.inst === 'piano' && /^Five-finger exercise: Fingers low/.test(await toast(page)), 'Five-finger exercise opens Piano' + (has.five ? ' (with its lesson)' : ' (the lesson is not in this build: the page as it is)'));
+  ok(five.page === 'piano' && five.inst === 'piano' && /^Five-finger exercise: Stay close/.test(await toast(page)), 'Five-finger exercise opens Piano' + (has.five ? ' (with its lesson)' : ' (the lesson is not in this build: the page as it is)'));
   await page.evaluate(() => App.switchTo('practiceplan'));
   await page.click('[data-ps-open="keys.shapes"]');
   ok(await page.evaluate(() => App.active === 'quiz') && /^Chord shapes: Root, first, second inversion/.test(await toast(page)), 'Chord shapes opens Exercises');

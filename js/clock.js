@@ -463,6 +463,14 @@
   }
 
   ['rig', 'midi:state', 'midihub:out', 'helix:midi'].forEach(function (ev) { App.on(ev, function () { setTimeout(refresh, 0); }); });
+  // THE FIRST LOOK, AND A SLOW ONE EVERY 2 s WHILE NOTHING IS SENT. The events above are not
+  // enough by themselves: js/midi.js reconnects 50 ms after ITS OWN file ran, and on a slow
+  // start that is before this file is read, so 'midi:state' and the rig's 'rig' had no
+  // listener here yet and nothing else follows them (a suite under load: gear connected,
+  // every condition true, no tick until the next event). The slow look costs a few property
+  // reads and also catches any change that comes without an event.
+  setTimeout(refresh, 0);
+  setInterval(function () { if (nowFn || run.on) return; cache = null; if (targets().length) refresh(); }, 2000);
   // a tab that goes away with a device still running stops it
   window.addEventListener('pagehide', function () { if (run.began) { transport(0xFC, now()); run.began = false; } stopLoop(); });
   window.addEventListener('pageshow', function (e) { if (e && e.persisted) refresh(); });

@@ -29,7 +29,7 @@ NO_LUMI_OUT, App.midi.mute / muteFrom, the Hub's "App voice" and "LUMI plays" bo
 each feature DOES still holds; WHERE it runs and WHO sounds a key is this entry.
 STAGE 1, ONE DOCUMENT: the Gear pages are normal pages of index.html. js/app.js: PAGES = one flat list of 20
 (HOME = PAGES[0] 'quiz', the last page in app.tab), GROUPS = six sections named for what is in them: Practice
-(gtheory: quiz, practiceplan, shed, theory) | Guitar (ginst: fretboard, chords, tab, notation, tuner) | Keys
+(gtheory: practiceplan "Today", quiz, shed, theory) | Guitar (ginst: fretboard, chords, tab, notation, tuner) | Keys
 (gkeys: piano, chart, pads) | Voice (gvoice: vocal) | Songs (gplay: songs, jam) | Gear (ggear: deck, liveset,
 helix, beatpad, midihub = the pills Synth | Live sets | Helix | Beat Pad | MIDI). Learn / Play / Train were
 three words for practice; gprac, gsynth, ghelix and gbeat are gone (a section still remembers its page in
@@ -158,20 +158,122 @@ caps only for a small kicker or a badge. Left in caps on purpose: .brand (the wo
 under them (it was an outlined amber box); phone bottom bar = the open section's icon on --accent-soft; the
 sub-page strip's open page = a filled chip in plain ink (--card2 + an inset --ctl-border: amber is the
 section's line above); .card h2 = 24 px / 600 plain case, no amber dot; label.field / .ctl-label 13 px /
-500 plain case; the tag by the wordmark reads 3.0. TOP-BAR TOOLS, in this order: key chip (#ctx-btn), My
+500 plain case; the tag by the wordmark reads 3.0. TOP-BAR TOOLS, in this order: the transport #tp joined to the key chip (#ctx-btn), My
 gear (#rig-btn), metronome (#met-btn), Lights & help (#lights-btn; hidden at <= 640 px: it opens from My
 gear there), page help (#help-btn), Settings (#settings-btn). (e) NAMES: page labels in app.js SPACE_LABELS /
-SUB_LABELS (Synth, Live sets, MIDI, Circle of fifths, Practice plan, Chord charts); Settings' MIDI keyboard
+SUB_LABELS (Synth, Live sets, MIDI, Circle of fifths, Today, Chord charts); Settings' MIDI keyboard
 card points to My gear (#set-open-rig "Open My gear"); TOURS.rig (js/help.js) opens from the (?) in the
 sheet head (data-sheet-help, as on the other two sheets). A new control: plain case, --sl-* tokens only
 (suite tokens), amber for ONE thing per view.
-THE REST OF 3.0: one marked line per part, each written by its own builder (nothing under a marker = not
-described here yet; read that module's own header).
-<!-- 3.0: transport -->
-<!-- 3.0: clock -->
-<!-- 3.0: practice -->
-<!-- 3.0: notes -->
-<!-- 3.0: drills -->
+STAGE 4, ONE TRANSPORT (the owner, 12-31: "anything play pause stop record need to be mastered under one key
+line top bar button. tempo too."). js/transport.js = App.transport / SLTransport {state, play, pause, toggle,
+stop, record, of(page), refresh}. A PAGE HANDS ITS TRANSPORT OVER as `transport` in the object it gives
+App.register (read with App.moduleOf(page).transport; App.moduleNames() lists the modules): {label (string |
+fn: what Play starts here, plain words), state() -> {playing, paused, recording}, play(), stop(), pause()?
+(none = the master stops instead), record()? (toggles, like the page's own Record), canRecord()?, canPause()?,
+canPlay()?} and says "my state changed" with App.emit('transport:changed', {page}). Each member does EXACTLY
+what the page's own button does. TARGET RULE: what plays or records (the page on screen first) -> else the page
+on screen when it is paused or can play -> else the metronome ('met'). stop() = EVERYTHING: every page
+transport that plays, records or is paused, the metronome, then 'transport:claim' {owner: 'master'} (every
+transport stops on a foreign claim). Bus 'transport:master' {playing, paused, recording, owner, action play |
+pause | stop | record} once per change (the clock reads it); 'page' {name, from} at the end of App.switchTo.
+THE CONTROL: #tp (role group "Play, stop and record") = #tp-play (data-tp play | pause | stop | all), #tp-stop
+("Stop everything"), #tp-rec (hidden unless the target can record), joined to the key chip #ctx-btn as ONE
+capsule (it re-docks itself right before the chip: #ps-chip and #ac-chip are inserted before it). Labels name
+the thing ("Play: Scale run", "Pause: Jam band", "Record: Voice take"). Up to 700 px: Play alone (it is Stop
+everything while anything plays) + Record, no Stop. WHO HANDS ONE OVER: fretboard = tab = notation (the one
+runner), piano (the scale run; a Keys lesson run while one is on, App.keysLessons.endRun()), jam, chords
+(canPlay false with no chords), songs (the bar-loop player, with pause; the tutorial's loop:
+App.songTutor.loopTarget(), bus 'sgt:target'), chart (Play all; record = Play it in), vocal (record = Record;
+play = the take shown, else the notes to sing), beatpad (play / stop / record through its engine), midihub (a
+getter: null unless the Player has a file; pause), shed (the run; a guided performance =
+PerformancePlayer.transport, pause + resume), theory (Circle practice). play() does nothing while its page is
+off screen (the Circle has no such guard). No transport (quiz, pads, tuner, ...) = the metronome. The key
+menu's #cx-met, #met-btn and the full-screen dock are unchanged. A new page with something to play hands
+over a `transport` and emits 'transport:changed': NEVER a second top-bar control, never a page-only Stop
+that the master cannot reach. Suites transport (uses Pads as the page without a player), transport-pages.
+STAGE 4, ONE CLOCK (same message: "all clocked and midid to helix and mod x super knowb light"). js/clock.js =
+App.clock / SLClock: MIDI timing clock (F8, 24 per beat) at met.bpm = soundLAB's tempo is THE tempo. WHO GETS
+IT: the synth (the MIDI page's output when the rig trusts it: it answered the identity request or was picked
+by hand) and a Helix with a MIDI path: its own allow-listed MIDI port (SLHelix.clock.send, WITHOUT the Arm
+gate: the switch is the yes for tempo only), or the plain port named in My gear "Its MIDI IN is plugged into"
+(rig.clock.helixOut, a port NAME; ticks only), or, in the phone / tablet apps' one shared output, four taps
+of Tap through the Arm gate. Helix Link alone cannot set the tempo: My gear says so. NEVER a LUMI, never from
+a window that does not drive the gear (App.rig.owner), never before MIDI is connected. Start (FA) / Continue
+(FB after a pause) / Stop (FC) follow 'transport:master' and 'met:state' (the click alone counts), to the
+synth only. TIMING: handed over 60 ms ahead with Web MIDI timestamps (App.midi.sendClock(portId, [byte], at):
+only F8 / FA / FB / FC, never to a LUMI, no 'midi:out') from a 15 ms Worker tick (the page's own timer until
+the Worker's first); tick 0 sits on the click's beat while it runs; a tempo change moves the NEXT tick (no
+burst, no gap); after a stall whole missed beats are left out and the rest is made up at no more than double
+pace, never dated back. Store rig.clock {synth, helix, helixOut} (a missing switch reads ON: the owner asked
+for it in words); hx.followTempo has no reader or writer now (not deleted). Bus 'clock' (the status), 'clock:out'
+{bytes, at, portId, port, kind} (the Monitor and the Scope read it), 'helix:midi' {mode midi | taps | none};
+'midi:raw' carries `at`. UI: My gear's block "Send soundLAB's tempo to" (.rig-tempo, .rig-trow,
+.rig-sw[data-rigclock synth | helix], #rig-helixout), one line per device saying what really happens, hints
+with the device's own menu path, the TWO-CLOCKS warning (.rig-clash, #rig-btn.rig-warn) when an input that is
+not soundLAB's own delivers a clock. The MIDI page's #mh-clock and the Helix page's #hx-follow are views of
+the same switches (the Hub's own ticker is gone; Thru passes no clock bytes on while the clock sends).
+VERIFIED in the manuals (MODX6/7/8 reference manual; Helix Stadium manual): MODX [UTILITY] > Tempo Settings >
+MIDI Sync = MIDI, Knob Flash, Clock Out; Helix Global Settings > Tempo/Click > Receive MIDI Clock (Auto / Off),
+its TAP LED flashes blue when synced. NOT verified: the MODX+ screens, and that the Super Knob's flash follows
+an external clock (forum posts only); nothing was tried on the real gear. On the owner's MIDI box IN 3 (the
+Helix's MIDI OUT) goes on to OUT 3 (the MODX): a Helix that sends its own clock or has MIDI THRU on would give
+the MODX every tick twice. tests/env.js: a stand-in output swallows timed clock bytes unless
+window.__rawClock. Never a second clock ticker; never clock bytes through App.midi.send. Suite clock.
+STAGE 4, PRACTICE > TODAY (the owner, 12-31: "streamline learning tools ... skills and specifics as separate
+things ... technique and song are separate"). Page 'practiceplan' is labelled Today and is the FIRST page of
+Practice (gtheory pages = practiceplan, quiz, shed, theory; HOME stays 'quiz'). ONE session, TWO LANES
+(#ps-lanes, .ps-lane[data-lane tech | song], side by side from 900 px): TECHNIQUE (skills, per instrument;
+Keys = Five-finger exercise -> Keys lesson 'five-r', Scale, Chord shapes -> App.exercises.open('shapes',
+'piano'), Theory, Improvise) and SONGS (the specifics: the song picker #ps-song = App.songList + the songs the
+notes name; the method strip; blocks slow / loop the hard 4 bars / together, opened with App.songList.open).
+Setup card: Instrument, How long?, What? = Technique | Songs | Both ([data-ps-kind], ps.kind tech | song |
+both; Both = about 45 % / 55 %). The engine is the practice session's as before: ps.run, the top-bar chip
+#ps-chip, the alarm, the check-in #ps-check, ps.log 90 days, block uids. Two folds: TEACHER'S NOTES
+(#pp-notesd: a text box, Paste (clipboard html when there is one), the doc link as a bookmark that is never
+fetched, Clear + Undo; saved at once: pp.notes {text, parsed, at}, pp.link; ON THIS DEVICE ONLY, never synced)
+and RANDOM IDEAS (#pp-prompts, the random prompts with their old ids). A note sits under the block of its
+skill ("Teacher"; red in the doc = "This week") and under the picked song (chords as chips). New store keys
+ps.kind, ps.song, pp.notes, pp.link, pp.notes3 (the one-time read of the old active student's notes), pp.open.
+NO READER, NO WRITER, NEVER DELETED (the live app still uses them): pp.students + pp.active (read once),
+pp.sessions, pp.history, pp.gaps, pp.running, ps.open. GONE FROM THE PAGE: the students, the measured
+"Today's <instrument> session" list + Refresh progress, Last seven days, "What soundLAB can't do yet" + Export
+gaps, Review / Accept, the file import, the Learn instrument strip on this page; a Keys block is a built-in
+block done by the check-in like every other. App.practicePlan = {teacher, notes, setNotes(text, html?),
+clearNotes, link, setLink, validLink, paste}; App.practiceSession gained setKind, setSong, remote(action);
+bus 'practiceplan:notes' {at}. onRemote: next = start the next open block (the check-in when the time is up),
+back = open the running block's tool again, stop = pause. PRIVACY RULE (the repo is public): no teacher's
+name, no real lesson notes or song notes in code, tests, docs or commit messages; notes come in by paste and
+stay in localStorage; tests use made-up sheets. Suites practiceplan, practicesession, remote-plan, prompts.
+docs/PRACTICE-PLAN.md, docs/PRACTICE-SESSION.md.
+STAGE 4, THE NOTES READER + THE ONE SONG LIST. js/teachernotes.js = SLTeacherNotes (UMD: page + Node, no DOM
+needed, no network, no store): parse({html, text}) -> {technique: [{skill five | scale | chords | theory |
+improv | other, text, red, href?}], method: [text], songs: [{name, red, notes: [{text, chords: [names], href?}]}],
+rest: [text]}. It reads what Google Docs puts on the clipboard (nested lists, inline styles, sibling lists
+with margins), Markdown / indented text and flat lines; a red text color (#980000-like) = this week; a
+"practice strategy" list = method; containers (band pieces, repertoire, ...) are not songs, their children
+are; loose chord lines belong to the song above. Caps 512 KB html / 128 KB text; never throws. js/songlist.js =
+App.songList / SLSongList: all() -> [{id 's:<name>', name, src chart | saved | library | notes | spotify, has
+{chart, saved, lib}, red, now, artist}] = ONE entry per song across cc.charts, sgt.songs, sg.lib,
+pp.notes.parsed.songs and the Spotify song now (normalized names; a notes name of two or more words inside a
+longer name matches it); match(name); notesFor(id); open(id) -> 'chart' | 'songs' | null (its chart through the
+new App.chordChart.open(id), else the saved song, else the library item). No UI, no store, no event.
+tests/teachernotes-fixtures.js = a MADE-UP sheet for both suites. Suites teachernotes (pure Node), songlist.
+STAGE 4, THE KEYS DRILLS (what a piano teacher's technique list asks for and the app did not have). FIVE-FINGER
+EXERCISE = Keys scale lessons 'five-r' / 'five-l', first in "Start here" (27 lessons; a new player still
+starts on 'c-r'): pattern 'f5' (Theory.exerciseSeq), one position = 1-2-3-4-5-4-3-2-1 with the last note held
+to the bar line, and THE HAND MOVES UP ONE WHITE KEY per time through: 1x = C; 2x = C, D, home; 4x = C D E F,
+home; infinite = all eight positions and back. fivePlan() -> R.five; App.keys.handPos([5 midi] | null) draws
+the five keys under the hand, fingers 1 to 5 with no thumb crossing (fingerGeneric: a five-note path). No
+both-hands lesson: the lesson engine judges one hand. CHORD SHAPES = Exercises unit 'shapes' (topic Chords,
+piano, answered by PLAYING): levels White-key chords root position / First inversion / Second inversion / All
+three shapes on C Dm Em F G Am; GEN.shape: the LOWEST key played decides the shape, any octave (the older "any
+inversion" levels grade as before); items 'sh:<chord>.<0|1|2>'; the keys light through lumiTargets ->
+App.midi.guide. It is a SIDE UNIT (side: true): drawn at the end of the Chords section, numbered after the 59
+course nodes, open from the start, no jump test, so no stored level or node number moves. NEVER insert a unit
+into the middle of COURSE (level ids and node numbers are positional): append, or make it a side unit.
+App.exercises = {open(unitId, mode?) -> true | false, units() -> [{id, name, topic, modes}]} = the public
+door into Exercises (Today uses it). Suites fivefinger, chordshapes (+ exercise-seq, fingering).
 2.8.11 (BETA ONLY, 2026-12-29; sw CACHE v64; numbers by merge order): THE BEAT PAD KEEPS THE CONTROLLER
 WHILE ITS WINDOW IS HIDDEN (the owner, 12-29: "how we doing on the no controls when beat pad soundlab is the
 highlighted app"). Controller Link's log of 12-26 showed the page itself sending quiet off 2-7 s after it
@@ -848,7 +950,22 @@ js/rig.js         THE ONE WIRING (3.0; App.rig = window.SLRig; loaded right afte
                   the hush lines (what can keep a key silent, each with its
                   Turn off), Find my gear, All notes off, Use this window.
                   Read 3.0.0 at the top and docs/RIG.md before changing it.
-<!-- 3.0: the Layout entries of the other new 3.0 modules (transport, clock, practice, notes, drills) go here -->
+js/transport.js   THE MASTER TRANSPORT (3.0; App.transport): the one Play / Stop /
+                  Record control #tp beside the key chip, the target rule, Stop
+                  everything, bus 'transport:master'. A page hands its player
+                  over as `transport` in its App.register object. Read 3.0.0
+                  "ONE TRANSPORT" at the top. Loaded right after metronome.js.
+js/clock.js       THE ONE CLOCK (3.0; App.clock): MIDI clock at met.bpm to the
+                  synth and to a Helix with a MIDI path, Start / Stop with the
+                  transport, the switches in My gear (rig.clock). Read 3.0.0
+                  "ONE CLOCK" at the top. Loaded right after rig.js.
+js/teachernotes.js TEACHER'S NOTES READER (3.0; SLTeacherNotes.parse, pure): a
+                  pasted lesson sheet -> technique notes by skill, the practice
+                  method, songs with their notes and chords.
+js/songlist.js    THE ONE SONG LIST (3.0; App.songList): charts, saved songs, the
+                  library, the songs the notes name and the Spotify song as one
+                  list; open(id) opens the best tool. Both feed Practice > Today
+                  and are loaded right before practicesession.js.
 js/midiguitar.js  MIDI GUITAR (2.0 beta / v2, docs/MIDI-GUITAR.md): a guitar
                   with one MIDI channel per string (the Rock Band 3 Squier via
                   the UR24C's MIDI IN). FOUND BY ITSELF from one strum (mg.port

@@ -692,8 +692,8 @@
     return '<p class="kl-five" id="kl-five"><b>' + (n === 0 ? '∞ walks the hand up all eight positions, C to the next C, and back down, until you stop.'
       : n === 1 ? '1× plays the C position once.'
       : n + '× plays ' + (n === 2 ? 'the C position, then the D position,' : 'four positions, C D E F,') + ' and ends back on C.') + '</b> ' +
-      (n === 1 ? 'With 2× or more the whole hand moves up one white key each time through. Keep your fingers low and close to the keys.'
-        : 'The whole hand moves up one white key each time through. Keep your fingers low and close to the keys, and move the hand as one piece.') + '</p>';
+      (n === 1 ? 'With 2× or more the whole hand moves up one white key each time through. Stay close to the keys: small, relaxed finger moves.'
+        : 'The whole hand moves up one white key each time through. Stay close to the keys with small, relaxed finger moves, and move the hand as one piece.') + '</p>';
   }
 
   function listHTML() {

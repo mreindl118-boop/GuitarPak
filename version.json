@@ -1,6 +1,6 @@
 {
   "version": "0.75.0",
   "apk": "https://github.com/mreindl118-boop/GuitarPak/raw/main/releases/soundLAB-alpha.apk",
-  "notes": "soundLAB 2.8.11 (beta): the Beat Pad keeps your Steam Controller. It used to hand the controller back to Steam a few seconds after the soundLAB window was minimized or covered by another window. Now it stays a beat pad for as long as the Beat Pad tab is open; leaving the tab, closing Gear or pressing Disconnect give it back to Steam. soundLAB 2.8.10 (beta): the orange LUMI band on Gear's Keyboard map (Synth > Deck) keeps up. Press the LUMI's own octave buttons and the band moves with them right away. And with the band moved an octave, playing octaves no longer leaves a key hanging or dead on the MODX.",
-  "web": "2.8.11"
+  "notes": "soundLAB 3.0 (beta): one app, one wiring, a new look. Gear (Synth, Live sets, Helix, Beat Pad, MIDI) is part of the one soundLAB window: no second window, no panel. The cable button in the top bar opens My gear. It finds your LUMI and your synth by itself, and one switch says where the LUMI plays (soundLAB, Synth or Both) on every page. One Play / Stop / Record control sits beside the key and tempo and runs whatever the page you are on can play. soundLAB's tempo goes out as MIDI clock to the synth, and to a Helix that has a MIDI cable. Practice > Today is one session with two lanes, Technique and Songs. Paste your teacher's notes and each one sits under the block it belongs to. New for the keys: the five-finger exercise (Piano, scale lessons) and Chord shapes (Exercises): root position, first and second inversion.",
+  "web": "3.0.0"
 }

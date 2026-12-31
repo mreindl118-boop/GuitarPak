@@ -122,7 +122,7 @@ const J = JSON.stringify;
   ok(/^1× plays the C position once/.test(list.says[1]) && /^2× plays the C position, then the D position, and ends back on C/.test(list.says[2]) &&
     /^4× plays four positions, C D E F, and ends back on C/.test(list.says[4]) && /^∞ walks the hand up all eight positions/.test(list.says[0]),
     'one plain line says what each times-through plays: ' + J(list.says));
-  ok(/whole hand moves up one white key/.test(list.rest) && /fingers low/.test(list.rest), 'and how to play it: ' + list.rest.slice(list.says[0].length).trim());
+  ok(/whole hand moves up one white key/.test(list.rest) && /close to the keys/.test(list.rest), 'and how to play it: ' + list.rest.slice(list.says[0].length).trim());
   ok(/each position is one loop/.test(list.inf), 'the endless note fits the exercise: ' + list.inf);
   ok(/Left hand/.test(list.left) && /Fingers 5-4-3-2-1-2-3-4-5/.test(list.left) && list.rowOn === 'five-l', 'the left hand: ' + list.left);
 

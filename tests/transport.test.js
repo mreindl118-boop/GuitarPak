@@ -64,7 +64,7 @@ const text = (page, sel) => page.evaluate((s) => { const e = document.querySelec
       kids: Array.from(tp.children).map(x => x.tagName + '#' + x.id), recHidden: document.getElementById('tp-rec').hidden,
       gap: Math.round(c.left - a.right), sameRow: Math.abs(a.top - c.top) < 1 && Math.abs(a.height - c.height) < 1,
       api: ['state', 'play', 'pause', 'toggle', 'stop', 'record', 'of'].filter(k => typeof App.transport[k] === 'function').length, same: window.SLTransport === App.transport,
-      of: [!!App.transport.of('jam'), !!App.transport.of('met'), App.transport.of('theory'), App.transport.of('nope')] };
+      of: [!!App.transport.of('jam'), !!App.transport.of('met'), App.transport.of('pads'), App.transport.of('nope')] };
   });
   ok(dom.parent === 'tabs' && dom.next === 'ctx-btn', '#tp sits in the top bar tools right before the key chip (other chips come before it): ' + dom.parent + ' / ' + dom.next);
   ok(dom.role === 'group' && dom.name === 'Play, stop and record', 'it is a named group: ' + dom.name);
@@ -74,9 +74,9 @@ const text = (page, sel) => page.evaluate((s) => { const e = document.querySelec
   ok(dom.of[0] && dom.of[1] && dom.of[2] === null && dom.of[3] === null, 'of(page) hands out a page transport, of("met") the metronome, null where there is none');
 
   console.log('# a page with nothing to play: the metronome');
-  await go(page, 'theory'); await events(page);
+  await go(page, 'pads'); await events(page);
   let u = await ui(page);
-  ok(u.st.target === 'met' && u.st.label === 'Metronome' && !u.st.playing && !u.st.canPause && !u.st.canRecord, 'the Circle page has no player: the target is the metronome: ' + J(u.st));
+  ok(u.st.target === 'met' && u.st.label === 'Metronome' && !u.st.playing && !u.st.canPause && !u.st.canRecord, 'the Pads page has no player: the target is the metronome: ' + J(u.st));
   ok(u.mode === 'play' && u.play === 'Play: Metronome' && u.playTitle === u.play && !u.on && !u.live, 'the button says so: ' + u.play);
   ok(u.stop === 'Stop everything' && u.stopTitle === u.stop && u.stopShown && !u.recShown, 'Stop is "Stop everything"; Record is not shown: ' + u.stop);
   await page.click('#tp-play');
@@ -151,7 +151,7 @@ const text = (page, sel) => page.evaluate((s) => { const e = document.querySelec
   console.log('# leaving the page');
   await page.click('#tp-play'); await until(page, () => App.transport.state().playing);
   await events(page);
-  await go(page, 'theory');
+  await go(page, 'pads');
   ok(await until(page, () => { const s = App.transport.state(); return !s.playing && s.paused; }), 'the run pauses when its pages are left, and the master knows');
   u = await ui(page);
   ok(u.st.target === 'met' && u.st.owner === 'fretboard' && u.play === 'Play: Metronome' && u.live, 'here Play is the metronome again; Stop still holds the paused run: ' + J(u.st));
@@ -202,7 +202,7 @@ const text = (page, sel) => page.evaluate((s) => { const e = document.querySelec
   ok(await until(page, () => App.transport.state().playing && App.transport.state().owner === 'jam' && /Stop/.test(document.getElementById('jam-play').textContent)), "Play starts the band; the page's own button shows Stop");
   u = await ui(page);
   ok(u.mode === 'stop' && u.play === 'Stop: Jam band' && u.on, 'the band cannot pause: the button is its Stop: ' + u.play);
-  await go(page, 'theory');
+  await go(page, 'pads');
   u = await ui(page);
   ok(u.st.playing && u.st.owner === 'jam' && u.st.target === 'jam' && u.play === 'Stop: Jam band' && u.owner === 'jam', 'on another page the master still shows the band playing: ' + J(u.st));
   ev = await events(page);
@@ -243,14 +243,14 @@ const text = (page, sel) => page.evaluate((s) => { const e = document.querySelec
   ok(await until(page, () => !App.transport.state().playing && document.getElementById('ch-play').textContent === 'Play'), 'and stops it on both');
   await page.click('#ch-play');
   ok(await until(page, () => document.getElementById('tp-play').getAttribute('data-tp') === 'stop'), "the page's own Play shows on the master");
-  await go(page, 'theory');
+  await go(page, 'pads');
   ok(await until(page, () => !App.transport.state().playing), 'the progression stops when its page is left, and the master follows');
   ev = await events(page);
   ok(acts(ev) === 'play:chords stop:chords play:chords stop:chords', 'the bus heard it all: ' + acts(ev));
 
   console.log('# Record: only where the page can record');
   const recs = [];
-  for (const n of ['quiz', 'theory', 'fretboard', 'tab', 'notation', 'chords', 'piano', 'jam']) {
+  for (const n of ['quiz', 'pads', 'theory', 'fretboard', 'tab', 'notation', 'chords', 'piano', 'jam']) {
     await go(page, n);
     const r = await ui(page);
     recs.push(n + ':' + (r.recShown ? 'shown' : 'hidden') + (r.st.canRecord ? '!' : ''));
@@ -278,7 +278,7 @@ const text = (page, sel) => page.evaluate((s) => { const e = document.querySelec
   ok(acts(ev) === 'record:tprec stop:tprec', "the bus: record, then stop: " + acts(ev));
   await page.click('#tp-rec'); await page.click('#tp-play');
   await until(page, () => App.transport.state().playing && App.transport.state().recording);
-  await go(page, 'theory');
+  await go(page, 'pads');
   u = await ui(page);
   ok(u.recShown && u.recPressed === 'true' && u.st.target === 'tprec' && u.play === 'Stop: Voice take', 'while it records, another page still shows and reaches it: ' + J(u.st));
   await page.click('#tp-stop');
@@ -319,7 +319,7 @@ const text = (page, sel) => page.evaluate((s) => { const e = document.querySelec
   await go(page, 'jam');
   await page.tap('#tp-play');
   ok(await until(page, () => App.transport.state().owner === 'jam'), 'the band from the phone');
-  await go(page, 'theory');
+  await go(page, 'pads');
   u = await ui(page);
   ok(u.play === 'Stop everything' && u.on, 'on another page the button still stops it: ' + u.play);
   await page.tap('#tp-play');

@@ -56,7 +56,7 @@
     },
     keys: function () { return {
       tech: { name: 'Keys', blocks: [
-        B('five', 'Five-finger exercise', 3, 1, 'piano', 'Piano · Scale lessons', 'Fingers low, close to the keys. Then move the hand up one step.', { skill: 'five', lesson: 'five-r' }),
+        B('five', 'Five-finger exercise', 3, 1, 'piano', 'Piano · Scale lessons', 'Stay close to the keys, hand relaxed. Then move the hand up one step.', { skill: 'five', lesson: 'five-r' }),
         B('scale', 'Scale', 4, 1, 'piano', 'Piano · Scale lessons', 'Slowest speed. Right hand, left hand, then both.', { skill: 'scale' }),
         B('shapes', 'Chord shapes', 4, 0, 'quiz', 'Exercises', 'Root, first, second inversion. Then every white-key chord.', { skill: 'chords', unit: ['shapes', 'piano'] }),
         B('read', 'Theory', 3, 0, 'quiz', 'Exercises', 'One level. Look, name, tap.', { skill: 'theory' }),

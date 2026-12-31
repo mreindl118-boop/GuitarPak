@@ -632,6 +632,66 @@ async function open(browser, opts) {
     await ctx.close();
   }
 
+  console.log('# gear that came up without an event reaching the clock (a slow start): it starts by itself within a few seconds');
+  {
+    const t = await open(browser, { wanted: false });
+    r = await t.page.evaluate(async () => {
+      const o = { before: App.clock.on, ready0: App.midi.ready };
+      // what a slow start does: these events fire while js/clock.js has no listener yet
+      const bus = App.emit, deaf = { 'midi:state': 1, 'rig': 1, 'helix:midi': 1, 'midihub:out': 1 };
+      App.emit = function (ev, d) { if (deaf[ev]) { o.missed = (o.missed || 0) + 1; return; } return bus.apply(App, arguments); };
+      await App.midi.enable();
+      await __wait(300);
+      o.early = App.clock.on; o.ready = App.midi.ready; o.owner = App.rig.owner;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 5000 && !(App.clock.on && __f8('hx').length > 0)) await __wait(50);
+      o.on = App.clock.on; o.ms = Math.round(performance.now() - t0); o.hx = __f8('hx').length; o.lumi = (__by.ol || []).filter(x => x.b.length === 1 && x.b[0] >= 0xF8).length;
+      App.emit = bus;
+      return o;
+    });
+    ok(!r.before && !r.ready0 && r.ready && r.owner === true && r.missed >= 1, 'MIDI came up and no event reached the clock: ' + J([r.ready, r.owner, r.missed]));
+    ok(r.on && r.hx > 0 && r.ms < 4500 && r.lumi === 0, 'the clock found its gear by itself (' + r.ms + ' ms) and the Helix gets its ticks: ' + J([r.on, r.hx]));
+    ok(t.errs.length === 0, 'no page errors: ' + J(t.errs));
+    await t.ctx.close();
+  }
+
+  console.log('# the real top bar drives it: Play and Stop there are Start and Stop on the cable (js/transport.js + js/clock.js together)');
+  {
+    const t = await open(browser, {});
+    await t.page.waitForFunction(() => App.transport && App.clock.on && __f8('o3').length > 0, null, { timeout: 8000 }).catch(() => {});
+    r = await t.page.evaluate(async () => {
+      const o = {};
+      const until = async (fn, ms) => { const t0 = performance.now(); while (performance.now() - t0 < (ms || 5000)) { if (fn()) return true; await __wait(40); } return false; };
+      App.switchTo('pads'); await __wait(200); __clear();
+      o.target = App.transport.state().target;
+      document.getElementById('tp-play').click();                 // a page with nothing to play: the click
+      o.clickOn = await until(() => App.metronome.running() && __tr('o3').length > 0);
+      o.click = __tr('o3');
+      document.getElementById('tp-stop').click();                 // Stop everything
+      o.clickOff = await until(() => !App.metronome.running() && __tr('o3').length > 1);
+      o.clickEnd = __tr('o3');
+      App.switchTo('jam'); await __wait(300); __clear();
+      document.getElementById('tp-play').click();
+      o.jamOn = await until(() => App.transport.state().playing && App.transport.state().owner === 'jam' && __tr('o3').length > 0, 8000);
+      o.jam = __tr('o3');
+      App.switchTo('pads'); await __wait(200);                    // the band plays on on another page
+      o.away = __tr('o3');
+      document.getElementById('tp-stop').click();
+      o.jamOff = await until(() => !App.transport.state().playing && __tr('o3').length > 1);
+      o.jamEnd = __tr('o3');
+      o.hx = __tr('hx'); o.ticks = __f8('o3').length > 0 && __f8('hx').length > 0;
+      o.lumi = (__by.ol || []).filter(x => x.b.length === 1 && x.b[0] >= 0xF8).length;
+      return o;
+    });
+    ok(r.target === 'met' && r.clickOn && J(r.click) === J([0xFA]), 'Play in the top bar on a page with no player starts the click, and the synth gets one Start: ' + J(r.click));
+    ok(r.clickOff && J(r.clickEnd) === J([0xFA, 0xFC]), 'Stop everything ends the click, and the synth gets one Stop: ' + J(r.clickEnd));
+    ok(r.jamOn && J(r.jam) === J([0xFA]) && J(r.away) === J([0xFA]), 'Play on Jam starts the band: one Start, and nothing more when the page is left: ' + J(r.away));
+    ok(r.jamOff && J(r.jamEnd) === J([0xFA, 0xFC]), 'Stop everything from another page: one Stop: ' + J(r.jamEnd));
+    ok(r.hx.length === 0 && r.ticks && r.lumi === 0, 'the Helix got ticks only, the LUMI nothing');
+    ok(t.errs.length === 0, 'no page errors: ' + J(t.errs));
+    await t.ctx.close();
+  }
+
   await browser.close();
   console.log(fails ? '\n' + fails + ' of ' + checks + ' checks FAILED' : '\nALL ' + checks + ' checks pass');
   process.exit(fails ? 1 : 0);
