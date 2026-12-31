@@ -27,6 +27,17 @@ const D_POP = song([['2:maj', 1], ['9:maj', 1], ['11:min', 1], ['7:maj', 1]], 2.
   ok(pick(D, song([['2:maj', 2], ['0:maj', 1], ['7:maj', 1]], 2.4, 4)) === '2mixolydian', 'D C G D (one note outside D major) = D Mixolydian');
   ok(pick({ pc: 11, mode: 'minor' }, song([['11:min', 2], ['4:maj', 2]], 2.4, 4)) === '11dorian', 'Bm E vamp called B minor = B Dorian');
   ok(pick({ pc: 7, mode: 'major' }, song([['4:min', 1], ['0:maj', 1], ['7:maj', 1], ['2:maj', 1]], 2.4, 4)) === 'base', 'Em C G D called G major stays G major (a near tie keeps Spotify)');
+  // THE LOOK-ALIKE (3.0.1): the owner's song in A major was turned into F# minor while it played
+  const A = { pc: 9, mode: 'major' }, C = { pc: 0, mode: 'major' }, pickB = (base, list) => { const r = MF.find(base, list, { both: true }); return r.changed ? r.key.pc + r.key.mode : 'base'; };
+  const FSM = song([['9:maj', 1], ['6:min', 2], ['4:maj', 1]], 3.2, 8), FSM2 = song([['6:min', 2], ['9:maj', 1], ['4:maj', 1]], 3.2, 8), FSM3 = song([['6:min', 3], ['4:maj', 1]], 3.2, 8);
+  ok([FSM, FSM2, FSM3].every(l => pick(A, l) === 'base' && pickB(A, l) === 'base'), 'A major, and the chords sit on F#m without ever coming home to it: stays A major, not its look-alike F# minor');
+  ok(pick(A, song([['9:maj', 1], ['7:maj', 1], ['2:maj', 1], ['4:maj', 1]], 3.2, 8)) === 'base', 'A G D E (G and G# alike) called A major stays A major');
+  ok(pick(A, song([['9:maj', 2], ['7:maj', 1], ['2:maj', 1]], 3.2, 8)) === '9mixolydian', 'A G D A called A major (G instead of G#) = A Mixolydian');
+  const AM = song([['9:min', 1], ['2:min', 1], ['4:maj', 1], ['9:min', 1]], 3.2, 8);
+  ok(pick(C, AM) === '9minor', 'Am Dm E Am that one check called C major = A minor: ' + pick(C, AM));
+  ok(pickB(C, AM) === 'base', '... but when the song database AND our own listening check both said C major, the chords alone do not overrule them');
+  ok(pick(C, AM.slice(0, 12)) === 'base', '... and not after half a minute of chords either');
+  ok(pick({ pc: 9, mode: 'minor' }, song([['0:maj', 2], ['5:maj', 1], ['7:maj', 1]], 3.2, 8)) === '0major', 'C F G C that one check called A minor = C major');
   const short = MF.find(D, song([['9:maj', 1], ['7:maj', 1]], 2.4, 2));
   ok(short.confidence === 'none' && !short.changed, 'too few chords: no call yet');
   ok(MF.find(null, A_MIXO).confidence === 'none', 'no key: no call');

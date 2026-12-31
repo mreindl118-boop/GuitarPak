@@ -43,7 +43,11 @@
 (function () {
   'use strict';
 
-  var READ_TIMEOUT_MS = 30000, READ_IDLE_MS = 1600, CHECK_MS = 1200, SEND_EVERY_MS = 40;
+  // Measured on the owner's MODX8+ over a MIDI cable (2026-12-31): the first piece of a read
+  // after 99 ms, 453 pieces (31.6 KB) in 10.5 s, never more than 57 ms between two. So a
+  // port that sends nothing for FIRST_MS is not the MODX's (its unused USB port kept a read
+  // waiting 30 s before 3.0.1).
+  var READ_TIMEOUT_MS = 30000, FIRST_MS = 4000, READ_IDLE_MS = 1600, READ_PIECES = 450, CHECK_MS = 1200, SEND_EVERY_MS = 40;
   var KB_LO = 21, KB_HI = 108, SCENE_CC = 92;
   var NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   var WHITE = [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1];
@@ -202,20 +206,33 @@
   function onPage() { return App.active === 'deck' && !document.hidden; }
 
   // ------------------------------------------------------------------ reading the MODX
+  var waitRig = false, lastPieces = 0;
   function read() {
-    var lib = L(), p = P();
+    var lib = L(), p = P(), rig = App.rig;
     if (S.reading || !lib || !p || !isModx()) return false;
     if (!App.midi || !App.midi.sysexOk) { S.readFail = 'The browser did not allow SysEx — press Connect again and allow it'; paintNow(); return false; }
+    // it is still being found out which port the MODX is on (js/rig.js, about a second): read there, once that is known
+    if (rig && rig.looking && rig.looking()) {
+      if (!waitRig) { waitRig = true; rig.settled().then(function () { waitRig = false; if (!S.perf || S.stale || onPage()) read(); }); }
+      return true;
+    }
     S.reading = true; S.readFail = ''; paintNow();
-    var tries = 0;
+    var tries = 0, moves = 0, waits = 0, SILENT = 'The MODX did not answer. Is it on? On the MODX, UTILITY › Settings › MIDI I/O must match its cable: USB for the USB cable, MIDI for MIDI cables.';
     (function once() {
       tries++;
-      var c = collector = { got: [], started: false, idle: 0, timer: 0 };
+      var c = collector = { got: [], started: false, idle: 0, timer: 0, out: outName() };
       c.finish = function (got, why) {
         clearTimeout(c.idle); clearTimeout(c.timer);
         if (collector === c) collector = null;
         var perf = null;
         if (got) { try { perf = lib.readPerformance(got); } catch (e) { console.error('MODX read', e); perf = null; } }
+        // the MODX turned out to be on another port: read it there at once (or another device
+        // was picked: there is nothing to read there)
+        if (!perf && why === 'moved') {
+          if (moves < 3 && isModx()) { moves++; tries = 0; once(); }
+          else { S.reading = false; paintAll(); }
+          return;
+        }
         if (!perf && tries < 2 && why !== 'refused') { setTimeout(once, 400); return; }
         S.reading = false;
         if (perf) {
@@ -231,19 +248,35 @@
         paintAll();
       };
       if (!p.sysex(lib.EDIT_BUFFER_REQUEST)) { c.finish(null, 'refused'); return; }
-      c.timer = setTimeout(function () { c.finish(null, 'The MODX did not answer. Is it on? On the MODX, UTILITY › Settings › MIDI I/O must match its cable: USB for the USB cable, MIDI for MIDI cables.'); }, READ_TIMEOUT_MS);
+      var silent = function () { c.finish(null, SILENT); };
+      (function first() {
+        c.timer = setTimeout(function () {
+          if (rig && rig.busy && rig.busy() && waits < 8) { waits++; first(); return; }    // another program's read goes first
+          silent();
+        }, FIRST_MS);
+      })();
+      c.begun = function () { clearTimeout(c.timer); c.timer = setTimeout(silent, READ_TIMEOUT_MS); };
     })();
     return true;
+  }
+  // the output changed while a read waits for its first answer (the MODX was found on another port)
+  function readElsewhere() { var c = collector; if (c && !c.started && c.out !== outName()) c.finish(null, 'moved'); }
+  // how far the read is, in percent (the last read's size, or a usual one)
+  function readPct() { var c = collector; return c && c.started ? Math.min(99, Math.round(100 * c.got.length / (lastPieces || READ_PIECES))) : 0; }
+  function paintRead() {
+    var el = root && root.querySelector('#dx-readpct'); if (!el) return;
+    var t = readPct() + ' %'; if (el.textContent !== t) el.textContent = t;
   }
   function collect(d) {
     var c = collector, a = L().bulkAddress(d);
     if (!a) return;
-    if (a[0] === 0x0E && a[1] === 0x25 && a[2] === 0x00) { c.got = []; c.started = true; }
+    if (a[0] === 0x0E && a[1] === 0x25 && a[2] === 0x00) { c.got = []; if (!c.started) { c.started = true; c.begun(); } }
     if (!c.started) return;
     c.got.push(Uint8Array.from(d));
+    paintRead();
     clearTimeout(c.idle);
     c.idle = setTimeout(function () { c.finish(null, 'The MODX stopped answering in the middle'); }, READ_IDLE_MS);
-    if (a[0] === 0x0F && a[1] === 0x25 && a[2] === 0x00) c.finish(c.got, '');
+    if (a[0] === 0x0F && a[1] === 0x25 && a[2] === 0x00) { lastPieces = c.got.length; c.finish(c.got, ''); }
   }
   // the Parts the MODX's own keys play: Keyboard Control on (only Parts 1-8 can have it).
   // The LUMI plays them too (js/midihub.js lumiChannels). null = not a MODX; 'all' = a
@@ -551,7 +584,7 @@
       if (perf.variation) h.push('<span class="dx-tag">Variation <b>' + esc(perf.variation) + '</b></span>');
       if (perf.masterEffect) h.push('<span class="dx-tag">Master <b>' + esc(perf.masterEffect) + '</b></span>');
     }
-    var st = S.reading ? '<span class="dx-tag warn">Reading the MODX…</span>' :
+    var st = S.reading ? '<span class="dx-tag warn" title="A whole sound takes about 10 seconds over a MIDI cable">Reading the MODX… <b id="dx-readpct">' + readPct() + ' %</b></span>' :
       S.readFail ? '<span class="dx-tag bad" title="' + esc(S.readFail) + '">Could not read: ' + esc(S.readFail) + '</span>' :
       perf ? '<span class="dx-tag ok">Read ' + ago(S.readAt) + '</span>' : '';
     info.innerHTML = '<div class="dx-tags">' + h.join('') + st +
@@ -1186,7 +1219,7 @@
   App.on('midihub:lumishift', function () { paintLumi(); });
   App.on('midihub:lumiplays', function () { paintLumi(); });
   // the rig learned what the output is (or the output changed): the MODX view follows
-  App.on('rig', function () { if (!root) return; paintLumi(); if (App.active === 'deck') { paintNow(); if (!S.perf && !S.reading && isModx()) autoRead(600); } });
+  App.on('rig', function () { readElsewhere(); if (!root) return; paintLumi(); if (App.active === 'deck') { paintNow(); if (!S.perf && !S.reading && isModx()) autoRead(600); } });
   ['lights:master', 'lights:painter'].forEach(function (ev) { App.on(ev, function () { if (zones.owned) relightZones(); }); });
   App.on('midi:raw', onRaw);
   App.on('midi:out', onOut);

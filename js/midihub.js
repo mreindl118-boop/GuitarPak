@@ -338,6 +338,9 @@
       for (i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) p = list[i];
       if (p && name && (p.name || '') !== name) p = null;                 // that spot holds another device now
       if (!p && name) for (i = 0; i < list.length; i++) if ((list[i].name || '') === name) { p = list[i]; break; }
+      // picked, but that instrument answers on its other cable now (a MODX uses its USB port OR its MIDI jacks)
+      s = p && r && r.movedTo ? r.movedTo(p.name || '') : null;
+      if (s) return { id: s.id, name: s.name || '', shared: false, none: false, picked: true, trusted: true, missing: '', moved: p.name || '' };
       // picked by hand = trusted, except a synth soundLAB knows that is not answering now (it is off)
       if (p) return { id: p.id, name: p.name || '', shared: false, none: false, picked: true, trusted: !(r && r.off && r.off(p.name || '')), missing: '' };
       s = r && r.synthOut ? r.synthOut() : null;
@@ -367,7 +370,7 @@
     var m = midi(), id = g('outId', null), name = g('outName', '');
     if (!m || !m.ready || id == null || id === 'shared' || (m.platform && m.platform !== 'web')) return;
     var info = outInfo();
-    if (!info.picked || info.none) return;
+    if (!info.picked || info.none || info.moved) return;                   // (what was picked stays saved)
     if (!name && info.name) App.store.set('midihub.outName', info.name);
     if (String(info.id) !== String(id)) App.store.set('midihub.outId', info.id);
   }
@@ -1217,7 +1220,7 @@
       // SYSEX
       '<div class="mh-view" data-view="sysex" hidden>' +
         '<div class="card"><h2>Device</h2><div class="row tight"><button type="button" class="btn sm" id="mh-idreq">Identity request</button><span class="mh-mono muted small" id="mh-idreply">no reply yet</span></div>' +
-          '<div class="muted small" style="margin-top:6px">Sends F0 7E 7F 06 01 F7 — every modern device answers with its maker, model and firmware.</div></div>' +
+          '<div class="muted small" style="margin-top:6px">Asks “who are you?” in both forms, F0 7E 00 06 01 F7 (a MODX answers only this one) and F0 7E 7F 06 01 F7. The answer names the maker, model and firmware.</div></div>' +
         '<div class="card" id="mh-sxcard"></div>' +
         '<div class="card"><h2>Raw hex</h2><textarea id="mh-raw" placeholder="F0 … F7 or any MIDI bytes in hex (spaces optional)"></textarea>' +
           '<div class="row tight" style="margin-top:6px"><button type="button" class="btn sm primary" id="mh-rawsend">Send bytes</button><span class="mh-err small" id="mh-rawerr"></span></div></div>' +
@@ -1399,7 +1402,7 @@
     });
 
     // sysex
-    els.idreq.addEventListener('click', function () { els.idReply.textContent = 'waiting…'; send([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7], 'raw'); });
+    els.idreq.addEventListener('click', function () { els.idReply.textContent = 'waiting…'; [0x00, 0x7F].forEach(function (dev) { send([0xF0, 0x7E, dev, 0x06, 0x01, 0xF7], 'raw'); }); });
     els.rawsend.addEventListener('click', function () {
       try {
         var b = parseHex(els.raw.value);
