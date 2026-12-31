@@ -52,6 +52,10 @@
  *   own ticks coming back keep their pace and their distance). From the input of a device
  *   soundLAB clocks, that means "it keeps its own tempo" (its row says so). From any
  *   other input it is a second clock on the cables: status().foreign, My gear warns.
+ *   Our own ticks coming back on an input that is not the synth's own (back(),
+ *   status().back): a device there passes them on (its MIDI Thru). Harmless here, but a
+ *   MIDI box that hands that input on to the synth gives the synth every tick twice:
+ *   My gear says so in one line. Arrival times are the browser's ('midi:raw' at).
  *
  * Bus: 'clock' (status()) when what is sent, to whom, or a warning changes;
  * 'clock:out' {bytes, at, portId, port, kind} for every byte sent (the MIDI page's
@@ -272,13 +276,21 @@
   }
   function startLoop() {
     if (stop || nowFn) return;
-    var ms = bridged() ? 5 : LOOP, fn = function () { step(); };
+    var ms = bridged() ? 5 : LOOP, w = null, url = null;
+    // the page's own timer drives the loop until the Worker's first tick: a Worker can take
+    // its time to start on a busy computer (a suite once saw the clock "on" with no tick for
+    // most of a second), and one that never starts leaves this timer in charge
+    var id = setInterval(function () { step(); }, ms);
     try {
-      var url = URL.createObjectURL(new Blob(['var t=setInterval(function(){postMessage(1)},' + ms + ');onmessage=function(){clearInterval(t);close()}'], { type: 'application/javascript' }));
-      var w = new Worker(url);
-      w.onmessage = fn;
-      stop = function () { try { w.postMessage(0); w.terminate(); } catch (e) { /* gone */ } URL.revokeObjectURL(url); };
-    } catch (e) { var id = setInterval(fn, ms); stop = function () { clearInterval(id); }; }
+      url = URL.createObjectURL(new Blob(['var t=setInterval(function(){postMessage(1)},' + ms + ');onmessage=function(){clearInterval(t);close()}'], { type: 'application/javascript' }));
+      w = new Worker(url);
+      w.onmessage = function () { if (id != null) { clearInterval(id); id = null; } step(); };
+    } catch (e) { w = null; }
+    stop = function () {
+      if (id != null) { clearInterval(id); id = null; }
+      if (w) { try { w.postMessage(0); w.terminate(); } catch (e) { /* gone */ } }
+      if (url) URL.revokeObjectURL(url);
+    };
   }
   function stopLoop() { if (stop) { stop(); stop = null; } }
   // something about the gear or the switches changed: look again, start or end the loop
@@ -343,7 +355,9 @@
     var name = d.port || '';
     if (!name || isLumi(name)) return;
     var t = now(), p = 60000 / bpm() / PPQ, e = ext[name];
-    if (!e || t - e.last > 1000 || t < e.last) e = ext[name] = { last: t, w0: t, s0: sentN, n: 0, offs: [], prev: null, acc: 0, ep: epoch, bad: 0, own: false };   // a new run
+    // (when the browser received it, where it says so: a busy page hands messages on late and in bunches)
+    if (!nowFn && d.at > 0 && d.at <= t + 5 && d.at > t - 1000) t = d.at;
+    if (!e || t - e.last > 1000 || t < e.last - 50) e = ext[name] = { last: t, w0: t, s0: sentN, n: 0, offs: [], prev: null, acc: 0, ep: epoch, bad: 0, own: false, ok: 0, echo: false };   // a new run
     e.last = t; e.n++;
     // its distance to the nearest tick of ours
     var best = null, i, dl;
@@ -365,6 +379,8 @@
     e.prev = med;
     e.bad = bad ? e.bad + 1 : 0;
     e.own = e.bad >= 2;
+    e.ok = bad ? 0 : e.ok + 1;
+    e.echo = e.ok >= 2;        // our own ticks: a device passes them on
     e.w0 = t; e.s0 = sentN; e.n = 0; e.offs.length = 0;
     watch(t);
   });
@@ -372,11 +388,18 @@
   function heard(t) {
     t = t == null ? now() : t;
     var list = [];
-    if (run.on) for (var k in ext) if (ext[k].own && t - ext[k].last < 2000 && t >= ext[k].last) list.push(k);
+    if (run.on) for (var k in ext) if (ext[k].own && t - ext[k].last < 2000 && t >= ext[k].last - 50) list.push(k);
+    return list.sort();
+  }
+  // the inputs our own clock comes back on (a device with MIDI Thru on, a box that loops)
+  function back(t) {
+    t = t == null ? now() : t;
+    var list = [];
+    if (run.on) for (var k in ext) if (ext[k].echo && t - ext[k].last < 2000 && t >= ext[k].last - 50) list.push(k);
     return list.sort();
   }
   function watch(t) {
-    var f = heard(t).join('|');
+    var f = heard(t).join('|') + '#' + back(t).join('|');
     if (f !== lastHeard) { lastHeard = f; emit(); }
   }
   // which device an input belongs to: 'synth' (the input the synth answers on), 'helix', ''
@@ -423,8 +446,12 @@
       else if (row.kind === 'synth' && row.keeps) hints.push('To make it follow, set its tempo sync to external MIDI clock on the device.');
       if (row.kind === 'helix' && (row.mode === 'midi' || row.mode === 'cable')) hints.push('The Helix follows by itself unless Receive MIDI Clock is Off (Global Settings > Tempo/Click). Its TAP light flashes blue while it follows.');
     });
+    // our own clock coming back on an input that is not the synth's own: harmless here, but a
+    // MIDI box that passes that input on to the synth gives the synth every tick twice
+    var echo = rows.some(function (row) { return row.sending; }) ? back().filter(function (n) { return whose(n, st, syn) !== 'synth'; }) : [];
+    if (echo.length) hints.push('soundLAB’s clock comes back in on ' + echo.join(' and ') + ': the device plugged in there passes it on. If your synth runs at double speed, switch MIDI Thru and clock sending off on that device.');
     return { on: run.on, bpm: b, owner: own, playing: master || click, rows: rows, hints: hints,
-      foreign: others,
+      foreign: others, back: echo,
       fix: others.length ? 'On a Helix that is Send MIDI Clock (Global Settings > Tempo/Click). On a MODX it is Clock Out (UTILITY > Tempo Settings).' : '' };
   }
   var lastSaid = '';

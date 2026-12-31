@@ -292,10 +292,11 @@ const armState = (page) => page.evaluate(() => ({ st: document.getElementById('h
     for (let i = 0; i < 80 && !(App.rig.owner === true && App.clock.on); i++) await wait(50);
     window.__rawClock = true;                      // tests/env.js keeps the clock out of a suite's count; this block reads it
     const f8 = list => list.filter(b => b.length === 1 && b[0] === 0xF8).length;
+    const at0 = { owner: App.rig.owner, on: App.clock.on, ready: App.midi.ready, targets: App.clock.targets(), why: App.clock.why('helix'), outs: App.midi.outputs.map(p => p.name) };
     const n0 = __sent.length; await wait(600);
     App.emit('transport:master', { playing: true, recording: false, owner: 'test', action: 'play' }); await wait(150);
     App.emit('transport:master', { playing: false, recording: false, owner: 'test', action: 'stop' }); await wait(50);
-    const got = __since(n0), o = { mode: SLHelix.clock.mode(), f8: f8(got), other: got.filter(b => !(b.length === 1 && b[0] === 0xF8)).map(b => b.join(' ')), to: [...new Set(__sentTo.slice(n0))], armed: SLHelix.armed, ws: !!window.__ws };
+    const got = __since(n0), o = { at0, mode: SLHelix.clock.mode(), f8: f8(got), other: got.filter(b => !(b.length === 1 && b[0] === 0xF8)).map(b => b.join(' ')), to: [...new Set(__sentTo.slice(n0))], armed: SLHelix.armed, ws: !!window.__ws };
     o.refused = [SLHelix.clock.send([0xFA], 0), SLHelix.clock.send([0xB0, 64, 127], 0), SLHelix.clock.send([0xF8, 0xF8], 0)];
     // the Helix page's own tick is the same switch as My gear's
     App.switchTo('helix'); await wait(300);
@@ -309,7 +310,7 @@ const armState = (page) => page.evaluate(() => ({ st: document.getElementById('h
     window.__rawClock = false;
     return o;
   });
-  ok(r.mode === 'midi' && r.f8 >= 10 && J(r.to) === J(['Helix Stadium MIDI']), 'the Helix\u2019s own MIDI port gets soundLAB\u2019s tempo as MIDI clock, by itself: ' + J([r.mode, r.f8, r.to]));
+  ok(r.mode === 'midi' && r.f8 >= 10 && J(r.to) === J(['Helix Stadium MIDI']), 'the Helix\u2019s own MIDI port gets soundLAB\u2019s tempo as MIDI clock, by itself: ' + J([r.mode, r.f8, r.to]) + (r.f8 >= 10 ? '' : ' ' + J(r.at0)));
   ok(r.other.length === 0 && r.armed === false && !r.ws, 'ticks only: no Start or Stop for the Helix, nothing else, output still disarmed, no bridge: ' + J([r.other, r.armed]));
   ok(J(r.refused) === J([false, false, false]), 'the clock\u2019s way in passes a single tick and nothing else: ' + J(r.refused));
   ok(r.box === true && r.armedOnPage === false && r.onPage >= 5, 'on the Helix page the tick is on and the clock keeps going, still disarmed: ' + J([r.box, r.onPage]));

@@ -394,6 +394,7 @@ async function open(browser, opts) {
     o.chip0 = chip();
     __clear(); echoRun(9000, 'i3'); await __wait(50);
     o.echo = { foreign: App.clock.foreign(), clash: clashes().length, chip: chip() };
+    o.back = { names: App.clock.status().back, hint: App.clock.status().hints.filter(h => /comes back/.test(h)), shown: [...document.querySelectorAll('#panel-rig .rig-tempo .rig-hint')].some(x => /comes back in on MIDIIN3/.test(x.textContent)) };
     await (async () => { __T += 3000; App.clock.step(__T); })();
     __clear(); feedRun(7000, 'i3', 60000 / 100 / 24); await __wait(50);              // a Helix at 100
     o.other = { foreign: App.clock.foreign(), clash: clashes(), chip: chip(), title: __q('#rig-btn').title, rows: __rows().map(x => x.say) };
@@ -410,9 +411,17 @@ async function open(browser, opts) {
     // a LUMI is never read as a clock
     __clear(); feedRun(6000, 'il', 60000 / 100 / 24); await __wait(50);
     o.lumi = App.clock.foreign();
+    // soundLAB's ticks coming back on the SYNTH's own input (its MIDI Thru is on): nothing to say
+    __T += 3000; App.clock.step(__T); __run(1200);
+    __clear(); echoRun(9000, 'i2'); await __wait(50);
+    o.backOwn = { names: App.clock.status().back, foreign: App.clock.foreign(), keeps: App.clock.status().rows[0].keeps };
+    __T += 3000; App.clock.step(__T); __run(1200); await __wait(50);
+    o.backGone = App.clock.status().back;
     return o;
   });
   ok(r.echo.foreign.length === 0 && r.echo.clash === 0 && r.echo.chip === r.chip0, 'soundLAB’s own ticks coming back are not a second clock: ' + J(r.echo));
+  ok(J(r.back.names) === J(['MIDIIN3 (U6MIDI Pro)']) && r.back.hint.length === 1 && /double speed/.test(r.back.hint[0]) && r.back.shown, 'but My gear says in one line that the clock comes back there (a box that hands it on to the synth doubles it): ' + r.back.hint[0]);
+  ok(r.backOwn.names.length === 0 && r.backOwn.foreign.length === 0 && !r.backOwn.keeps && r.backGone.length === 0, 'coming back on the synth’s own input (its MIDI Thru) is nothing to say: ' + J(r.backOwn));
   ok(J(r.other.foreign) === J(['MIDIIN3 (U6MIDI Pro)']), 'a clock at another tempo is found: ' + J(r.other.foreign));
   ok(r.other.clash[0] === 'MIDIIN3 (U6MIDI Pro) sends its own clock too. Two clocks make the tempo jump: switch one off.', 'the warning line: ' + r.other.clash[0]);
   ok(/Send MIDI Clock/.test(r.other.clash[1] || '') && /Clock Out/.test(r.other.clash[1] || ''), 'with where to switch it off: ' + r.other.clash[1]);
@@ -490,6 +499,22 @@ async function open(browser, opts) {
     ok(r.o3 > 0 && J(r.rows) === J(['MODX8+', 'Helix']), 'after Connect my gear the clock starts and the rows are there: ' + J(r.rows));
     ok(c.errs.length === 0, 'no page errors: ' + J(c.errs));
     await c.ctx.close();
+  }
+
+  console.log('# a Worker that is late, or never starts: the page’s own timer keeps the clock going');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addInitScript(gear, { seed: {}, helix: true });
+    await ctx.addInitScript(() => {            // every Worker of this page is made, and stays silent
+      window.__workers = 0;
+      window.Worker = function () { window.__workers++; this.onmessage = null; this.postMessage = function () {}; this.terminate = function () {}; this.addEventListener = function () {}; this.removeEventListener = function () {}; };
+    });
+    const d = await open(browser, { ctx });
+    await d.page.waitForFunction(() => App.clock.on && __f8('o3').length > 0, null, { timeout: 8000 }).catch(() => {});
+    r = await d.page.evaluate(async () => { __clear(); await __wait(600); const g = __gaps(__f8('o3')); return { n: __f8('o3').length, workers: window.__workers, max: g.length ? Math.max(...g) : 0 }; });
+    ok(r.workers >= 1 && r.n >= 15 && Math.abs(r.max - 60000 / 120 / 24) < 0.01, 'no Worker tick ever comes: ' + r.n + ' ticks in 0.6 s all the same, each on its own time (' + r.max.toFixed(3) + ' ms apart)');
+    ok(d.errs.length === 0, 'no page errors: ' + J(d.errs));
+    await ctx.close();
   }
 
   console.log('# Helix Link alone cannot set the tempo: My gear says so');
