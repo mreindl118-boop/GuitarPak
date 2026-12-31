@@ -12,7 +12,8 @@
  *   'midi:note'     {on, midi, vel, chan, portId, mute, blocked} note on/off; raw grading remains available
  *   'midi:bend'     {chan, semis}              pitch bend in semitones
  *   'midi:pressure' {chan, val}                channel pressure 0-127
- *   'midi:raw'      {bytes, portId}            every incoming message, untouched
+ *   'midi:raw'      {bytes, portId, port, at}  every incoming message, untouched (at = when
+ *                                              the browser received it, 0 = not known)
  *                                              (except one the controller remote claims:
  *   'midi:remote'   {bytes, portId, port}       then only this — js/remote.js)
  *   'midi:out'      {bytes, portId, kind}      successful music, LED or cleanup writes
@@ -279,14 +280,18 @@
   // the app hears it (the Hub's rules: transpose, remap, block…).
   var inputFilter = null;
 
+  // when the browser's MIDI service received the message in hand (performance time; 0 = not
+  // known). 'midi:raw' carries it as `at`: js/clock.js compares a clock that comes in with
+  // its own ticks, and the moment a busy page gets round to the message says little.
+  var srcAt = 0;
   function onMsg(e, port) {
     port = port || input;
     if (!e || !e.data || !port || webPort('inputs', port.id) !== port || inputs.indexOf(port) === -1) return;
-    var previousId = srcId, previousName = srcName;
-    srcName = port.name || ''; srcId = port.id;
+    var previousId = srcId, previousName = srcName, previousAt = srcAt;
+    srcName = port.name || ''; srcId = port.id; srcAt = e.timeStamp > 0 ? e.timeStamp : 0;
     try {
       splitAndDispatch(e.data, port);
-    } finally { srcName = previousName; srcId = previousId; }
+    } finally { srcName = previousName; srcId = previousId; srcAt = previousAt; }
   }
 
   // Both backends can pack or fragment messages, including realtime bytes
@@ -426,7 +431,7 @@
       // Complete logical frames retain the pre-rule pitches/channels. One tap
       // per frame lets Hub learn/Thru and performance grading share raw input.
       noteHeld(state.id, message);
-      App.emit('midi:raw', { bytes: message.slice(), portId: state.id, port: state.name });
+      App.emit('midi:raw', { bytes: message.slice(), portId: state.id, port: state.name, at: srcAt });
       if (state.disposed || message[0] >= 0xf0) return;
       var filtered = message.slice();
       if (inputFilter) { try { filtered = inputFilter(filtered) || null; } catch (e) { filtered = message.slice(); } }
@@ -974,6 +979,21 @@
     var port = null;
     if (access) access.outputs.forEach(function (p) { if (String(p.id) === String(id) && p.state !== 'disconnected') port = p; });
     return !!port && writeOutput({ port: port, id: port.id, name: port.name || '', native: false }, bytes, 'music');
+  }
+  // soundLAB's CLOCK (3.0, js/clock.js is its one caller): ONE MIDI timing byte (F8 clock,
+  // FA start, FB continue, FC stop) to one chosen port, at the time `at` (performance
+  // time in ms: Web MIDI keeps it; 0 = now). Never to a LUMI. It is not a 'midi:out' (24
+  // a beat would bury the MIDI page's Monitor): the clock tells its own 'clock:out'.
+  function sendClock(id, bytes, at) {
+    var b = bytes && bytes.length === 1 ? bytes[0] : -1;
+    if (b !== 0xF8 && b !== 0xFA && b !== 0xFB && b !== 0xFC) return false;
+    if (native) {
+      var r = selectedOutputRoute();
+      return !!(r && !knownLumi(r.name) && post({ cmd: 'send', data: [b] }));
+    }
+    var port = id == null || id === '' ? null : webPort('outputs', String(id));
+    if (!port || knownLumi(port.name)) return false;
+    try { if (at > 0) port.send([b], at); else port.send([b]); return true; } catch (e) { return false; }
   }
 
   // live true = this sender passes a real keyboard's keys on (see LIVE notes above)
@@ -1606,6 +1626,7 @@
     // bytes | null that runs before dispatch (null drops the message)
     send: function (bytes) { return sendBytes(bytes); },
     sendTo: sendTo, // (portId, bytes): one chosen output, not the light output
+    sendClock: sendClock, // (portId, [F8|FA|FB|FC], at): js/clock.js only
     inputFingerprint: inputFingerprint,
     get displayEnabled() { return displayEnabled(); },
     get displayState() { return displayState(); },

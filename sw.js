@@ -27,6 +27,7 @@ var ASSETS = [
   'js/lumi-blocks.js',
   'js/midi.js',
   'js/rig.js',
+  'js/clock.js',
   'js/midiguitar.js',
   'js/remote.js',
   'js/tonein.js',

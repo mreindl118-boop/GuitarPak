@@ -16,6 +16,11 @@ const ch = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 // init script: then nothing is answered or hidden here and its own ports do the talking.
 // What the app shows of the question (the Hub's Monitor row, 'midi:out') is the app's own:
 // a suite that reads those waits for `App.rig.settled()` first.
+// soundLAB's CLOCK (3.0, js/clock.js) is the same kind of thing: its tempo goes to the
+// synth and to a Helix's own port as MIDI clock by itself, 24 ticks a beat, each byte with
+// its own time (the second argument of send; nothing else in the app sends with a time).
+// The stand-ins count what they are sent, so a TIMED realtime byte is not handed to them.
+// Suite clock sets window.__rawClock = true and reads every tick.
 function modxAnswers() {
   var inner = navigator.requestMIDIAccess ? navigator.requestMIDIAccess.bind(navigator) : undefined;
   var REPLY = [0xF0, 0x7E, 0x00, 0x06, 0x02, 0x43, 0x00, 0x41, 0x6A, 0x06, 0x00, 0x00, 0x00, 0x7F, 0xF7];
@@ -25,6 +30,7 @@ function modxAnswers() {
       out.__answers = true;
       var send = out.send;
       out.send = function (b) {
+        if (!window.__rawClock && b && b.length === 1 && b[0] >= 0xF8 && arguments.length > 1 && arguments[1] > 0) return undefined;
         if (!window.__rawIdentity && b && b.length === 6 && b[0] === 0xF0 && b[1] === 0x7E && b[3] === 0x06 && b[4] === 0x01) {
           var inp = null;
           if (!out.noIdentity && /modx|montage/i.test(out.name || '')) access.inputs.forEach(function (i) { if (!inp && i.name === out.name) inp = i; });

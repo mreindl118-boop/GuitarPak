@@ -33,7 +33,7 @@
   'use strict';
 
   var root = null, els = {};
-  var held = {}, sustain = false, clockTimer = null, clockNext = 0, learning = null;
+  var held = {}, sustain = false, learning = null;
   var monQ = [], monRaf = 0, monPaused = false, monCount = 0, t0 = 0;
   var sw = {}; // switch CC states
   // Incoming identities retain the notes actually sent after Rules. Releases
@@ -681,6 +681,10 @@
     }
     else if (!free || !g('thru', false) || (ownKeys(d) && (!g('loop', false) || b[0] >= 0xF0))) { /* not passed on */ }
     else if (t === 0xE0 && App.scaleLock && App.scaleLock.on) thruBend(b, d);
+    // ONE CLOCK (3.0, js/clock.js): while soundLAB sends its tempo to the synth, another
+    // device's clock and its start / continue / stop are not passed on to it (two clocks on
+    // one cable make the tempo jump; soundLAB's own ticks coming back would go round)
+    else if ((b[0] === 0xF8 || b[0] === 0xFA || b[0] === 0xFB || b[0] === 0xFC) && clockOn()) { /* not passed on */ }
     else if (b[0] !== 0xFE) forward(b, d);
   }
   // this port is the keyboard of the very synth the Hub plays. Its keys go back to it only
@@ -983,19 +987,26 @@
   function shiftOct(d) { releaseAll(); set('oct', clamp(octave() + d, -1, 8)); buildKeyboard(); }
   function setSustain(v) { if (sustain === v) return; sustain = v; cc(64, v ? 127 : 0); els.sus.classList.toggle('active', v); }
 
-  // ---- clock at the shared tempo ----
+  // ---- soundLAB's clock (3.0): ONE engine, js/clock.js (App.clock). Until 3.0 this page
+  // had a 5 ms timer of its own behind this button. The button is a view of the switch
+  // "Send soundLAB's tempo to: <the synth>" in My gear now (store rig.clock), never a
+  // second ticker. Start / Continue / Stop beside it stay what they were: one byte by hand.
   function bpm() { var b = parseFloat(App.store.get('met.bpm', 120)); return (b >= 20 && b <= 300) ? b : 120; }
-  function clockTick() {
-    var ms = 60000 / bpm() / 24, now = performance.now();
-    if (clockNext < now - 200) clockNext = now; // stall: never burst catch-up ticks
-    while (clockNext <= now) { send([0xF8], 'raw'); clockNext += ms; }
+  function clockOn() { var c = App.clock; return !!(c && c.sending && c.sending('synth')); }
+  function paintClock() {
+    if (!els.clockBtn) return;
+    var c = App.clock, want = !!(c && c.want && c.want('synth')), on = clockOn();
+    els.clockBtn.textContent = on ? 'Clock out: on · ' + Math.round(bpm()) + ' BPM' : want ? 'Clock out: on · waiting for the synth' : 'Clock out: off';
+    els.clockBtn.classList.toggle('active', on);
+    els.clockBtn.setAttribute('aria-pressed', want ? 'true' : 'false');
   }
-  function setClock(on) {
-    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
-    if (on) { clockNext = performance.now(); clockTimer = setInterval(clockTick, 5); }
+  function toggleClock() {
+    var c = App.clock; if (!c || !c.set) return;
+    var want = !c.want('synth');
+    c.set('synth', want);
     paintClock();
+    if (want && !c.sending('synth')) toast(c.why('synth') || 'The clock starts once the synth is found.');
   }
-  function paintClock() { if (els.clockBtn) { els.clockBtn.textContent = clockTimer ? 'Clock out: on · ' + Math.round(bpm()) + ' BPM' : 'Clock out: off'; els.clockBtn.classList.toggle('active', !!clockTimer); } }
 
   // (until 3.0 this page muted soundLAB's own piano while it was open. Who sounds a key
   // is one rule on every page now: App.rig.quiet, asked by js/midi.js)
@@ -1169,7 +1180,7 @@
           '<div class="row tight">' +
             '<button type="button" class="btn sm" id="mh-start">' + App.icon('play', 14) + ' Start</button><button type="button" class="btn sm" id="mh-cont">Continue</button><button type="button" class="btn sm" id="mh-stop">' + App.icon('stop', 14) + ' Stop</button>' +
             '<button type="button" class="btn sm" id="mh-clock"></button>' +
-            '<span class="muted small">MIDI clock runs at the app tempo in the top bar (24 ticks per beat) — arpeggiators and sequencers on the device can follow it.</span>' +
+            '<span class="muted small">soundLAB’s tempo as MIDI clock (24 ticks per beat): arpeggios and sequencers on the device can follow it. The same switch as in My gear.</span>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1363,7 +1374,7 @@
     els.start.addEventListener('click', function () { send([0xFA], 'raw'); });
     els.cont.addEventListener('click', function () { send([0xFB], 'raw'); });
     els.stop.addEventListener('click', function () { flushHub('MIDI Hub Stop'); send([0xFC], 'raw'); });
-    els.clock.addEventListener('click', function () { setClock(!clockTimer); });
+    els.clock.addEventListener('click', toggleClock);
 
     // rules
     els.rulesin.addEventListener('change', function () { set('rulesIn', this.checked); installFilter(); });
@@ -1430,7 +1441,7 @@
       // the sound library (decklib) and your program names survive a Hub
       // reset: the Deck's own two-step 'Delete all sounds' removes them
       ['ch', 'oct', 'vel', 'thru', 'rulesIn', 'rulesApp', 'profile', 'dev', 'model', 'ccs', 'rules', 'hex', 'naming', 'msb', 'lsb', 'prog', 'view', 'deck', 'deckvals'].forEach(function (k) { set(k, null); });
-      setClock(false); render(); installFilter(); toast('Hub reset');
+      render(); installFilter(); toast('Hub reset');   // (the clock is a My gear switch since 3.0: a Hub reset leaves it)
     });
 
     root.querySelector('#mh-views').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) view(b.dataset.view); });
@@ -1879,6 +1890,14 @@
     App.on('midihub:lumiplays', function () { paintPorts(); });
     App.on('rig', function () { autoProfile(); if (root && els.status) paintPorts(); });
     App.on('midi:out', function (d) { if (d && d.bytes) logMsg('out', d.bytes); });
+    // soundLAB's clock tells its own bytes ('clock:out', not 'midi:out'): Start / Continue /
+    // Stop always, the ticks only with the Monitor's Clock box (24 a beat bury the rest)
+    App.on('clock:out', function (d) {
+      if (!d || !d.bytes || d.kind !== 'synth') return;
+      if (d.bytes[0] === 0xF8 && !(els.monClock && els.monClock.checked)) return;
+      logMsg('out', d.bytes);
+    });
+    App.on('clock', paintClock);
     // only a change of the Hub's OWN output stops what sounds on it (until 3.0 every
     // 'midi:state', even a second Connect press, cut every held note)
     var outKey = '';
@@ -1919,7 +1938,7 @@
     flush: function (reason) { flushHub(reason || 'Stopped'); },
     panic: panic,
     setProfile: function (k, quiet) { if (!PROFILES[k] || k === profileKey() || !els.profile) return false; els.profile.value = k; quietProfile = !!quiet; try { els.profile.dispatchEvent(new Event('change')); } finally { quietProfile = false; } return true; },
-    busy: function () { return PL.playing ? 'playing' : clockTimer ? 'clock' : ''; },
+    busy: function () { return PL.playing ? 'playing' : clockOn() ? 'clock' : ''; },
     g: g, set: set, ch: ch, pickPart: pickPart, profile: profile, profileKey: profileKey, PROFILES: PROFILES, partLabel: partLabel,
     kv: kv, kvGet: kvGet, setKv: setKv, kvFlush: kvFlush, allKnobs: allKnobs, knobDef: knobDef, turn: turn, turnOn: turnOn, knobName: knobName, paintKnob: paintKnob, paintKnobEl: paintKnobEl,
     knobHTML: knobHTML, arcPath: arcPath, wireKnobs: wireKnobs, renderControl: renderControl,

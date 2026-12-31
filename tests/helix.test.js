@@ -285,6 +285,40 @@ const armState = (page) => page.evaluate(() => ({ st: document.getElementById('h
   ok(iso.errs.length === 0, 'no page errors (isolation)' + (iso.errs.length ? ': ' + iso.errs.join(' | ') : ''));
   await iso.ctx.close();
 
+  console.log('# soundLAB\u2019s tempo (3.0, js/clock.js): ticks to the Helix\u2019s own port; “follow tempo changes” is My gear\u2019s switch');
+  const tw = await newPage(browser, { bridgeAuto: false });
+  r = await tw.page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < 80 && !(App.rig.owner === true && App.clock.on); i++) await wait(50);
+    window.__rawClock = true;                      // tests/env.js keeps the clock out of a suite's count; this block reads it
+    const f8 = list => list.filter(b => b.length === 1 && b[0] === 0xF8).length;
+    const at0 = { owner: App.rig.owner, on: App.clock.on, ready: App.midi.ready, targets: App.clock.targets(), why: App.clock.why('helix'), outs: App.midi.outputs.map(p => p.name) };
+    const n0 = __sent.length; await wait(600);
+    App.emit('transport:master', { playing: true, recording: false, owner: 'test', action: 'play' }); await wait(150);
+    App.emit('transport:master', { playing: false, recording: false, owner: 'test', action: 'stop' }); await wait(50);
+    const got = __since(n0), o = { at0, mode: SLHelix.clock.mode(), f8: f8(got), other: got.filter(b => !(b.length === 1 && b[0] === 0xF8)).map(b => b.join(' ')), to: [...new Set(__sentTo.slice(n0))], armed: SLHelix.armed, ws: !!window.__ws };
+    o.refused = [SLHelix.clock.send([0xFA], 0), SLHelix.clock.send([0xB0, 64, 127], 0), SLHelix.clock.send([0xF8, 0xF8], 0)];
+    // the Helix page's own tick is the same switch as My gear's
+    App.switchTo('helix'); await wait(300);
+    const box = document.querySelector('#hx-follow input');
+    o.box = box.checked; o.armedOnPage = SLHelix.armed;
+    const n1 = __sent.length; await wait(300); o.onPage = f8(__since(n1));
+    box.checked = false; box.dispatchEvent(new Event('change', { bubbles: true })); await wait(150);
+    o.want = App.clock.want('helix'); o.store = App.store.get('rig.clock'); o.old = localStorage.getItem('guitarlab.hx.followTempo');
+    const n2 = __sent.length; await wait(350); o.after = f8(__since(n2));
+    App.clock.set('helix', true); await wait(150); o.boxBack = document.querySelector('#hx-follow input').checked;
+    window.__rawClock = false;
+    return o;
+  });
+  ok(r.mode === 'midi' && r.f8 >= 10 && J(r.to) === J(['Helix Stadium MIDI']), 'the Helix\u2019s own MIDI port gets soundLAB\u2019s tempo as MIDI clock, by itself: ' + J([r.mode, r.f8, r.to]) + (r.f8 >= 10 ? '' : ' ' + J(r.at0)));
+  ok(r.other.length === 0 && r.armed === false && !r.ws, 'ticks only: no Start or Stop for the Helix, nothing else, output still disarmed, no bridge: ' + J([r.other, r.armed]));
+  ok(J(r.refused) === J([false, false, false]), 'the clock\u2019s way in passes a single tick and nothing else: ' + J(r.refused));
+  ok(r.box === true && r.armedOnPage === false && r.onPage >= 5, 'on the Helix page the tick is on and the clock keeps going, still disarmed: ' + J([r.box, r.onPage]));
+  ok(r.want === false && r.store && r.store.helix === false && r.old === null && r.after === 0 && r.boxBack === true,
+    '“follow tempo changes” off = My gear\u2019s Helix switch off (no tick after it), and back on from the other side: ' + J([r.want, r.store, r.after, r.boxBack]));
+  ok(tw.errs.length === 0, 'no page errors (tempo)' + (tw.errs.length ? ': ' + tw.errs.join(' | ') : ''));
+  await tw.ctx.close();
+
   await browser.close();
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');
   process.exit(fails ? 1 : 0);

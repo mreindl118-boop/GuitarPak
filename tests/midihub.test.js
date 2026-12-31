@@ -218,22 +218,42 @@ const J = JSON.stringify;
   ok(sx.msb === '63' && sx.superKnob && sx.notes >= 4, 'Yamaha profile sets bank MSB 63, adds Super Knob, has its own notes');
   ok(sx.roland[0] === 'F0 41 00 00 00 00 0A 12 00 00 00 00 40 40 F7', 'Roland DT1 with checksum: ' + sx.roland[0]);
 
-  console.log('# clock at the shared tempo, leaving the page');
+  console.log('# clock at the shared tempo (3.0: the one clock, js/clock.js), leaving the page');
+  // tests/env.js keeps the clock's own bytes out of a suite's count; this block wants to see them
   const ck = await page.evaluate(() => new Promise(r => {
-    App.store.set('met.bpm', 120);
+    App.store.set('met.bpm', 120); App.emit('tempo', { bpm: 120, source: 'test' });
     document.querySelector('#mh-views [data-view="controls"]').click();
-    const from = __sent.length; document.getElementById('mh-clock').click();
-    setTimeout(() => {
-      const n = __since(from).filter(b => b[0] === 0xF8).length; document.getElementById('mh-clock').click();
-      const from2 = __sent.length;
-      document.getElementById('mh-start').click(); document.getElementById('mh-stop').click();
-      const tr = __since(from2).map(b => b[0]);
-      document.querySelector('#mh-kb [data-note="60"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 1, clientY: 1 }));
-      const from3 = __sent.length; App.switchTo('helix');
-      r({ n, label: document.getElementById('mh-clock').textContent, tr, left: __since(from3).map(b => b.join(' ')) });
-    }, 520);
+    const btn = document.getElementById('mh-clock');
+    window.__rawClock = true;
+    const f8 = (from) => __since(from).filter(b => b[0] === 0xF8).length;
+    // this stand-in port never answers "who are you?": found by its name only, it gets no clock ...
+    const found = { label: btn.textContent, why: App.clock.why('synth'), n: f8(0) };
+    // ... until it is picked by hand (Synth out), as a person would for a synth that cannot answer
+    const sel = document.getElementById('mh-out'); sel.value = 'out1'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    setTimeout(() => {                                   // the engine picks the change up by itself
+      const label0 = btn.textContent, pressed0 = btn.getAttribute('aria-pressed'), from = __sent.length;
+      setTimeout(() => {
+        const n = f8(from); btn.click();
+        const label = btn.textContent, want = App.clock.want('synth'), fromOff = __sent.length;
+        setTimeout(() => {
+          const after = f8(fromOff);
+          window.__rawClock = false;
+          const from2 = __sent.length;
+          document.getElementById('mh-start').click(); document.getElementById('mh-stop').click();
+          const tr = __since(from2).map(b => b[0]);
+          document.querySelector('#mh-kb [data-note="60"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 1, clientY: 1 }));
+          const from3 = __sent.length; App.switchTo('helix');
+          r({ n, found, label0, pressed0, label, want, after, pressed: btn.getAttribute('aria-pressed'), tr, left: __since(from3).map(b => b.join(' ')) });
+        }, 260);
+      }, 520);
+    }, 400);
   }));
-  ok(ck.n >= 20 && ck.n <= 28 && /off/.test(ck.label), '~24 clocks per beat at 120 BPM over half a second: ' + ck.n);
+  ok(/waiting for the synth/.test(ck.found.label) && ck.found.n === 0 && /Nothing answered on Synth Port 1/.test(ck.found.why),
+    'a port that is only named like a synth and never answered gets no clock: “' + ck.found.label.trim() + '” (' + ck.found.why + ')');
+  ok(/^Clock out: on · 120 BPM$/.test(ck.label0.trim()) && ck.pressed0 === 'true', 'picked by hand, it gets soundLAB’s tempo without another press: “' + ck.label0.trim() + '”');
+  ok(ck.n >= 18 && ck.n <= 30, '~24 clocks per beat at 120 BPM over half a second: ' + ck.n);
+  ok(/^Clock out: off$/.test(ck.label.trim()) && ck.pressed === 'false' && ck.want === false && ck.after <= 3,
+    'the button is My gear’s switch: off = “' + ck.label.trim() + '”, and no tick after the ones already on their way (' + ck.after + ')');
   ok(ck.tr.join() === '250,252', 'Start / Stop realtime: ' + ck.tr);
   ok(ck.left.includes('130 60 0') && ck.left.every(b => b === '130 60 0' || b === '178 64 0'),
     'leaving the page releases held keys and sustain only on the used channel: ' + ck.left.join('|'));

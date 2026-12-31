@@ -367,6 +367,7 @@
     try {
       if (hx && hx.bridge && hx.bridge.open) { o.link = true; o.route = hx.bridge.status && hx.bridge.status.route === 'usb' ? 'USB cable' : hx.bridge.status ? 'Wi-Fi' : ''; }
       if (hx && hx.midi && hx.midi.mode === 'web' && hx.midi.out) o.midi = hx.midi.out.name || 'MIDI';
+      else if (hx && hx.clock && hx.clock.mode() === 'midi') o.midi = hx.clock.name() || 'MIDI';   // its MIDI port is listed (the Helix page was not opened yet)
     } catch (e) { /* the Helix page is not there */ }
     return o;
   }
@@ -395,13 +396,15 @@
     if (!b) return;
     var st = status();
     var wants = st.keys !== 'app' && !!st.lumi.name && !st.synth.none && !st.toSynth;   // the LUMI is set to play a synth that does not answer
-    var cls = !st.ready ? 'rig-off' : (!st.owner || st.synth.off || wants) ? 'rig-warn' : (st.lumi.name || !st.synth.none) ? 'rig-ok' : 'rig-off';
+    var clash = st.ready && App.clock && App.clock.foreign ? App.clock.foreign() : [];   // a second clock on the cables (js/clock.js)
+    var cls = !st.ready ? 'rig-off' : (!st.owner || st.synth.off || wants || clash.length) ? 'rig-warn' : (st.lumi.name || !st.synth.none) ? 'rig-ok' : 'rig-off';
     b.classList.remove('rig-off', 'rig-warn', 'rig-ok');
     b.classList.add(cls);
     var say = !st.supported ? 'My gear: this browser cannot reach MIDI gear'
       : !st.ready ? 'My gear: not connected'
       : !st.owner ? 'My gear: another soundLAB window is driving it'
       : st.synth.off ? 'My gear: ' + (st.synth.label || 'the synth') + ' is not answering'
+      : clash.length ? 'My gear: two clocks at once (' + clash[0] + ' sends its own)'
       : 'My gear: ' + ([st.lumi.name ? 'LUMI' : '', st.synth.none ? '' : (st.synth.label || 'synth')].filter(Boolean).join(' + ') || 'nothing found yet');
     b.title = say; b.setAttribute('aria-label', say);
     // the words beside the cable (wide screens only, css): where the keys go, in three words
@@ -421,7 +424,7 @@
   function setHtml(h) {
     if (h === lastHtml) return;
     var a = document.activeElement, key = null;
-    if (a && root.contains(a)) key = a.id ? '#' + a.id : a.dataset.rigkeys ? '[data-rigkeys="' + a.dataset.rigkeys + '"]' : a.dataset.riggo ? '[data-riggo="' + a.dataset.riggo + '"]' : null;
+    if (a && root.contains(a)) key = a.id ? '#' + a.id : a.dataset.rigkeys ? '[data-rigkeys="' + a.dataset.rigkeys + '"]' : a.dataset.riggo ? '[data-riggo="' + a.dataset.riggo + '"]' : a.dataset.rigclock ? '[data-rigclock="' + a.dataset.rigclock + '"]' : null;
     root.innerHTML = lastHtml = h;
     var n = key ? root.querySelector(key) : null;
     if (n && n.focus) { try { n.focus({ preventScroll: true }); } catch (e) { /* ok */ } }
@@ -441,6 +444,13 @@
     if (id === 'shared') h += '<option value="shared" selected>Same as key lights</option>';
     return '<label class="rig-field">Synth plays through<select id="rig-out">' + h + '</select></label>';
   }
+  // a Helix whose MIDI IN hangs on a port of a MIDI box: no name says which port, so it is asked
+  function cableSelect(pick) {
+    var h = '<option value=""' + (pick.want ? '' : ' selected') + '>Nothing</option>';
+    pick.options.forEach(function (n) { h += '<option value="' + esc(n) + '"' + (n === pick.want ? ' selected' : '') + '>' + esc(n) + '</option>'; });
+    if (pick.want && pick.options.indexOf(pick.want) < 0) h += '<option value="' + esc(pick.want) + '" selected>' + esc(pick.want) + ' (not there)</option>';
+    return '<label class="rig-field rig-tfield">Its MIDI IN is plugged into<select id="rig-helixout">' + h + '</select></label>';
+  }
   function paint() {
     if (!root) return;
     var st = status(), m = M(), h = '';
@@ -455,6 +465,13 @@
     if (!st.owner) {
       h += '<div class="rig-other" role="status"><b>Another soundLAB window is driving your gear.</b><span>This window sends no lights and passes no keys on.</span>' +
         '<button type="button" class="btn sm primary" id="rig-take">Use this window</button></div>';
+    }
+    // a second clock on the cables (js/clock.js hears it): said first, it makes every tempo jump
+    var tp = App.clock && App.clock.status ? App.clock.status() : null;
+    if (tp && tp.foreign.length) {
+      h += '<div class="rig-clash" role="status">' + tp.foreign.map(function (n) {
+        return '<p><b>' + esc(n) + ' sends its own clock too.</b> Two clocks make the tempo jump: switch one off.</p>';
+      }).join('') + (tp.fix ? '<p>' + esc(tp.fix) + '</p>' : '') + '</div>';
     }
     // LUMI
     var lightsTxt = { exact: 'lights in exact colors', on: 'lights on', off: 'lights off', none: 'no light output', '': '' }[st.lumi.lights];
@@ -499,6 +516,19 @@
       '<button type="button" class="btn sm danger" id="rig-panic" title="Stops every note on the synth">All notes off</button>' +
       '<button type="button" class="btn sm" data-riggo="settings">Sound in and out</button></div>' +
       (note ? '<p class="rig-note" role="status">' + esc(note) + '</p>' : '');
+    // TEMPO (js/clock.js, the one clock): soundLAB's tempo goes to the gear that is there.
+    // One switch per device; a device that is not there has no row. Below the buttons: what
+    // was in reach before (All notes off) stays where it was.
+    if (tp && tp.rows.length) {
+      h += '<div class="rig-tempo"><span class="rig-lab">Send soundLAB’s tempo to</span>' +
+        tp.rows.map(function (r) {
+          return '<div class="rig-trow' + (r.sending ? ' on' : '') + '"><div class="rig-what"><b>' + esc(r.label) + '</b><span>' + esc(r.say) + '</span></div>' +
+            (r.fixed ? '' : '<button type="button" class="rig-sw" role="switch" aria-checked="' + (r.on ? 'true' : 'false') + '" data-rigclock="' + r.kind + '" aria-label="Send soundLAB’s tempo to ' + esc(r.label) + '"><i></i></button>') +
+            (r.pick ? cableSelect(r.pick) : '') + '</div>';
+        }).join('') +
+        tp.hints.map(function (t) { return '<p class="rig-hint">' + esc(t) + '</p>'; }).join('') +
+        '</div>';
+    }
     setHtml(h);
   }
   function say(t) { note = t || ''; paint(); }
@@ -521,6 +551,7 @@
     }
     if (t.closest('#rig-panic')) { if (h && h.panic) h.panic(); else if (m.flushMusicalOutputs) m.flushMusicalOutputs('All notes off'); say('All notes off.'); return; }
     if ((b = t.closest('[data-rigkeys]'))) { note = ''; setKeys(b.dataset.rigkeys); return; }
+    if ((b = t.closest('[data-rigclock]'))) { note = ''; if (App.clock) App.clock.set(b.dataset.rigclock, b.getAttribute('aria-checked') !== 'true'); paint(); return; }
     if ((b = t.closest('[data-riggo]'))) { App.switchTo(b.dataset.riggo); return; }
     if ((b = t.closest('[data-rigfix]'))) {
       var fix = b.dataset.rigfix;
@@ -533,6 +564,7 @@
   function onChange(e) {
     var t = e.target, h = H();
     if (t.id === 'rig-out' && h && h.pickOut) { note = ''; h.pickOut(t.value); lastKey = ''; autoProbe(); emit(); }
+    if (t.id === 'rig-helixout' && App.clock && App.clock.helixOut) { App.clock.helixOut(t.value); paint(); }
   }
 
   App.register('rig', {
@@ -546,7 +578,7 @@
     onShow: function () { sheetOpen = true; note = ''; paint(); nudge(true); },
     onHide: function () { sheetOpen = false; }
   });
-  ['lights:master', 'lights:painter', 'midihub:lumiplays', 'ctl:link', 'scale:lock', 'midi:voice', 'remote:map', 'fb:set'].forEach(function (ev) {
+  ['lights:master', 'lights:painter', 'midihub:lumiplays', 'ctl:link', 'scale:lock', 'midi:voice', 'remote:map', 'fb:set', 'clock'].forEach(function (ev) {
     App.on(ev, function () { paintChip(); if (sheetOpen) setTimeout(paint, 0); });   // (after the key chip has its new name)
   });
 

@@ -133,7 +133,8 @@
       { t: 'My gear', x: 'One place for everything you plug in. Press Connect once: soundLAB finds your LUMI, your synth and your Helix by itself, and every page uses them. A green dot means it is there and answering.' },
       { sel: '.rig-keys', t: 'Where the LUMI plays', x: 'soundLAB’s own sound, the synth, or both. It works on every page. Set to Synth, soundLAB stays quiet for those keys, so nothing sounds twice. If the synth is switched off, the LUMI plays soundLAB until it is back.' },
       { sel: '#rig-out', t: 'Synth plays through', x: 'The MIDI output your synth listens on. “Find it for me” asks each output who is there (that makes no sound) and remembers the answer by name. Pick one by hand only if your synth does not answer.' },
-      { sel: '#rig-find', t: 'Find my gear', x: 'Looks again, after you plug something in or switch a synth on. All notes off stops a stuck note. Lights opens the LUMI’s light settings.' }
+      { sel: '#rig-find', t: 'Find my gear', x: 'Looks again, after you plug something in or switch a synth on. All notes off stops a stuck note. Lights opens the LUMI’s light settings.' },
+      { sel: '.rig-tempo', t: 'One tempo for the gear', x: 'soundLAB’s tempo, the number beside the key, goes to your synth and your Helix as MIDI clock, so arpeggios, the synth’s tempo light and delays keep soundLAB’s time. One switch per device. Each device has to be told once to follow: the line under the switches says where.' }
     ],
     lights: [
       { t: 'Lights & help', x: 'One place for how much the app helps you. The Help level is the difficulty: Full shows the scale in color with names, fingers and the next note; None is a bare keyboard. It applies to the Keys page, Scale lessons, Exercises and your keyboard’s own lights.' },
