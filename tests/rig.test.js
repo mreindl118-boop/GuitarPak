@@ -41,10 +41,12 @@ function rigScript({ syx, seed, wanted }) {
   const inp = (id, name) => ({ id, name, state: 'connected', onmidimessage: null });
   const I = { i1: inp('i1', 'U6MIDI Pro'), i2: inp('i2', 'MIDIIN2 (U6MIDI Pro)'), i3: inp('i3', 'MIDIIN3 (U6MIDI Pro)'), im: inp('im', 'MODX-1'), il: inp('il', 'ROLI LUMI Keys BLOCK') };
   const feed = (port, b, ms) => setTimeout(() => { if (port.onmidimessage) port.onmidimessage({ data: new Uint8Array(b) }); }, ms || 1);
-  // the MODX8+ behind OUT 3: its answers come back on IN 2 (only while it is switched on)
+  // the MODX8+ behind OUT 3: its answers come back on IN 2 (only while it is switched on). It
+  // answers "who are you?" only as F0 7E 00 06 01 F7, like the real one (suite modxreal has
+  // the rest of what was measured: its speed, its clock, its answers in the middle of a read)
   const modx = (a) => {
     if (!window.__modxOn) return;
-    if (a.length === 6 && a[0] === 0xF0 && a[1] === 0x7E && a[3] === 0x06 && a[4] === 0x01) { feed(I.i2, [0xF0, 0x7E, 0x00, 0x06, 0x02, 0x43, 0x00, 0x41, 0x6A, 0x06, 0x00, 0x00, 0x00, 0x7F, 0xF7], 3); return; }
+    if (a.length === 6 && a[0] === 0xF0 && a[1] === 0x7E && a[2] === 0x00 && a[3] === 0x06 && a[4] === 0x01) { feed(I.i2, [0xF0, 0x7E, 0x00, 0x06, 0x02, 0x43, 0x00, 0x41, 0x6A, 0x06, 0x00, 0x00, 0x00, 0x7F, 0xF7], 3); return; }
     if (a[0] === 0xF0 && a[1] === 0x43 && (a[2] & 0xF0) === 0x20 && a[6] === 0x0E && a[7] === 0x25) msgs.forEach((m, i) => feed(I.i2, m, 3 + i * 0.2));
   };
   const out = (id, name, dev) => ({ id, name, state: 'connected', send: b => { const a = Array.from(b); (window.__by[id] = window.__by[id] || []).push(a); if (dev) dev(a); } });
@@ -124,7 +126,7 @@ async function open(browser, opts) {
     for (let i = 0; i < 80 && !(SLDeckModx.state().perf && !SLDeckModx.state().reading); i++) await __wait(100);
     o.read = !!SLDeckModx.state().perf; o.parts = SLDeckModx.keyParts(); o.name = SLDeckModx.state().perf && SLDeckModx.state().perf.name;
     o.pages = {};
-    for (const p of ['quiz', 'piano', 'fretboard', 'songs', 'vocal', 'helix', 'beatpad', 'deck', 'liveset', 'midihub']) { App.switchTo(p); await __wait(120); o.pages[p] = await __key(62); o.pages[p].at = App.active; }
+    for (const p of ['quiz', 'piano', 'fretboard', 'songs', 'vocal', 'helix', 'beatpad', 'modxwave', 'deck', 'liveset', 'midihub']) { App.switchTo(p); await __wait(120); o.pages[p] = await __key(62); o.pages[p].at = App.active; }
     App.switchTo('quiz'); await __wait(100);
     return o;
   });
@@ -133,7 +135,7 @@ async function open(browser, opts) {
   ok(b.read && Array.isArray(b.parts) && b.parts.length > 0, 'that key started the MODX read from a practice page (through the box): “' + b.name + '”, keyboard Parts ' + J(b.parts));
   const want = b.read ? J(fanOf(b.parts, 62)) : '';
   const bad = Object.keys(b.pages).filter(p => b.pages[p].at !== p || J(b.pages[p].o3) !== want || b.pages[p].quiet !== 'true' || b.pages[p].om.length || b.pages[p].o1.length || b.pages[p].o2.length);
-  ok(bad.length === 0, 'the same on every page (Exercises, Piano, Neck, Songs, Voice, Helix, Beat Pad, Synth, Live sets, MIDI): once per keyboard Part, to MIDIOUT3 only, soundLAB quiet' + (bad.length ? ' — NOT on ' + J(bad.map(p => [p, b.pages[p]])) : ''));
+  ok(bad.length === 0, 'the same on every page (Exercises, Piano, Neck, Songs, Voice, Helix, Beat Pad, MODX Wave, Synth, Live sets, MIDI): once per keyboard Part, to MIDIOUT3 only, soundLAB quiet' + (bad.length ? ' — NOT on ' + J(bad.map(p => [p, b.pages[p]])) : ''));
 
   console.log('# the one switch: soundLAB | Synth | Both');
   const c = await page.evaluate(async () => {
@@ -345,6 +347,7 @@ async function open(browser, opts) {
   console.log('# the synth is switched off: the LUMI plays soundLAB by itself, and goes back when it answers');
   const f = await page.evaluate(async () => {
     const o = {};
+    await App.rig.settled();                               // (the keyboard that spoke on another input a moment ago was asked who it is)
     App.rig.tune({ win: 120, stale: 150, again: 100, retry: 300 });
     __modxOn = false; await __wait(200);
     o.k1 = await __key(60); await __wait(180);            // asked again: no answer (1)

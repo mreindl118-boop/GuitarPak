@@ -29,8 +29,12 @@
  *   WHICH KEYS soundLAB SOUNDS  quiet(portName): midi.js asks before it lets
  *       its own piano sound for a MIDI key.
  *   WHICH PORT IS WHAT  the synth is asked for its name (a Universal Identity
- *       Request, F0 7E 7F 06 01 F7, to the Hub's output; to every plain output
- *       only while none was picked by hand, or on Find my gear). The output
+ *       Request in both of its forms, F0 7E 00 06 01 F7 and F0 7E 7F 06 01 F7:
+ *       a MODX answers the first one only, see REQS; to the Hub's output, and
+ *       to every plain output only while none was picked by hand, or on Find
+ *       my gear). Never while a whole sound is on its way (busy()): the synth
+ *       would answer too late, and the answer would count for another port.
+ *       The output
  *       it was sent to and the input the answer came in on are a PAIR, kept
  *       by port name (store rig.found). found(out), synthIn(inName),
  *       synthOut(), ownKeys(inName, outName), deaf(outName).
@@ -60,7 +64,8 @@
   // a port name that says what the device is (anything else is "a plain port": a MIDI box, a cable)
   var NAMED_RE = /modx|montage|motif|yamaha|roland|korg|nord|kronos|nautilus|fantom|juno|jupiter|moog|sequential|prophet|arturia|novation|launchkey|waldorf|elektron|kawai|casio|kurzweil|synth|piano|lumi|roli|helix|stadium|wavetable|microsoft/i;
 
-  function emit() { App.emit('rig', status()); paintChip(); if (sheetOpen) paint(); }
+  var shownOut = '';           // the output the last 'rig' named
+  function emit() { var st = status(); shownOut = st.synth.out; App.emit('rig', st); paintChip(); if (sheetOpen) paint(); }
 
   // ---------------------------------------------------------------- one window drives the gear
   var LOCK = 'soundlab-rig';
@@ -201,15 +206,21 @@
   }
   // A connected output that answered as a synth. Of several: one that answers NOW before one
   // that is switched off; of the ports of ONE instrument (a MODX on USB shows three, named
-  // alike but for the number) its port 1, the one that plays; else the newest answer.
-  var PORT1_RE = /(-|port\s*)1\b|\s1$/i;
+  // alike but for the number) its port 1, the one that plays; of its two cables (a MODX uses
+  // its USB port OR its MIDI jacks, UTILITY > Settings > MIDI I/O) the one it speaks on now
+  // (it says something four times a second); else the newest answer.
+  var PORT1_RE = /(-|port\s*)1\b|\s1$/i, SPEAKS = 3000;
+  function okAt(name) { return live[name] ? live[name].ok : 0; }
   function family(name) { return String(name || '').replace(/\d+/g, '#'); }
   function better(p, r, q, s) {
     var a = !off(p.name), b = !off(q.name);
     if (a !== b) return a;
-    if (r.label === s.label && family(p.name) === family(q.name)) {
-      var one = PORT1_RE.test(p.name), two = PORT1_RE.test(q.name);
-      if (one !== two) return one;
+    if (r.label === s.label) {
+      if (family(p.name) !== family(q.name)) { if (Math.abs(okAt(p.name) - okAt(q.name)) > SPEAKS) return okAt(p.name) > okAt(q.name); }
+      else {
+        var one = PORT1_RE.test(p.name), two = PORT1_RE.test(q.name);
+        if (one !== two) return one;
+      }
     }
     return (r.t || 0) > (s.t || 0);
   }
@@ -221,6 +232,15 @@
     });
     return best ? { id: best.id, name: best.name } : null;
   }
+  // The instrument on this output answers on ANOTHER one now: the port that was picked by hand
+  // is there and dead, because the MODX was set to its other cable. soundLAB follows it.
+  function isModxPort(name) { var r = found(name); return r ? r.kind === 'modx' : /modx|montage/i.test(name || ''); }
+  function movedTo(outName) {
+    if (!outName || !isModxPort(outName)) return null;
+    var s = synthOut();
+    if (!s || s.name === outName || !okAt(s.name) || !alive(s.name)) return null;
+    return !alive(outName) || okAt(s.name) - okAt(outName) > SPEAKS ? s : null;
+  }
   // inName is the keyboard of the very instrument outName plays
   function ownKeys(inName, outName) {
     if (!inName || !outName) return false;
@@ -231,9 +251,21 @@
   }
   function plainPort(name) { return !!name && !NAMED_RE.test(name); }
 
-  var REQ = [0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7], WIN = 380, GAP = 40;
+  // THE QUESTION, IN BOTH OF ITS FORMS (3.0.1). A MODX answers only the first: device number
+  // 0, the form in its own Data List. Measured on the owner's MODX8+ (2026-12-31): 3 of 3
+  // within 9 ms; the second, the general "every device" form that 3.0.0 asked alone: 0 of
+  // 3. So 3.0.0 never knew his synth: the LUMI could go to the MODX's dead USB port, his
+  // own keys were doubled, soundLAB's tempo stayed on hold. Other makers answer the second.
+  var REQS = [[0xF0, 0x7E, 0x00, 0x06, 0x01, 0xF7], [0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7]], WIN = 380, GAP = 40;
   var STALE = 15000, RETRY = 20000, AGAIN = 2000;
   var probing = null, lastKey = '', probeT = 0, nudges = 0, allAt = -1e9;
+  // A WHOLE SOUND ON ITS WAY (a Yamaha bulk dump: soundLAB's own read, or one another program
+  // asked for; about 10 s on a MIDI cable). In the middle of one the MODX answered after
+  // 1.4 s (measured), long after WIN: such an answer would count as a miss, or worse, for
+  // the port that is asked next. So a look waits until the dump is over.
+  var QUIET = 400, BUSY_MAX = 25000, LATE = 700, bulkT = -1e9, lateT = 0, lateN = 0, woke = Object.create(null);
+  function isBulk(b) { return b.length > 8 && b[1] === 0x43 && (b[2] & 0xF0) === 0 && b[3] === 0x7F; }
+  function busy() { return now() - bulkT < QUIET; }
   // IS IT ON (this session only): output name -> {ask: when it was last asked, ok: when it
   // last answered (or its own input was heard), miss: questions since without an answer}
   var live = Object.create(null);
@@ -261,14 +293,23 @@
     opts = opts || {};
     if (!canProbe()) return Promise.resolve(false);
     // one look at a time; Find my gear pressed during a small look in the background gets its full look after it
-    if (probing) return opts.all && !probing.all ? probing.promise.then(function () { return probe(opts); }) : probing.promise;
+    if (probing) {
+      if (opts.all && !probing.all) return probing.promise.then(function () { return probe(opts); });
+      if (opts.loud && !probing.loud) { probing.loud = true; emit(); }
+      return probing.promise;
+    }
     var info = outInfo(), list = outputs().filter(function (p) { return !SKIP_RE.test(p.name || ''); });
-    var mine = function (p) { return !info.none && !info.shared && String(p.id) === String(info.id); };
-    if (opts.only) list = list.filter(function (p) { return p.name === opts.only; });
-    else if (!opts.all && info.picked && !info.none && !info.shared) list = list.filter(mine);   // picked by hand: only that one is asked
+    var mine = function (p) { return !info.none && !info.shared && String(p.id) === String(info.id); }, rest = [];
     list.sort(function (a, b) { return (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0); });
+    var one = opts.only ? function (p) { return p.name === opts.only; } : !opts.all && info.picked && !info.none && !info.shared ? mine : null;
+    // Picked by hand: only that one is asked. If it is a MODX's and stays silent, the others
+    // are asked after it: the MODX may answer on its other cable (movedTo).
+    if (one) {
+      rest = list.filter(function (p) { return !one(p); }); list = list.filter(one);
+      if (opts.only || !list.length || !isModxPort(list[0].name)) rest = [];
+    }
     if (!list.length) return Promise.resolve(false);
-    var run = probing = { list: list, i: -1, cur: null, timer: 0, changed: false, seen: {}, resolve: null, promise: null, all: !!opts.all, loud: !!opts.loud, dirty: false };
+    var run = probing = { list: list, i: -1, cur: null, timer: 0, changed: false, seen: {}, resolve: null, promise: null, all: !!opts.all, loud: !!opts.loud, dirty: false, redo: false, wait: 0, rest: rest, sure: {}, twice: false };
     run.promise = new Promise(function (res) { run.resolve = res; });
     if (run.loud) emit();                                  // "Looking…": only a look the user asked for shows
     step(run);
@@ -277,7 +318,12 @@
   function step(run) {
     clearTimeout(run.timer);
     if (probing !== run) return;
+    if (busy() && run.i + 1 < run.list.length) {            // (never for ever: a port that streams all the time is asked anyway)
+      if (!run.wait) run.wait = now();
+      if (now() - run.wait < BUSY_MAX) { run.timer = setTimeout(function () { step(run); }, 120); return; }
+    }
     var p = run.list[++run.i];
+    if (!p && run.rest.length && !alive(run.list[0].name)) { run.list = run.rest; run.rest = []; run.i = 0; p = run.list[0]; }
     if (!p) {
       probing = null;
       // a look in the background that found nothing new repaints nothing (no page is rebuilt under a finger)
@@ -286,25 +332,48 @@
       return;
     }
     run.cur = { name: p.name, id: p.id };
-    var s = lv(p.name), sent = false;
+    run.redo = false; run.sure = {}; run.twice = false;
+    askPort(run);
+  }
+  function askPort(run) {
+    var p = run.cur, s = lv(p.name), sent = false;
     s.ask = now(); s.open = true;
-    try { sent = !!M().sendTo(p.id, REQ, 'ask'); } catch (e) { sent = false; }
+    REQS.forEach(function (q) { try { if (M().sendTo(p.id, q, 'ask')) sent = true; } catch (e) { /* the port refused it */ } });
     // no answer in time (or the port refused the question): one miss
+    clearTimeout(run.timer);
     run.timer = setTimeout(function () {
+      s.open = false; run.cur = null;
+      // a whole sound started to come in right after the question: that is no miss, ask this port again after it
+      if (run.redo && now() - run.wait < BUSY_MAX) { run.i--; step(run); return; }
       var was = alive(p.name);
-      s.open = false; s.miss++;
+      s.miss++;
       if (was !== alive(p.name)) run.dirty = true;         // it counts as off from now: the pages say so
-      run.cur = null; step(run);
+      step(run);
     }, sent ? WIN : 0);
   }
+  // one more look at every output in a moment (at most four per set of ports)
+  function soon() { if (!lateT && !probeT && lateN < 4 && canProbe() && !left()) { lateN++; lateT = setTimeout(function () { lateT = 0; probe({ all: true }); }, LATE); } }
   App.on('midi:raw', function (d) {
     var run = probing, b = d && d.bytes, inName = (d && d.port) || '';
+    if (b && b[0] === 0xF0 && isBulk(b)) { bulkT = now(); if (run && run.cur && !run.redo) { run.redo = true; if (!run.wait) run.wait = bulkT; } }
     // anything from a synth's own input says it is on
     var pair = inName ? inOf[inName] : null;
-    if (pair && (!live[pair] || live[pair].miss || now() - live[pair].ok > 1000) && heard(pair)) emit();
-    if (!run || !run.cur || !b || b[0] !== 0xF0) return;
+    if (pair && (!live[pair] || live[pair].miss || now() - live[pair].ok > 1000) && (heard(pair) || outInfo().name !== shownOut)) emit();
+    // something speaks on an input nobody knows, and no look is on (the synth was switched on
+    // after soundLAB; or it answered too late, it was busy): ask once more who is there
+    if (!run && !pair && inName && !probeT && !woke[inName] && !SKIP_RE.test(inName) && canProbe()) { woke[inName] = true; soon(); }
+    if (!b || b[0] !== 0xF0 || !run || !run.cur) return;
     var id = identity(b);
     if (!id || isLumi(inName) || run.seen[inName]) return;   // (a device answers once: the first output asked keeps it)
+    // A NEW pair counts only when it answers TWICE (the second question goes out at once, about
+    // 10 ms): other programs on the computer talk to the synth too, and an answer meant for
+    // one of them, heard here while another port was asked, would tie the synth to that port.
+    var rec = found(run.cur.name);
+    if (!(rec && rec.in === inName) && !run.sure[inName]) {
+      run.sure[inName] = true;
+      if (!run.twice) { run.twice = true; askPort(run); }
+      return;
+    }
     run.seen[inName] = run.cur.name;
     if (learn(run.cur.name, inName, id)) run.changed = true;
     if (heard(run.cur.name)) run.changed = true;
@@ -319,31 +388,48 @@
     if (m && m.repaint) { try { m.repaint(); } catch (e) { /* ok */ } }
   }
   // by itself: once per set of ports (and per Hub output), a moment after MIDI is there
+  // THE MODX WAVE APP HAS THE MODX (js/modx.js, 3.1): while soundLAB is linked to it, it asks the MODX and tells
+  // whether it answers; soundLAB asks nothing by itself (Find my gear still does). Only a MODX that was never found
+  // on this computer is looked for once: the LUMI's keys need its port.
+  function left() { var x = App.modx; return !!(x && x.yielding && x.yielding() && synthOut()); }
+  function told(on) {
+    var o = outInfo(), s = synthOut(), name = !o.none && isModxPort(o.name) ? o.name : s ? s.name : '';
+    if (!name) return;
+    if (on) { if (heard(name)) emit(); return; }
+    var was = alive(name), v = lv(name);
+    v.miss = Math.max(v.miss, 2);
+    if (was) emit();
+  }
   function autoProbe() {
     clearTimeout(probeT);
     probeT = setTimeout(function () {
       probeT = 0;
-      if (!canProbe()) return;
+      if (!canProbe() || left()) return;
       var key = outputs().map(function (p) { return p.name; }).join('|') + '>' + outInfo().name;
       if (key === lastKey) return;
-      lastKey = key; nudges = 0;
+      lastKey = key; nudges = lateN = 0; allAt = now();
       probe();
     }, 500);
   }
   App.on('midi:state', function () { autoProbe(); emit(); });
+  // it is still being found out which port the synth is on (the Synth page reads the MODX after that)
+  function looking() { return !!(probeT || lateT || probing); }
   // resolves once the look that starts by itself is over (suites wait for it before they count bytes)
   function settled() {
     return new Promise(function (res) {
-      (function wait() { if (probeT || probing) setTimeout(wait, 25); else res(status()); })();
+      (function wait() { if (looking()) setTimeout(wait, 25); else res(status()); })();
     });
   }
   // Called for every LUMI key (js/midihub.js), when My gear opens and when the window comes
   // back: is the synth on the Hub's output (still) there? One short question at the most,
   // never while another is open.
   function nudge(force) {
-    if (probing || !canProbe()) return;
+    if (probing || !canProbe() || left()) return;
     var o = outInfo();
-    if (o.none) { if (force && now() - allAt > 5000) { allAt = now(); probe(); } return; }
+    if (o.none) {                                          // nothing found yet: all of them again, now and then
+      if (now() - allAt > (force ? 5000 : RETRY) && (force || ++nudges <= 5)) { allAt = now(); probe(); }
+      return;
+    }
     if (o.shared || isLumi(o.name)) return;
     var name = o.name, s = live[name], t = now(), rec = found(name);
     if (!s) { probe({ only: name }); return; }             // never asked (it came after the first look)
@@ -378,7 +464,7 @@
       keys: keys(), toSynth: keysToSynth(),
       lumi: { name: ready ? firstName(m.inputs, isLumi) || firstName(m.outputs, isLumi) : '', lights: '' },
       synth: { out: o.name || '', none: !!o.none, picked: !!o.picked, shared: !!o.shared, trusted: !!o.trusted, missing: o.missing || '',
-        off: !o.none && off(o.name), deaf: !o.none && !o.picked && deaf(o.name),
+        off: !o.none && off(o.name), deaf: !o.none && !o.picked && deaf(o.name), moved: o.moved || '',
         label: rec ? rec.label : (o.name && !plainPort(o.name) ? o.name : ''), 'in': rec ? rec.in : '', modx: !!(rec && rec.kind === 'modx') || /modx|montage/i.test(o.name || '') },
       helix: helixState(),
       controller: !!(App.controllerLink && App.controllerLink.state && App.controllerLink.state().linked)
@@ -487,7 +573,8 @@
     var sy = st.synth, stxt;
     if (sy.none) stxt = sy.missing ? esc(sy.missing) + ' is not connected.' : 'Not found yet. Switch it on, then press Find my gear.';
     else stxt = (sy.label && sy.label !== sy.out ? '<b class="rig-name">' + esc(sy.label) + '</b> on ' : '') + esc(sy.out) +
-      (sy.off ? ' · <b class="rig-bad">not answering</b>. Is it switched on?' : sy.deaf ? ' · nothing answered there' : sy['in'] ? ' · its own keys come in on ' + esc(sy['in']) : '');
+      (sy.off ? ' · <b class="rig-bad">not answering</b>. Is it switched on?' : sy.deaf ? ' · nothing answered there' : sy['in'] ? ' · its own keys come in on ' + esc(sy['in']) : '') +
+      (sy.moved ? ' · it answers here now, not on ' + esc(sy.moved) : '');
     h += row(sy.none || sy.off || sy.deaf ? '' : 'ok', 'Synth', stxt);
     h += '<div class="rig-sub">' + outSelect(st) + '</div>';
     // what the LUMI plays
@@ -598,6 +685,7 @@
     synthIn: synthIn,
     synthOut: synthOut,
     ownKeys: ownKeys,
+    movedTo: movedTo,
     plainPort: plainPort,
     deaf: deaf,
     alive: alive,
@@ -605,6 +693,9 @@
     probe: probe,
     nudge: nudge,
     refresh: emit,
+    told: told,
+    looking: looking,
+    busy: busy,
     settled: settled,
     // test hook: shorter waits (ms)
     tune: function (o) { o = o || {}; if (o.win != null) WIN = o.win; if (o.stale != null) STALE = o.stale; if (o.retry != null) RETRY = o.retry; if (o.again != null) AGAIN = o.again; return { win: WIN, stale: STALE, retry: RETRY, again: AGAIN }; },

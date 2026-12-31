@@ -338,6 +338,9 @@
       for (i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) p = list[i];
       if (p && name && (p.name || '') !== name) p = null;                 // that spot holds another device now
       if (!p && name) for (i = 0; i < list.length; i++) if ((list[i].name || '') === name) { p = list[i]; break; }
+      // picked, but that instrument answers on its other cable now (a MODX uses its USB port OR its MIDI jacks)
+      s = p && r && r.movedTo ? r.movedTo(p.name || '') : null;
+      if (s) return { id: s.id, name: s.name || '', shared: false, none: false, picked: true, trusted: true, missing: '', moved: p.name || '' };
       // picked by hand = trusted, except a synth soundLAB knows that is not answering now (it is off)
       if (p) return { id: p.id, name: p.name || '', shared: false, none: false, picked: true, trusted: !(r && r.off && r.off(p.name || '')), missing: '' };
       s = r && r.synthOut ? r.synthOut() : null;
@@ -367,7 +370,7 @@
     var m = midi(), id = g('outId', null), name = g('outName', '');
     if (!m || !m.ready || id == null || id === 'shared' || (m.platform && m.platform !== 'web')) return;
     var info = outInfo();
-    if (!info.picked || info.none) return;
+    if (!info.picked || info.none || info.moved) return;                   // (what was picked stays saved)
     if (!name && info.name) App.store.set('midihub.outName', info.name);
     if (String(info.id) !== String(id)) App.store.set('midihub.outId', info.id);
   }
@@ -754,7 +757,9 @@
   function lumiChannels(d) {
     var sp = splitSpec(), port = String((d && d.port) || '').toLowerCase();
     if (sp && sp.on !== false && (!sp.port || port.indexOf(sp.port.toLowerCase()) >= 0)) return [0];
-    var dm = window.SLDeckModx, parts = dm && typeof dm.keyParts === 'function' ? dm.keyParts() : null;
+    // the MODX Wave page, or the app it is linked to, knows the sound (js/modx.js); else the Synth page's read
+    var dm = window.SLDeckModx, parts = App.modx ? App.modx.keyParts() : null;
+    if (parts === null) parts = dm && typeof dm.keyParts === 'function' ? dm.keyParts() : null;
     if (parts === 'all') return [0, 1, 2, 3, 4, 5, 6, 7];
     return parts && parts.length ? parts.map(function (n) { return n - 1; }) : [0];
   }
@@ -779,6 +784,16 @@
     }
     if (n < 0 || n > 127) return;
     chs.forEach(function (c) { forward([t | c, n, lb[2]], d); });
+  }
+  // A key of the keyboard on the MODX Wave page (3.1), pressed with the mouse or a finger: it plays like one of the
+  // synth's own keys, on every Part they play. vel 0 = let go. false = there is no synth to play it on.
+  var tapped = Object.create(null);
+  function playKey(n, vel) {
+    var o = outInfo(), chs; if (vel && (o.none || !o.trusted || /lumi/i.test(o.name))) return false;
+    chs = vel ? lumiChannels({ port: '' }) : tapped[n]; if (!chs) return false;
+    if (vel) tapped[n] = chs; else delete tapped[n];
+    chs.forEach(function (c) { forward([(vel ? 0x90 : 0x80) | c, n, vel || 0], { port: '' }); });
+    return true;
   }
   // ---- MOVE THE LUMI (2.8.3, the owner: "give me key controls here to move it around.
   // snap to Cs"): the orange band on the Deck's Keyboard map moves the LUMI's two octaves on
@@ -817,7 +832,7 @@
   // Part: the LUMI key that moved last speaks for all of them (its MPE channels fold).
   var lumiBends = new Map(), lumiAims = {}, lumiBendNow = 0, lumiWant = 0, thruNow = {}, thruAims = {};
   function partBend(c) {
-    var dm = window.SLDeckModx, r = dm && typeof dm.bendRange === 'function' ? dm.bendRange(c + 1) : null;
+    var dm = window.SLDeckModx, r = (App.modx && App.modx.bendRange(c + 1)) || (dm && typeof dm.bendRange === 'function' ? dm.bendRange(c + 1) : null);
     return r || { up: 2, down: -2 };
   }
   // how far every Part that hears bends can go (the scale glide stays inside it)
@@ -1217,7 +1232,7 @@
       // SYSEX
       '<div class="mh-view" data-view="sysex" hidden>' +
         '<div class="card"><h2>Device</h2><div class="row tight"><button type="button" class="btn sm" id="mh-idreq">Identity request</button><span class="mh-mono muted small" id="mh-idreply">no reply yet</span></div>' +
-          '<div class="muted small" style="margin-top:6px">Sends F0 7E 7F 06 01 F7 — every modern device answers with its maker, model and firmware.</div></div>' +
+          '<div class="muted small" style="margin-top:6px">Asks “who are you?” in both forms, F0 7E 00 06 01 F7 (a MODX answers only this one) and F0 7E 7F 06 01 F7. The answer names the maker, model and firmware.</div></div>' +
         '<div class="card" id="mh-sxcard"></div>' +
         '<div class="card"><h2>Raw hex</h2><textarea id="mh-raw" placeholder="F0 … F7 or any MIDI bytes in hex (spaces optional)"></textarea>' +
           '<div class="row tight" style="margin-top:6px"><button type="button" class="btn sm primary" id="mh-rawsend">Send bytes</button><span class="mh-err small" id="mh-rawerr"></span></div></div>' +
@@ -1399,7 +1414,7 @@
     });
 
     // sysex
-    els.idreq.addEventListener('click', function () { els.idReply.textContent = 'waiting…'; send([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7], 'raw'); });
+    els.idreq.addEventListener('click', function () { els.idReply.textContent = 'waiting…'; [0x00, 0x7F].forEach(function (dev) { send([0xF0, 0x7E, dev, 0x06, 0x01, 0xF7], 'raw'); }); });
     els.rawsend.addEventListener('click', function () {
       try {
         var b = parseHex(els.raw.value);
@@ -1632,7 +1647,7 @@
     var o = g('plShift', null) || {}, sc = function (x, d) { return SHIFT_SCALES.indexOf(x) !== -1 ? x : d; }, rt = function (x, d) { x = parseInt(x, 10); return x >= 0 && x <= 11 ? x : d; };
     return { on: o.on === true, fr: rt(o.fr, 0), fs: sc(o.fs, 'major'), tr: rt(o.tr, 9), ts: sc(o.ts, 'aeolian') };
   }
-  function keyName(root, scale) { return Theory.pcName(root, Theory.FLAT_KEYS.has(root)) + ' ' + (scale === 'aeolian' ? 'minor' : Theory.SCALES[scale].name.replace(/\s*\(.*\)$/, '').toLowerCase()); }
+  function keyName(root, scale) { return Theory.pcName(root, Theory.keyNames(root, scale)) + ' ' + (scale === 'aeolian' ? 'minor' : Theory.SCALES[scale].name.replace(/\s*\(.*\)$/, '').toLowerCase()); }
   // duration-weighted pitch classes against each major / natural minor key;
   // ties go to the key whose tonic sounds most
   function detectSongKey(song) {
@@ -1793,6 +1808,7 @@
     var sh = plShift(), t = plTrans();
     els.plshift.checked = sh.on; els.plkeys.hidden = !sh.on; els.pltrans.value = String(t);
     els.plfr.value = String(sh.fr); els.plfs.value = sh.fs; els.pltr.value = String(sh.tr); els.plts.value = sh.ts;
+    [[els.plfr, sh.fs], [els.pltr, sh.ts]].forEach(function (x) { for (var i = 0; i < x[0].options.length; i++) x[0].options[i].textContent = Theory.pcName(i, Theory.keyNames(i, x[1])); });
     var parts = [];
     if (s && s.key) parts.push('Sounds like ' + keyName(s.key.root, s.key.scale) + '.');
     if (sh.on) parts.push('Playing ' + keyName(sh.fr, sh.fs) + ' as ' + keyName(sh.tr, sh.ts) + '.');
@@ -1930,6 +1946,7 @@
     // 2.8.3: the octaves the LUMI's notes move on the synth (the Deck's band), and how far they can
     lumiShift: function (oct) { return oct === undefined ? lumiShift() : setLumiShift(oct); },
     lumiShiftRoom: lumiShiftRoom,
+    playKey: playKey,                 // 3.1: the keyboard on the MODX Wave page
     // 3.0, for js/rig.js: the output and whether soundLAB may trust it, Thru, the profile, a
     // full stop of what the Hub passed on, the output picked from another place
     outInfo: outInfo,

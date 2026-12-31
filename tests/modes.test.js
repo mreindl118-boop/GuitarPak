@@ -27,6 +27,17 @@ const D_POP = song([['2:maj', 1], ['9:maj', 1], ['11:min', 1], ['7:maj', 1]], 2.
   ok(pick(D, song([['2:maj', 2], ['0:maj', 1], ['7:maj', 1]], 2.4, 4)) === '2mixolydian', 'D C G D (one note outside D major) = D Mixolydian');
   ok(pick({ pc: 11, mode: 'minor' }, song([['11:min', 2], ['4:maj', 2]], 2.4, 4)) === '11dorian', 'Bm E vamp called B minor = B Dorian');
   ok(pick({ pc: 7, mode: 'major' }, song([['4:min', 1], ['0:maj', 1], ['7:maj', 1], ['2:maj', 1]], 2.4, 4)) === 'base', 'Em C G D called G major stays G major (a near tie keeps Spotify)');
+  // THE LOOK-ALIKE (3.0.1): the owner's song in A major was turned into F# minor while it played
+  const A = { pc: 9, mode: 'major' }, C = { pc: 0, mode: 'major' }, pickB = (base, list) => { const r = MF.find(base, list, { both: true }); return r.changed ? r.key.pc + r.key.mode : 'base'; };
+  const FSM = song([['9:maj', 1], ['6:min', 2], ['4:maj', 1]], 3.2, 8), FSM2 = song([['6:min', 2], ['9:maj', 1], ['4:maj', 1]], 3.2, 8), FSM3 = song([['6:min', 3], ['4:maj', 1]], 3.2, 8);
+  ok([FSM, FSM2, FSM3].every(l => pick(A, l) === 'base' && pickB(A, l) === 'base'), 'A major, and the chords sit on F#m without ever coming home to it: stays A major, not its look-alike F# minor');
+  ok(pick(A, song([['9:maj', 1], ['7:maj', 1], ['2:maj', 1], ['4:maj', 1]], 3.2, 8)) === 'base', 'A G D E (G and G# alike) called A major stays A major');
+  ok(pick(A, song([['9:maj', 2], ['7:maj', 1], ['2:maj', 1]], 3.2, 8)) === '9mixolydian', 'A G D A called A major (G instead of G#) = A Mixolydian');
+  const AM = song([['9:min', 1], ['2:min', 1], ['4:maj', 1], ['9:min', 1]], 3.2, 8);
+  ok(pick(C, AM) === '9minor', 'Am Dm E Am that one check called C major = A minor: ' + pick(C, AM));
+  ok(pickB(C, AM) === 'base', '... but when the song database AND our own listening check both said C major, the chords alone do not overrule them');
+  ok(pick(C, AM.slice(0, 12)) === 'base', '... and not after half a minute of chords either');
+  ok(pick({ pc: 9, mode: 'minor' }, song([['0:maj', 2], ['5:maj', 1], ['7:maj', 1]], 3.2, 8)) === '0major', 'C F G C that one check called A minor = C major');
   const short = MF.find(D, song([['9:maj', 1], ['7:maj', 1]], 2.4, 2));
   ok(short.confidence === 'none' && !short.changed, 'too few chords: no call yet');
   ok(MF.find(null, A_MIXO).confidence === 'none', 'no key: no call');
@@ -62,7 +73,7 @@ const look = page => page.evaluate(() => {
   const b = await chromium.launch({ executablePath: env.CHROMIUM });
   const h = makeHelper();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, userAgent: WIN_UA });
-  await ctx.addInitScript(([amixo, dpop]) => {
+  await ctx.addInitScript(([amixo, dpop, fsm]) => {
     window.SL_NP_CONFIG = { poll: 150, settle: 60, ask: 500, rbSpacing: 0 };
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
@@ -70,9 +81,10 @@ const look = page => page.evaluate(() => {
     set('help.seen', true); set('help.done', true); set('qz.landed', true);
     set('fb.root', 0); set('fb.scale', 'major');
     const db = { ok: true, key: { pc: 2, mode: 'major' }, bpm: 100, source: 'ReccoBeats' };
-    set('np.songs', { 'band m|modal song': { t: Date.now(), match: null, db, audio: { ok: false } }, 'band p|plain song': { t: Date.now(), match: null, db, audio: { ok: false } } });
-    set('np.chordmap', { 'band m|modal song': { u: Date.now(), l: amixo }, 'band p|plain song': { u: Date.now(), l: dpop } });
-  }, [A_MIXO, D_POP]);
+    set('np.songs', { 'band m|modal song': { t: Date.now(), match: null, db, audio: { ok: false } }, 'band p|plain song': { t: Date.now(), match: null, db, audio: { ok: false } },
+      'band l|look alike': { t: Date.now(), match: null, db: { ok: true, key: { pc: 9, mode: 'major' }, bpm: 74, source: 'ReccoBeats' }, audio: { ok: true, best: { pc: 9, mode: 'major' }, confidence: 'clear' } } });
+    set('np.chordmap', { 'band m|modal song': { u: Date.now(), l: amixo }, 'band p|plain song': { u: Date.now(), l: dpop }, 'band l|look alike': { u: Date.now(), l: fsm } });
+  }, [A_MIXO, D_POP, song([['6:min', 3], ['4:maj', 1]], 3.2, 8)]);
   await ctx.route(BASE + '/**', h.handler);
   const page = await ctx.newPage(); const errs = [];
   page.on('pageerror', e => errs.push('pageerror: ' + e.message));
@@ -170,6 +182,21 @@ const look = page => page.evaluate(() => {
   await page.evaluate(() => { App.store.set('fb.root', 4); App.store.set('fb.scale', 'aeolian'); App.emit('fb:set', { source: 'user', root: 4, scale: 'aeolian' }); });
   rv = await page.evaluate(() => App.store.get('np.votes')['band m|modal song']);
   ok(rv && rv.v === 'down' && rv.auto === 'hand' && /^E minor/.test(rv.right), 'a new home note by hand marks it wrong by itself: ' + JSON.stringify(rv && rv.right));
+  // 3.0.1 THE LOOK-ALIKE: both start checks say A major, the chords sit on F#m most of the time.
+  // The owner saw his song in A major turn into "Gb minor" while it played.
+  await page.evaluate(() => { SLNowPlaying.clearPick(); App.store.set('np.votes', {}); });
+  h.title = 'Look Alike'; h.artist = 'Band L';
+  ok(await until(page, () => { const s = SLNowPlaying.state().song; return s && /Look Alike/.test(s.title || '') && s.key === 'A major'; }, null, 12000), 'the look-alike song starts in A major');
+  await page.waitForTimeout(1200);   // the mode check has run (it remembers the whole song's chords)
+  const la = await page.evaluate(() => { const s = SLNowPlaying.state().song, r = document.getElementById('cx-root'), chip = () => document.getElementById('ctx-key').textContent;
+    const out = { key: s.key, root: App.store.get('fb.root'), scale: App.store.get('fb.scale'), chip: chip(), why: (SLModeFinder.find({ pc: 9, mode: 'major' }, App.store.get('np.chordmap')['band l|look alike'].l, { both: true }) || {}).why };
+    App.store.set('fb.root', 6); App.store.set('fb.scale', 'aeolian'); App.emit('fb:set', { source: 'other-app', root: 6, scale: 'aeolian' });
+    out.minor = chip(); out.opt = r.options[6].textContent; out.aria = document.getElementById('ctx-btn').getAttribute('aria-label');
+    App.store.set('fb.scale', 'major'); App.emit('fb:set', { source: 'other-app', root: 6, scale: 'major' });
+    out.major = chip(); out.optM = r.options[6].textContent; return out; });
+  ok(la.key === 'A major' && la.root === 9 && /^A major|^A /.test(la.chip) && !/minor/.test(la.scale), 'it stays A major while the chords sit on F#m: ' + JSON.stringify([la.key, la.root, la.scale, la.chip]) + ' (' + la.why + ')');
+  ok(la.minor === 'F# minor' && la.opt === 'F#' && /F# Natural Minor/.test(la.aria), 'a minor key on that note reads F# minor, in the chip, the key list and for a screen reader: ' + la.minor + ', ' + la.opt + ', ' + la.aria);
+  ok(la.major === 'Gb major' && la.optM === 'Gb', '... and the major key Gb major, as before: ' + la.major + ', ' + la.optM);
   ok(errs.length === 0, 'no page errors: ' + errs.join(' | '));
   await ctx.close(); await b.close();
   console.log(fails ? fails + ' FAILED' : 'all passed');

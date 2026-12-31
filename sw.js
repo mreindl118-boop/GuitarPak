@@ -5,7 +5,7 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v65';
+var CACHE = PREFIX + 'v67';
 var WAITS = PREFIX + 'waits'; // marker: the active worker understands 'skip-waiting'
 var ASSETS = [
   '.',
@@ -14,6 +14,7 @@ var ASSETS = [
   'css/tokens.css',
   'css/style.css',
   'css/beatpad.css',
+  'css/modxwave.css',
   'fonts/barlow-400.woff2',
   'fonts/barlow-500.woff2',
   'fonts/barlowcond-600.woff2',
@@ -82,6 +83,11 @@ var ASSETS = [
   'js/synthdeck.js',
   'js/modx-lib.js',
   'js/synthdeck-modx.js',
+  'js/modx-wire.js',
+  'js/modx.js',
+  'js/modx-look.js',
+  'js/modx-paint.js',
+  'js/modxwave.js',
   'js/synthtab.js',
   'js/synthlive.js',
   'data/modx-performances.json',

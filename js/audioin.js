@@ -29,6 +29,7 @@
  * chosen input changes (tone-in re-opens on it). No getUserMedia (the
  * claude.ai viewer, old WebViews, a frame without the microphone permission
  * policy) = supported false + a status message, never an exception at boot.
+ * LISTEN ONLY (3.1): listen(tag, /name/) opens one more input just to be looked at, never heard (see there).
  * Loaded right after tonein.js.
  */
 (function () {
@@ -588,12 +589,79 @@
     } catch (e) { /* fail soft */ }
   }, 500);
 
+  // ---- LISTEN ONLY (3.1, the picture on the MODX Wave page) ----
+  // A second input that is only looked at: the one whose name fits `re` ("Line (MODX)"). It never reaches the
+  // speakers, never becomes the chosen input and never asks by itself: without the browser's permission the answer is
+  // why 'ask', and only listen(tag, re, true) (a button) asks. When the shared input IS that device, it is shared.
+  //   listen(tag, re, ask?) -> Promise {on, why '' | unsupported | ask | denied | none | busy | gone, label}
+  //   ear(tag) -> {source, context, label, stereo} or null; unlisten(tag). Bus 'audioin:ear' {tag, on, why, label}.
+  var ears = {};
+  function earSays(tag) {
+    var e = ears[tag], o = { tag: tag, on: !!(e && e.src), why: e ? e.why : '', label: e ? e.label : '' };
+    App.emit('audioin:ear', o); return o;
+  }
+  function earShut(e) {
+    if (e.src && e.src !== src) { try { e.src.disconnect(); } catch (x) { /* gone */ } }
+    if (e.stream) stopTracks(e.stream);
+    e.stream = e.src = null;
+  }
+  function listen(tag, re, ask) {
+    var e = ears[tag] || (ears[tag] = { re: re, stream: null, src: null, label: '', why: '', n: 0, stereo: true, shared: false });
+    e.re = re;
+    if (e.src) return Promise.resolve(earSays(tag));
+    var n = ++e.n;
+    function out(why) { if (ears[tag] === e && e.n === n) { e.why = why; return earSays(tag); } return { tag: tag, on: false, why: 'old', label: '' }; }
+    if (!supported()) return Promise.resolve(out('unsupported'));
+    return permState().then(function (p) {
+      if (p === 'denied') return out('denied');
+      if (p !== 'granted' && !ask && !lastList.some(function (d) { return d.label; })) return out('ask');
+      return devices(!!ask).then(function (list) {
+        var hit = list.filter(function (d) { return e.re.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications' && !isMic(d.label); })[0];
+        if (ears[tag] !== e || e.n !== n) return out('');
+        if (!hit) return out(listErr ? 'denied' : list.some(function (d) { return d.label; }) ? 'none' : 'ask');
+        e.label = hit.label;
+        if (wantId() === hit.deviceId) {
+          e.shared = true;
+          return hold('ear:' + tag, { exact: true }).then(function () { var t = tap('ear:' + tag); if (!t) return out('busy'); e.src = t.source; e.stereo = t.source.channelCount !== 1; return out(''); });
+        }
+        e.shared = false;
+        return md().getUserMedia(raw(hit.deviceId)).catch(function (err) {
+          if (err && err.name === 'OverconstrainedError') return md().getUserMedia({ audio: { deviceId: { exact: hit.deviceId } } });
+          throw err;
+        }).then(function (st2) {
+          if (ears[tag] !== e || e.n !== n) { stopTracks(st2); return out(''); }
+          var tr = st2.getAudioTracks()[0], set = tr && tr.getSettings ? tr.getSettings() : {};
+          try { e.src = App.getAudio().createMediaStreamSource(st2); } catch (x) { stopTracks(st2); return out('busy'); }
+          e.stream = st2; e.stereo = set.channelCount !== 1;
+          if (tr) tr.onended = function () { if (e.stream === st2) { earShut(e); e.why = 'gone'; earSays(tag); } };
+          return out('');
+        }, function (err) { return out(err && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'denied' : 'busy'); });
+      });
+    });
+  }
+  function ear(tag) { var e = ears[tag]; return e && e.src ? { source: e.src, context: App.getAudio(), label: e.label, stereo: e.stereo } : null; }
+  function unlisten(tag) {
+    var e = ears[tag]; if (!e) return;
+    delete ears[tag]; e.n++;
+    if (e.shared) { e.src = null; release('ear:' + tag); } else earShut(e);
+  }
+  // the device is plugged in (again): the ears that miss it look once more; a shared input that closed is let go of
+  App.on('audioin:state', function () { Object.keys(ears).forEach(function (t) { var e = ears[t]; if (e.shared && e.src && e.src !== src) { e.src = null; e.why = 'gone'; earSays(t); } }); });
+  try {
+    if (md() && typeof md().addEventListener === 'function') md().addEventListener('devicechange', function () {
+      Object.keys(ears).forEach(function (t) { var e = ears[t]; if (!e.src && (e.why === 'none' || e.why === 'gone' || e.why === 'busy')) listen(t, e.re); });
+    });
+  } catch (e) { /* no device events here */ }
+
   App.audioIn = {
     start: start,
     stop: stop,
     hold: hold,
     tap: tap,
     release: release,
+    listen: listen,
+    ear: ear,
+    unlisten: unlisten,
     setDevice: setDevice,
     setMonitor: setMonitor,
     setGain: setGain,

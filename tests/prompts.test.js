@@ -119,10 +119,12 @@ async function open(browser, viewport) {
   const fuzz = await page.evaluate(() => {
     const KEY = '(?:C|Db|D|Eb|E|F|Gb|G|Ab|A|Bb|B)', scales = Theory.SCALE_ORDER.map(id => Theory.SCALES[id].name), open = Theory.OPEN_CHORDS;
     const chords = []; for (let pc = 0; pc < 12; pc++) Theory.QUALITY_ORDER.forEach(q => chords.push(Theory.chordName(pc, q, Theory.FLAT_KEYS.has(pc))));
-    const isKey = s => new RegExp('^' + KEY + '$').test(s), isScale = s => { const m = s.match(new RegExp('^(' + KEY + ') (.+)$')); return !!m && scales.indexOf(m[2]) >= 0; };
+    const isKey = s => new RegExp('^' + KEY + '$').test(s), PC = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    // a key with its scale is named the way that key is written (3.0.1): F# minor, Gb major
+    const nameOf = (pc, id) => Theory.pcName(pc, Theory.keyNames(pc, id)), isScale = s => scales.some((n, i) => PC.some(pc => s === nameOf(pc, Theory.SCALE_ORDER[i]) + ' ' + n));
     const bpm = n => +n >= 60 && +n <= 120, bad = [], kinds = {};
     const tests = [
-      ['prog', s => { const m = s.match(/^Play "(.+)" in (.+)$/); return !!m && Theory.PROGRESSIONS.some(p => p.name === m[1]) && isKey(m[2]); }, false],
+      ['prog', s => { const m = s.match(/^Play "(.+)" in (.+)$/); return !!m && Theory.PROGRESSIONS.some(p => p.name === m[1] && PC.some(pc => m[2] === nameOf(pc, p.scale))); }, false],
       ['improv', s => { const m = s.match(/^Improvise over (.+) at (\d+) BPM$/); return !!m && isScale(m[1]) && bpm(m[2]); }, true],
       ['strings', s => { const m = s.match(/^Find every (.+) on strings ([1-6]) and ([1-6])$/); return !!m && isKey(m[1]) && m[2] !== m[3]; }, false],
       ['arp', s => { const m = s.match(/^Play the (.+) arpeggio in three positions$/); return !!m && chords.indexOf(m[1]) >= 0; }, false],

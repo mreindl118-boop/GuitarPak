@@ -173,6 +173,18 @@ menu for a hidden element that is still on screen.
 - A label for every control; status by words and icon, not by color alone.
 - `prefers-reduced-motion` is respected.
 
+## The dark stage (3.1)
+
+`.sl-stage` (css/tokens.css) is a piece of the app that stays dark in the light theme too, like the instrument it shows:
+it sets the dark values of the `--sl-*` tokens for everything inside it. The MODX Wave page is one. `--sl-modx`
+(#00d2be) is the MODX's own colour there: the whole sound. A Part has its own colour (`SLModxPaint.PARTS`), and so has
+every setting on the wave (`SLModxPaint.TINT`): the same ones as in the MODX Wave program, so that both can stand side by
+side.
+
+On a tablet on its side (901 to 1290 px) the section tabs are words without icons, so that the top bar takes one row.
+On a phone (up to 640 px) the pages of a section stay on one row too: a longer strip slides sideways, and the open page is
+brought into sight.
+
 ## The 2.0 reference picture
 
 `docs/design/home-e-stage.png` and its source `docs/design/home-mockup.html` (`?theme=e`;

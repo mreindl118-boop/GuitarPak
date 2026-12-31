@@ -5,7 +5,7 @@
 // MIDI connections, two Connect steps and keys that reached the synth only while
 // the other document showed the right page. Now:
 //   index.html = soundLAB, all of it: Practice | Guitar | Keys | Voice | Songs |
-//     Gear. The Gear tab holds Synth, Live sets, Helix, Beat Pad and MIDI as normal
+//     Gear. The Gear tab holds MODX Wave (3.1), Synth, Live sets, Helix, Beat Pad and MIDI as normal
 //     pages. No iframe, no panel, no pop-out, no second document.
 //   gear.html only forwards an old link or shortcut to index.html, on the Gear tab.
 //   Two WINDOWS of soundLAB (the installed app and a browser tab) still share one
@@ -32,13 +32,13 @@ const J = JSON.stringify;
   const a = await sl.evaluate(() => ({ active: App.active, tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'),
     old: ['appId', 'docked', 'bind', 'gearDock', 'openApp', 'appUrl', 'setSpace', 'space'].filter(k => k in App),
     cross: !!document.querySelector('.tabbar-space, [data-space], .tabbar-gear, .tabbar-sep, .tag-gear'), frames: document.querySelectorAll('iframe').length,
-    panels: ['deck', 'liveset', 'midihub', 'helix', 'beatpad'].filter(p => !document.getElementById('panel-' + p)),
-    code: ['SLMidiHub', 'SLSynthDeck', 'SLSynthTab', 'SLSynthLive', 'SLHelix', 'SLDeckModx', 'SLBeatPad', 'SLControllerLink', 'SLQuiz', 'Woodshed'].filter(k => !window[k]),
+    panels: ['modxwave', 'deck', 'liveset', 'midihub', 'helix', 'beatpad'].filter(p => !document.getElementById('panel-' + p)),
+    code: ['SLMidiHub', 'SLSynthDeck', 'SLSynthTab', 'SLSynthLive', 'SLHelix', 'SLDeckModx', 'SLModxWave', 'SLBeatPad', 'SLControllerLink', 'SLQuiz', 'Woodshed'].filter(k => !window[k]),
     scripts: [...document.scripts].map(s => s.getAttribute('src') || '').filter(s => /bind\.js|geardock|gear-inbox/.test(s)),
     title: document.title, manifest: document.querySelector('link[rel=manifest]').getAttribute('href') }));
   ok(a.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear', 'six sections, Gear the last of them: ' + a.tabs);
   ok(a.active === 'quiz', 'a first start opens Exercises');
-  ok(a.panels.length === 0 && a.code.length === 0, 'the Synth, Helix and Beat Pad pages and their code are here, beside the practice pages: ' + J([a.panels, a.code]));
+  ok(a.panels.length === 0 && a.code.length === 0, 'the MODX Wave, Synth, Helix and Beat Pad pages and their code are here, beside the practice pages: ' + J([a.panels, a.code]));
   ok(a.old.length === 0 && !a.cross && a.frames === 0 && a.scripts.length === 0, 'no second app: no app id, bind, dock, crossing button, GEAR badge or iframe: ' + J([a.old, a.cross, a.frames, a.scripts]));
   ok(/^soundLAB/.test(a.title) && a.manifest === 'manifest.webmanifest', 'one title, one manifest');
   const gone = ['js/bind.js', 'js/geardock.js', 'js/gear-inbox.js', 'gear.webmanifest', 'icons/gear.svg', 'icons/gear-192.png', 'icons/gear-512.png', 'icons/gear.ico', 'docs/GEAR-PANEL.md'].filter(f => fs.existsSync(path.join(env.ROOT, f)));
@@ -58,8 +58,8 @@ const J = JSON.stringify;
     App.switchTo('helix'); await w(100);
     return { first, pills, seen, helix: App.active, go: document.getElementById('cx-go').children.length, led: !!document.getElementById('cx-led') && !document.getElementById('cx-led').hidden, tab: App.store.get('app.tab') };
   });
-  ok(g.first === 'deck' && g.pills === 'Synth*|Live sets|Helix|Beat Pad|MIDI', 'Gear opens on the Synth page; its pages: ' + g.pills);
-  ok(g.seen.length === 5 && g.seen.every(r => r[1] && r[2] && r[3] && r[4] === 'Gear'), 'every Gear page opens in this window, built, under the Gear tab: ' + J(g.seen));
+  ok(g.first === 'modxwave' && g.pills === 'MODX Wave*|Synth|Live sets|Helix|Beat Pad|MIDI', 'Gear opens on the MODX Wave page (3.1); its pages: ' + g.pills);
+  ok(g.seen.length === 6 && g.seen.every(r => r[1] && r[2] && r[3] && r[4] === 'Gear'), 'every Gear page opens in this window, built, under the Gear tab: ' + J(g.seen));
   ok(g.helix === 'helix' && g.tab === 'helix', 'App.switchTo("helix") goes to Helix, and it is the page to come back to: ' + J([g.helix, g.tab]));
   ok(g.go > 0 && g.led, 'on a Gear page the key menu is the same one: "Use the key on" row and the LUMI Display switch: ' + J([g.go, g.led]));
   await sl.reload(); await sl.waitForFunction(() => window.App && App.active); await sl.waitForTimeout(200);
@@ -120,7 +120,7 @@ const J = JSON.stringify;
     const n0 = __lumi.length;
     App.midi.guide([60, 64, 67], [72]); await w(300);
     const onDeck = __lumi.length - n0;
-    for (const p of ['liveset', 'midihub', 'helix', 'beatpad', 'piano']) { App.switchTo(p); await w(200); }
+    for (const p of ['modxwave', 'liveset', 'midihub', 'helix', 'beatpad', 'piano']) { App.switchTo(p); await w(200); }
     return { onDeck, asked: __asked, chip: !!document.getElementById('cx-led') && !document.getElementById('cx-led').hidden, state: App.midi.displayState && App.midi.displayState.connected };
   });
   ok(lr.onDeck > 0 && lr.chip, 'on the Synth page soundLAB lights the LUMI and the key menu has the LUMI Display switch: ' + J(lr));

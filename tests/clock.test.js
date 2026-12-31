@@ -40,7 +40,7 @@ function gear({ seed, wanted, helix, modx }) {
   if (helix) I.ih = inp('ih', 'Helix Stadium XL');
   const feed = (port, b, ms) => setTimeout(() => { if (port.onmidimessage) port.onmidimessage({ data: new Uint8Array(b) }); }, ms || 1);
   // the MODX8+ behind OUT 3 says who it is on IN 2 (only while it is switched on)
-  const modxDev = (a) => { if (window.__modxOn && a.length === 6 && a[0] === 0xF0 && a[1] === 0x7E && a[3] === 0x06 && a[4] === 0x01) feed(I.i2, [0xF0, 0x7E, 0x00, 0x06, 0x02, 0x43, 0x00, 0x41, 0x6A, 0x06, 0x00, 0x00, 0x00, 0x7F, 0xF7], 3); };
+  const modxDev = (a) => { if (window.__modxOn && a.length === 6 && a[0] === 0xF0 && a[1] === 0x7E && a[2] === 0x00 && a[3] === 0x06 && a[4] === 0x01) feed(I.i2, [0xF0, 0x7E, 0x00, 0x06, 0x02, 0x43, 0x00, 0x41, 0x6A, 0x06, 0x00, 0x00, 0x00, 0x7F, 0xF7], 3); };
   const out = (id, name, dev) => ({ id, name, state: 'connected', send: function (b, at) { const a = Array.from(b); (window.__by[id] = window.__by[id] || []).push({ b: a, at: at }); if (dev) dev(a); } });
   const O = [out('o1', 'U6MIDI Pro'), out('o2', 'MIDIOUT2 (U6MIDI Pro)'), out('o3', 'MIDIOUT3 (U6MIDI Pro)', modxDev), out('om', 'MODX-1'),
     out('ol', 'ROLI LUMI Keys BLOCK'), out('gs', 'Microsoft GS Wavetable Synth')];
@@ -248,8 +248,10 @@ async function open(browser, opts) {
     o.direct = App.midi.sendClock('ol', [0xF8], 1);
     api.pickOut('shared'); await __wait(30); __clear(); __run(300);
     o.shared = { all: Object.keys(__by).filter(k => k !== 'hx' && __rt(k).length), why: App.clock.why('synth') };
-    api.pickOut('om'); await __wait(30); __clear(); __run(300);        // picked by hand = trusted
-    o.hand = { om: __f8('om').length, o3: __f8('o3').length };
+    api.pickOut('o2'); await __wait(30); __clear(); __run(300);        // picked by hand = trusted
+    o.hand = { o2: __f8('o2').length, o3: __f8('o3').length };
+    api.pickOut('om'); await __wait(30); __clear(); __run(300);        // the MODX's other cable, which is dead: the MODX answers on OUT 3
+    o.dead = { om: __f8('om').length, o3: __f8('o3').length, moved: api.outInfo().moved || '' };
     api.pickOut('auto'); await __wait(30); __clear(); __run(300);
     o.auto = { o3: __f8('o3').length, om: __f8('om').length };
     o.notClock = [App.midi.sendClock('o3', [0x90, 60, 100], 1), App.midi.sendClock('o3', [0xFE], 1), App.midi.sendClock('o3', [0xF8, 0xF8], 1), App.midi.sendClock('nope', [0xF8], 1)];
@@ -258,7 +260,8 @@ async function open(browser, opts) {
   ok(r.lumi.ol === 0 && r.lumi.o3 === 0 && J(r.lumi.t) === J(['helix']) && /LUMI/.test(r.lumi.why), 'the LUMI picked as the synth’s port: no clock at all to it: ' + J(r.lumi));
   ok(r.direct === false, 'and the MIDI service refuses a clock byte for a LUMI');
   ok(r.shared.all.length === 0 && /key lights|LUMI/.test(r.shared.why), '"same as key lights" (the LUMI here): no clock there: ' + r.shared.why);
-  ok(r.hand.om > 10 && r.hand.o3 === 0, 'a port picked by hand gets it (and the old one stops)');
+  ok(r.hand.o2 > 10 && r.hand.o3 === 0, 'a port picked by hand gets it (and the old one stops)');
+  ok(r.dead.o3 > 10 && r.dead.om === 0 && r.dead.moved === 'MODX-1', 'a dead port of the same MODX picked by hand: the clock goes where the MODX answers: ' + J(r.dead));
   ok(r.auto.o3 > 10 && r.auto.om === 0, 'back on "find it for me": the synth that answers');
   ok(J(r.notClock) === J([false, false, false, false]), 'sendClock sends timing bytes only, to a port that is there');
 

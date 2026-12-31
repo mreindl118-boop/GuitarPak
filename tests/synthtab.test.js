@@ -33,7 +33,9 @@ async function newPage(browser, seed, viewport, prep) {
     window.__bytes = (id) => window.__by[id || 'modx1'].map(b => b.join(' '));
     window.__clear = () => Object.keys(window.__by).forEach(k => { window.__by[k].length = 0; });
     window.__wait = (ms) => new Promise(r => setTimeout(r, ms));
-    window.__nonClean = (a) => a.filter(b => !/^(17[6-9]|18\d|19[01]) 64 0$/.test(b));
+    // what a tap sends: without the pedal-offs that clean up, and without soundLAB's own question "what sound is on?"
+    // (asked again every 4 s while this made-up MODX does not answer it, so it can fall into any check)
+    window.__nonClean = (a) => a.filter(b => !/^(17[6-9]|18\d|19[01]) 64 0$/.test(b) && b !== '240 67 32 127 28 7 14 37 0 247');
     window.__q = (s) => document.querySelector(s);
     window.__qa = (s) => Array.from(document.querySelectorAll(s));
     window.__pt = (el, type, x, y) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, clientX: r.left + x, clientY: r.top + (y == null ? r.height / 2 : y), button: 0 })); };
@@ -66,7 +68,7 @@ async function newPage(browser, seed, viewport, prep) {
     o.editHidden = __q('#st-edit').hidden; o.controlInDeck = !!__q('#panel-deck .mh-view[data-view="control"]');
     return o;
   });
-  ok(nav.active === 'deck' && (nav.group || '').trim() === 'Gear' && nav.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'the Gear section opens on the Synth page, beside Live sets, Helix, Beat Pad and MIDI (3.0): ' + nav.group + ' / ' + nav.pills);
+  ok(nav.active === 'deck' && (nav.group || '').trim() === 'Gear' && nav.pills === 'MODX Wave|Synth|Live sets|Helix|Beat Pad|MIDI', 'an old Gear address opens the Synth page, beside MODX Wave, Live sets, Helix, Beat Pad and MIDI (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.sent === 0 && nav.lumi === 0, 'opening the Deck sends nothing to the synth (but the MODX view’s one read request) and nothing to the LUMI');
   ok(/CFX \+ FM EP/.test(nav.now) && /Part 1/.test(nav.sub), 'the Now bar names the factory sound and the Part: ' + nav.now + ' · ' + nav.sub);
   ok(nav.strips === 5 && nav.labels.join('|') === 'Super Knob|Cutoff|Reverb|Attack|Assign knob 1', 'a Super Knob strip and four Favourites strips: ' + nav.labels.join('|'));
@@ -106,8 +108,10 @@ async function newPage(browser, seed, viewport, prep) {
     __q('#panel-deck [data-row="as1"]').click(); await __wait(50);
     o.as = __qa('#panel-deck .st-lab').map(x => x.textContent).slice(1).join('|');
     // Read name from synth: the dump's name block, then the Assign-names block (30 50 00)
-    __clear(); App.synthDeck.perform.readName(); await __wait(30);
-    o.request = __bytes().filter(b => /^240 /.test(b)).length;
+    // (counted at once: the question goes out in the same moment. The page's own read of the sound asks again four
+    // seconds after a synth that says nothing, and on a slow machine that fell into a wait here)
+    __clear(); App.synthDeck.perform.readName();
+    o.request = __bytes().filter(b => /^240 /.test(b)).length; await __wait(30);
     const name = 'Sweep Pad'.padEnd(20).split('').map(c => c.charCodeAt(0));
     __fromModx([0xF0, 0x43, 0x00, 0x7F, 0x1C, 0x00, 0x62, 0x07, 0x30, 0x40, 0x00].concat(name, new Array(70).fill(0), [0x00, 0xF7]));
     const names = ['Sweep', 'Grit', 'Air', '', 'Wobble', '', '', 'Shimmer'].map(s => (s || 'Assigned').padEnd(16).split('').map(c => c.charCodeAt(0)));
@@ -239,7 +243,7 @@ async function newPage(browser, seed, viewport, prep) {
     __q('#st-lvlock').click(); await __wait(20);
     __clear(); const sl = __q('#panel-liveset [data-slot="1"]'); sl.click(); await __wait(60); o.lockedTap = __nonClean(__bytes()).length;
     __pt(sl, 'pointerdown', 5); await __wait(500); __pt(sl, 'pointerup', 5); await __wait(60); o.lockedHold = __nonClean(__bytes()).length;
-    __clear(); __q('#st-lvpanic').click(); await __wait(40); const pb = __bytes(); o.panic = { n: pb.length, allOff: pb.filter(b => /^(17[6-9]|18\d|19[01]) 123 0$/.test(b)).length, sus: pb.filter(b => /^(17[6-9]|18\d|19[01]) 64 0$/.test(b)).length };
+    __clear(); __q('#st-lvpanic').click(); await __wait(40); const pb = __bytes().filter(b => !/^240 /.test(b)); o.panic = { n: pb.length, allOff: pb.filter(b => /^(17[6-9]|18\d|19[01]) 123 0$/.test(b)).length, sus: pb.filter(b => /^(17[6-9]|18\d|19[01]) 64 0$/.test(b)).length };
     __q('#st-lvexit').click(); await __wait(40); o.exit = { html: document.documentElement.classList.contains('st-live'), topbar: getComputedStyle(__q('.topbar')).display };
     // the Deck shows the set's page
     App.switchTo('deck'); await __wait(300); o.deck = { slots: __qa('#st-pins [data-lvslot]').length, head: (__q('#st-pins .st-pinhead') || {}).textContent, lumi: __by.lumi.length };
@@ -282,10 +286,10 @@ async function newPage(browser, seed, viewport, prep) {
   const ch = await page.evaluate(async () => {
     const o = {};
     __clear(); __q('#panel-deck [data-chip="arpMaster"]').click(); await __wait(30);
-    o.arp = __bytes().slice(); o.arpOn = __q('#panel-deck [data-chip="arpMaster"]').classList.contains('active');
+    o.arp = __nonClean(__bytes()); o.arpOn = __q('#panel-deck [data-chip="arpMaster"]').classList.contains('active');
     __clear(); __q('#panel-deck [data-chip="scene3"]').click(); await __wait(30);
-    o.scene = __bytes().slice(); o.scene3 = __q('#panel-deck [data-chip="scene3"]').classList.contains('active');
-    __clear(); __q('#st-next').click(); await __wait(30); o.next = __bytes().slice(); o.nowAfter = __q('#st-nowname').textContent;
+    o.scene = __nonClean(__bytes()); o.scene3 = __q('#panel-deck [data-chip="scene3"]').classList.contains('active');
+    __clear(); __q('#st-next').click(); await __wait(30); o.next = __nonClean(__bytes()); o.nowAfter = __q('#st-nowname').textContent;
     o.caps0 = __qa('#panel-deck .st-cap').length; __q('#st-explain').click(); await __wait(30); o.caps1 = __qa('#panel-deck .st-cap').length; o.capText = (__q('#panel-deck .st-cap') || {}).textContent || '';
     __q('#st-explain').click(); await __wait(30); o.caps2 = __qa('#panel-deck .st-cap').length;
     __clear(); __q('#panel-deck [data-mode="edit"]').click(); await __wait(50);

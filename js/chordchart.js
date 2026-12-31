@@ -42,7 +42,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function mod12(n) { return ((n % 12) + 12) % 12; }
   function isWhite(m) { return WHITE_PCS.indexOf(mod12(m)) !== -1; }
-  function flat() { return Theory.FLAT_KEYS && Theory.FLAT_KEYS.has(App.store.get('fb.root', 9)); }
+  function flat() { return Theory.keyNames(App.store.get('fb.root', 9), App.store.get('fb.scale', 'minorPent')); }
 
   function blankCard() { return { id: uid(), name: '', hand: 'R', kind: 'chord', text: '', notes: [] }; }
   function blankChart(title) {

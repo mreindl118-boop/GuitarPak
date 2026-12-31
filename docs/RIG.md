@@ -112,7 +112,12 @@ the MIDI page, the Synth page and Live sets are gone. **Never add a mute that a 
 
 ## How the synth is found
 
-It is asked for its name: a Universal Identity Request, `F0 7E 7F 06 01 F7`. It makes no sound.
+It is asked for its name: a Universal Identity Request. It makes no sound. **It is sent in both of
+its forms, `F0 7E 00 06 01 F7` and `F0 7E 7F 06 01 F7`** (3.0.1). A MODX answers only the first one:
+measured on the owner's MODX8+ on 2026-12-31, 3 of 3 inside 9 ms, and 0 of 3 for the second, the
+general "every device" form. 3.0.0 sent only that one, so it never knew his synth: the LUMI could play
+into the dead USB port, the synth's own keys were doubled and soundLAB's tempo stayed on hold. Other
+makers answer the second form.
 
 - Only the window that drives asks, only on Web MIDI with SysEx allowed, and only after the user
   connected MIDI.
@@ -121,6 +126,17 @@ It is asked for its name: a Universal Identity Request, `F0 7E 7F 06 01 F7`. It 
 - **Never asked** (`SKIP_RE`): a LUMI or ROLI port, a Helix or Line 6 port, Windows' Wavetable
   synth, virtual, loop and thru ports.
 - Each port gets 380 ms for its answer, then the next one is asked.
+- **While a whole sound is on its way** (a Yamaha bulk dump, soundLAB's own or another program's) the
+  synth answers late: about 1.4 s on the real one. `busy()` is true then: the look waits until 400 ms
+  after the last piece (at most 25 s), and a question a dump ran into is asked again and is no miss.
+- **A new pair needs two answers.** Another program on the same synth asks it too, and its answer
+  reaches every window: one answer that came at the right moment by chance never ties a port to it.
+- **One instrument, two cables.** A MODX has a setting for which of them it uses (MIDI jacks or USB),
+  and the other one is dead. `synthOut()` takes the cable it speaks on now, and `movedTo(name)` says
+  where a picked port's instrument went: the MIDI page's output follows it (the pick is kept, My gear
+  says "it answers here now, not on <port>") and goes back when it does. It takes about 3 s.
+- A synth that is switched on later is found when it first speaks, on any page: a message from an
+  input nobody knows starts one more look, and LUMI keys do too while no synth is known.
 - The output that was asked and the input the answer came in on are a **pair**, kept **by port
   name** in `rig.found[outputName] = {in, label, kind, maker, t}` (at most 16; one input belongs
   to one output). Example: out `MIDIOUT3 (U6MIDI Pro)`, in `MIDIIN2 (U6MIDI Pro)`, label `MODX8+`.
@@ -130,8 +146,8 @@ It is asked for its name: a Universal Identity Request, `F0 7E 7F 06 01 F7`. It 
 - Of several synths that answered, `synthOut()` takes one that answers now before one that is off;
   of the ports of one instrument its port 1; else the newest answer.
 
-API: `found(out)`, `synthIn(in)`, `synthOut()`, `ownKeys(in, out)`, `plainPort(name)`,
-`identity(bytes)`, `probe({all, loud, only})`.
+API: `found(out)`, `synthIn(in)`, `synthOut()`, `movedTo(out)`, `ownKeys(in, out)`,
+`plainPort(name)`, `identity(bytes)`, `probe({all, loud, only})`, `looking()`, `busy()`.
 
 ## Is the synth on
 
@@ -244,23 +260,29 @@ Suite `gear` checks that the deleted files stay off the disk, `docs/GEAR-PANEL.m
   synth that stops answering and comes back, a port that leaves, two windows, and what happens
   before Connect.
 - `tests/env.js` adds a helper to every browser context: a stand-in **output named MODX or
-  MONTAGE answers the identity request as a MODX8+ on the input of the same name**.
+  MONTAGE answers the identity request as a MODX8+ on the input of the same name**. Like the real
+  one it answers only the `F0 7E 00 ...` form: a stand-in that answers any form hides the fault
+  3.0.0 had.
   `noIdentity: true` on the output keeps it silent; `window.__rawIdentity = true` switches the
   helper off (suite `rig` builds its own answers). The question is not handed to the stand-in's
   recorder, so byte counts in older suites did not change.
+- Suite `modxreal` (`tests/modxreal.test.js`, 3.0.1): a MODX8+ that behaves as measured on the real
+  one (the one form it answers, its own clock and Active Sensing all the time, 453 pieces of a whole
+  sound in 10.5 s, late answers meanwhile, one dead cable). `node tests/modxreal.test.js <block>`
+  runs one of its blocks: `found`, `picked`, `read`, `others`, `later`.
 - A suite that reads `midi:out` or the MIDI page's Monitor waits for `App.rig.settled()` first.
 - `App.rig.tune({win, stale, retry, again})` shortens the timings for a suite.
 
 ## Still to try on the real rig
 
-Everything above ran on stand-in ports. None of this was confirmed on the real LUMI and MODX when
-3.0 was written:
+Everything above ran on stand-in ports. Measured on the real MODX8+ (2026-12-31, questions only):
+the form it answers, its answer (`43 00 41 6A 06 00`: member byte 6A = MODX8+, as in the vendored
+library), the time it takes, and that it sends its own clock all the time (Clock Out was on). The
+rest was not confirmed on the real LUMI and MODX when 3.0.1 was written:
 
-1. The MODX answers the identity request through the MIDI box, inside 380 ms. Its MIDI I/O
-   setting must match the cable (MIDI for MIDI cables, USB for the USB cable).
-2. The name it gets. The MODX+ member bytes are from the vendored MODX library, not from a
-   reading on the instrument (`docs/MODX-MIDI-REFERENCE.md` calls them unverified). Any Yamaha
-   `00 41` answer is used as the synth, whatever the label says.
+1. The app itself finds it through the MIDI box. Its MIDI I/O setting must match the cable (MIDI
+   for MIDI cables, USB for the USB cable).
+2. The switch from one cable to the other while soundLAB is open.
 3. The first look with a MIDI box: every plain output with nothing behind it costs 380 ms.
 4. A LUMI key plays every keyboard Part from every page, and soundLAB is quiet for it.
 5. The MODX's own keys: no second piano note from soundLAB, nothing sent back.

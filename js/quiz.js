@@ -785,10 +785,10 @@
   }
   function pcText(pc, flat) { var n = Theory.pcName(pc, flat); return n.charAt(0) + n.slice(1).replace('#', '♯').replace('b', '♭'); }
   function keyText(k) {
-    return pcText(k.root, Theory.FLAT_KEYS.has(k.root)) + ' ' + Theory.SCALES[k.scale].name.replace(/\s*\(.*\)$/, '').toLowerCase();
+    return pcText(k.root, Theory.keyNames(k.root, k.scale)) + ' ' + Theory.SCALES[k.scale].name.replace(/\s*\(.*\)$/, '').toLowerCase();
   }
   GEN.degreeKey = function () {
-    var k = appKey(), steps = Theory.SCALES[k.scale].steps, flat = Theory.FLAT_KEYS.has(k.root);
+    var k = appKey(), steps = Theory.SCALES[k.scale].steps, flat = Theory.keyNames(k.root, k.scale);
     var m0 = 52 + mod(k.root - 4, 12); // E3..D#4, the Circle's register
     var st = +pickW(steps.map(String), 'dk:'), d = steps.indexOf(st);
     var name = keyText(k), note = pcText(k.root + st, flat), tonic = pcText(k.root, flat);

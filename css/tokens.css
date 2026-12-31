@@ -12,6 +12,9 @@
  * is the fill, --sl-accent-ink the text ON that fill (2.6.3).
  */
 
+/* .sl-stage (3.1) = a piece of the app that stays dark in the light theme too, like the instrument it shows (the
+   MODX Wave page): it gets every token again, with the dark values. */
+.sl-stage,
 :root {
   color-scheme: dark;
 
@@ -42,6 +45,7 @@
   --sl-warn: #ffb36b;
   --sl-bad: #ff7a7a;
   --sl-info: #6ea8fe;
+  --sl-modx: #00d2be;           /* the MODX's own colour (3.1): the whole sound on the MODX Wave page */
 
   /* ---- scale-degree colors (the default color mode: 1 is always the
           1 color in every key; the LUMI gets the same seven) ---------- */
@@ -146,7 +150,7 @@
 }
 
 @media (pointer: coarse) {
-  :root { --sl-control-h: 48px; }
+  .sl-stage, :root { --sl-control-h: 48px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

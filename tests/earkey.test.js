@@ -62,10 +62,9 @@ async function newPage(browser, seed, viewport) {
   console.log('# questions follow the app key');
   const keyed = await page.evaluate((LID) => {
     const out = {};
-    const KEYS = [[9, 'minorPent', 'A minor pentatonic'], [0, 'major', 'C major'], [3, 'blues', 'E♭ blues'], [6, 'harmonicMinor', 'G♭ harmonic minor'], [4, 'aeolian', 'E natural minor']];
-    const flat = new Set([1, 3, 5, 6, 8, 10]);
+    const KEYS = [[9, 'minorPent', 'A minor pentatonic', 's'], [0, 'major', 'C major', 's'], [3, 'blues', 'E♭ blues', 'f'], [6, 'harmonicMinor', 'F♯ harmonic minor', 's'], [4, 'aeolian', 'E natural minor', 's']];
     const NAMES = { s: ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], f: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'] };
-    for (const [r, sc, name] of KEYS) {
+    for (const [r, sc, name, sf] of KEYS) {
       App.store.set('fb.root', r); App.store.set('fb.scale', sc);
       const steps = Theory.SCALES[sc].steps, m0 = 52 + ((r - 4) % 12 + 12) % 12, bad = [], seen = {};
       for (let i = 0; i < 120; i++) {
@@ -79,7 +78,7 @@ async function newPage(browser, seed, viewport) {
         if (q.correct !== String(d + 1)) bad.push('correct ' + q.correct + ' for +' + st);
         if (q.item !== 'dk:' + st) bad.push('item ' + q.item);
         if (q.prompt.indexOf(name + ':') !== 0 || q.keyDoor !== name) bad.push('prompt ' + q.prompt);
-        const note = NAMES[flat.has(r) ? 'f' : 's'][(r + st) % 12];
+        const note = NAMES[sf][(r + st) % 12];
         if (q.explain.indexOf('Degree ' + (d + 1) + ' of ' + name + ' is ' + note) !== 0) bad.push('explain ' + q.explain);
         q.choices.forEach((c, i) => { if (c.color !== App.colors.forPitch(m0 + steps[i])) bad.push('color ' + i); });
         if (!(q.ear && q.auto && q.kind === 'choice')) bad.push('not an ear choice question');

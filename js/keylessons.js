@@ -148,7 +148,7 @@
     F.shown = a.pos;
     if (k && k.handPos) k.handPos(F.path.slice(a.pos, a.pos + 5).map(function (x) { return x.midi; }));
   }
-  function fiveName(l, pos) { return Theory.pcName(Theory.mod12(l.root + Theory.SCALES[l.scale].steps[pos % 7]), Theory.FLAT_KEYS.has(l.root)) + ' position'; }
+  function fiveName(l, pos) { return Theory.pcName(Theory.mod12(l.root + Theory.SCALES[l.scale].steps[pos % 7]), Theory.keyNames(l.root, l.scale)) + ' position'; }
   // the run is over: the Keys page draws its practice window again
   App.on('kl:run', function (e) { var k = K(); if (e && !e.on && k && k.handPos) k.handPos(null); });
 
@@ -899,7 +899,7 @@
     box.innerHTML = '<svg width="' + W + '" height="' + H + '">' + s + '</svg>' +
       '<details class="kl-hist"><summary>Show as a table</summary><div class="kl-tblwrap"><table class="kl-table"><thead><tr><th>Note</th><th>Key</th><th>Finger</th><th>Offset</th></tr></thead><tbody>' +
       tg.map(function (t) {
-        return '<tr><td>' + (t.i + 1) + '</td><td>' + Theory.midiName(t.midi, Theory.FLAT_KEYS.has(last.r.l.root)) + '</td><td>' + (t.f || '–') + '</td><td>' +
+        return '<tr><td>' + (t.i + 1) + '</td><td>' + Theory.midiName(t.midi, Theory.keyNames(last.r.l.root, last.r.l.scale)) + '</td><td>' + (t.f || '–') + '</td><td>' +
           (t.j === 'miss' || !t.j ? 'missed' : (t.err < 0 ? '−' : '+') + Math.round(Math.abs(t.err)) + ' ms') + '</td></tr>';
       }).join('') + '</tbody></table></div></details>';
   }
