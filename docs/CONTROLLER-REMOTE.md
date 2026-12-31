@@ -52,7 +52,7 @@ The active page decides, through its module hook `onRemote(action, info)`:
 | Keys lessons (Keys page) | Start · Next level / Again · next lesson after the top level | Retry the level just played · restart the run (a finished run is scored first) | Stop, like the Stop button (End run in ∞) · results → the lesson list |
 | Keys page runner (while it plays or guides) | Resume · skip a note (Guide) | Restart · one note back (Guide) | Pause |
 | Woodshed / Guided performance | Start · Again · Resume · in Phrases, the next phrase | Restart · in Phrases the phrase before | End the run (stays in the session) · with nothing running, back to the Library |
-| Practice plan | Launch the next block not yet done | Relaunch the last block | — |
+| Practice › Today | Start the next open block · when the time is up, open the check-in · with the last open block running, the check-in ("I'm done") | Open the running block's tool again (a paused clock goes on) | Pause the running block |
 | Fretboard / Tab / Notation runner, Songs | Play / pause | Restart | Stop |
 | Chords: one-minute chord changes (while a run goes) | Count a chord change | — | End the run |
 | Live sets, the Deck | Next slot (or next program; never while the Deck's Map Learn listens) | Previous | — |
