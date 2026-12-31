@@ -346,6 +346,7 @@
     paint();
     tick();
     focusView();
+    App.emit('transport:changed', { page: 'piano' }); // the master transport (js/transport.js): a run is this page's transport
   }
 
   // focus mode: the keyboard and the run panel together on screen — page
@@ -566,6 +567,7 @@
     R = null;
     runEnded();
     if (!quiet) { view = 'list'; paint(); }
+    App.emit('transport:changed', { page: 'piano' }); // the run is over (stopped or finished)
   }
   // the lesson gave the key back (Follow Spotify returns to the song's key) - unless
   // another run starts right away (start() stops the old run first)
@@ -959,6 +961,8 @@
     get last() { return last; },
     LESSONS: LESSONS, lesson: lessonById, get selected() { return sel(); },
     start: start, finish: function () { if (R) finish(); }, tick: tick,
+    // the master transport's Stop while a run goes = this card's own Stop / End run button
+    endRun: function () { if (R && R.inf) finish(); else stopAll(false); },
     get controlKey() { return ctrlKey(); }
   };
 })();

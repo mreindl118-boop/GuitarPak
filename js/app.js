@@ -847,6 +847,7 @@ window.App = (function () {
     if (sheet && !SHEETS[name]) closeSheet(); // going somewhere: the overlay steps aside
     name = resolvePage(name);
     if (name === active) return;
+    var cameFrom = active; // for the 'page' event at the end
     // settings is not in the page list: overlay in place, no nav entry
     if (name === 'settings') {
       prevTab = active;
@@ -865,6 +866,7 @@ window.App = (function () {
       populateNav(); // no section is current while settings is open
       paintGear();
       paintChrome();
+      emit('page', { name: 'settings', from: prevTab });
       return;
     }
     // overlay utilities open over the current page instead of replacing it
@@ -895,6 +897,7 @@ window.App = (function () {
     store.set(TAB_KEY, name);
     paintGear();
     paintChrome();
+    emit('page', { name: name, from: cameFrom }); // the page on screen changed (the master transport, js/transport.js, follows it)
   }
 
   // Musical context belongs to the whole app, including Learn and Settings.
@@ -1887,6 +1890,7 @@ window.App = (function () {
     // the module a page registered (null when there is none): the master transport
     // (js/transport.js) reads its `transport` object, tests read it too
     moduleOf: function (name) { return modules[name] || null; },
+    moduleNames: function () { return Object.keys(modules); }, // every registered module (pages, sheets, Settings)
     showBar: showBar,
     help: help,
     colors: colors,

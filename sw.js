@@ -32,6 +32,7 @@ var ASSETS = [
   'js/tonein.js',
   'js/audioin.js',
   'js/metronome.js',
+  'js/transport.js',
   'js/fretboard.js',
   'js/chords.js',
   'js/piano.js',

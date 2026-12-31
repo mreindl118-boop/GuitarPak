@@ -831,8 +831,10 @@
     prGuided = false;
   }
   function prRebuild() {
+    var held = !pr.running && pr.idx > 0; // a paused run starts over: the master transport hears it
     pr.idx = 0;
     pr.pausedAtIdx = -1;
+    if (held) App.emit('transport:changed', { page: 'fretboard' });
     if (!pr.running) return;
     pr.path = prPath();
     pr.seq = prSeq(pr.path, pr.pattern, pr.dir);
@@ -1281,6 +1283,7 @@
     document.querySelectorAll('.fb-alt-play').forEach(function (ab) {
       ab.innerHTML = running ? App.icon('pause', 14) + ' Pause' : App.icon('play', 14) + ' Play';
     });
+    App.emit('transport:changed', { page: 'fretboard' }); // the master transport (js/transport.js) mirrors it
   }
 
   function prStart() {
@@ -1330,6 +1333,7 @@
       var el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
+    App.emit('transport:changed', { page: 'fretboard' }); // paused -> back at the first note
   }
 
   function prToggle() {
@@ -2230,12 +2234,23 @@
     if (els.settings) els.settings.classList.remove('open');
   }
 
+  // THE MASTER TRANSPORT (js/transport.js): the practice runner, as the Play / Pause and
+  // reset buttons drive it. ONE object for the Neck, Tab and Notation pages: they share the runner.
+  var prTransport = {
+    label: 'Scale run',
+    state: function () { return { playing: !!pr.running, paused: !pr.running && pr.idx > 0, recording: false }; },
+    play: function () { if (!pr.running) prStart(); },
+    pause: prPause,
+    stop: prStop
+  };
+
   App.register('fretboard', {
     init: init,
     onShow: onShow,
     onHide: onHide,
     onRemote: prRemote,
-    remoteKey: prRemoteKey
+    remoteKey: prRemoteKey,
+    transport: prTransport
   });
 
   // ---------------- Tab + Notation as full pages ----------------
@@ -2309,7 +2324,8 @@
     onShow: function () { altShow('tab'); },
     onHide: maybePause,
     onRemote: prRemote,
-    remoteKey: prRemoteKey
+    remoteKey: prRemoteKey,
+    transport: prTransport
   });
 
   App.register('notation', {
@@ -2317,6 +2333,7 @@
     onShow: function () { altShow('notation'); },
     onHide: maybePause,
     onRemote: prRemote,
-    remoteKey: prRemoteKey
+    remoteKey: prRemoteKey,
+    transport: prTransport
   });
 })();
