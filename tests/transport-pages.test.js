@@ -206,6 +206,16 @@ async function boot(browser, o) {
     o.held = __st('songs');
     __master(); await __sleep(30);
     o.heldMaster = __st('songs');
+    // leaving the page pauses the song (as before); away from it play() starts nothing
+    tp().play(); await __sleep(150);
+    n = __n('songs');
+    App.switchTo('fretboard'); await __sleep(150);
+    o.left = { st: __st('songs'), n: __n('songs') - n };
+    tp().play(); await __sleep(60);
+    o.away = __st('songs');
+    tp().stop(); await __sleep(30);
+    o.awayStop = __st('songs');
+    App.switchTo('songs'); await __sleep(150);
     return o;
   }, TAB);
   ok(sg.loaded && sg.before.st === '---' && sg.before.can === true && sg.before.canPause === true && sg.before.label === sg.before.name && !!sg.before.name, 'a loaded song: idle, can play, can pause, the label is the song\'s name: ' + J(sg.before));
@@ -219,6 +229,7 @@ async function boot(browser, o) {
   ok(sg.met === 'P--', 'the metronome\'s claim does not stop the song (the click runs along as before)');
   ok(sg.master.st === '---' && /Play/.test(sg.master.btn) && sg.master.n === 1, 'the top bar\'s Stop stops it: ' + J(sg.master));
   ok(sg.held === '-H-' && sg.heldMaster === '---', 'a paused song goes back to the start on the top bar\'s Stop: ' + sg.held + ' -> ' + sg.heldMaster);
+  ok(sg.left.st === '-H-' && sg.left.n === 1 && sg.away === '-H-' && sg.awayStop === '---', 'leaving the page pauses the song and says so; away from it play() starts nothing, stop() still works: ' + J(sg.left) + ' ' + sg.away + ' ' + sg.awayStop);
 
   // ------------------------------------------------------------------------------------------
   console.log('# Charts: Play all, Play it in');
@@ -278,7 +289,7 @@ async function boot(browser, o) {
     n = __n('chart');
     App.switchTo('songs'); await __sleep(150);
     o.away = { st: __st('chart'), rec: __can('chart', 'canRecord'), n: __n('chart') - n };
-    tp().record(); await __sleep(20);
+    tp().record(); tp().play(); await __sleep(40);
     o.awayRec = __st('chart');
     App.store.set('met.bpm', 120);
     return o;
@@ -296,7 +307,7 @@ async function boot(browser, o) {
   ok(cc.both === 'P-R' && cc.stopBoth.st === '---' && cc.stopBoth.n === 1, 'both on: stop() ends Play all and Play it in as ONE change: ' + J(cc.stopBoth));
   ok(cc.master.st === '---' && /Play all/.test(cc.master.btn) && cc.master.n === 1, 'the top bar\'s Stop ends both too, as one change: ' + J(cc.master));
   ok(cc.met === '--R', 'another transport\'s claim stops Play all only, Play it in stays (as before): ' + cc.met);
-  ok(cc.both2 === 'P-R' && cc.away.st === '---' && cc.away.rec === false && cc.away.n === 1 && cc.awayRec === '---', 'leaving the page ends both as one change; away from it record() does nothing: ' + J(cc.away));
+  ok(cc.both2 === 'P-R' && cc.away.st === '---' && cc.away.rec === false && cc.away.n === 1 && cc.awayRec === '---', 'leaving the page ends both as one change; away from it record() and play() do nothing: ' + J(cc.away));
 
   // ------------------------------------------------------------------------------------------
   console.log('# Voice: Hear the notes (no take yet), on time and taken back by Stop');

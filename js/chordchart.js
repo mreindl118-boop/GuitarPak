@@ -373,7 +373,7 @@
     label: function () { return chart && chart.title ? String(chart.title) : 'Chord chart'; },
     state: tpState,
     play: function () {
-      if (player || !root) return;
+      if (player || !root || !visible) return;   // Play all stops when the page is left: it never starts away from it
       if (!hasDots()) { say('Put some dots on first.'); if (App.toast) App.toast('Put some dots on the chart first'); return; }
       playAll();
     },

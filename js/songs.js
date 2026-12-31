@@ -415,6 +415,7 @@
     App.emit('transport:changed', { page: 'songs' });
   }
   function tpPlay() {
+    if (App.active !== 'songs') return;             // both players stop when the page is left: neither starts away from it
     var t = tutorLoop();
     if (t && t.on) return;                          // the part loop is what plays
     if (cur) {
