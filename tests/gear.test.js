@@ -126,6 +126,35 @@ const J = JSON.stringify;
   ok(lr.onDeck > 0 && lr.chip, 'on the Synth page soundLAB lights the LUMI and the key menu has the LUMI Display switch: ' + J(lr));
   ok(lr.asked === 1, 'ONE MIDI connection for every page (the browser was asked once): ' + lr.asked);
   ok(lerrs.length === 0, 'no page errors with a LUMI' + (lerrs.length ? ': ' + lerrs.join(' | ') : ''));
+
+  // HIDDEN MEANS HIDDEN (3.0). A class with a display of its own (.row, .mh-chk, label.field) used to
+  // beat the hidden attribute: the MIDI page's Connect button stayed after connecting, the Synth
+  // page's Add bank form and the Player's Change key row were always open. css/style.css now has
+  // [hidden]{display:none !important}; the one element shown on purpose is the MIDI page's Control
+  // view while the Synth page borrows it (js/synthtab.js).
+  console.log('# hidden means hidden');
+  const shown = await lg.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    const found = {};
+    const look = where => {
+      document.querySelectorAll('[hidden]').forEach(el => {
+        if (getComputedStyle(el).display === 'none') return;
+        for (let a = el.parentElement; a; a = a.parentElement) if (getComputedStyle(a).display === 'none') return;
+        if (el.matches('#panel-deck .mh-view[data-view=control]')) return;      // the Synth page's borrowed view
+        const name = el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className).trim().split(/\s+/).join('.');
+        (found[name] = found[name] || []).push(where);
+      });
+    };
+    const pages = [...document.querySelectorAll('main > .panel[id^="panel-"]')].map(el => el.id.slice(6));
+    for (const p of pages.concat(['metronome', 'lights', 'rig'])) { App.switchTo(p); await w(120); look(p); }
+    for (const v of ['control', 'player', 'play', 'controls', 'rules', 'sysex', 'monitor', 'learn']) { App.switchTo('midihub'); SLMidiHub.api.view(v); await w(120); look('midihub ' + v); }
+    App.switchTo('quiz'); App.ctx(true); await w(150); look('key menu'); App.ctx(false);
+    const connect = document.getElementById('mh-connect'), loop = document.getElementById('mh-looplab');
+    return { found, pages: pages.length, connect: connect ? getComputedStyle(connect).display : 'missing', loop: loop ? getComputedStyle(loop).display : 'missing', ready: App.midi.ready };
+  });
+  ok(shown.pages >= 20 && Object.keys(shown.found).length === 0, 'no element with the hidden attribute is on screen, on any of the ' + shown.pages + ' pages, the three sheets, the MIDI page\'s views or the key menu' +
+    (Object.keys(shown.found).length ? ':\n    ' + Object.keys(shown.found).map(k => k + ' (' + shown.found[k].slice(0, 3).join(', ') + ')').join('\n    ') : ''));
+  ok(shown.ready && shown.connect === 'none' && shown.loop === 'none', 'connected: the MIDI page\'s "Connect MIDI" button is gone, and "Its own keys too" stays folded while Thru is off: ' + J({ connect: shown.connect, loop: shown.loop }));
   await lctx.close();
 
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

@@ -518,7 +518,7 @@
     init: function (el) {
       deckRoot = el;
       App.injectCSS('synthtab',
-        '#panel-deck .mh-view[data-view=control]{display:block}' +
+        '#panel-deck .mh-view[data-view=control]{display:block !important}' +   // (borrowed from the MIDI page, which hides the views it does not show: see [hidden] in css/style.css)
         '.st-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}.st-explain{width:44px;height:44px;min-height:44px;padding:0;font:700 17px/1 var(--font-body)}' +
         '.st-explain.active{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}' +
         '.st-mode button{min-height:44px;padding:0 16px}' +

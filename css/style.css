@@ -122,6 +122,14 @@
 
 * { box-sizing: border-box; }
 
+/* An element with the hidden attribute is NOT shown, whatever its class says (3.0). Until
+   then any class with a display of its own (.row, .mh-chk, label.field ...) beat the
+   attribute: parts meant to be folded away stayed on the page (the MIDI page's Connect
+   button after connecting, the Synth page's Add bank form, the Player's Change key row).
+   The one place that shows a hidden element on purpose says so with !important itself:
+   the Synth page borrowing the MIDI page's Control view (js/synthtab.js). */
+[hidden] { display: none !important; }
+
 /* no double-tap-to-zoom ANYWHERE. touch-action does NOT inherit, so the old
    html,body rule left every other element zoomable — this hits them all.
    Pinch-zoom and panning stay available (manipulation); surfaces that
