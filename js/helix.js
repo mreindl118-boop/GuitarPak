@@ -96,7 +96,7 @@
     if (inp && inp !== midi.inp) inp.addEventListener('midimessage', onMidiEvent);
     midi.inp = inp; midi.out = out;
     midi.mode = out || inp ? 'web' : appOk() ? 'app' : 'none';
-    if (was !== midi.mode + '|' + (inp && inp.id) + '|' + (out && out.id)) { disarm('MIDI destination changed. Check it, then arm again.'); clearObs(); }
+    if (was !== midi.mode + '|' + (inp && inp.id) + '|' + (out && out.id)) { disarm('MIDI destination changed. Check it, then arm again.'); clearObs(); A.emit('helix:midi', { mode: midi.mode }); }
     paintStatus();
   }
   function midiConnect(quiet) {
@@ -149,6 +149,39 @@
   function cc(n, v, ch, quiet) { return tx([0xB0 | ((ch || chGlobal()) - 1), n & 127, clamp(Math.round(v), 0, 127)], quiet); }
   function pc(n, ch) { return tx([0xC0 | ((ch || chGlobal()) - 1), clamp(Math.round(n), 0, 127)]); }
   function blink(led) { if (!led) return; led.classList.add('lit'); clearTimeout(led._t); led._t = setTimeout(function () { led.classList.remove('lit'); }, 90); }
+
+  // ---- soundLAB's CLOCK (3.0, js/clock.js): the Helix's tempo ---------------------------
+  // The My gear switch "Send soundLAB's tempo to: Helix" is its own yes, for the tempo
+  // only: MIDI timing ticks (F8) go to the Helix's own MIDI port WITHOUT the Arm gate. A
+  // tick loads no preset and presses no switch, but it is not nothing: while the Helix
+  // follows (its Receive MIDI Clock is not Off), its tempo is soundLAB's, so a delay set
+  // in note values and the Tap light move with it. That is what the switch is for, and
+  // why it has a switch. Nothing but a single F8 passes here. The port is found
+  // by the same allow-list (isHelix): the page's own port, or, before this page was ever
+  // opened, the Helix-named output in the app's list (no access of its own is asked for,
+  // no input is listened to), and it is checked again before every tick.
+  // Where soundLAB reaches the Helix only through its ONE shared output (the phone and
+  // tablet apps: no timestamps there, and a clock that wobbles makes a Helix's delays
+  // wobble), no tick is sent: four taps of Tap after a tempo change, THROUGH the gate.
+  function clockPort() {
+    if (midi.mode === 'web' && midi.out && midi.out.state !== 'disconnected' && isHelix(midi.out)) return { id: midi.out.id, name: midi.out.name || 'Helix' };
+    if (midi.access || !A.midi || !A.midi.ready || A.midi.platform !== 'web') return null;
+    var list = A.midi.outputs || [], i;
+    for (i = 0; i < list.length; i++) if (isHelix(list[i])) return { id: list[i].id, name: list[i].name || 'Helix' };
+    return null;
+  }
+  function clockMode() {
+    if (clockPort()) return 'midi';
+    // (the phone app's MIDI can come up before this page is built: its 'midi:state' was
+    // missed then, and the clock asks without the page ever being shown)
+    if (midi.mode === 'none' && !midi.access && appOk()) midiPick();
+    return hasMidiOut() ? 'taps' : 'none';
+  }
+  function clockTx(b, at) {
+    if (!b || b.length !== 1 || b[0] !== 0xF8) return false;
+    var p = clockPort();
+    return !!(p && A.midi && A.midi.sendClock && A.midi.sendClock(p.id, b, at));
+  }
 
   // ---- SAFETY (null's model): output starts DISARMED. Arm opens a 90-second
   // window that every command renews. Leaving the page, hiding the app,
@@ -638,14 +671,16 @@
   }
 
   // ---- tempo helpers --------------------------------------------------------------------
+  function paintFollow() { var c = root && root.querySelector('#hx-follow input'); if (c) c.checked = !!(A.clock && A.clock.want('helix')); }
   var tapT = [];
   function sendTaps(bpm, quiet) {
     tapT.forEach(clearTimeout); tapT = [];
     var ms = 60000 / clamp(bpm || 120, 30, 280);
     for (var i = 0; i < 4; i++) tapT.push(setTimeout(function () { cc(CC.TAP, 127, null, quiet); }, Math.round(i * ms)));
   }
-  var tempoT = 0; // follow-tempo taps stay quiet when disarmed (the page may be hidden)
-  A.on('tempo', function (d) { if (g('followTempo', false) && d && d.bpm) { clearTimeout(tempoT); tempoT = setTimeout(function () { sendTaps(d.bpm, true); }, 600); } });
+  // (until 3.0 a 'tempo' listener of this page sent the taps when hx.followTempo was set.
+  // The ONE clock, js/clock.js, asks for them now: SLHelix.clock.taps, quiet when disarmed.
+  // "follow tempo changes" below is the My gear switch; hx.followTempo has no reader.)
 
   // ---- knobs (SVG dial, drag / wheel when focused / arrows / double-tap resets) ------
   var ARC0 = -135, ARC1 = 135, dragging = false;
@@ -1291,7 +1326,7 @@
     els.tunerNote = els.tnote; els.tunerBar = els.tbar; els.tunerCents = els.tcents;
     $('#hx-ctlch').textContent = chCtl();
     $('#hx-monmidi').checked = g('monMidi', true); $('#hx-monnet').checked = g('monNet', true); $('#hx-monhex').checked = g('monHex', false);
-    $('#hx-follow input').checked = !!g('followTempo', false); $('#hx-nettuner input').checked = !!g('netTuner', false);
+    paintFollow(); $('#hx-nettuner input').checked = !!g('netTuner', false);
 
     // header
     $('#hx-midibtn').addEventListener('click', function () { midiConnect(false); });
@@ -1353,7 +1388,8 @@
     // tempo / tuner
     $('#hx-tap').addEventListener('click', function () { cc(CC.TAP, 127); });
     $('#hx-taps').addEventListener('click', function () { sendTaps(parseInt(A.store.get('met.bpm', 120), 10) || 120); toast('Tapping at ' + (A.store.get('met.bpm', 120)) + ' bpm'); });
-    $('#hx-follow input').addEventListener('change', function (e) { set('followTempo', e.target.checked); });
+    $('#hx-follow input').addEventListener('change', function (e) { if (A.clock) A.clock.set('helix', e.target.checked); paintFollow(); });
+    A.on('clock', paintFollow);
     $('#hx-tunerbtn').addEventListener('click', function () { cc(CC.BTN, 34); });
     $('#hx-nettuner input').addEventListener('change', function (e) { set('netTuner', e.target.checked); brTele(e.target.checked ? 'tuner' : 'off'); dev.tuner = null; paintTuner(); });
     // footswitch mode / buttons
@@ -1450,18 +1486,18 @@
     '.hx-wrap{position:relative}.hx-head h2{margin-bottom:6px}',
     '.hx-strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0;font-size:13px}.hx-lab{font-weight:700;min-width:48px}.hx-st{flex:1;min-width:120px}.hx-st.ok{color:var(--green)}.hx-st.bad{color:var(--red)}',
     '.hx-led{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--line);transition:background .08s}.hx-led.in.lit{background:var(--accent)}.hx-led.out.lit{background:var(--green)}',
-    '.hx-dev{margin:8px 0;font-size:13px;line-height:1.5}.hx-views{margin-top:10px;flex-wrap:wrap}.hx-views button{flex:1 1 auto}',
+    '.hx-dev{margin:8px 0;font-size:13px;line-height:1.5}.hx-views{margin-top:10px;flex-wrap:wrap}.hx-views button{flex:1 1 auto}#hx-fsmode{flex-wrap:wrap;max-width:100%}#hx-fsmode button{flex:1 1 auto}',
     '.hx-row{flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.hx-row label{display:inline-flex;align-items:center;gap:6px;font-size:13px}.hx-row input[type=number]{width:5em}.hx-mono{font-family:ui-monospace,Consolas,Menlo,monospace}',
     '.hx-needbr.off{opacity:.45;pointer-events:none}',
     '.hx-armrow{padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card2)}.hx-armrow.flash{animation:hxflash .5s 2}@keyframes hxflash{50%{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}}',
-    '.hx-armst{padding:3px 8px;border-radius:6px;border:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--muted,#999)}.hx-armst.on{color:var(--accent);border-color:var(--accent)}.hx-armst.unsafe{color:var(--red);border-color:var(--red)}',
+    '.hx-armst{padding:3px 8px;border-radius:6px;border:1px solid var(--line);font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--muted,#999)}.hx-armst.on{color:var(--accent);border-color:var(--accent)}.hx-armst.unsafe{color:var(--red);border-color:var(--red)}',
     '.hx-dest{flex:1;min-width:140px;font-size:12.5px;overflow-wrap:anywhere}.hx-armmsg{min-height:1.2em;margin:2px 0 4px}.hx-bytes{font-size:12px;color:var(--muted,#999);overflow-wrap:anywhere}.hx-h3{margin:14px 0 2px}',
     '.hx-favs{list-style:none;padding:0;margin:4px 0 0;display:flex;flex-direction:column;gap:4px}.hx-fav{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2)}.hx-fav>div:first-child{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.hx-favact{display:flex;gap:6px}',
     '.hx-prow{display:flex;gap:4px}.hx-prow .hx-preset{flex:1;min-width:0}.hx-star{width:40px;flex:none;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--accent);cursor:pointer;font-size:16px}',
     '.hx-obs{display:flex;flex-direction:column;gap:2px;margin:6px 0;font-size:12.5px}.hx-orow{display:grid;grid-template-columns:100px 1fr 80px 80px;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}',
-    '.hx-snaps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.hx-snap{display:grid;justify-items:center;gap:2px;padding:8px 2px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);cursor:pointer;min-height:54px}.hx-snap b{font:400 22px/1 var(--font-display)}.hx-snap span{font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.hx-snap.active{background:var(--accent);color:#1c1206;border-color:var(--accent)}',
+    '.hx-snaps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.hx-snap{display:grid;justify-items:center;gap:2px;padding:8px 2px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);cursor:pointer;min-height:54px}.hx-snap b{font:400 22px/1 var(--font-display)}.hx-snap span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.hx-snap.active{background:var(--accent);color:#1c1206;border-color:var(--accent)}',
     '.hx-knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}.hx-knob{display:grid;justify-items:center;gap:2px;padding:10px 6px 8px;border-radius:12px;background:var(--card2);border:1px solid var(--line);cursor:ns-resize;touch-action:none;user-select:none;outline:none}.hx-knob:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-glow)}.hx-knob svg{width:64px;height:64px}',
-    '.hx-ktrack{fill:none;stroke:var(--line);stroke-width:6;stroke-linecap:round}.hx-karc{fill:none;stroke:var(--accent);stroke-width:6;stroke-linecap:round}.hx-kptr{stroke:var(--text);stroke-width:4;stroke-linecap:round}.hx-kv{font:400 24px/1 var(--font-display);font-variant-numeric:tabular-nums}.hx-kn{font-size:12.5px;font-weight:600}.hx-knob small{font-size:11px}',
+    '.hx-ktrack{fill:none;stroke:var(--line);stroke-width:6;stroke-linecap:round}.hx-karc{fill:none;stroke:var(--accent);stroke-width:6;stroke-linecap:round}.hx-kptr{stroke:var(--text);stroke-width:4;stroke-linecap:round}.hx-kv{font:400 24px/1 var(--font-display);font-variant-numeric:tabular-nums}.hx-kn{font-size:12.5px;font-weight:600}.hx-knob small{font-size:12px}',
     '.hx-peds{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}.hx-exp{display:flex;align-items:center;gap:8px;font-size:13px}.hx-exp input{flex:1}.hx-exp b{width:2.5em;text-align:right;font-variant-numeric:tabular-nums}',
     '.hx-xy{grid-column:1/-1;position:relative;height:180px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/25% 25%,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/25% 25%,var(--card2);touch-action:none;cursor:crosshair;overflow:hidden}.hx-xydot{position:absolute;width:18px;height:18px;margin:0 0 -9px -9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-glow)}.hx-xyv{position:absolute;right:8px;top:6px;font-size:12px;color:var(--muted,#999)}',
     '.hx-tuner{display:flex;align-items:center;gap:12px;margin-top:8px}.hx-tuner b{font:400 34px/1 var(--font-display);min-width:2.2em}.hx-ttrack{position:relative;flex:1;height:10px;border-radius:5px;background:var(--card2);border:1px solid var(--line)}.hx-ttrack::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--line)}.hx-tbar{position:absolute;top:-3px;width:6px;height:14px;margin-left:-3px;border-radius:3px;background:var(--red);transition:left .08s}.hx-tbar.near{background:var(--accent)}.hx-tbar.ok{background:var(--green)}',
@@ -1470,12 +1506,12 @@
     '.hx-ptog{min-width:46px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-weight:600;cursor:pointer}.hx-ptog.on{background:var(--accent);color:#1c1206;border-color:var(--accent)}.hx-ptog.solo.on{background:var(--green);border-color:var(--green)}',
     '.hx-path{font:400 15px/1 var(--font-display);letter-spacing:.04em;margin:10px 0 4px;color:var(--accent)}.hx-blocks{display:flex;flex-direction:column;gap:4px}',
     '.hx-block{display:grid;grid-template-columns:auto auto 1fr;grid-template-areas:"dot cat name" "dot cat sub";column-gap:10px;align-items:center;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);cursor:pointer}.hx-block.open{border-color:var(--accent)}.hx-block.byp .hx-bname,.hx-block.byp .hx-cat{opacity:.45}',
-    '.hx-bypass{grid-area:dot;width:18px;height:18px;border-radius:50%;border:2px solid var(--accent);background:var(--accent);cursor:pointer;padding:0}.hx-block.byp .hx-bypass{background:transparent}.hx-cat{grid-area:cat;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;min-width:52px;color:var(--muted,#999)}.hx-bname{grid-area:name;font-weight:600;font-size:14px}.hx-block small{grid-area:sub;font-size:11px}',
+    '.hx-bypass{grid-area:dot;width:18px;height:18px;border-radius:50%;border:2px solid var(--accent);background:var(--accent);cursor:pointer;padding:0}.hx-block.byp .hx-bypass{background:transparent}.hx-cat{grid-area:cat;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;min-width:52px;color:var(--muted,#999)}.hx-bname{grid-area:name;font-weight:600;font-size:14px}.hx-block small{grid-area:sub;font-size:12px}',
     '.hx-params{display:flex;flex-direction:column;gap:6px}.hx-phead{margin-bottom:4px}.hx-param{display:grid;grid-template-columns:minmax(90px,.8fr) 2fr 3.5em;gap:10px;align-items:center;font-size:13px}.hx-param input[type=range]{width:100%}.hx-param input[type=number]{width:6em}.hx-pv{text-align:right;font-variant-numeric:tabular-nums}',
     '.hx-conts{display:flex;flex-wrap:wrap;gap:6px}.hx-plist{display:flex;flex-direction:column;gap:3px;max-height:60vh;overflow:auto}.hx-preset{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--text);cursor:pointer;text-align:left}.hx-preset.active{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}.hx-slot{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px;min-width:3em;color:var(--accent)}.hx-pname2{flex:1;font-weight:600}',
     '.hx-mixrow{display:grid;grid-template-columns:minmax(90px,1fr) 2fr 2fr auto auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px}.hx-mixrow label{display:flex;align-items:center;gap:6px}.hx-mixrow input{width:100%}',
-    '.hx-mon{height:300px;overflow:auto;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11.5px}.hx-mrow{display:grid;grid-template-columns:62px 60px 1fr;gap:8px;padding:1px 0}.hx-mt{opacity:.6}.hx-msrc{font-weight:700}.hx-mrow.in .hx-msrc{color:var(--accent)}.hx-mrow.out .hx-msrc{color:var(--green)}.hx-mtx{white-space:pre-wrap;word-break:break-all}',
-    '.hx-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--text);color:var(--bg,#131114);padding:8px 14px;border-radius:10px;font-size:13px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.3)}',
+    '.hx-mon{height:300px;overflow:auto;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px}.hx-mrow{display:grid;grid-template-columns:62px 60px 1fr;gap:8px;padding:1px 0}.hx-mt{opacity:.6}.hx-msrc{font-weight:700}.hx-mrow.in .hx-msrc{color:var(--accent)}.hx-mrow.out .hx-msrc{color:var(--green)}.hx-mtx{white-space:pre-wrap;word-break:break-all}',
+    '.hx-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--text);color:var(--bg,#0d1014);padding:8px 14px;border-radius:10px;font-size:13px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.3)}',
     '.hx-wrap [hidden]{display:none!important}.hx-conn{margin:4px 0 8px}.hx-conn summary{cursor:pointer;font-size:13px;color:var(--muted,#999)}',
     '.hxd-big{min-height:52px;font-size:18px;padding:0 28px}.hxd-steps{margin:6px 0 14px;padding-left:22px;font-size:15px;line-height:1.6}#hxd-link{margin-top:10px}',
     '.hxd-dev{margin:0 0 12px;padding:14px 14px 18px;border-radius:22px;background:linear-gradient(180deg,#27292e 0%,#18191d 34%,#121316 100%);box-shadow:0 24px 44px -24px #000,inset 0 1px 0 #ffffff1f;color:#eceef1;--hxf:"Barlow Condensed","Barlow",system-ui,sans-serif}',
@@ -1509,8 +1545,8 @@
     '.hxd-pgrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:14px 2px 0}.hxd-pg{display:flex;gap:6px}.hxd-pg button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #3a3f48;background:#1a1c21;color:#eceef1;font:700 15px var(--hxf);cursor:pointer}.hxd-pg button[aria-pressed=true]{background:#eceef1;color:#0c0d10;border-color:#eceef1}.hxd-hint{font-size:13px;color:#a3a9b2}',
     '.hxd-fsw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 12px;margin-top:14px}.hxd-sw{display:grid;justify-items:center;gap:7px;min-width:0}.hxd-sw.none{opacity:.55}',
     '.hxd-strip{width:100%;height:50px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;align-content:center;gap:1px 0;padding:2px 4px;background:#000;border:1px solid #24262b;border-radius:5px;font:600 15px/1.1 var(--hxf);color:#fff;text-align:center;box-shadow:inset 0 0 10px #000;cursor:pointer;overflow:hidden}',
-    '.hxd-strip.byp{color:#8b8f96}.hxd-strip.grey{color:#a6aab1;font-size:14px}.hxd-strip .l{padding:1px 4px;overflow:hidden;text-overflow:ellipsis}.hxd-strip .l.sel{box-shadow:0 0 0 1px #fff;border-radius:4px}.hxd-strip small{flex-basis:100%;font:600 11px/1.1 var(--hxf);color:#a6aab1}',
-    '.hxd-mode{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;font:700 11.5px/1 var(--hxf)}.hxd-mode span{padding:3px 4px;border-radius:3px;color:#c9ccd1}.hxd-mode span.cur{background:#fff;color:#000}',
+    '.hxd-strip.byp{color:#8b8f96}.hxd-strip.grey{color:#a6aab1;font-size:14px}.hxd-strip .l{padding:1px 4px;overflow:hidden;text-overflow:ellipsis}.hxd-strip .l.sel{box-shadow:0 0 0 1px #fff;border-radius:4px}.hxd-strip small{flex-basis:100%;font:600 12px/1.1 var(--hxf);color:#a6aab1}',
+    '.hxd-mode{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;font:700 12px/1 var(--hxf)}.hxd-mode span{padding:3px 4px;border-radius:3px;color:#c9ccd1}.hxd-mode span.cur{background:#fff;color:#000}',
     '.hxd-capb{--ring:#1f2125;--glow:transparent;width:56px;height:56px;border-radius:50%;border:5px solid var(--ring);background:radial-gradient(circle at 36% 30%,#6c717a 0%,#363940 42%,#1a1c20 75%);box-shadow:0 0 0 2px #000,0 6px 9px #000a;padding:0;cursor:pointer}',
     '.hxd-capb.lit{box-shadow:0 0 18px var(--glow),0 0 0 2px #000,0 6px 9px #000a}.hxd-capb:disabled{cursor:default}.hxd-capb:focus-visible{outline:2px solid #fff;outline-offset:3px}.hxd-capb.tap{--ring:#4a1515}',
     '@keyframes hxdtap{0%,15%{border-color:#fa3b3b;box-shadow:0 0 16px #fa3b3b,0 0 0 2px #000}16%,100%{border-color:#4a1515}}@media (prefers-reduced-motion:no-preference){.hxd-capb.tap{animation:hxdtap var(--hxd-beat,600ms) linear infinite}.hxd-capb,.hxd-tile{transition:box-shadow .2s,border-color .2s,background-color .2s}}',
@@ -1561,5 +1597,7 @@
 
   window.SLHelix = { CC: CC, MIX: MIX, cc: cc, pc: pc, rpc: rpc, get dev() { return dev; }, get st() { return st; }, get midi() { return midi; }, get bridge() { return br; }, useEditBuffer: useEditBuffer, slotLabel: slotLabel, onMidiIn: onMidiIn, showView: showView,
     undo: undoLast, get undoStack() { return undo; }, mainParams: mainParams, deckStep: deckStep, paintDeck: paintDeck,
-    get armed() { return armed(); }, arm: function (on) { setArmed(on !== false); }, favs: favs, recallBytes: recallBytes, addrOf: addrOf, isHelix: isHelix, shortName: shortName, get obs() { return obs; }, get rx() { return rx; } };
+    get armed() { return armed(); }, arm: function (on) { setArmed(on !== false); }, favs: favs, recallBytes: recallBytes, addrOf: addrOf, isHelix: isHelix, shortName: shortName, get obs() { return obs; }, get rx() { return rx; },
+    // soundLAB's clock (js/clock.js): mode() 'midi' | 'taps' | 'none', send([0xF8], at), taps(bpm), stop() (taps not yet sent), name(), armed()
+    clock: { mode: clockMode, send: clockTx, taps: function (bpm) { if (clockMode() !== 'taps') return false; sendTaps(bpm, true); return true; }, stop: function () { tapT.forEach(clearTimeout); tapT = []; }, name: function () { var p = clockPort(); return p ? p.name : hasMidiOut() && A.midi ? A.midi.outputName || 'Helix' : ''; }, armed: armed } };
 })();

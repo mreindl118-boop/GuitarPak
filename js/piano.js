@@ -143,6 +143,23 @@
     return path;
   }
 
+  // A HAND POSITION (the five-finger exercise of js/keylessons.js): five keys
+  // next to each other under one hand. While one is set, the page draws those
+  // keys at full strength with the fingers 1-5 on them, in place of the
+  // practice window and its scale fingering (render()). It changes nothing
+  // the runner plays. keys = ascending midi list; null = the window again.
+  // Returns true when the picture changed (the rings are drawn again by the
+  // caller: a fresh svg has none).
+  var handPos = null;
+  function setHandPos(keys) {
+    var was = handPos ? handPos.keys.join() : '';
+    handPos = keys && keys.length ? { keys: keys.slice(), f: fingering(keys.map(function (m) { return { midi: m }; })) } : null;
+    if ((handPos ? handPos.keys.join() : '') === was) return false;
+    render();
+    if (handPos) showKeys(handPos.keys[0], handPos.keys[handPos.keys.length - 1]);
+    return true;
+  }
+
   // Scale fingering per ascending path position (1 = thumb … 5 = pinky),
   // key-aware for 7-note scales: the octave splits into a 3-finger and a
   // 4-finger group, each started by the thumb on a WHITE key — on the tonic
@@ -202,6 +219,7 @@
     var rh;
     if (n === 8) rh = [1, 2, 3, 1, 2, 3, 4, 5];        // 7-note scales
     else if (n === 6) rh = [1, 2, 3, 1, 2, 5];          // pentatonics
+    else if (n === 5) rh = [1, 2, 3, 4, 5];             // one hand position: a finger per key, the thumb never crosses
     else {
       rh = [];
       for (var i = 0; i < n; i++) rh.push(i === n - 1 ? 5 : (i % 3) + 1);
@@ -656,6 +674,11 @@
       var fsetL = fingering(ppath, 'left');
       ppath.forEach(function (n, i) { fingerMapL[n.midi - 12] = fsetL[i]; });
     }
+    if (handPos) { // a lesson's hand position: its five keys and their fingers, nothing else
+      mwin = [handPos.keys[0], handPos.keys[handPos.keys.length - 1]];
+      fingerMap = {}; fingerMapL = {};
+      handPos.keys.forEach(function (m, i) { fingerMap[m] = handPos.f[i]; });
+    }
 
     els.title.textContent = Theory.pcName(root, pf) + ' ' + Theory.SCALES[scaleId].name;
     updateOctLabel();
@@ -809,6 +832,21 @@
       var svg = els.stage.querySelector('svg');
       if (svg) window.scrollTo({ top: els.stage.offsetTop + frac * svg.getBoundingClientRect().height - 220 });
     }
+  }
+
+  // a hand position that walks along the keyboard stays in sight on a narrow
+  // screen: the sideways strip scrolls only when some of its keys are out of
+  // view, and then one white key before it stays in the picture
+  function showKeys(lo, hi) {
+    if (state.orient !== 'h' || !els.stage) return;
+    var svg = els.stage.querySelector('svg');
+    if (!svg) return;
+    var kw = W * svg.getBoundingClientRect().width / (whiteIndex(HI) * W + W);
+    if (!kw) kw = W;
+    var x0 = whiteIndex(lo) * kw, x1 = (whiteIndex(hi) + 1) * kw, at = els.stage.scrollLeft;
+    if (x0 >= at && x1 <= at + els.stage.clientWidth) return;
+    var n = Math.max(0, whiteIndex(lo) - 1);
+    els.stage.scrollLeft = n ? n * kw + 2 : 0; // +2 = the stage's left padding
   }
 
   // ---------------- interaction ----------------
@@ -1030,6 +1068,7 @@
     }
     var m = document.getElementById('pn-playmax'); // full-screen twin
     if (m) { m.innerHTML = App.icon(running ? 'pause' : 'play', 17); m.classList.toggle('on', !!running); }
+    App.emit('transport:changed', { page: 'piano' }); // the master transport (js/transport.js) mirrors it
   }
 
   // ---- FULL SCREEN (2.3, like the neck's): the keyboard alone, with the
@@ -1196,6 +1235,7 @@
     var fing = document.getElementById('pn-finger');
     if (fing) fing.style.display = 'none';
     ppStatus('');
+    App.emit('transport:changed', { page: 'piano' }); // paused -> back at the first note
   }
 
   function ppToggle() { if (pp.running || pp.guiding) ppPause(); else ppStart(); }
@@ -1239,8 +1279,10 @@
   }
 
   function ppRebuild() {
+    var held = !pp.running && !pp.guiding && pp.idx > 0; // a paused run starts over: the master transport hears it
     pp.idx = 0;
     pp.pausedAtIdx = -1;
+    if (held) App.emit('transport:changed', { page: 'piano' });
     if (pp.running) {
       pp.path = practicePath(); pp.seq = ppSeq(pp.path, pp.pattern, pp.dir);
       pp.vis.length = 0; // no queued instruction from the previous key/pattern
@@ -1418,7 +1460,7 @@
       '@media (min-width:1100px){.pn-stage:not(.pn-v) svg{width:100%;height:auto}' +
         // labels sized up to offset the ~0.84 scale
         '.pn-stage:not(.pn-v) .pn-dott{font-size:12.5px}.pn-stage:not(.pn-v) .pn-fing,.pn-stage:not(.pn-v) .pn-fingb{font-size:12.5px}' +
-        '.pn-stage:not(.pn-v) .pn-qwl,.pn-stage:not(.pn-v) .pn-qwlb{font-size:11px}.pn-stage:not(.pn-v) .pn-oct{font-size:12.5px}}' +
+        '.pn-stage:not(.pn-v) .pn-qwl,.pn-stage:not(.pn-v) .pn-qwlb{font-size:12px}.pn-stage:not(.pn-v) .pn-oct{font-size:12.5px}.pn-stage:not(.pn-v) .pn-rangel{font-size:12.5px}}' +
       '.pn-key{cursor:pointer;transition:fill 60ms ease}' +
       '.pn-nxtring{animation:pn-nx 1.1s ease-in-out infinite}' +
       '@keyframes pn-nx{0%,100%{opacity:0.6}50%{opacity:0.25}}' +
@@ -1476,7 +1518,7 @@
       '.pn-card.pn-max .pn-stage.pn-v{flex:1 1 auto;overflow-y:auto;align-items:flex-start}' +
       '.pn-card.pn-max .pn-stage.pn-v svg{width:min(560px,94%)}' +
       '.pn-maxbtn{display:none;position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));z-index:210;width:44px;height:44px;' +
-        'align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:rgba(19,17,20,0.72);color:#ede8e0;cursor:pointer}' +
+        'align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:rgba(13,16,20,0.74);color:#eef1f5;cursor:pointer}' +
       '.pn-maxbtn:hover{border-color:var(--accent)}' +
       '.pn-card.pn-max .pn-maxbtn{display:flex}' +
       '.pn-playmax{right:calc(64px + env(safe-area-inset-right,0px));color:var(--accent)}' +
@@ -2076,6 +2118,8 @@
     hand: function () { return hand; },
     path: function (octaves, h) { return practicePath(octaves, h); },   // h: 'left' | 'right'; none = the chosen hand ('both': the right)
     fingering: function (path, h) { return fingering(path, h); },
+    // a lesson's hand position: handPos([midi x5]) draws those keys and their fingers 1-5, handPos(null) the practice window again
+    handPos: function (keys) { return setHandPos(keys); },
     ring: function (midi, next) { ppRing(midi, next); ledGuide(midi == null ? -1 : midi, next == null ? -1 : next); },
     clearRing: function () { ppRing(null, null); ledClear(); },
     flash: flashKey,
@@ -2091,11 +2135,29 @@
     ready: function () { var b = pianoBank().bank; for (var k in b) return true; return false; }
   };
 
+  // THE MASTER TRANSPORT (js/transport.js) on this page: a scale lesson run while one goes
+  // (it cannot pause; Stop = the lesson card's own Stop / End run), else the practice runner
+  // as the Play / Pause and reset buttons drive it.
+  function klRun() { var kl = App.keysLessons; return !!(kl && kl.run); }
+  var ppTransport = {
+    label: function () { return klRun() ? 'Scale lesson' : 'Scale run'; },
+    state: function () {
+      if (klRun()) return { playing: true, paused: false, recording: false };
+      var live = !!(pp.running || pp.guiding);
+      return { playing: live, paused: !live && pp.idx > 0, recording: false };
+    },
+    canPause: function () { return !klRun(); },
+    play: function () { if (!klRun() && !pp.running && !pp.guiding) ppStart(); },
+    pause: function () { if (klRun()) App.keysLessons.endRun(); else ppPause(); },
+    stop: function () { if (klRun()) App.keysLessons.endRun(); else ppStop(); }
+  };
+
   App.register('piano', {
     init: init,
     onShow: onShow,
     onHide: onHide,
-    onRemote: onRemote // no remoteKey: the lessons keep their own lowest-key double-tap
+    onRemote: onRemote, // no remoteKey: the lessons keep their own lowest-key double-tap
+    transport: ppTransport
   });
 
   // the sampled piano voice, shared with other modules (chords' piano

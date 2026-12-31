@@ -135,7 +135,8 @@
   var rec = null;        // {t0 (ctx time), chunks:[], n, frames:[], targets, mode}
   var takes = [], sel = null, card = null;
   var pattern = null;    // scheduled reference {stopAt, nodes:[]}
-  var play = null;       // {src, t0, take, nodes}
+  var play = null;       // {src, t0, take, nodes, withNotes, tuned}
+  var hearing = null;    // Hear the notes while they sound: {nodes:[], timer}
   var raf = 0, visible = false;
   var lastFrame = null;
   var guideTimer = 0, guideKey = '';
@@ -228,7 +229,7 @@
   function against() { return cached('against', function () { return store('against', 'key') === 'any' ? 'any' : 'key'; }); }
   // ---------- the key (the context bar's; never a picker of our own) ----------
   function keyRoot() { return cached('root', function () { var r = App.store.get('fb.root', 9); return typeof r === 'number' && r >= 0 && r < 12 ? r : 9; }); }
-  function keyScale() { return cached('scale', function () { var sc = App.store.get('fb.scale', 'major'); return Theory.SCALES[sc] ? sc : 'major'; }); }
+  function keyScale() { return cached('scale', function () { var sc = App.store.get('fb.scale', 'minorPent'); return Theory.SCALES[sc] ? sc : 'major'; }); }   // nothing stored = the app's default key, A minor pentatonic
   function stepsOf(id) { return (Theory.SCALES[id] || Theory.SCALES.major || { steps: [0, 2, 4, 5, 7, 9, 11] }).steps; }
   function keySteps() { return stepsOf(keyScale()); }
   function inKey(m) { return keySteps().indexOf(mod12(Math.round(m) - keyRoot())) >= 0; }
@@ -306,7 +307,7 @@
 
   // ---------- targets ----------
   function scaleMidis() {
-    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'major');
+    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'minorPent');
     r = typeof r === 'number' && r >= 0 && r < 12 ? r : 9;
     var steps = (Theory.SCALES[sc] || Theory.SCALES.major || { steps: [0, 2, 4, 5, 7] }).steps;
     var base = 12 * (oct() + 1) + r, up = [];
@@ -323,7 +324,7 @@
       return { notes: ex.notes.map(function (n) { return { b: n.b, l: n.l, midi: n.m }; }), beats: ex.beats, name: ex.name };
     }
     // the key read fresh from the store (as scaleMidis does), never the 250 ms memo
-    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'major');
+    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'minorPent');
     r = typeof r === 'number' && r >= 0 && r < 12 ? r : 9;
     if (!Theory.SCALES[sc]) sc = 'major';
     var w = warmup(), base = 12 * (oct() + 1) + r;
@@ -371,9 +372,16 @@
   }
 
   // ---------- sound out: reference notes + count-in ----------
+  // `when` is a time on the audio clock. Gives back something with stop(), so Stop can take a
+  // note back (one still waiting, or one that sounds), or null (Scale Lock kept it silent).
   function tone(midi, when, dur, gain) {
     if (App.keys && App.keys.ready && App.keys.ready()) {
-      try { App.keys.play(midi, when, dur, gain || 0.7); return null; } catch (e) { /* fall back */ }
+      try {
+        // the shared piano counts from NOW (App.keys.play(midi, secondsFromNow, ...)): handed the
+        // clock time, it played every note late by the age of the audio clock
+        var v = App.keys.play(midi, Math.max(0, when - ctx().currentTime), dur, gain || 0.7);
+        return v && v.src ? { stop: function () { hush(v); } } : null;
+      } catch (e) { /* fall back */ }
     }
     var c = ctx(), o = c.createOscillator(), a = c.createGain();
     o.type = 'triangle';
@@ -384,6 +392,17 @@
     o.connect(a); a.connect(c.destination);
     o.start(when); o.stop(when + dur + 0.3);
     return o;
+  }
+  // take a piano note back: one that waits never sounds, one that sounds fades in 30 ms
+  function hush(v) {
+    try {
+      var now = ctx().currentTime, p = v.gain.gain;
+      if (v.at != null && v.at <= now) {
+        var lvl = p.value;
+        p.cancelScheduledValues(now); p.setValueAtTime(lvl, now); p.linearRampToValueAtTime(0, now + 0.03);
+        v.src.stop(now + 0.04);
+      } else { p.cancelScheduledValues(0); p.value = 0; v.src.stop(0); }
+    } catch (e) { /* ended */ }
   }
   function click(when, accent) {
     var c = ctx(), o = c.createOscillator(), a = c.createGain();
@@ -990,6 +1009,7 @@
     stopRec(true);
     stopPlay();
     stopPattern();
+    stopHear();
     teardown();
     if (listening || starting) { try { App.audioIn.release('vocal'); } catch (e) { /* ok */ } }
     listening = false; starting = false;
@@ -1391,7 +1411,7 @@
     var t0 = c.currentTime + 0.05, nodes = [];
     s.start(t0);
     if (withNotes) tk.targets.forEach(function (n) { var o = tone(n.midi, t0 + n.t, n.d, 0.45); if (o) nodes.push(o); });
-    play = { src: s, t0: t0, take: tk, nodes: nodes, dur: b.duration, tuned: !!tuned };
+    play = { src: s, t0: t0, take: tk, nodes: nodes, dur: b.duration, tuned: !!tuned, withNotes: !!withNotes };
     s.onended = function () { if (play && play.src === s) { play = null; paint(); } };
     sel = id; card = tk.card; showTake = true;
     paint();
@@ -1403,6 +1423,36 @@
     cancel(play.nodes);
     play = null;
   }
+  // Hear the notes (the button, H, and the top bar's Play when there is no take): one round
+  // of the pattern. Tracked, so Stop, another transport or leaving the page ends it.
+  function hearNotes() {
+    if (pinLive()) return;
+    if (mode() === 'song') { status('Spotify song: the song is the guide. Play it in Spotify and sing along.'); return; }
+    var tg = makeTargets(mode() === 'free' ? 'hold' : mode()), t0 = ctx().currentTime + 0.05;
+    if (!tg.list.length) { status('Play your notes in first: press Play it in.', true); return; }
+    try { ctx().resume(); } catch (e) { /* ok */ }
+    App.emit('transport:claim', { owner: 'vocal' });
+    stopHear();
+    // one round: hear the pattern (Record sings every round)
+    var h = { nodes: [], timer: 0 }, end = 0;
+    tg.list.forEach(function (n) {
+      if (n.round) return;
+      var o = tone(n.midi, t0 + n.t - tg.lead, n.d, 0.6);
+      if (o) h.nodes.push(o);
+      end = Math.max(end, n.t - tg.lead + n.d);
+    });
+    h.timer = setTimeout(function () { if (hearing === h) { hearing = null; tpNote(); } }, (end + 0.35) * 1000);
+    hearing = h;
+    tpNote();
+  }
+  function stopHear() {
+    if (!hearing) return;
+    clearTimeout(hearing.timer);
+    cancel(hearing.nodes);
+    hearing = null;
+    tpNote();
+  }
+  function pinLive() { return !!(pin && (pin.phase === 'count' || pin.phase === 'play')); }
 
   // ---------- WAV ----------
   function wav(tk, pcm) {
@@ -2101,7 +2151,7 @@
     els.rec.setAttribute('aria-pressed', rec ? 'true' : 'false');
     var has = !!takeById(sel);
     els.play.disabled = !has; els.playn.disabled = !has || !(takeById(sel).targets.length);
-    var plain = play && !play.nodes.length && !play.tuned;
+    var plain = play && !play.withNotes && !play.tuned;
     els.play.innerHTML = App.icon(plain ? 'stop' : 'play', 14) + (plain ? ' Stop' : ' Play take');
     els.playt.disabled = !has || !window.SLVoiceTune; els.savet.disabled = els.playt.disabled;
     els.playt.innerHTML = App.icon(play && play.tuned ? 'stop' : 'play', 14) + ' <span>' + (play && play.tuned ? 'Stop' : 'Play take tuned') + '</span>';
@@ -2168,21 +2218,13 @@
     paintCard();
     paintTakes();
     draw(); readout();
+    tpNote();
   }
 
   function wire() {
     els.listen.addEventListener('click', function () { if (listening) stop(); else start(); });
     els.rec.addEventListener('click', function () { if (rec) stopRec(); else startRec(); });
-    els.hear.addEventListener('click', function () {
-      if (pin && (pin.phase === 'count' || pin.phase === 'play')) return;
-      if (mode() === 'song') { status('Spotify song: the song is the guide. Play it in Spotify and sing along.'); return; }
-      var tg = makeTargets(mode() === 'free' ? 'hold' : mode()), t0 = ctx().currentTime + 0.05;
-      if (!tg.list.length) { status('Play your notes in first: press Play it in.', true); return; }
-      try { ctx().resume(); } catch (e) { /* ok */ }
-      App.emit('transport:claim', { owner: 'vocal' });
-      // one round: hear the pattern (Record sings every round)
-      tg.list.forEach(function (n) { if (!n.round) tone(n.midi, t0 + n.t - tg.lead, n.d, 0.6); });
-    });
+    els.hear.addEventListener('click', hearNotes);
     els.play.addEventListener('click', function () { if (play) { stopPlay(); paint(); } else playTake(sel, false); });
     els.playn.addEventListener('click', function () { playTake(sel, true); });
     function segClick(seg, fn) {
@@ -2295,7 +2337,7 @@
     wire();
     // 'toggle' does not bubble: catch it on the way down
     els.card.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'vx-mored') moreOpen = e.target.open; }, true);
-    App.on('transport:claim', function (d) { if (d && d.owner !== 'vocal') { stopRec(); stopPlay(); stopPattern(); if (pin && pin.phase !== 'done' && pin.phase !== 'rename') cancelPin(); paint(); } });
+    App.on('transport:claim', function (d) { if (d && d.owner !== 'vocal') { stopRec(); stopPlay(); stopPattern(); stopHear(); if (pin && pin.phase !== 'done' && pin.phase !== 'rename') cancelPin(); paint(); } });
     App.on('midi:note', pinNote);   // Play it in (does nothing unless a play-in runs)
     App.on('audioin:state', function () {
       if (!listening) return;
@@ -2348,15 +2390,56 @@
   function onRemote(action) {
     if (action === 'next' && pin && (pin.phase === 'count' || pin.phase === 'play')) { endPin(); return 'Notes in'; }
     if (action === 'next') { if (pin) return false; els.rec.click(); return rec ? 'Recording' : 'Take scored'; }
-    if (action === 'stop') { if (!rec && !play) return false; stopRec(); stopPlay(); paint(); return 'Stopped'; }
+    if (action === 'stop') { if (!rec && !play && !hearing) return false; stopRec(); stopPlay(); stopHear(); paint(); return 'Stopped'; }
     return false;
   }
 
-  App.register('vocal', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onRemote: onRemote });
+  // ---------- the master transport (the top bar's Play / Stop / Record) ----------
+  // Play = Play take when a take is picked, else Hear the notes. Record = the Record button
+  // (or "notes in" while Play it in runs). Stop = everything that sounds, a take is scored.
+  function tpState() {
+    return { playing: !!play || !!hearing, paused: false, recording: !!rec || pinLive() };
+  }
+  function tpLabel() { return takeById(sel) ? 'Your take' : mode() === 'song' ? 'Voice take' : 'The notes to sing'; }
+  var tpSig = '';
+  function tpNote() {
+    if (!root) return;
+    var s = tpState(), sig = (s.playing ? 'p' : '-') + (s.recording ? 'r' : '-') + (visible ? 'v' : '-') + tpLabel();
+    if (sig === tpSig) return;
+    tpSig = sig;
+    App.emit('transport:changed', { page: 'vocal' });
+  }
+  var transport = {
+    label: tpLabel,
+    state: tpState,
+    play: function () {
+      if (!visible || play || hearing || rec || pinLive()) return;   // a take being sung is never cut by Play
+      if (takeById(sel)) { playTake(sel, false); return; }
+      hearNotes();
+      // nothing to hear (a Spotify song, or My notes not played in yet): the page's own line says
+      // why, and that line can be far from the top bar
+      if (!hearing && App.toast) App.toast(mode() === 'song' ? 'Nothing to play yet: record a take first' : 'Play your notes in first');
+    },
+    stop: function () {
+      stopRec(); stopPlay(); stopPattern(); stopHear();
+      if (pinLive()) endPin();
+      paint();
+    },
+    record: function () {
+      if (!visible) return;
+      if (pinLive()) endPin();            // as Space does while notes are played in
+      else if (rec) stopRec();
+      else startRec();                    // its own rules: count-in, the headphones question, "save your notes first"
+    },
+    canRecord: function () { return visible && !!(App.audioIn && App.audioIn.supported); }
+  };
+
+  App.register('vocal', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onRemote: onRemote, transport: transport });
 
   window.SLVocal = {
     get listening() { return listening; },
     get recording() { return !!rec; },
+    get hearing() { return !!hearing; },
     get takes() { return takes; },
     get card() { return card; },
     selected: function () { return takeById(sel); },

@@ -84,9 +84,9 @@
     '@media (max-width:899px){.dx-wrap{grid-template-columns:minmax(0,1fr)}}' +
     '.dx-card{padding:14px 16px;display:grid;gap:10px;align-content:start;background:var(--sl-surface);border:1px solid var(--sl-line);border-radius:var(--sl-radius-lg)}' +
     '.dx-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.dx-head .btn.sm{margin-left:auto;min-height:44px}' +
-    '.dx-card h3.dx-h{margin:0;font:400 26px/1 var(--sl-font-display);letter-spacing:.06em;text-transform:none;color:var(--sl-ink)}' +
+    '.dx-card h3.dx-h{margin:0;font:600 25px/1.05 var(--sl-font-display);letter-spacing:.005em;text-transform:none;color:var(--sl-ink)}' +
     '.dx-sub{font-size:12px;color:var(--sl-ink-muted)}.dx-note{font-size:12px;color:var(--sl-ink-muted);margin:0}' +
-    '.dx-lab,.dx-sllab{font:600 10px/1.2 var(--sl-font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--sl-ink-muted)}' +
+    '.dx-lab,.dx-sllab{font:600 12px/1.2 var(--sl-font-body);color:var(--sl-ink-muted)}' +
     '.dx-go.active,.dx-lumibtn.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent-text)}' +
     '.dx-scope{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
     '.dx-scope canvas{display:block;width:100%;height:150px;border-radius:var(--sl-radius-md);background:var(--sl-bg-raised);border:1px solid var(--sl-line);' +
@@ -95,22 +95,22 @@
     '.dx-coach{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;padding:10px 14px;border-radius:var(--sl-radius-md);background:var(--sl-accent-soft);border:1px solid var(--sl-accent-line);transition:background .2s}' +
     '.dx-coach b{font:600 18px/1.1 var(--sl-font-cond);color:var(--sl-accent-text)}.dx-coach .dx-who{font-size:12px;color:var(--sl-ink-muted);justify-self:end}' +
     '.dx-coach b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.dx-coach p{grid-column:1/-1;grid-row:2;margin:0;font-size:15px;line-height:1.4;color:var(--sl-ink)}.dx-coach p.dx-ghost{visibility:hidden;pointer-events:none;user-select:none}.dx-coach em{font-style:normal;font-weight:600;color:var(--sl-accent-text)}' +
-    '.dx-hint{grid-column:1/-1;font-size:11px;line-height:1.3;color:var(--sl-ink-muted)}.dx-wide{grid-column:1/-1;margin:0}' +
+    '.dx-hint{grid-column:1/-1;font-size:12px;line-height:1.3;color:var(--sl-ink-muted)}.dx-wide{grid-column:1/-1;margin:0}' +
     '.dx-pad{position:relative;touch-action:none;cursor:crosshair;border-radius:var(--sl-radius-md)}.dx-pad:focus-visible{outline:2px solid var(--sl-accent);outline-offset:2px}' +
     '.dx-pad .dx-dot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px solid var(--sl-ink);box-shadow:0 0 0 6px rgba(0,0,0,.25),0 0 18px var(--sl-accent);pointer-events:none;transition:transform .12s}' +
     '.dx-pad.touching .dx-dot{transform:scale(1.35)}.dx-pad.off{cursor:default}.dx-pad.off .dx-dot{display:none}' +
-    '.dx-ax{position:absolute;font:600 10px/1 var(--sl-font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--sl-ink-muted);pointer-events:none;padding:3px 6px;border-radius:6px;background:rgba(15,13,16,.7)}' +
+    '.dx-ax{position:absolute;font:600 12px/1 var(--sl-font-body);color:var(--sl-ink);pointer-events:none;padding:3px 6px;border-radius:6px;background:color-mix(in srgb,var(--sl-surface) 80%,transparent)}' +
     '.dx-ax.x{right:6px;bottom:6px}.dx-ax.y{left:6px;top:6px}' +
     '.dx-targets{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.dx-tgt{min-width:44px;min-height:44px;padding:0 12px;border-radius:var(--sl-radius-pill);border:1px solid var(--sl-line-strong);background:var(--sl-surface-2);color:var(--sl-ink);font:600 13px/1 var(--sl-font-body);border-left:4px solid var(--pc,var(--sl-line-strong))}' +
     '.dx-tgt.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent-text)}' +
     '.dx-scope canvas{height:190px}' +
     '.dx-meters{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}' +
-    '.dx-mrow{grid-column:1;display:grid;grid-template-columns:14px 1fr 44px;gap:8px;align-items:center;font-size:11px;color:var(--sl-ink-muted)}' +
+    '.dx-mrow{grid-column:1;display:grid;grid-template-columns:14px 1fr 44px;gap:8px;align-items:center;font-size:12px;color:var(--sl-ink-muted)}' +
     '.dx-mbar{position:relative;height:8px;border-radius:var(--sl-radius-pill);background:var(--sl-surface-2);overflow:hidden}' +
     '.dx-mbar b{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--sl-ok),var(--sl-ok) 70%,var(--sl-warn) 90%,var(--sl-bad))}' +
     '.dx-mbar u{position:absolute;top:0;bottom:0;width:2px;left:0;background:var(--sl-ink)}' +
     '.dx-mrow em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right;color:var(--sl-ink)}' +
-    '.dx-clip{grid-column:2;grid-row:1/3;padding:6px 10px;border-radius:var(--sl-radius-sm);border:1px solid var(--sl-line);font:600 11px/1 var(--sl-font-body);letter-spacing:.08em;text-transform:uppercase;color:var(--sl-ink-faint)}' +
+    '.dx-clip{grid-column:2;grid-row:1/3;padding:6px 10px;border-radius:var(--sl-radius-sm);border:1px solid var(--sl-line);font:600 12px/1 var(--sl-font-body);color:var(--sl-ink-muted)}' +
     '.dx-clip.on{background:var(--sl-bad);border-color:var(--sl-bad);color:#fff}' +
     '.dx-stats,.dx-playgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}' +
     '@media (min-width:1100px){.dx-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}' +
@@ -118,7 +118,7 @@
     '.dx-tile{display:grid;gap:3px;padding:8px 10px;border-radius:var(--sl-radius-sm);background:var(--sl-surface-2);border-left:3px solid var(--sl-line-strong);min-width:0}' +
     '.dx-tile.big,.dx-tile.wide{grid-column:1/-1}.dx-tile.big{border-left-color:var(--sl-accent)}' +
     '.dx-tv{font:600 20px/1.1 var(--sl-font-cond);color:var(--sl-ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.1em}.dx-tile.big .dx-tv{font-size:34px}' +
-    '.dx-tv small{font-size:12px;color:var(--sl-ink-muted);font-weight:500}.dx-ts{font-size:11px;line-height:1.4;min-height:1.4em;color:var(--sl-ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dx-tile.wide .dx-tv{display:flex;gap:4px;align-items:center}' +
+    '.dx-tv small{font-size:12px;color:var(--sl-ink-muted);font-weight:500}.dx-ts{font-size:12px;line-height:1.4;min-height:1.4em;color:var(--sl-ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dx-tile.wide .dx-tv{display:flex;gap:4px;align-items:center}' +
     '.dx-vbar,.dx-bbar,.dx-bands{position:relative;display:flex;height:6px;border-radius:var(--sl-radius-pill);background:var(--sl-bg-raised);overflow:hidden;margin-top:2px}' +
     '.dx-vbar b{display:block;height:100%;background:var(--sl-accent)}.dx-bbar b{position:absolute;top:0;bottom:0;background:var(--sl-info)}' +
     '.dx-bbar:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--sl-ink-faint)}' +
@@ -130,14 +130,14 @@
     '.dx-lane.muted i{opacity:.25}' +
     '.dx-lane i{cursor:pointer;transition:opacity var(--sl-dur-fast) var(--sl-ease),box-shadow var(--sl-dur-fast) var(--sl-ease)}' +
     '.dx-lane i:hover{opacity:1;box-shadow:0 0 0 2px rgba(255,255,255,.5)}.dx-lane.muted i:hover{opacity:.5}' +
-    '.dx-lane i:focus-visible{outline:2px solid var(--sl-focus);outline-offset:2px}' +
+    '.dx-lane i:focus-visible{outline:2px solid var(--sl-accent-text);outline-offset:2px}' +
     '.dx-lane.dim i{opacity:.45}.dx-lane.dim.muted i{opacity:.18}' +
     '.dx-lane.sel{height:30px}.dx-lane.sel i{opacity:1;box-shadow:0 0 0 2px #fff}.dx-lane.sel.muted i{opacity:.6}' +
     '.dx-lane.sel span{padding:0 22px;font-size:13px;line-height:30px}' +
     '.dx-grip{position:absolute;top:-5px;bottom:-5px;width:16px;border-radius:5px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.55);cursor:ew-resize;touch-action:none;z-index:1}' +
         '.dx-grip:before{content:"";position:absolute;top:-10px;bottom:-10px;left:-14px;right:-14px}' +
     '.dx-grip:after{content:"";position:absolute;left:5px;right:5px;top:9px;bottom:9px;border-left:2px solid #0f0d10;border-right:2px solid #0f0d10;opacity:.55}' +
-    '.dx-grip:focus-visible{outline:2px solid var(--sl-focus);outline-offset:2px}.dx-grip.drag{background:var(--sl-accent)}' +
+    '.dx-grip:focus-visible{outline:2px solid var(--sl-accent-text);outline-offset:2px}.dx-grip.drag{background:var(--sl-accent)}' +
     '.dx-ledit{display:grid;gap:10px;margin:10px 0 8px;padding:12px 14px;border-radius:var(--sl-radius-md);background:var(--sl-surface-2);border:1px solid var(--sl-line);border-left:4px solid var(--pc)}' +
     '.dx-ledit .dx-ptop .btn.sm{min-height:44px}' +
     '.dx-lerow{display:grid;grid-template-columns:auto auto minmax(180px,1fr);gap:10px 28px;align-items:center}' +
@@ -145,12 +145,12 @@
     '.dx-lekeys{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.dx-lekeys .btn.sm{min-width:44px;min-height:44px;padding:0}' +
     '.dx-lekeys b,.dx-octv{min-width:50px;text-align:center;font:600 22px/1 var(--sl-font-cond);font-variant-numeric:tabular-nums;color:var(--sl-ink)}' +
     '.dx-lekeys em{font-style:normal;font-size:13px;color:var(--sl-ink-muted)}' +
-    '.dx-lane span{display:block;padding:0 6px;font:600 11px/20px var(--sl-font-body);color:#0f0d10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.dx-lane span{display:block;padding:0 6px;font:600 12px/20px var(--sl-font-body);color:#0f0d10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.dx-kbd{display:block;width:100%;height:78px}' +
     '.dx-kwrap{position:relative;margin-bottom:30px}' +
     '.dx-kwrap.lumi{margin-bottom:62px}' +
     '.dx-lumiband{position:absolute;top:-4px;bottom:-4px;border:3px solid var(--sl-accent);border-radius:var(--sl-radius-sm);background:var(--sl-accent-soft);cursor:grab;touch-action:none;transition:left .26s var(--sl-ease),width .26s var(--sl-ease)}' +
-    '.dx-lumiband.drag{cursor:grabbing}.dx-lumiband:focus-visible{outline:3px solid var(--sl-focus,var(--sl-ink));outline-offset:3px}' +
+    '.dx-lumiband.drag{cursor:grabbing}.dx-lumiband:focus-visible{outline:3px solid var(--sl-ink);outline-offset:3px}' +
     '.dx-lumiband[hidden],.dx-lumipill[hidden]{display:none}' +
     '.dx-lumipill{position:absolute;top:100%;margin-top:8px;display:flex;align-items:center;gap:6px;transform:translateX(-50%);transition:left .26s var(--sl-ease)}' +
     '.dx-lumipill b{padding:3px 12px;border-radius:var(--sl-radius-pill);background:var(--sl-accent);color:#0f0d10;font:600 13px/1.4 var(--sl-font-body);white-space:nowrap}' +
@@ -166,12 +166,12 @@
     '.dx-part.muted{opacity:.6}' +
     '.dx-ptop{display:flex;gap:8px;align-items:center}.dx-ptop .btn.sm{min-height:40px;padding:0 12px}' +
     '.dx-pnum{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;font:600 14px/1 var(--sl-font-body);background:var(--pc);color:#0f0d10}' +
-    '.dx-pname{flex:1;min-width:0;display:grid}.dx-pname b{font:600 17px/1.15 var(--sl-font-cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dx-pname span{font-size:11px;color:var(--sl-ink-muted)}' +
+    '.dx-pname{flex:1;min-width:0;display:grid}.dx-pname b{font:600 17px/1.15 var(--sl-font-cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dx-pname span{font-size:12px;color:var(--sl-ink-muted)}' +
     '.dx-mute.active{background:var(--sl-bad);border-color:var(--sl-bad);color:#fff}.dx-shape.active{background:var(--sl-accent-soft);border-color:var(--sl-accent-line);color:var(--sl-accent-text)}' +
     '.dx-prow{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.dx-pshape{padding-top:6px;border-top:1px dashed var(--sl-line)}' +
     '.dx-sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.dx-sl input{grid-column:1/-1;width:100%;margin:0;accent-color:var(--pc,var(--sl-accent));height:26px}' +
     '.dx-slv{grid-row:1;grid-column:2;font:600 13px/1 var(--sl-font-body);font-variant-numeric:tabular-nums;color:var(--sl-ink)}' +
-    '.dx-check{font-size:11px;color:var(--sl-ink-faint);min-height:14px}.dx-check.ok{color:var(--sl-ok)}.dx-check.bad{color:var(--sl-bad)}.dx-check.busy{color:var(--sl-warn)}' +
+    '.dx-check{font-size:12px;color:var(--sl-ink-muted);min-height:15px}.dx-check.ok{color:var(--sl-ok)}.dx-check.bad{color:var(--sl-bad)}.dx-check.busy{color:var(--sl-warn)}' +
     '.dx-scenes{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.dx-scenecard .st-scenelab{display:none}.dx-scenecard .st-scene{min-height:52px;font-size:18px}' +
     '.dx-scene{display:flex;gap:3px;justify-content:center;padding:4px 0;border-radius:6px;min-height:14px}.dx-scene.active{background:var(--sl-accent-soft)}' +
     '.dx-scene i{width:7px;height:7px;border-radius:50%}';
@@ -181,7 +181,19 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function $(id) { return document.getElementById(id); }
   function outName() { var p = P(); return p ? (p.now().out || '') : ''; }
-  function isModx() { return /modx|montage/i.test(outName()) || (!outName() && App.store.get('midihub.profile', '') === 'yamaha' && !!S.perf); }
+  // 3.0: a MODX / MONTAGE is known by what it ANSWERS (js/rig.js asks the Hub's output for
+  // its name), not only by its USB port name: the owner's sits behind a MIDI box, on
+  // "MIDIOUT3 (U6MIDI Pro)". No answer known: a plain port picked by hand counts while
+  // the Hub's Device says Yamaha MODX / MONTAGE.
+  function isModx() {
+    var n = outName(), yam = App.store.get('midihub.profile', '') === 'yamaha';
+    if (/modx|montage/i.test(n)) return true;
+    if (!n) return yam && !!S.perf;
+    var r = App.rig, rec = r && r.found ? r.found(n) : null;
+    if (rec) return rec.kind === 'modx';
+    var hub = window.SLMidiHub && SLMidiHub.api, info = hub && hub.outInfo ? hub.outInfo() : null;
+    return yam && !!(r && r.plainPort && r.plainPort(n)) && !!(info && info.picked && !info.shared);
+  }
   function mName(n) { return NN[n % 12] + (Math.floor(n / 12) - 2); } // the MODX's own names: middle C = C3
   function partColor(p) { return 'var(--dx-p' + (((p - 1) % 8) + 1) + ')'; }
   var PART_HEX = ['#4d7dff', '#ff9a3c', '#34d0e0', '#ff4d4d', '#4cd964', '#b36bff', '#ffd23f', '#ff6fb5'];   // = the --dx-p1..8 colours
@@ -219,7 +231,7 @@
         paintAll();
       };
       if (!p.sysex(lib.EDIT_BUFFER_REQUEST)) { c.finish(null, 'refused'); return; }
-      c.timer = setTimeout(function () { c.finish(null, 'The MODX did not answer. On the MODX: UTILITY › Settings › MIDI I/O must be USB.'); }, READ_TIMEOUT_MS);
+      c.timer = setTimeout(function () { c.finish(null, 'The MODX did not answer. Is it on? On the MODX, UTILITY › Settings › MIDI I/O must match its cable: USB for the USB cable, MIDI for MIDI cables.'); }, READ_TIMEOUT_MS);
     })();
     return true;
   }
@@ -930,7 +942,7 @@
     [100, 1000, 10000].forEach(function (f) { var x = Math.log(f / lo) / span2 * S2.w; s.beginPath(); s.moveTo(x, 0); s.lineTo(x, S2.h); s.stroke(); });
     s.fillStyle = css('--sl-ink-faint'); s.font = (10 * S2.d) + 'px sans-serif';
     [[100, '100'], [1000, '1k'], [10000, '10k']].forEach(function (t) { s.fillText(t[1], Math.log(t[0] / lo) / span2 * S2.w + 3 * S2.d, S2.h - 4 * S2.d); });
-    var g = s.createLinearGradient(0, 0, 0, S2.h); g.addColorStop(0, acc); g.addColorStop(1, 'rgba(255,171,71,0.05)');
+    var g = s.createLinearGradient(0, 0, 0, S2.h); g.addColorStop(0, acc); g.addColorStop(1, /^#[0-9a-f]{6}$/i.test(acc) ? 'rgba(' + parseInt(acc.slice(1, 3), 16) + ',' + parseInt(acc.slice(3, 5), 16) + ',' + parseInt(acc.slice(5, 7), 16) + ',0.05)' : 'rgba(255,171,71,0.05)');
     s.beginPath(); s.moveTo(0, S2.h);
     var best = -200, bestF = 0, bands = [0, 0, 0], cnt = [0, 0, 0];
     for (var px = 0; px <= S2.w; px += 2) {
@@ -1173,6 +1185,8 @@
   App.on('midi:range', function () { paintZones(); paintLumi(); });
   App.on('midihub:lumishift', function () { paintLumi(); });
   App.on('midihub:lumiplays', function () { paintLumi(); });
+  // the rig learned what the output is (or the output changed): the MODX view follows
+  App.on('rig', function () { if (!root) return; paintLumi(); if (App.active === 'deck') { paintNow(); if (!S.perf && !S.reading && isModx()) autoRead(600); } });
   ['lights:master', 'lights:painter'].forEach(function (ev) { App.on(ev, function () { if (zones.owned) relightZones(); }); });
   App.on('midi:raw', onRaw);
   App.on('midi:out', onOut);

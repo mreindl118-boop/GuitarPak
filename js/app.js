@@ -38,71 +38,46 @@ window.App = (function () {
   // service, and the context bar stays put. The first page is the home.
   // Settings is deliberately NOT in the list: it's an overlay page opened by
   // the ever-present gear in the header, from any page.
-  // TWO APPS, ONE CODE BASE (2.7.0; Matt: "a partition for soundlab gear as a
-  // separate app with a unique icon, take it out of the main app"):
-  // index.html = soundLAB (practice), gear.html = soundLAB Gear (the Synth
-  // tab + Helix). gear.html sets window.SL_APP = 'gear' before this file; each
-  // page knows only its own pages. Same origin, so the stores (key, tempo,
-  // MIDI ports, Hub settings) are shared; each app keeps its own last page.
-  var APP_ID = window.SL_APP === 'gear' ? 'gear' : 'practice';
-  // THE GEAR PANEL (2.8.0; Matt: "Gear needs to be a panel extension of soundLAB,
-  // not a whole separate app ... a detachable thing ... they bind together when
-  // both open and work together without structural overlap"): gear.html also
-  // runs INSIDE soundLAB, as its side panel (an iframe made by js/geardock.js).
-  // DOCKED = this document is that panel. Then soundLAB's top bar is the one
-  // bar: this page keeps only a slim header (its tabs, pop out, close), and the
-  // key menu, Settings, the sheets and web updates are soundLAB's (host()).
-  // Who else is open, and the pop-out / dock-back moves: js/bind.js.
-  var DOCKED = false;
-  if (APP_ID === 'gear') { try { DOCKED = window.parent !== window && !!window.parent.App && window.parent.App.appId === 'practice'; } catch (e) { DOCKED = false; } }
-  function host() { try { return DOCKED ? window.parent.App : null; } catch (e) { return null; } }
-  // the dock that holds Gear, in soundLAB (null in Gear, in the claude.ai viewer, without js/geardock.js)
-  function gearDock() { var gd = APP_ID === 'practice' && window.App ? window.App.gearDock : null; return gd && gd.can() ? gd : null; }
-  var ALL_PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
-  var GEAR_PAGES = ['deck', 'liveset', 'midihub', 'helix', 'beatpad']; // beatpad = the Beat Pad tab (js/beatpad.js)
-  var PAGES = ALL_PAGES.filter(function (p) { return (GEAR_PAGES.indexOf(p) !== -1) === (APP_ID === 'gear'); });
-  var HOME = APP_ID === 'gear' ? 'deck' : PAGES[0];
-  // where each app lives, next to this page (the live site, the beta, a test server)
-  function appUrl(id) { return new URL(id === 'gear' ? 'gear.html' : 'index.html', location.href).href; }
+  // ONE APP AGAIN (3.0; Matt: "we need this to be a seamless app ... all things
+  // should feel seamless and linked not a tangle of wires"): the Synth, Helix and
+  // Beat Pad pages are pages of soundLAB like any other. There is no second
+  // document (gear.html only forwards here), no side panel, no pop-out window:
+  // ONE page list, ONE MIDI service, ONE top bar.
+  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  var HOME = PAGES[0];
   var SPACE_LABELS = {
     metronome: 'Metronome', fretboard: 'Fretboard', tab: 'Tab', notation: 'Notation',
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
-    theory: 'Theory', settings: 'Settings', shed: 'Shed',
+    theory: 'Circle of fifths', settings: 'Settings', shed: 'Woodshed',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI Hub', deck: 'Synth deck', liveset: 'Live sets', practiceplan: 'Practice plan', helix: 'Helix Stadium', chart: 'Chord charts', vocal: 'Voice trainer', beatpad: 'Beat Pad'
+    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad'
   };
   // overlays live outside the page list: the metronome opens as a SHEET over
   // whatever page you're on (corner icon), settings toggles in place (gear)
-  var PANEL_ORDER = PAGES.concat(['metronome', 'lights', 'settings']);
+  var PANEL_ORDER = PAGES.concat(['metronome', 'lights', 'rig', 'settings']);
   // Tab GROUPS: related pages share one entry in the page menu; the members
   // show as a sub-tab strip under the context bar. Pages/modules are untouched
   // — this is navigation only, so cross-links (fb:practice) keep addressing
   // pages by id and the owning group follows along.
-  // A group sits in one SPACE (below); no space = Practice.
   var GROUPS = [
-    { id: 'gtheory', label: 'Learn', icon: 'learn', pages: ['quiz', 'chords', 'theory', 'practiceplan'] }, // Exercises = the home
-    { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'tab', 'notation'] }, // 2.6.2: Helix went to Gear
+    // 3.0 (Matt: "rename anything you need to make this app more legible and simple"): six
+    // sections named for what is in them. Learn / Play / Train were three words for practice.
+    { id: 'gtheory', label: 'Practice', icon: 'target', pages: ['practiceplan', 'quiz', 'shed', 'theory'] }, // Today first; Exercises = the home
+    { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'chords', 'tab', 'notation', 'tuner'] },
     { id: 'gkeys', label: 'Keys', icon: 'keys', pages: ['piano', 'chart', 'pads'] }, // 2.5.2: the Synth page is the Keyboard sound picker on Piano; 2.5.3: the LUMI practice page is gone
-    { id: 'gplay', label: 'Play', icon: 'note', pages: ['songs', 'jam'] },
-    { id: 'gprac', label: 'Train', icon: 'target', pages: ['shed', 'vocal', 'tuner'] }, // 1.3 (primer A1): the tab is called 'Train' // the game first
-    { id: 'gsynth', label: 'Synth', icon: 'sliders', pages: ['deck', 'liveset', 'midihub'], space: 'gear' }, // 1.3: the Synth tab (js/synthtab.js) - Deck / Live / Hub (= the MIDI Hub, js/midihub.js)
-    { id: 'ghelix', label: 'Helix', icon: 'guitar', pages: ['helix'], space: 'gear' }, // Helix Stadium (js/helix.js)
-    { id: 'gbeat', label: 'Beat Pad', icon: 'pads', pages: ['beatpad'], space: 'gear' } // the Steam Controller as a beat pad (js/beatpad.js)
+    { id: 'gvoice', label: 'Voice', icon: 'mic', pages: ['vocal'] },
+    { id: 'gplay', label: 'Songs', icon: 'note', pages: ['songs', 'jam'] },
+    // the gear pages are one section of the app (2.7-2.8: soundLAB Gear, a second page and a side panel):
+    // Synth (js/synthtab.js), Live sets (js/synthlive.js), Helix (js/helix.js), Beat Pad (js/beatpad.js), MIDI (js/midihub.js)
+    { id: 'ggear', label: 'Gear', icon: 'dial', pages: ['deck', 'liveset', 'helix', 'beatpad', 'midihub'] }
   ];
-  // SPACES (2.6.2) became the two apps (2.7.0): a group's `space` says which
-  // app shows it (none = practice). There is no crossing button any more.
-  var SPACES = {
-    practice: { label: 'soundLAB', home: APP_ID === 'practice' ? HOME : 'quiz', tabKey: 'app.tab' },
-    gear: { label: 'soundLAB Gear', home: 'deck', tabKey: 'app.lastTab.gear' }
-  };
-  var space = APP_ID;
   // short member names for the strip (fall back to SPACE_LABELS)
   var SUB_LABELS = {
     fretboard: 'Neck', tab: 'Tab', notation: 'Notation', piano: 'Piano',
     chords: 'Chords', theory: 'Circle', songs: 'Songs', jam: 'Jam',
     shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'Hub', deck: 'Deck', liveset: 'Live', practiceplan: 'Plan', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad'
+    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad'
   };
 
   function groupOf(name) {
@@ -121,7 +96,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '2.8.11';
+  var APP_VERSION = '3.0.0';
   if (window.SLDiag) { SLDiag.version(APP_VERSION); SLDiag.page(function () { return window.App && App.active; }); } // js/diag.js: the quiet crash record
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
@@ -134,7 +109,6 @@ window.App = (function () {
 
   function checkForUpdate(force) {
     if (window.SL_ARTIFACT) return; // the artifact is republished, not updated
-    if (DOCKED) return; // the Gear panel restarts with soundLAB: one update bar, soundLAB's
     if (typeof fetch !== 'function') return;
     var now = Date.now();
     if (!force && now - lastUpdateCheck < 15 * 60 * 1000) return; // throttle re-checks
@@ -234,7 +208,7 @@ window.App = (function () {
   }
 
   function showUpdateBanner(info, kind) {
-    if (DOCKED || document.getElementById('app-update')) return;
+    if (document.getElementById('app-update')) return;
     var bar = document.createElement('div');
     bar.id = 'app-update';
     var msg = document.createElement('span');
@@ -330,6 +304,8 @@ window.App = (function () {
     audiolines: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
     // the Gear panel (2.8.0; lucide-static 1.94): circle-gauge, square-arrow-out-up-right, panel-right-open
     dial: '<path d="M15.6 2.7a10 10 0 1 0 5.7 5.7"/><circle cx="12" cy="12" r="2"/><path d="M13.4 10.6 19 5"/>',
+    // My gear (Lucide cable)
+    rig: '<path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1"/><path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9"/><path d="M21 21v-2h-4"/><path d="M3 5h4V3"/><path d="M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3"/>',
     popout: '<path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/>',
     dockin: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m10 15-3-3 3-3"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
@@ -716,7 +692,7 @@ window.App = (function () {
     if (t !== 'light') t = 'dark';
     document.documentElement.setAttribute('data-theme', t);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', t === 'light' ? '#f3efe8' : '#131114');
+    if (meta) meta.setAttribute('content', t === 'light' ? '#f2f4f7' : '#0d1014');
     applyAccent(); // accent shades are theme-specific
   }
 
@@ -794,57 +770,29 @@ window.App = (function () {
     get active() { return wakeCount > 0; }
   };
 
-  var TAB_KEY = SPACES[APP_ID].tabKey; // the last page, opened again at the next start (one per app)
+  var TAB_KEY = 'app.tab'; // the last page, opened again at the next start
 
   // SECTION TAB BAR — the app's main navigation: one tab per group of
   // pages (icon + label). Rendered twice: in the top bar on wide
   // screens and fixed along the bottom on phones / portrait tablets (CSS
   // shows one). The pages inside a section are the pill strip (#subnav).
-  // Only this app's tabs show.
   function populateNav() {
     var cur = active && groupOf(active), h = '';
     GROUPS.forEach(function (g) {
-      if ((g.space || 'practice') !== space) return;
       var on = cur === g;
-      // (docked, a narrow Gear panel shows a tab by its icon alone: its name stays as title and label)
       h += '<button type="button" class="tabbar-btn' + (on ? ' active' : '') + '" data-group="' + g.id + '"' +
-        (on ? ' aria-current="page"' : '') + (DOCKED ? ' title="' + g.label + '" aria-label="' + g.label + '"' : '') + '>' + icon(g.icon || 'plus', 20) + '<span>' + g.label + '</span></button>';
+        (on ? ' aria-current="page"' : '') + '>' + icon(g.icon || 'plus', 20) + '<span>' + g.label + '</span></button>';
     });
-    h += gearHandle();
     ['tabbar', 'tabbar-m'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.innerHTML = h;
     });
-  }
-  // soundLAB's last button in the tab bar opens and closes the Gear panel. It
-  // is not a section tab (.tabbar-btn): the page under it stays what it was.
-  function gearTitle(st) { return st.open ? 'Close the Gear panel' : st.floating ? 'soundLAB Gear is in its own window. Press to dock it here.' : 'Open soundLAB Gear here: your synth, Helix and Beat Pad beside this page'; }
-  function gearHandle() {
-    var gd = gearDock(); if (!gd) return '';
-    var st = gd.state(), t = gearTitle(st);
-    return '<span class="tabbar-sep" aria-hidden="true"></span><button type="button" class="tabbar-gear' + (st.open ? ' on' : '') + (st.floating ? ' out' : '') +
-      '" data-gear aria-pressed="' + (st.open ? 'true' : 'false') + '" aria-controls="gd-dock" title="' + t + '" aria-label="' + t + '">' + icon('dial', 20) + '<span>Gear</span></button>';
-  }
-  // ... and it changes IN PLACE when the panel opens, closes or pops out: the tab
-  // bars are never rebuilt for it (a rebuild under a finger eats the tap)
-  function paintGearHandle() {
-    var gd = gearDock(), hs = document.querySelectorAll('.tabbar-gear');
-    if (!gd || !hs.length) { if (!!gd !== !!hs.length) populateNav(); return; }
-    var st = gd.state(), t = gearTitle(st);
-    for (var i = 0; i < hs.length; i++) {
-      hs[i].classList.toggle('on', !!st.open);
-      hs[i].classList.toggle('out', !!st.floating);
-      hs[i].setAttribute('aria-pressed', st.open ? 'true' : 'false');
-      hs[i].title = t; hs[i].setAttribute('aria-label', t);
-    }
   }
 
   function goGroup(gid) {
     var gs = GROUPS;
     for (var i = 0; i < gs.length; i++) {
       if (gs[i].id !== gid) continue;
-      var gd = gearDock();
-      if (gd && gd.covering()) { gd.close(); if (groupOf(active) === gs[i]) return; } // a phone: the Gear panel covers the page; a tab brings the page back
       if (groupOf(active) === gs[i]) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } // tap the open tab: back to the top
       var pg = store.get('app.gtab.' + gid, gs[i].pages[0]);
       if (gs[i].pages.indexOf(pg) === -1) { // the remembered member left this tab: say where it went, once
@@ -856,19 +804,6 @@ window.App = (function () {
     }
   }
 
-  // a page of the other app (an old link, a cross-link): open that app in
-  // its own window, at that page; this app stays where it is
-  function openApp(id, page) {
-    if (!SPACES[id]) return null;
-    var gd = id === 'gear' ? gearDock() : null;
-    if (gd) { gd.open(page); return gd; } // 2.8.0: Gear opens here, as soundLAB's panel
-    if (page) store.set(SPACES[id].tabKey, page);
-    var w = null;
-    try { w = window.open(appUrl(id), 'soundlab-' + id); } catch (e) { w = null; }
-    if (!w) toast('Open ' + SPACES[id].label + ' from its desktop shortcut.', 7000);
-    return w;
-  }
-  function setSpace(sp) { if (sp !== APP_ID) openApp(sp); }
 
   function paintSubnav(name) {
     var el = document.getElementById('subnav');
@@ -895,37 +830,24 @@ window.App = (function () {
     tracks:  { say: 'The Studio is no longer part of soundLAB.' },
     song:    { say: 'The Studio is no longer part of soundLAB.' },
     ideas:   { say: 'The Studio is no longer part of soundLAB.' },
-    trainer: { to: 'chords', ms: 9000, say: 'The Trainer page is gone. Under Learn: chord changes are on Chords, random prompts on Plan, ear tests in Exercises.' },
+    trainer: { to: 'chords', ms: 9000, say: 'The Trainer page is gone. Chord changes are on Guitar › Chords, random ideas on Practice › Today, ear tests in Exercises.' },
     synth:   { to: 'piano', ms: 7000, say: 'The Synth page is gone. It was this keyboard: pick a synth under Keyboard sound, above the keys.' },
-    lumipractice: { to: 'piano', ms: 7000, say: 'The LUMI practice page is gone. Play-the-note and play-the-chord drills are in Learn › Exercises. Key lights work on every page.' }
+    lumipractice: { to: 'piano', ms: 7000, say: 'The LUMI practice page is gone. Play-the-note and play-the-chord drills are in Practice › Exercises. Key lights work on every page.' }
   };
-  // 2.7.0: the Gear pages are their own app (gear.html) and the practice
-  // pages are not in it. A page of the other app says so and the window stays
-  // on its page (home at the start: a stored tab from 2.6.x). App.openApp
-  // opens the other app when a link means it.
-  // 2.8.0: in soundLAB a Gear page opens the Gear panel at that page (dock: true);
-  // only a start page (a stored tab from 2.6.x) just says where Gear is.
-  if (APP_ID === 'practice') GEAR_PAGES.forEach(function (p) { MOVED[p] = { stay: true, dock: true, ms: 8000, say: 'The Synth, Helix and Beat Pad tools are soundLAB Gear: press Gear in the tab bar, or open it from its own icon.' }; });
-  else ALL_PAGES.forEach(function (p) { if (GEAR_PAGES.indexOf(p) === -1) MOVED[p] = { stay: true, ms: 6000, say: 'soundLAB Gear holds only the Synth, Helix and Beat Pad tools. Practice pages are in soundLAB.' }; });
   // an id that is not a page of this app (an old link, a stored tab) goes
   // where MOVED says, and otherwise to the home page — never to a blank screen
   function resolvePage(name) {
     if (name === 'settings' || SHEETS[name] || PAGES.indexOf(name) !== -1) return name;
-    var mv = MOVED[name], gd = mv && mv.dock ? gearDock() : null;
-    if (gd && active) { gd.open(name); return active; } // a Gear page asked for in soundLAB: the Gear panel shows it, this page stays
-    if (mv && mv.say) toast(mv.dock && !gd ? 'The Synth, Helix and Beat Pad tools are their own app: soundLAB Gear (its own icon on your desktop).' : mv.say, mv.ms);
-    if (mv && mv.stay && active && active !== 'settings') return active; // the other app's page: stay put
+    var mv = MOVED[name];
+    if (mv && mv.say) toast(mv.say, mv.ms);
     return (mv && mv.to) || HOME;
   }
 
   function switchTo(name) {
-    // the docked Gear panel has no Settings page, metronome or Lights sheet of its own: soundLAB's open
-    if (DOCKED && (name === 'settings' || SHEETS[name])) { var hp = host(); if (hp) { try { hp.switchTo(name); } catch (e) { /* the host is closing */ } } return; }
     if (sheet && !SHEETS[name]) closeSheet(); // going somewhere: the overlay steps aside
     name = resolvePage(name);
     if (name === active) return;
-    // a phone: the Gear panel covers the page; going to a page of soundLAB brings the page back
-    if (name !== 'settings' && !SHEETS[name]) { var gdc = gearDock(); if (gdc && gdc.covering()) gdc.close(); }
+    var cameFrom = active; // for the 'page' event at the end
     // settings is not in the page list: overlay in place, no nav entry
     if (name === 'settings') {
       prevTab = active;
@@ -944,6 +866,7 @@ window.App = (function () {
       populateNav(); // no section is current while settings is open
       paintGear();
       paintChrome();
+      emit('page', { name: 'settings', from: prevTab });
       return;
     }
     // overlay utilities open over the current page instead of replacing it
@@ -974,6 +897,7 @@ window.App = (function () {
     store.set(TAB_KEY, name);
     paintGear();
     paintChrome();
+    emit('page', { name: name, from: cameFrom }); // the page on screen changed (the master transport, js/transport.js, follows it)
   }
 
   // Musical context belongs to the whole app, including Learn and Settings.
@@ -1004,7 +928,6 @@ window.App = (function () {
     if (blocked) closeCtx();
   }
   function setCtx(on) {
-    if (DOCKED) { var hp = host(); if (on && hp) { try { hp.ctx(true); } catch (e) { /* the host is closing */ } } return; } // one key menu: soundLAB's
     on = !!on && !contextBlocked();
     document.documentElement.classList.toggle('ctx-open', on);
     var b = document.getElementById('ctx-btn'), bar = document.getElementById('ctxbar');
@@ -1175,7 +1098,7 @@ window.App = (function () {
   // The page underneath stays active (its runner, scroll and state are
   // untouched) and the sheet closes straight back to it: the corner icon,
   // the X, a tap outside the card, or Esc. Today: the metronome.
-  var SHEETS = { metronome: 'met-btn', lights: 'lights-btn' };
+  var SHEETS = { metronome: 'met-btn', lights: 'lights-btn', rig: 'rig-btn' };   // rig = My gear (js/rig.js)
   var sheet = null, sheetReturn = null;
 
   function openSheet(name) {
@@ -1360,8 +1283,6 @@ window.App = (function () {
     if (window.Help && Help.isOpen && Help.isOpen()) { Help.close(); return true; }
     if (ctxIsOpen()) { closeCtx(); return true; }
     if (sheet) { closeSheet(); return true; }
-    var gdb = gearDock();
-    if (gdb && gdb.covering()) { gdb.close(); return true; } // a phone: Back closes the Gear panel over the page
     if (active === 'settings') { toggleSettings(); return true; }
     var m = modules[active];
     if (m && m.onBack) { try { if (m.onBack()) return true; } catch (e) { console.error(active + '.onBack', e); } }
@@ -1404,17 +1325,7 @@ window.App = (function () {
     try { return typeof m.remoteKey === 'function' ? !!m.remoteKey() : !!m.remoteKey; } catch (e) { return false; }
   }
   function dropBackHint() { if (backHint) { backHint.remove(); backHint = null; } }
-  // No Back guard in the docked Gear panel (its entries would land in soundLAB's
-  // own history), nor in a Gear window started fresh on a computer: a window
-  // with one history entry may close itself, which is how Gear moves into
-  // soundLAB's panel when both are open (js/bind.js). Phones keep the guard.
-  function noBackGuard() {
-    if (DOCKED) return true;
-    if (APP_ID !== 'gear' || window.SL_BIND === false) return false;
-    try { return window.top === window && history.length <= 1 && !!window.matchMedia && window.matchMedia('(pointer: fine)').matches; } catch (e) { return false; }
-  }
   function wireBack() {
-    if (noBackGuard()) return;
     try { history.replaceState({ sl: 'base' }, ''); } catch (e) { return; }
     backWired = true;
     guardUp();
@@ -1618,7 +1529,7 @@ window.App = (function () {
         h += '<button type="button" class="chip" data-cxgo="' + g[0] + '">' + g[1] + '</button>';
         n++;
       });
-      goRow.innerHTML = n ? h : ''; // soundLAB Gear has none of these pages
+      goRow.innerHTML = n ? h : '';
     }
     ctxOnOpen = paintGo;
     goRow.addEventListener('click', function (e) {
@@ -1648,7 +1559,7 @@ window.App = (function () {
     on('colors', paintColorOptions); paintColorOptions();
 
     function paintToggles() {
-      var m = App.midi, led = APP_ID !== 'gear' && !!(m && m.displayEnabled), lk = lockOn();
+      var m = App.midi, led = !!(m && m.displayEnabled), lk = lockOn();
       if (ledB) { ledB.classList.toggle('active', led); ledB.setAttribute('aria-pressed', String(led)); }
       if (lockB) { lockB.classList.toggle('active', lk); lockB.setAttribute('aria-pressed', String(lk)); }
       var bd = !!(m && m.bendOn);
@@ -1669,7 +1580,6 @@ window.App = (function () {
       tnote.textContent = msg.join(' ');
       tnote.hidden = !msg.length;
     }
-    if (ledB && APP_ID === 'gear') { ledB.hidden = true; ledB = null; }   // 2.7.6: only soundLAB lights the LUMI
     if (ledB) {
       ledB.innerHTML = icon('lights', 15) + ' LUMI Display';
       ledB.addEventListener('click', function () { if (App.midi && App.midi.setDisplayEnabled) App.midi.setDisplayEnabled(!App.midi.displayEnabled); paintToggles(); });
@@ -1761,9 +1671,9 @@ window.App = (function () {
     on('sig', function (d) {
       if (d && d.source !== 'bar') showSig(d.sig);
     });
-    // 2.7.0: soundLAB and soundLAB Gear share one key and one tempo. A change
-    // in the other app's window arrives as a storage event (same origin) and
-    // is applied here like a change from another page.
+    // A SECOND WINDOW of soundLAB (the installed app and a browser tab, the beta
+    // beside the live site) shares the store: a change made there arrives as a
+    // storage event and is applied here like a change from another page.
     window.addEventListener('storage', function (e) {
       var k = e && e.key; if (!k || k.indexOf('guitarlab.') !== 0 || e.newValue == null) return;
       k = k.slice(10);
@@ -1772,9 +1682,7 @@ window.App = (function () {
         var d = { source: 'other-app' }; d[k.slice(3)] = v; emit('fb:set', d);
       } else if (k === 'met.bpm' && v >= 30 && v <= 280) emit('tempo', { bpm: v, source: 'other-app' });
       else if (k === 'met.sig' && v) emit('sig', { sig: v, source: 'other-app' });
-      // 2.8.0: one top bar when Gear is soundLAB's panel, so what its menus and
-      // Settings change must reach the other document at once: the look, the
-      // master volume, Scale Lock, the Help level and the note colors
+      // ... and so do the look, the master volume, Scale Lock, the Help level and the note colors
       else if (k === 'app.theme') applyTheme(v);
       else if (k === 'app.accent') applyAccent();
       else if (k === 'app.vol') { if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(volPref() / 100, audioCtx.currentTime, 0.02); }
@@ -1840,23 +1748,11 @@ window.App = (function () {
       }
     });
 
-    // soundLAB Gear has no Neck page, the one that keeps the key a page asks
-    // for (fb:set from a Synth preset, a Live set): keep it here instead,
-    // first, so everything after reads the new key
-    if (!modules.fretboard) on('fb:set', function (d) {
-      if (!d || d.source === 'bar') return; // the bar stores its own
-      if (typeof d.root === 'number' && d.root >= 0 && d.root < 12) store.set('fb.root', Math.floor(d.root));
-      if (d.scale && Theory.SCALES[d.scale]) store.set('fb.scale', d.scale);
-      if (typeof d.mode === 'number' && d.mode >= 1 && d.mode <= 7) store.set('fb.mode', Math.floor(d.mode));
-    }, true);
-
     // section tab bars (top on wide screens, bottom on phones)
     ['tabbar', 'tabbar-m'].forEach(function (id) {
       var tb = document.getElementById(id);
       if (!tb) return;
       tb.addEventListener('click', function (e) {
-        var gh = e.target.closest('.tabbar-gear'), gd = gh && gearDock();
-        if (gd) { gd.toggle(); gh.blur(); return; } // the Gear panel: open / close / dock it here
         var b = e.target.closest('.tabbar-btn');
         if (!b) return;
     goGroup(b.getAttribute('data-group'));
@@ -1915,7 +1811,7 @@ window.App = (function () {
       });
     }
 
-    // the last page comes back, in its space (a Live set stays on stage); a
+    // the last page comes back (a Live set stays on stage); a
     // stored id that is no longer a page goes where MOVED says or home, and
     // an overlay (a sheet) is never a start page
     var startTab = resolvePage(store.get(TAB_KEY, HOME));
@@ -1991,6 +1887,10 @@ window.App = (function () {
     toast: toast,
     remoteAction: remoteAction,
     remoteKeyPage: remoteKeyPage,
+    // the module a page registered (null when there is none): the master transport
+    // (js/transport.js) reads its `transport` object, tests read it too
+    moduleOf: function (name) { return modules[name] || null; },
+    moduleNames: function () { return Object.keys(modules); }, // every registered module (pages, sheets, Settings)
     showBar: showBar,
     help: help,
     colors: colors,
@@ -2015,13 +1915,6 @@ window.App = (function () {
     checkForUpdate: checkForUpdate,
     get active() { return active; },
     switchTo: switchTo,
-    get space() { return space; }, // 'practice' | 'gear': which app this is (2.7.0)
-    appId: APP_ID,
-    docked: DOCKED, // this is Gear as soundLAB's panel (2.8.0)
-    paintNav: paintGearHandle, // the Gear handle repaints (in place) when the panel opens, closes or pops out
-    appUrl: appUrl,
-    openApp: openApp, // (id, page?) -> the other app: Gear as soundLAB's panel, soundLAB in its own window
-    setSpace: setSpace,
     addPage: addPage,
     setVolume: setVolume,
     sampleLead: sampleLead,

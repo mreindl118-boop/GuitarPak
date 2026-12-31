@@ -74,12 +74,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(req.n === 1 && req.same, 'three callers at once, one requestMIDIAccess: ' + JSON.stringify(req));
   await b.close();
 
-  console.log('# Gear: the Helix page uses the same access');
+  console.log('# the Helix page uses the same access (3.0: a page of the one app, opened here through the old Gear link)');
   const b2 = await chromium.launch({ executablePath: env.CHROMIUM });
   const c2 = await b2.newContext();
   await c2.addInitScript(() => {
     ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
-    window.SL_BIND = false; window.__req = 0;
+    window.__req = 0;
     const access = { inputs: new Map(), outputs: new Map(), sysexEnabled: true, onstatechange: null, addEventListener() {} };
     navigator.requestMIDIAccess = () => { window.__req++; return Promise.resolve(access); };
   });
@@ -90,8 +90,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await g.evaluate(() => App.switchTo('helix'));
   await wait(3300);
   const gr = await g.evaluate(() => ({ n: window.__req, app: window.SLDiag && SLDiag.log().length >= 0 && (JSON.parse(localStorage.getItem('guitarlab.diag.open')) || {}) }));
-  ok(gr.n === 1, 'Gear + Helix page: one requestMIDIAccess: ' + gr.n);
-  ok(Object.values(gr.app).some(o => o.app === 'gear'), 'Gear names itself in the open table: ' + JSON.stringify(gr.app));
+  ok(gr.n === 1, 'the app + its Helix page: one requestMIDIAccess: ' + gr.n);
+  const rows = Object.values(gr.app);
+  ok(rows.length === 1 && rows[0].app === 'main' && rows[0].page === 'helix', 'one row in the open table, the one app on its Helix page (no second document): ' + JSON.stringify(gr.app));
   await b2.close();
   console.log(fails ? 'FAILED ' + fails : 'ALL PASS');
   process.exit(fails ? 1 : 0);

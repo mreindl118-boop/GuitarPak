@@ -63,6 +63,7 @@ async function newPage(browser, seed, gear) { // gear: soundLAB Gear (gear.html,
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(gear ? env.GEAR_URL : env.URL);
   await page.waitForFunction(home => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === home && App.remote, gear ? 'deck' : 'quiz');
+  await page.evaluate(() => App.rig.settled());   // soundLAB's own question to the synth is answered: the answer is raw MIDI too
   // the key-light guide and the plucked voice: what the runners do, seen from outside
   await page.evaluate(() => {
     const g = App.midi.guide; App.midi.guide = function (now, next) { __guide.push(now == null ? null : [].concat(now).join(',')); return g.apply(this, arguments); };

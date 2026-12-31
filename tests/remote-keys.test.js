@@ -101,6 +101,7 @@ const MAP = { next: { midi: { t: 'cc', n: 86, ch: null, port: '' }, key: null },
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.URL);
   await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.remote && App.keysLessons && App.active === 'quiz');
+  await page.evaluate(() => App.rig.settled());   // soundLAB's own question to the synth is answered: the answer is raw MIDI too
   await page.evaluate(async () => { App.switchTo('piano'); await __wait(150); });
 
   console.log('# list: NEXT starts the selected lesson; nothing to go back to or stop');

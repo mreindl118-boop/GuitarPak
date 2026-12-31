@@ -12,10 +12,11 @@
  *   'midi:note'     {on, midi, vel, chan, portId, mute, blocked} note on/off; raw grading remains available
  *   'midi:bend'     {chan, semis}              pitch bend in semitones
  *   'midi:pressure' {chan, val}                channel pressure 0-127
- *   'midi:raw'      {bytes, portId}            every incoming message, untouched
+ *   'midi:raw'      {bytes, portId, port, at}  every incoming message, untouched (at = when
+ *                                              the browser received it, 0 = not known)
  *                                              (except one the controller remote claims:
  *   'midi:remote'   {bytes, portId, port}       then only this — js/remote.js)
- *   'midi:out'      {bytes, portId, kind}      successful music, LED or cleanup writes
+ *   'midi:out'      {bytes, portId, kind}      successful music, LED or cleanup writes, and 'ask' (js/rig.js)
  *
  * MPE-style per-note expression works out of the box because bend/pressure
  * are reported per channel and consumers apply them to the notes held on
@@ -183,7 +184,21 @@
     return null;
   }
 
+  // ONE 'midi:state' per change of what is plugged in: the input and the output are
+  // picked back to back, and a listener that saw the half-way state (new input, old
+  // output) lit a LUMI found by name, then lit it again for the output (twice the
+  // messages on every reconnect).
+  var announceHold = 0, announceDue = false;
+  function announceOnce(fn) {
+    announceHold++;
+    try { fn(); }
+    finally {
+      announceHold--;
+      if (!announceHold && announceDue) { announceDue = false; announce(); }
+    }
+  }
   function announce() {
+    if (announceHold) { announceDue = true; return; }
     App.emit('midi:state', {
       supported: supported(),
       ready: ready(),
@@ -218,7 +233,10 @@
   // A stored false from the old checkbox (the only way to stop a MODX
   // doubling) moves to auto once; Never stays available.
   var SELF_SOUND_RE = /MODX|MONTAGE|MOXF|MOTIF|Nord|Kronos|Nautilus|Fantom|Juno|Jupiter|Clavinova|Digital Piano|\bCP\s?(?:73|88)\b|Kurzweil|Prophet/i;
-  function selfSounding(name) { return SELF_SOUND_RE.test(name || ''); }
+  // ... or the input soundLAB found to be a synth's own keys (js/rig.js: the synth answered
+  // the identity request on that port; a MODX behind a MIDI box has no name of its own)
+  function rig() { return App.rig || null; }
+  function selfSounding(name) { var r = rig(); return SELF_SOUND_RE.test(name || '') || !!(r && r.synthIn && r.synthIn(name || '')); }
   if (App.store.get('midi.voiceAuto', false) !== true) {
     if (App.store.get('midi.appSound', 'auto') === false) App.store.set('midi.appSound', 'auto');
     App.store.set('midi.voiceAuto', true);
@@ -227,13 +245,13 @@
     var v = App.store.get('midi.appSound', 'auto');
     return v === false ? 'off' : v === true ? 'on' : 'auto';
   }
-  var muteOwners = {};
-  function muted() { return voiceMode() === 'off' || Object.keys(muteOwners).length > 0; }
-  // 2.8.0: an owner may also mute only the keyboards whose port name matches (js/bind.js:
-  // the LUMI while soundLAB Gear sends its keys to the synth, so a key plays ONE sound)
-  var portMutes = {};
-  function portMuted(name) { for (var k in portMutes) { if (portMutes[k].test(name || '')) return true; } return false; }
-  function mutedFrom(name) { return muted() || (voiceMode() === 'auto' && selfSounding(name)) || portMuted(name); }
+  function muted() { return voiceMode() === 'off'; }
+  // 3.0: js/rig.js is the ONE rule for "who sounds this key" (a LUMI that plays the synth,
+  // a keyboard Thru passes on, a window that is not driving the gear): rig.quiet(port).
+  // The per-page mutes (App.midi.mute / muteFrom: the Hub, the Synth pages, the Gear
+  // panel each held their own) are gone with it.
+  function rigQuiet(name) { var r = rig(); return !!(r && r.quiet && r.quiet(name || '')); }
+  function mutedFrom(name) { return muted() || (voiceMode() === 'auto' && selfSounding(name)) || rigQuiet(name); }
 
   // one complete channel message -> app events
   function dispatch(d) {
@@ -262,14 +280,18 @@
   // the app hears it (the Hub's rules: transpose, remap, block…).
   var inputFilter = null;
 
+  // when the browser's MIDI service received the message in hand (performance time; 0 = not
+  // known). 'midi:raw' carries it as `at`: js/clock.js compares a clock that comes in with
+  // its own ticks, and the moment a busy page gets round to the message says little.
+  var srcAt = 0;
   function onMsg(e, port) {
     port = port || input;
     if (!e || !e.data || !port || webPort('inputs', port.id) !== port || inputs.indexOf(port) === -1) return;
-    var previousId = srcId, previousName = srcName;
-    srcName = port.name || ''; srcId = port.id;
+    var previousId = srcId, previousName = srcName, previousAt = srcAt;
+    srcName = port.name || ''; srcId = port.id; srcAt = e.timeStamp > 0 ? e.timeStamp : 0;
     try {
       splitAndDispatch(e.data, port);
-    } finally { srcName = previousName; srcId = previousId; }
+    } finally { srcName = previousName; srcId = previousId; srcAt = previousAt; }
   }
 
   // Both backends can pack or fragment messages, including realtime bytes
@@ -409,7 +431,7 @@
       // Complete logical frames retain the pre-rule pitches/channels. One tap
       // per frame lets Hub learn/Thru and performance grading share raw input.
       noteHeld(state.id, message);
-      App.emit('midi:raw', { bytes: message.slice(), portId: state.id, port: state.name });
+      App.emit('midi:raw', { bytes: message.slice(), portId: state.id, port: state.name, at: srcAt });
       if (state.disposed || message[0] >= 0xf0) return;
       var filtered = message.slice();
       if (inputFilter) { try { filtered = inputFilter(filtered) || null; } catch (e) { filtered = message.slice(); } }
@@ -560,17 +582,32 @@
       return p && knownLumi(p.name) ? { port: p, id: p.id, name: p.name || '', native: false } : null;
     }
     var route = selectedOutputRoute();
-    return route && knownLumi(route.name) ? route : null;
+    if (route && knownLumi(route.name)) return route;
+    // 3.0: the LUMI is found by its name, whatever output is selected (Keyboard: Other = never)
+    if (!native && App.store.get('midi.lumi', null) !== false) {
+      var any = webOutputByName('', knownLumi);
+      if (any) return { port: any, id: any.id, name: any.name || '', native: false };
+    }
+    return null;
   }
-  // 2.7.6: soundLAB Gear (gear.html) never lights the LUMI. Only the main
-  // soundLAB app paints it; two windows painting the same LUMI made it flash
-  // white and reset (the owner, 2026-12-19). Gear still READS the LUMI (LUMI
-  // plays the synth, Key Bend, the range band), but sends it nothing: no light
-  // notes, no BLOCKS painter, no endAPIMode, no music bytes.
-  var NO_LUMI_OUT = window.SL_APP === 'gear';
+  // 3.0 LIGHTS GO TO A LUMI. Until then, with no LUMI pinned, they went to whatever
+  // output was selected: a synth or a MIDI box there got the "lights" as note-ons and
+  // PLAYED them. Now: the LUMI (pinned, selected or found by name); another LED keyboard
+  // only when its lights were switched on FOR THAT KEYBOARD (lights.other = its port
+  // name, written by the Lights sheet's On) and it is not the Synth pages' output; and
+  // only in the window that drives the gear (js/rig.js).
+  function rigOwner() { var r = rig(); return !r || r.owner === true; }
+  function otherLedRoute() {
+    var route = selectedOutputRoute(), want = App.store.get('lights.other', '');
+    if (!route || knownLumi(route.name) || !want || want !== route.name) return null;
+    var hub = window.SLMidiHub && SLMidiHub.api, info = hub && hub.outInfo ? hub.outInfo() : null;
+    if (info && !info.none && info.name === route.name) return null;     // the synth output never gets lights
+    return route;
+  }
   function lightOutputRoute() {
-    if (NO_LUMI_OUT) return null;
-    return pinnedDisplayId() != null ? configuredLumiRoute() : selectedOutputRoute();
+    if (!rigOwner()) return null;
+    if (pinnedDisplayId() != null) return configuredLumiRoute();
+    return configuredLumiRoute() || otherLedRoute();
   }
   function hasLightOutput() { return !!lightOutputRoute(); }
   function displayEnabled() {
@@ -587,12 +624,11 @@
     var configured = saved != null && saved !== '' || !!route, enabled = displayEnabled();
     return { enabled: enabled, configured: configured, connected: !!route,
       outputId: saved != null ? saved : route ? route.id : '', name: route ? route.name : '',
-      reason: !configured ? 'No LUMI is set up for the lights. Connect it in Settings › MIDI keyboard and pick it under Key lights.' :
+      reason: !configured ? 'No LUMI found for the lights. Plug it in and press Connect in My gear (the cable icon at the top).' :
         !route ? 'The configured LUMI display is disconnected or unavailable; no fallback is used.' :
         !enabled ? 'LUMI Display is off.' : 'LUMI Display is on: ' + route.name + '.' };
   }
   function setDisplayEnabled(on) {
-    if (NO_LUMI_OUT) return displayState();   // Gear has no LUMI lights: the main app's switch stays as it is
     var current = configuredLumiRoute();
     if (on !== false && current && pinnedDisplayId() == null) App.store.set('lights.outputId', String(current.id));
     App.store.set('lights.displayEnabled', on !== false);
@@ -715,16 +751,38 @@
     enabling = requestAccess().then(function (a) {
       enabling = null;
       access = a;
+      // Chrome also fires this when a port is only OPENED or closed (the first note to
+      // an output opens it): that is no change of what is plugged in, and it used to cut
+      // every sounding note. Only a port that came, went or changed counts.
+      var inventory = inventoryPrint();
       a.onstatechange = function () {
+        var now = inventoryPrint();
+        if (now === inventory) return;
+        inventory = now;
         flushMusicalOutputs('MIDI inventory changed.');
+        announceOnce(function () {
+          pickWebInput(App.store.get('midi.inputId', null));
+          pickWebOutput(App.store.get('midi.outputId', null));
+        });
+      };
+      announceOnce(function () {
         pickWebInput(App.store.get('midi.inputId', null));
         pickWebOutput(App.store.get('midi.outputId', null));
-      };
-      pickWebInput(App.store.get('midi.inputId', null));
-      pickWebOutput(App.store.get('midi.outputId', null));
+      });
       return a;
     }, function (e) { enabling = null; throw e; });
     return enabling;
+  }
+  var portObjectIds = new WeakMap(), nextPortObjectId = 1;
+  function inventoryPrint() {
+    var parts = [];
+    if (access) ['inputs', 'outputs'].forEach(function (kind) {
+      access[kind].forEach(function (p) {
+        if (!portObjectIds.has(p)) portObjectIds.set(p, nextPortObjectId++);
+        parts.push(kind[0] + '|' + p.id + '|' + portObjectIds.get(p) + '|' + (p.name || '') + '|' + (p.state || ''));
+      });
+    });
+    return parts.sort().join('\n');
   }
   // ONE Web MIDI access per document (stability pass 2.8.x): Chrome on Windows
   // has crashed in its own MIDI service ("dangling raw_ptr", MidiServiceThread)
@@ -838,32 +896,37 @@
     return route.native ? nativeOutId === route.id && portName(nativePorts.outputs, route.id) === route.name
       : webPort('outputs', route.id) === route.port && (route.port.name || '') === route.name;
   }
-  function rememberMusical(route, messages) {
+  // LIVE notes (3.0) = keys held on a real keyboard that soundLAB passes on to a synth
+  // (the LUMI plays the synth, Thru). Their release comes from the keyboard itself,
+  // whether this window has the focus or not, so the focus / hidden rails leave them
+  // (flushMusicalOutputs keepLive); everything else stops as before.
+  function rememberMusical(route, messages, live) {
     var entry = null;
     musicalOutputs.forEach(function (e) { if (e.native === route.native && e.id === route.id && e.port === route.port && e.name === route.name) entry = e; });
     messages.forEach(function (b) {
       var type = b[0] & 0xf0, channel = b[0] & 15, key = channel + ':' + b[1];
       if (type !== 0x90 && type !== 0x80 && type !== 0xe0 && !(type === 0xb0 && b[1] === 64)) return;
-      if (!entry) { entry = { native: route.native, id: route.id, name: route.name, port: route.port, notes: {}, used: {}, bends: {} }; musicalOutputs.push(entry); }
+      if (!entry) { entry = { native: route.native, id: route.id, name: route.name, port: route.port, notes: {}, used: {}, bends: {}, live: {} }; musicalOutputs.push(entry); }
       if (type === 0x90 && b[2] > 0) {
-        if (!entry.notes[key]) entry.notes[key] = { channel: channel, note: b[1], count: 0 };
+        if (!entry.notes[key]) entry.notes[key] = { channel: channel, note: b[1], count: 0, live: 0 };
         entry.notes[key].count++; entry.used[channel] = true;
+        if (live) { entry.notes[key].live++; entry.live[channel] = true; }
       } else if (type === 0x80 || (type === 0x90 && b[2] === 0)) {
-        if (entry.notes[key] && --entry.notes[key].count <= 0) delete entry.notes[key];
+        if (entry.notes[key]) { if (live && entry.notes[key].live > 0) entry.notes[key].live--; if (--entry.notes[key].count <= 0) delete entry.notes[key]; }
       } else if (type === 0xe0) {
         if (b[1] === 0 && b[2] === 64) delete entry.bends[channel]; else entry.bends[channel] = true;
-      } else entry.used[channel] = true;
+        if (live) entry.live[channel] = true;
+      } else { entry.used[channel] = true; if (live) entry.live[channel] = true; }
     });
   }
   function rawOutput(route, bytes, kind) {
     if (!route || !originalOutput(route)) return false;
-    if (NO_LUMI_OUT && knownLumi(route.name)) return false;   // Gear: never a byte to the LUMI
     if (route.native) { if (!post({ cmd: 'send', data: bytes })) return false; }
     else { try { route.port.send(bytes); } catch (e) { return false; } }
     App.emit('midi:out', { bytes: bytes, portId: route.id, port: route.name || '', kind: kind });
     return true;
   }
-  function writeOutput(route, bytes, kind) {
+  function writeOutput(route, bytes, kind, live) {
     if (!route) return false;
     // A generic keyboard's incoming "light" notes can be real synth sound.
     // Only an identified LUMI display gets the non-musical note exemption.
@@ -875,27 +938,34 @@
       if (!offOnly.length) return false;
       if (offOnly.length !== offPacket.length) bytes = [].concat.apply([], offOnly);
     }
-    var effectiveKind = display ? 'led' : 'music';
+    var effectiveKind = display ? 'led' : kind === 'ask' ? 'ask' : 'music';
     var prepared = display ? { bytes: Array.prototype.slice.call(bytes || []), messages: [] } : prepareMusical(bytes);
     if (!prepared || !prepared.bytes.length || !rawOutput(route, prepared.bytes, effectiveKind)) return false;
-    if (!display) rememberMusical(route, prepared.messages);
+    if (!display) rememberMusical(route, prepared.messages, live === true);
     return true;
   }
-  function flushMusicalOutputs(reason, lumiOnly) {
+  // keepLive true = the focus / hidden rails: keys held on a real keyboard keep sounding
+  // (a channel a live key used keeps its pedal and its bend too)
+  function flushMusicalOutputs(reason, lumiOnly, keepLive) {
     var ok = true;
     musicalOutputs.forEach(function (entry) {
       if (lumiOnly === true && !knownLumi(entry.name)) return;
+      var liveCh = keepLive === true ? entry.live || {} : {};
       Object.keys(entry.notes).forEach(function (key) {
         var n = entry.notes[key], sent = true;
+        if (keepLive === true && n.live > 0) return;
         for (var i = 0; i < n.count; i++) if (!rawOutput(entry, [0x80 | n.channel, n.note, 0], 'music-cleanup')) sent = false;
         if (sent) delete entry.notes[key]; else ok = false;
       });
       Object.keys(entry.bends).forEach(function (channel) {
+        if (liveCh[channel]) return;
         if (rawOutput(entry, [0xe0 | +channel, 0, 64], 'music-cleanup')) delete entry.bends[channel]; else ok = false;
       });
       Object.keys(entry.used).forEach(function (channel) {
+        if (liveCh[channel]) return;
         if (rawOutput(entry, [0xb0 | +channel, 64, 0], 'music-cleanup')) delete entry.used[channel]; else ok = false;
       });
+      if (keepLive !== true) entry.live = {};
     });
     musicalOutputs = musicalOutputs.filter(function (e) { return Object.keys(e.notes).length || Object.keys(e.used).length || Object.keys(e.bends).length; });
     App.emit('midi:cleanup', { reason: reason || 'Musical routes stopped.', ok: ok });
@@ -903,15 +973,33 @@
   }
   function sendBytes(bytes, kind) { return writeOutput(kind === 'led' ? lightOutputRoute() : selectedOutputRoute(), bytes, kind || 'music'); }
   // The Hub's own output: one chosen port by id; no id (or the native bridge) =
-  // the selected output.
-  function sendTo(id, bytes) {
-    if (id == null || id === '' || native) return sendBytes(bytes);
+  // the selected output. kind 'ask' = soundLAB's own "who are you?" (js/rig.js): 'midi:out'
+  // says so, and what counts or draws the MUSIC sent to the synth (the Scope) leaves it out.
+  function sendTo(id, bytes, kind) {
+    kind = kind === 'ask' ? 'ask' : 'music';
+    if (id == null || id === '' || native) return sendBytes(bytes, kind);
     var port = null;
     if (access) access.outputs.forEach(function (p) { if (String(p.id) === String(id) && p.state !== 'disconnected') port = p; });
-    return !!port && writeOutput({ port: port, id: port.id, name: port.name || '', native: false }, bytes, 'music');
+    return !!port && writeOutput({ port: port, id: port.id, name: port.name || '', native: false }, bytes, kind);
+  }
+  // soundLAB's CLOCK (3.0, js/clock.js is its one caller): ONE MIDI timing byte (F8 clock,
+  // FA start, FB continue, FC stop) to one chosen port, at the time `at` (performance
+  // time in ms: Web MIDI keeps it; 0 = now). Never to a LUMI. It is not a 'midi:out' (24
+  // a beat would bury the MIDI page's Monitor): the clock tells its own 'clock:out'.
+  function sendClock(id, bytes, at) {
+    var b = bytes && bytes.length === 1 ? bytes[0] : -1;
+    if (b !== 0xF8 && b !== 0xFA && b !== 0xFB && b !== 0xFC) return false;
+    if (native) {
+      var r = selectedOutputRoute();
+      return !!(r && !knownLumi(r.name) && post({ cmd: 'send', data: [b] }));
+    }
+    var port = id == null || id === '' ? null : webPort('outputs', String(id));
+    if (!port || knownLumi(port.name)) return false;
+    try { if (at > 0) port.send([b], at); else port.send([b]); return true; } catch (e) { return false; }
   }
 
-  function bindMusicalOutput(id) {
+  // live true = this sender passes a real keyboard's keys on (see LIVE notes above)
+  function bindMusicalOutput(id, live) {
     var route = null;
     if (id == null || id === '' || native) route = selectedOutputRoute();
     else {
@@ -919,7 +1007,7 @@
       if (port) route = { port: port, id: port.id, name: port.name || '', native: false };
     }
     if (!route) return null;
-    return function (bytes) { return writeOutput(route, bytes, 'music'); };
+    return function (bytes) { return writeOutput(route, bytes, 'music', live === true); };
   }
 
   // ---- LED output (generic: devices light incoming notes) ----
@@ -1009,7 +1097,6 @@
   }
   function painterNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   function painterSend(route, bytes) {
-    if (NO_LUMI_OUT) return false;
     if (!route || route.native || !originalOutput(route)) return false;
     try { route.port.send(bytes); return true; } catch (e) { return false; }   // no 'midi:out': the painter's pings are not music
   }
@@ -1319,7 +1406,7 @@
     if (pinnedDisplayId() != null) return !!configuredLumiRoute();
     var m = App.store.get('midi.lumi', null);
     if (m === true || m === false) return m;
-    if (/lumi/i.test(outName())) return true;
+    if (/lumi/i.test(outName()) || configuredLumiRoute()) return true;
     if (native ? nativeInId === ALL : allIn) return false; // many inputs: the output decides
     return /lumi/i.test(native ? (portName(nativePorts.inputs, nativeInId) || '') : (input ? input.name || '' : ''));
   }
@@ -1469,7 +1556,9 @@
     musicalBoundary = next;
   }
   ['fb:set', 'fb:scale', 'scale:lock', 'scale:boundary'].forEach(function (event) { App.on(event, boundaryCleanup); });
-  window.addEventListener && window.addEventListener('blur', function () { flushMusicalOutputs('Window lost focus.'); });
+  // (3.0) the window losing the focus no longer cuts keys held on a real keyboard: soundLAB
+  // passes the LUMI on to the synth while you look at another program
+  window.addEventListener && window.addEventListener('blur', function () { flushMusicalOutputs('Window lost focus.', false, true); });
   window.addEventListener && window.addEventListener('pagehide', function () { flushMusicalOutputs('Page hidden.'); });
 
   // auto-reconnect: once MIDI was enabled and the permission granted, later
@@ -1484,19 +1573,14 @@
     // the top-bar Key Bend chip, Settings and the MIDI Hub repaint / let go on this
     App.emit('midi:bendon', { on: on, range: bendRange });
   }
-  // 2.8.0: Key Bend and its strength are set in ONE key menu (soundLAB's) while Gear
-  // is its panel: a change in the other document (a storage event) applies here too
+  // A second window of soundLAB shares the store: Key Bend and its strength changed
+  // there (a storage event) apply here too
   window.addEventListener && window.addEventListener('storage', function (e) {
     if (!e || e.newValue == null) return;
     if (e.key === 'guitarlab.midi.bendOn') bendSwitched(bendOn());
     else if (e.key === 'guitarlab.midi.bendRange') { bendRange = bendClamp(App.store.get('midi.bendRange', 48)); App.emit('midi:bendon', { on: bendOn(), range: bendRange }); }
-    // ... and where the LUMI's 24 keys are now: only soundLAB runs the painter, which hears the
-    // LUMI's octave buttons at once (NO_LUMI_OUT). Gear alone hears its notes, and an octave up
-    // still plays 12 keys inside the old window, so its band stayed behind
-    else if (e.key === 'guitarlab.midi.rangeLo' && NO_LUMI_OUT) { var at = parseInt(e.newValue, 10); if (at >= 0) setWindow(at, true); }
-    // ... and the keyboard to listen to: Settings > MIDI keyboard is soundLAB's while Gear is its
-    // panel, so the choice made there is this document's too (a port this one does not have
-    // falls back as at start, and the two settle on one value)
+    // ... and the keyboard to listen to (a port this window does not have falls back as at
+    // start, and the two settle on one value)
     else if (e.key === 'guitarlab.midi.inputId' && !native && access) {
       var want = App.store.get('midi.inputId', null);
       if (want == null) want = ALL;
@@ -1544,20 +1628,25 @@
     // bytes | null that runs before dispatch (null drops the message)
     send: function (bytes) { return sendBytes(bytes); },
     sendTo: sendTo, // (portId, bytes): one chosen output, not the light output
+    sendClock: sendClock, // (portId, [F8|FA|FB|FC], at): js/clock.js only
     inputFingerprint: inputFingerprint,
     get displayEnabled() { return displayEnabled(); },
     get displayState() { return displayState(); },
     setDisplayEnabled: setDisplayEnabled,
     flushMusicalOutputs: flushMusicalOutputs,
     bindMusicalOutput: bindMusicalOutput,
-    // app sound for MIDI notes: the Settings switch + per-owner mutes (Hub)
+    // js/rig.js, while this window still drives the gear: let go of every note, the lights and the LUMI's light program
+    handover: function (reason) {
+      flushMusicalOutputs(reason || 'Another window drives the gear.');
+      allDark();
+      if (painter.sess) stopPainter(!!(painter.route && originalOutput(painter.route)));
+    },
+    // app sound for MIDI notes: the Settings switch (who sounds a key by itself: js/rig.js)
     get appSound() { return voiceMode() !== 'off'; },
     setAppSound: function (on) { App.store.set('midi.appSound', on !== false); },
     get voice() { return voiceMode(); },
     setVoice: function (m) { App.store.set('midi.appSound', m === 'off' ? false : m === 'on' ? true : 'auto'); App.emit('midi:voice', { mode: voiceMode() }); },
     selfSounding: selfSounding,
-    mute: function (owner, on) { if (on) muteOwners[owner] = true; else delete muteOwners[owner]; },
-    muteFrom: function (owner, re) { if (re && typeof re.test === 'function') portMutes[owner] = re; else delete portMutes[owner]; },
     mutedFrom: mutedFrom,
     get muted() { return muted(); },
     setInputFilter: function (fn) { inputFilter = typeof fn === 'function' ? fn : null; },
@@ -1604,6 +1693,10 @@
     setLightsOn: function (on) {
       App.store.set('lights.led', 'auto'); // the sheet's On/Off: back to the Help level
       App.store.set('lights.on', !!on);
+      // lights for a keyboard that is not a LUMI are switched on for THAT keyboard (see otherLedRoute)
+      var sel = selectedOutputRoute();
+      if (on && sel && !knownLumi(sel.name) && !configuredLumiRoute()) App.store.set('lights.other', sel.name || '');
+      else if (!on && sel && App.store.get('lights.other', '') === sel.name) { allDark(); App.store.set('lights.other', ''); }
       if (!on) allDark();   // a LUMI then goes back to its own program (repaint hands it back)
       repaintAll();
     },

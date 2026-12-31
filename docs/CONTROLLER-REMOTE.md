@@ -40,6 +40,10 @@ Set it up in **Settings › Hands-free control**. The Lights & help sheet shows 
   - The Woodshed releases the key while you play.
   - The Keys page's scale lessons keep their own double-tap (`kl.dbltap`: start / stop) and are never
     claimed.
+  - **3.0: switched off once.** A reserved key makes no sound, is no answer and does not reach the
+    synth, on most pages; that read as a dead key. Whoever had the option on finds it off after the
+    update (marker `remote.dbl3`) and can tick it again. While it is on, My gear (the cable button)
+    says so and offers Turn off.
 
 ## What each page does
 
@@ -52,7 +56,7 @@ The active page decides, through its module hook `onRemote(action, info)`:
 | Keys lessons (Keys page) | Start · Next level / Again · next lesson after the top level | Retry the level just played · restart the run (a finished run is scored first) | Stop, like the Stop button (End run in ∞) · results → the lesson list |
 | Keys page runner (while it plays or guides) | Resume · skip a note (Guide) | Restart · one note back (Guide) | Pause |
 | Woodshed / Guided performance | Start · Again · Resume · in Phrases, the next phrase | Restart · in Phrases the phrase before | End the run (stays in the session) · with nothing running, back to the Library |
-| Practice plan | Launch the next block not yet done | Relaunch the last block | — |
+| Practice › Today | Start the next open block · when the time is up, open the check-in · with the last open block running, the check-in ("I'm done") | Open the running block's tool again (a paused clock goes on) | Pause the running block |
 | Fretboard / Tab / Notation runner, Songs | Play / pause | Restart | Stop |
 | Chords: one-minute chord changes (while a run goes) | Count a chord change | — | End the run |
 | Live sets, the Deck | Next slot (or next program; never while the Deck's Map Learn listens) | Previous | — |
@@ -72,7 +76,7 @@ MIDI isn't a user gesture: if the sound is asleep, a toast asks for one tap on t
 - **Store keys:**
   - `remote.map`: `{next|back|stop: {midi: {t, n, ch, port, latch}|null, key: {code, key}|null}}`
   - `remote.pt`: the page-turner keys
-  - `remote.dbl`: the double-tap key
+  - `remote.dbl`: the double-tap key (`remote.dbl3`: the 3.0 switch-off was done)
   - All three are included in Settings › Backup.
 - **API:** `App.remote` exposes `learn`, `cancelLearn`, `clear`, `setLatch`, `setPageTurner`,
   `setDoubleTap`, `map`, `summary`, `bindingText`, `fire(action, via)`, `mount` and `paint`.

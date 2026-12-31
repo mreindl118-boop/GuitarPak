@@ -51,6 +51,8 @@ async function newPage(browser, seed, native) {
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.URL);
   await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.active === 'quiz' && App.remote);
+  // 3.0: the stand-in MODX's answer to soundLAB's "who are you?" is a 'midi:raw' too: over and out of the list before the checks
+  await page.evaluate(async () => { await App.rig.settled(); __raw.length = 0; });
   // a test page that records what reaches it (addPage = the internal page hook; its third argument is ignored)
   await page.evaluate(() => {
     window.__rm = []; window.__rmKey = true;
@@ -225,7 +227,7 @@ const BOUND = { next: { midi: { t: 'cc', n: 86, ch: null, port: 'MODX-1' }, key:
   ok(!errs.length, 'no page errors: ' + J(errs)); await ctx.close();
 
   console.log('# double-tap the lowest key (opt-in, pages that allow it)');
-  ({ ctx, page, errs } = await newPage(browser, { 'remote.dbl': true }));
+  ({ ctx, page, errs } = await newPage(browser, { 'remote.dbl': true, 'remote.dbl3': true }));
   const dt = await page.evaluate(async () => {
     const o = {}, lo = App.midi.range().lo;
     o.lo = lo;

@@ -66,7 +66,7 @@ async function newPage(browser, seed, viewport, prep) {
     o.editHidden = __q('#st-edit').hidden; o.controlInDeck = !!__q('#panel-deck .mh-view[data-view="control"]');
     return o;
   });
-  ok(nav.active === 'deck' && nav.group === 'Synth' && nav.pills === 'Deck|Live|Hub', 'the Synth tab opens on the Deck with pills Deck|Live|Hub: ' + nav.group + ' / ' + nav.pills);
+  ok(nav.active === 'deck' && (nav.group || '').trim() === 'Gear' && nav.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'the Gear section opens on the Synth page, beside Live sets, Helix, Beat Pad and MIDI (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.sent === 0 && nav.lumi === 0, 'opening the Deck sends nothing to the synth (but the MODX view’s one read request) and nothing to the LUMI');
   ok(/CFX \+ FM EP/.test(nav.now) && /Part 1/.test(nav.sub), 'the Now bar names the factory sound and the Part: ' + nav.now + ' · ' + nav.sub);
   ok(nav.strips === 5 && nav.labels.join('|') === 'Super Knob|Cutoff|Reverb|Attack|Assign knob 1', 'a Super Knob strip and four Favourites strips: ' + nav.labels.join('|'));
@@ -191,7 +191,9 @@ async function newPage(browser, seed, viewport, prep) {
   });
   ok(sp.boxOff && sp.spec && sp.spec.at === 60 && sp.spec.parts[0] === 2 && sp.spec.port === 'LUMI' && sp.rules.length === 1 && /Split: C-1–B3 → Part 2 \[LUMI\]/.test(sp.rules[0]), 'the builder’s Two zones makes one split rule for the LUMI port: ' + sp.rules[0] + ' / ' + sp.text);
   ok(/Split C4/.test(sp.chip) && sp.chipOn, 'the Deck chip reads the split point and is on: ' + sp.chip);
-  ok(sp.out.join('|') === '145 48 100|129 48 0|144 72 100|128 72 0|176 64 127|177 64 127|144 48 100|128 48 0' && sp.lumi === 0, 'LUMI C3 goes to channel 2 (note-off follows), C5 stays on 1, the hold pedal is copied to Part 2 (its release is pedal cleanup, filtered here), the MODX’s own C3 is untouched: ' + sp.out.join('|'));
+  // 3.0: the MODX's own keys are not sent back to it by Thru (it plays them itself; back on the cable
+  // they doubled every note). The Hub's "Its own keys too" box asks for the old way: suite midihub-lock
+  ok(sp.out.join('|') === '145 48 100|129 48 0|144 72 100|128 72 0|176 64 127|177 64 127' && sp.lumi === 0, 'LUMI C3 goes to channel 2 (note-off follows), C5 stays on 1, the hold pedal is copied to Part 2 (its release is pedal cleanup, filtered here), the MODX’s own C3 is not sent back to it: ' + sp.out.join('|'));
   const offChs = sp.kp === 'all' ? [0, 1, 2, 3, 4, 5, 6, 7] : (sp.kp || [1]).map(n => n - 1);
   const offWant = offChs.map(c => (144 + c) + ' 48 100').concat(offChs.map(c => (128 + c) + ' 48 0')).join('|');
   ok(sp.offSpec && sp.offSpec.on === false && sp.chipOff && sp.outOff.join('|') === offWant && sp.backOn, 'the chip switches the split off (keys play as played: every keyboard Part of the MODX, 2.7.0) and on again: ' + JSON.stringify([sp.kp, sp.outOff]));
@@ -328,7 +330,7 @@ async function newPage(browser, seed, viewport, prep) {
     const small = vis.filter(b => b.getBoundingClientRect().height < 40).map(b => (b.textContent || b.className).trim().slice(0, 14) + ':' + Math.round(b.getBoundingClientRect().height));
     return { scrollW: document.documentElement.scrollWidth, w: innerWidth, small, caps: __qa('#panel-deck .st-cap').length, nowSize: parseFloat(getComputedStyle(__q('#st-nowname')).fontSize), tabs: __qa('#tabbar-m .tabbar-btn').length };
   });
-  ok(ph.scrollW <= ph.w && ph.small.length === 0 && ph.nowSize >= 30 && ph.caps >= 5 && ph.tabs === 3, 'no horizontal scroll, every target ≥ 40 px, the sound name ≥ 30 px, the bottom bar of soundLAB Gear (Synth, Helix, Beat Pad): ' + JSON.stringify([ph.small, ph.tabs]));
+  ok(ph.scrollW <= ph.w && ph.small.length === 0 && ph.nowSize >= 30 && ph.caps >= 5 && ph.tabs === 6, 'no horizontal scroll, every target ≥ 40 px, the sound name ≥ 30 px, the bottom bar has the six sections: ' + JSON.stringify([ph.small, ph.tabs]));
   ok(errs.length === 0, 'no page errors on the phone' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();
 

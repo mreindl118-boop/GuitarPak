@@ -16,18 +16,18 @@
   color-scheme: dark;
 
   /* ---- surfaces ---------------------------------------------------- */
-  --sl-bg: #0f0d10;             /* the stage */
-  --sl-bg-raised: #161317;      /* header, footer, sheets */
-  --sl-surface: #1c191d;        /* cards */
-  --sl-surface-2: #262128;      /* rows inside cards, inputs */
+  --sl-bg: #0d1014;             /* the stage (3.0: cool graphite, the same values as style.css's --bg ...) */
+  --sl-bg-raised: #12161b;      /* header, footer, sheets */
+  --sl-surface: #171b22;        /* cards */
+  --sl-surface-2: #20262f;      /* rows inside cards, inputs */
   --sl-line: rgba(255, 255, 255, 0.08);
-  --sl-line-strong: #302a32;
+  --sl-line-strong: #2b323d;
   --sl-overlay: rgba(0, 0, 0, 0.6);
 
   /* ---- ink ---------------------------------------------------------- */
-  --sl-ink: #f6f1ea;
-  --sl-ink-muted: #9d939b;      /* ≥ 4.5:1 on --sl-bg */
-  --sl-ink-faint: #6a6168;      /* decorative only, never for text that matters */
+  --sl-ink: #eef1f5;
+  --sl-ink-muted: #98a1ae;      /* ≥ 4.5:1 on every surface */
+  --sl-ink-faint: #667080;      /* decorative only, never for text that matters */
 
   /* ---- accent: tube amber ------------------------------------------ */
   --sl-accent: #ffab47;
@@ -40,7 +40,7 @@
   /* ---- status ------------------------------------------------------- */
   --sl-ok: #6fd58f;
   --sl-warn: #ffb36b;
-  --sl-bad: #ff6f6f;
+  --sl-bad: #ff7a7a;
   --sl-info: #6ea8fe;
 
   /* ---- scale-degree colors (the default color mode: 1 is always the
@@ -55,12 +55,12 @@
 
   /* ---- keys and strings -------------------------------------------- */
   --sl-key-white: #ece5db;
-  --sl-key-black: #1b171c;
+  --sl-key-black: #171a20;
   --sl-string: #b9bccb;
   --sl-fret: #3a3c4d;
 
   /* ---- type ---------------------------------------------------------- */
-  --sl-font-display: 'Bebas Neue', 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif;
+  --sl-font-display: 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif;   /* 3.0: plain-case titles (it was Bebas Neue) */
   --sl-font-body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
   --sl-font-cond: 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif;
   --sl-text-xs: 12px;
@@ -71,8 +71,8 @@
   --sl-display-sm: 34px;                      /* wordmark, sheet titles */
   --sl-display-md: 56px;                      /* big numbers (streak) */
   --sl-display-lg: clamp(44px, 7.8vw, 100px); /* the one headline on a page */
-  --sl-eyebrow-ls: 0.16em;                    /* small caps labels */
-  --sl-caps-ls: 0.08em;                       /* Bebas buttons and tabs */
+  --sl-eyebrow-ls: 0.12em;                    /* a small caps kicker or badge: the only caps left */
+  --sl-caps-ls: 0.01em;                       /* condensed buttons and tabs (3.0: plain case, so almost none) */
   --sl-leading-tight: 0.92;
   --sl-leading: 1.4;
 
@@ -116,16 +116,16 @@
    on an amber button and the status colours were below it). */
 :root[data-theme="light"] {
   color-scheme: light;
-  --sl-bg: #f5f1ea;
-  --sl-bg-raised: #efe9df;
+  --sl-bg: #f2f4f7;
+  --sl-bg-raised: #eaedf1;
   --sl-surface: #ffffff;
-  --sl-surface-2: #f1ebe1;
+  --sl-surface-2: #eef1f5;
   --sl-line: rgba(0, 0, 0, 0.08);
-  --sl-line-strong: #d8cfc1;
-  --sl-overlay: rgba(20, 16, 12, 0.45);
-  --sl-ink: #1d1a1c;
-  --sl-ink-muted: #6d646b;
-  --sl-ink-faint: #a39aa0;
+  --sl-line-strong: #d6dbe3;
+  --sl-overlay: rgba(16, 20, 26, 0.45);
+  --sl-ink: #1b1f27;
+  --sl-ink-muted: #5d6673;
+  --sl-ink-faint: #9aa2ad;
   --sl-accent: #c96f0a;         /* amber deepened for white cards */
   --sl-accent-ink: #1a1206;     /* dark text on the amber, as in dark */
   --sl-accent-text: #8a4a00;
@@ -137,10 +137,10 @@
   --sl-bad: #a12828;
   --sl-info: #2f68c8;
   --sl-key-white: #ffffff;
-  --sl-key-black: #2a2429;
+  --sl-key-black: #262a31;
   --sl-string: #6f7384;
   --sl-fret: #c9ccd8;
-  --sl-focus: 0 0 0 3px rgba(201, 111, 10, 0.5);
+  --sl-focus: 0 0 0 3px rgba(138, 74, 0, 0.75);   /* 3:1 or more on a white card (the half-clear amber was 1.9:1) */
   --sl-shadow-1: 0 1px 3px rgba(0, 0, 0, 0.1);
   --sl-shadow-2: 0 10px 30px rgba(23, 26, 31, 0.08);
 }

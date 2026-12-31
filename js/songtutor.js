@@ -453,7 +453,7 @@
   // ---------------------------------------------------------------- the card
   var CSS =
     '#sgt-card .sgt-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}' +
-    '#sgt-card .sgt-lab{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--label);font-weight:600}' +
+    '#sgt-card .sgt-lab{font-size:13px;letter-spacing:.1px;color:var(--label);font-weight:500}' +
     '#sgt-card .sgt-song{font-size:19px;font-weight:600;line-height:1.2}' +
     '#sgt-card .sgt-sub{color:var(--muted);font-size:14px}' +
     '#sgt-card .sgt-key{margin-left:auto;text-align:right;background:none;border:0;color:inherit;cursor:pointer;padding:0}' +
@@ -710,7 +710,7 @@
     // a full play of a ticked song is saved wherever the app is (every 2 s, cheap)
     setInterval(track, 2000);
     tidyCharts();
-    App.on('chord:active', function () { paintLive(); });
+    App.on('chord:active', function () { paintLive(); tell(); });
     ['np:state', 'np:key', 'fb:set', 'fb:scale'].forEach(function (e) { App.on(e, function () { if (visible()) paint(); }); });
     App.on('transport:claim', function (d) { if (d && d.owner !== 'songs-tutor') stop(); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) { stop(); singStop(); } });
@@ -725,7 +725,7 @@
     var k = d.key, cl = d.cl;
     var s = [d.why, cl ? cl.id + '|' + cl.list.length + '|' + (cl.list.length ? cl.list[cl.list.length - 1].join(':') : '') : '', k ? k.name : '', inst(), d.chords ? 1 : 0, loopSt ? loopSt.part : -1, showFingers() ? 1 : 0,
       speed(), loaded, d.file ? d.file.u + ':' + d.file.passes : '', cl && kept(cl.id) ? 1 : 0, Object.keys(files()).length, JSON.stringify(cl ? ownNames(cl.id) : {}), sing ? 1 : 0].join('/');
-    if (s === sig) { paintLive(); return; }
+    if (s === sig) { paintLive(); tell(); return; }
     sig = s;
     ui.bar.innerHTML = barHtml(d);
     ui.song.textContent = cl ? cl.title : 'The song on Spotify, as a chord chart';
@@ -745,6 +745,7 @@
     ui.body.innerHTML = h;
     live = { p: -1, c: -1, np: -1, nc: -1, o: -1 };
     paintLive();
+    tell();
   }
   function chartHtml(d) {
     var a = d.a, k = d.key, h = '<div class="sgt-tools"><div class="seg" role="group" aria-label="Chord pictures for">';
@@ -958,6 +959,24 @@
     if (ui) ui.body.querySelectorAll('.sgt-c.loop').forEach(function (e) { e.classList.remove('loop'); });
     sig = ''; paint();
   }
+  // for the master transport (js/songs.js hands it on as the Songs page's transport): the part
+  // that loops now, or the part Play would loop (the one playing in the song now, else the first);
+  // null while no chart shows
+  function loopTarget() {
+    var a = cur && cur.why === 'chart' ? cur.a : null;
+    if (!a || !a.parts || !a.parts.length) return null;
+    var pi = loopSt ? loopSt.part : (live && live.p >= 0 && a.parts[live.p] ? live.p : 0);
+    return a.parts[pi] ? { on: !!loopSt, part: pi, name: a.parts[pi].name || '' } : null;
+  }
+  // 'sgt:target' = that answer changed (a loop started or stopped, another part plays in the song, a
+  // chart came or went): the Songs page listens and tells the master transport
+  var told = '';
+  function tell() {
+    var t = loopTarget(), k = t ? (t.on ? 'on' : 'off') + ':' + t.part + ':' + t.name : '';
+    if (k === told) return;
+    told = k;
+    App.emit('sgt:target', t);
+  }
 
   // ---------------------------------------------------------------- saving a full play
   // follows the song position (App.nowPlaying.chordList().pos) on every page: a play that began in
@@ -1087,7 +1106,7 @@
   }
 
   App.songTutor = {
-    mount: mount, hide: function () { stop(); singStop(); }, stop: stop, loop: loop, commit: commit, track: track, sing: singStart,
+    mount: mount, hide: function () { stop(); singStop(); }, stop: stop, loop: loop, loopTarget: loopTarget, commit: commit, track: track, sing: singStart,
     load: function (id) { loaded = id || ''; sig = ''; paint(); }, paint: function () { sig = ''; paint(); },
     state: function () { return { data: cur, loop: loopSt ? { part: loopSt.part, i: loopSt.i } : null, inst: inst(), live: live, loaded: loaded, play: play,
       sing: sing ? { all: sing.all, on: sing.ah, chord: sing.chord, cf: sing.cf, ch: sing.ch, note: sing.note } : null, last: last }; }

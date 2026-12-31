@@ -193,7 +193,20 @@ function configureDisplay(h) {
     ok(visual.output2.sent.length === 0, 'the musical ledger does not mistake key-light notes for audible notes');
     visual.midi.light(61, 80); visual.midi.dark(61);
     ok(same(visual.output2.sent, [[0x90, 61, 80], [0x80, 61, 0]]), 'private shared-keybed lighting bypasses the musical gate and still clears its note');
-    const synthVisual = create({ seed: { 'fb.root': 0, 'fb.scale': 'major', 'midi.outputId': 'out1' } });
+    // 3.0: lights go to a LUMI only. Another LED keyboard gets them only after its lights were
+    // switched on for THAT keyboard (lights.other = its port name); a selected synth never does
+    // ('midi.lumi' false = "my keyboard is not a LUMI": no LUMI is looked for by name either)
+    const noLights = create({ seed: { 'fb.root': 0, 'fb.scale': 'major', 'midi.outputId': 'out1', 'lights.on': true, 'midi.lumi': false } });
+    await noLights.midi.enable(); noLights.events.length = 0;
+    noLights.midi.light(60, 80);
+    ok(noLights.output1.sent.length === 0 && noLights.output2.sent.length === 0 && !noLights.events.some(e => e.name === 'midi:out'),
+      'a selected output that is not a LUMI gets no light notes by itself (a synth would play them)');
+    const byName = create({ seed: { 'fb.root': 0, 'fb.scale': 'major', 'midi.outputId': 'out1', 'lights.on': true } });
+    await byName.midi.enable(); byName.output1.sent.length = byName.output2.sent.length = 0;
+    byName.midi.light(61, 80);
+    ok(byName.output1.sent.length === 0 && same(byName.output2.sent, [[0x90, 61, 80]]),
+      'with a LUMI connected the lights go to it by its name, whatever output is selected');
+    const synthVisual = create({ seed: { 'fb.root': 0, 'fb.scale': 'major', 'midi.outputId': 'out1', 'midi.lumi': false, 'lights.other': 'Yamaha MODX' } });
     await synthVisual.midi.enable(); synthVisual.App.scaleLock.on = true; synthVisual.events.length = 0;
     synthVisual.midi.light(61, 80);
     ok(synthVisual.output1.sent.length === 0 && !synthVisual.events.some(e => e.name === 'midi:out'),
@@ -259,7 +272,10 @@ function configureDisplay(h) {
     ok(switchedAt >= 0 && nativeGate.posts.slice(0, switchedAt).some(p => p.cmd === 'send' && same(p.data, [0x82, 60, 0])) &&
       nativeGate.posts.slice(0, switchedAt).some(p => p.cmd === 'send' && same(p.data, [0xb2, 64, 0])),
       'native route switch sends tracked note and sustain release before selecting a new device ID');
-    nativeGate.posts.length = 0; nativeGate.midi.light(61, 80);
+    nativeGate.posts.length = 0; nativeGate.App.scaleLock.on = false; nativeGate.midi.light(60, 80);
+    ok(nativeGate.posts.length === 0, 'native: an output that is not a LUMI gets no lights until they are switched on for that keyboard');
+    nativeGate.App.scaleLock.on = true; nativeGate.values['lights.other'] = 'Other synth';     // what the Lights sheet's On stores
+    nativeGate.midi.light(61, 80);
     ok(nativeGate.posts.length === 0, 'native generic synth lighting also obeys the central scale lock');
     nativeGate.midi.light(60, 80); nativeGate.posts.length = 0; nativeGate.midi.flushMusicalOutputs('native-generic-light');
     ok(nativeGate.posts.some(p => p.cmd === 'send' && same(p.data, [0x80, 60, 0])),

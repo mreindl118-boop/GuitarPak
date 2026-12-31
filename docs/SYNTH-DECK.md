@@ -3,6 +3,10 @@
 > 1.3: the deck is the **Deck** pill of the Synth tab (docs/SYNTH-TAB.md): a strips-based play
 > face, presets with a full snapshot, key splits, Live sets and profiles. Everything below still
 > exists under **Edit** and **Hub**.
+>
+> 3.0: the deck is the **Synth** pill of the **Gear** section, and the Hub is the **MIDI** pill beside it
+> (Gear › MIDI; it was *Keys › MIDI* in 1.2 and Synth › Hub from 1.3). Which output the deck sends to, and
+> whether a synth is there at all, is `SLMidiHub.api.outInfo()` with `js/rig.js`: read docs/RIG.md.
 
 The **Synth Deck** is the Control view of the MIDI Hub (*Keys › MIDI*). It turns the Hub into a
 control surface for whatever synth is on the cable — built around the owner's Yamaha MODX8+ but

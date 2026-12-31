@@ -177,7 +177,9 @@ async function boot(browser, o) {
 }
 // open the Beat Pad tab the way a person does, and wait for the kit
 async function openTab(page) {
-  await page.click('#tabbar .tabbar-btn[data-group="gbeat"]');
+  // (3.0: the Gear section, then its Beat Pad button)
+  await page.click('#tabbar .tabbar-btn[data-group="ggear"]');
+  await page.click('#subnav .subtab[data-page="beatpad"]');
   await page.waitForFunction(() => App.active === 'beatpad');
   await page.evaluate(() => SLBeatEngine.show());
   await page.waitForTimeout(150);
@@ -192,36 +194,45 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
   const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required'] });
 
   // ==========================================================================
-  console.log('# soundLAB, the practice app: no Beat Pad there');
+  console.log('# soundLAB opened the usual way (3.0: one app): the Beat Pad is there, and it does nothing until it is opened');
   {
-    // (2.8.0: with the bind, a Gear page asked for in soundLAB opens soundLAB's Gear panel there: suite geardock.
-    //  Here the two apps apart, as suite gear tests them)
-    const { ctx, page, errs } = await boot(browser, { url: env.URL, stub: false, init: () => { window.SL_BIND = false; } });
+    // the real js/controllerlink.js here (stub: false): a visit that never opens the Beat Pad must not call the helper
+    const { ctx, page, errs } = await boot(browser, { url: env.URL, stub: false, init: () => {
+      window.__ws = []; const WS = window.WebSocket;
+      window.WebSocket = function (u, p) { window.__ws.push(String(u)); return p === undefined ? new WS(u) : new WS(u, p); };
+      window.WebSocket.prototype = WS.prototype;
+    } });
     const a = await page.evaluate(async () => {
-      App.switchTo('beatpad'); await new Promise(r => setTimeout(r, 150));
+      for (const id of ['piano', 'fretboard', 'songs', 'vocal', 'quiz']) { App.switchTo(id); await new Promise(r => setTimeout(r, 120)); }
       const dbs = indexedDB.databases ? (await indexedDB.databases()).map(d => d.name) : [];
-      return { active: App.active, panel: !!document.getElementById('panel-beatpad'), code: ['SLBeatPad', 'SLBeatEngine', 'SLBeatDSP', 'SLControllerLink'].filter(k => window[k]),
-        link: !!App.controllerLink, files: [...document.scripts].map(s => s.getAttribute('src') || '').concat([...document.querySelectorAll('link[rel=stylesheet]')].map(l => l.getAttribute('href') || '')).filter(s => /beatpad|controllerlink/.test(s)),
-        toast: __bp.toast(), tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'), dbs };
+      const o = { active: App.active, panel: !!document.getElementById('panel-beatpad'), code: ['SLBeatPad', 'SLBeatEngine', 'SLBeatDSP', 'SLControllerLink'].filter(k => window[k]).length,
+        link: !!App.controllerLink, ws: window.__ws.slice(), audio: SLBeatEngine.state().audio, samples: Object.keys(SLBeatEngine._.samples).length, dbs,
+        tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent.trim()).join('|') };
+      App.switchTo('beatpad'); await new Promise(r => setTimeout(r, 400));
+      o.after = [App.active, [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent.trim()).join('|'), __bp.toast()];
+      o.ws2 = window.__ws.slice();
+      return o;
     });
-    ok(!a.panel && a.code.length === 0 && !a.link && a.files.length === 0, 'index.html has no Beat Pad panel, none of its code or styles and no controller link: ' + J([a.code, a.files]));
-    ok(a.active === 'quiz' && /soundLAB Gear/.test(a.toast) && /Beat Pad/.test(a.toast) && a.tabs === 'Learn|Guitar|Keys|Play|Train', 'App.switchTo("beatpad") there stays on Exercises and says it is in soundLAB Gear: ' + J([a.active, a.toast]));
-    ok(a.dbs.indexOf('soundlab-beatpad') === -1, 'and no sound database is made there: ' + J(a.dbs));
+    ok(a.panel && a.code === 4 && a.link && a.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear', 'index.html holds the Beat Pad panel, its code and the controller link: ' + J([a.code, a.tabs]));
+    ok(a.active === 'quiz' && a.dbs.indexOf('soundlab-beatpad') === -1 && a.ws.length === 0 && !a.audio && a.samples === 0,
+      'five other pages visited: no sound database, no call to Controller Link, no kit, no audio of its own: ' + J([a.dbs, a.ws, a.samples]));
+    ok(a.after[0] === 'beatpad' && a.after[1] === 'Synth|Live sets|Helix|Beat Pad|MIDI' && a.after[2] === '', 'App.switchTo("beatpad") opens it in the Gear section, with nothing to explain: ' + J(a.after));
+    ok(a.ws2.length === 0, 'opening the page alone still asks Controller Link for nothing (Connect was never pressed): ' + J(a.ws2));
     ok(errs.length === 0, 'no page errors in soundLAB' + (errs.length ? ': ' + errs.join(' | ') : ''));
     await ctx.close();
   }
 
   // ==========================================================================
-  console.log('# soundLAB Gear: its own tab, and nothing at boot');
+  console.log('# through the old Gear link: the Gear section, and nothing at boot');
   const A = await boot(browser);
   const page = A.page;
   const b0 = await page.evaluate(async () => {
     const E = SLBeatEngine, dbs = indexedDB.databases ? (await indexedDB.databases()).map(d => d.name) : [];
-    return { app: App.appId, active: App.active, tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'),
+    return { app: typeof App.appId, active: App.active, tabs: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent.trim()).join('|'),
       panel: !!document.getElementById('panel-beatpad'), pads: document.querySelectorAll('#bp-grid .bp-pad').length, ctl: window.__ctl.slice(), dbs,
       audio: E.state().audio, samples: Object.keys(E._.samples).length, running: E.state().running, wanted: App.store.get('bp.linkWanted', null) };
   });
-  ok(b0.app === 'gear' && b0.tabs === 'Synth|Helix|Beat Pad' && b0.panel && b0.pads === 12, 'Gear has three tabs, the third is Beat Pad, its panel holds twelve pads: ' + J([b0.tabs, b0.pads]));
+  ok(b0.app === 'undefined' && b0.tabs === 'Synth|Live sets|Helix|Beat Pad|MIDI' && b0.panel && b0.pads === 12, 'the Gear section has five pages, Beat Pad among them, and its panel holds twelve pads: ' + J([b0.tabs, b0.pads]));
   ok(b0.active === 'deck' && b0.ctl.length === 0 && b0.dbs.indexOf('soundlab-beatpad') === -1 && !b0.audio && b0.samples === 0 && !b0.running,
     'nothing at boot: no call to the controller link, no database, no sound made, no audio: ' + J([b0.ctl, b0.dbs, b0.samples]));
 
@@ -1236,6 +1247,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
     await page.waitForFunction(() => App.midi && App.midi.ready);
     await openTab(page); await wake(page);
     await page.waitForTimeout(400);                                        // whatever the app itself tells its ports at the start
+    await page.evaluate(() => App.rig.settled());                         // (the synth has answered "who are you?": the MIDI page takes its profile then, and that ends its notes)
     const lu = await page.evaluate(async () => {
       const E = SLBeatEngine, o = {}, g = id => document.getElementById(id), last = () => E.log[E.log.length - 1], lumi = () => window.__sent['out-lumi'].length, synth = () => window.__sent['out-synth'];
       window.__link(true, 'usb'); await __bp.sleep(60);
@@ -1364,7 +1376,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
         fits: Math.max(...pads.map(b => b.bottom)) <= bar.top + 1, btns: [...document.querySelectorAll('.bp-tbtn, .bp-mode, .bp-bank, #bp-tap, #bp-key')].filter(b => r(b).height < 44 || r(b).width < 44).map(b => b.id || b.className),
         labels: [...document.querySelectorAll('.bp-tbtn')].every(b => (b.textContent || '').trim().length > 0 || b.getAttribute('aria-label')) };
     });
-    ok(!ph.over && ph.tabs === 3, '390 px wide: no sideways scroll, three tabs along the bottom');
+    ok(!ph.over && ph.tabs === 6, '390 px wide: no sideways scroll, the six sections along the bottom');
     ok(ph.small === 0 && ph.btns.length === 0 && ph.labels, 'every pad and every button is at least 44 px, a finger wide: ' + J(ph.btns));
     ok(ph.fits, 'all twelve pads are on the first screen, above the bottom bar');
     await wake(page);

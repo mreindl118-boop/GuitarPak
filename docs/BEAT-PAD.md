@@ -1,8 +1,12 @@
-# Beat Pad (soundLAB Gear)
+# Beat Pad (Gear › Beat Pad)
 
 The owner's Steam Controller as a beat pad: twelve pads in four banks, his own sounds, loops that
-follow the tempo, a loop recorder. It is the third tab of **soundLAB Gear** (`gear.html`), page id
-`beatpad`. The practice app does not have it.
+follow the tempo, a loop recorder. It is the **Beat Pad** page of the **Gear** section (page id
+`beatpad`).
+
+Since 3.0 it is a normal page of the one app. Until then it was the third tab of a second app,
+soundLAB Gear (`gear.html`); that app is gone and `gear.html` only forwards an old link. See
+"Since 3.0" at the end.
 
 It also plays without the controller: touch, mouse, and the computer keys `1 Q A Z`, `W E S D`,
 `4 R F V` (laid out like the pads). Space = play / stop, Enter = record, T = tap, `[` `]` = bank,
@@ -13,15 +17,15 @@ Esc = all sound off, Ctrl+Z = undo.
 - **The controller:** the small Windows program *Controller Link* must be running on the same PC (it
   is built on the owner's PC and is not in this repo). The page talks to it through
   `js/controllerlink.js` (`App.controllerLink`, see the header of that file). Until Connect was pressed
-  once the tab shows one calm card, "Connect your Steam Controller". After that it connects by itself
-  whenever the tab is shown (`bp.linkWanted`), and never at boot.
-- While the tab is open, Steam lets go of the controller (`quiet(true)`); 3 s after the tab is left
+  once the page shows one calm card, "Connect your Steam Controller". After that it connects by itself
+  whenever the page is shown (`bp.linkWanted`), and never at boot.
+- While the page is open, Steam lets go of the controller (`quiet(true)`); 3 s after the page is left
   Steam gets it back (`quiet(false)`). A hidden window (minimized, or covered by another window) keeps
   it since 2.8.11: the beat stops, the controller stays a beat pad. The link itself stays up.
   Controller Link counts quiet per page (12-29): any open page that wants it keeps Steam away.
 - **Sound** comes out of the app's one audio device (`App.getAudio()`, master volume and the soft
   clipper apply). A browser keeps sound off until the page was clicked once, and a controller button
-  does not count as a click: the tab then says "Click or tap this page once to turn on sound.",
+  does not count as a click: the page then says "Click or tap this page once to turn on sound.",
   keeps the first hit, drops the rest and never plays them late.
 
 ## The pads
@@ -64,7 +68,7 @@ files); six more sit on the LUMI zones. Banks B to D start empty: "+ Drop a soun
 | Right trackpad | the room: up = reverb, sideways = echo, pressure = echo repeats | |
 | Triggers | LT and RT are pads. How fast the trigger is pulled is how hard the hit is. While held, the pull is pressure: a held note swells, and with repeat on LT plays louder and RT plays faster the deeper it is pulled | |
 
-The four dials on the right of the tab show the sticks and the trackpads live. They, the button list
+The four dials on the right of the page show the sticks and the trackpads live. They, the button list
 and the shift hints are only there while a controller is linked.
 
 **Never the Steam or Quick Access ("...") button.** Steam always answers them (its menu, its
@@ -156,7 +160,7 @@ one played.
 ## Fits in
 
 - **Tempo** = `met.bpm`, the app's one tempo. Tap writes it for everyone.
-- **Key** = `fb.root` / `fb.scale`. The key title on the tab opens the clef menu (`data-keylink`).
+- **Key** = `fb.root` / `fb.scale`. The key title on the page opens the clef menu (`data-keylink`).
 - **Scale Lock** holds for Notes and Chords (a locked-out note stays silent), not for drum sounds.
   One exception follows from the app's rule for MIDI: a drum hit sent to a MIDI output is a note on
   the cable, so with Scale Lock on, the drum notes outside the scale are not sent.
@@ -176,13 +180,29 @@ one played.
 - `js/beatpad.js` = the page (`SLBeatPad`), `js/beatpad-engine.js` = sound, storage, transport
   (`SLBeatEngine`, no DOM), `js/beatpad-dsp.js` = stretch, first hit, waveform peaks (`SLBeatDSP`, pure),
   `css/beatpad.css` (only `--sl-*` tokens).
-- **Nothing at boot**: no audio, no database, no controller, no MIDI prompt until the tab is shown.
+- **Nothing at boot**: no audio, no database, no controller, no MIDI prompt until the page is shown.
 - Store keys: `bp.mode`, `bp.bank`, `bp.reg`, `bp.slots`, `bp.pat`, `bp.set`, `bp.midi`,
   `bp.linkWanted`.
 - Suite `tests/beatpad.test.js` drives the page with `App.emit('ctl:pad', ...)` and a stand-in
   `App.controllerLink`, measures what really sounds with an analyser on the master output, and ends
   with the real `js/controllerlink.js` fed helper frames. `tests/controllerlink.test.js` is the link's
   own suite.
+
+## Since 3.0
+
+- The page is loaded by `index.html` with the rest of the app. **Nothing at boot** still holds and
+  suite `beatpad` checks it in the one app: no sound database and no call to Controller Link until
+  the page was opened.
+- **My gear** (the cable button in the top bar) shows a Controller row while Controller Link is
+  linked. It only shows it; connecting stays on this page.
+- The LUMI is still read only here: this page never sends it anything. Key lights come from the
+  app's one lighting engine, as on every page.
+- **A LUMI key can do two things on this page.** Its white keys are the zone pads, as before. And
+  since 3.0 the LUMI plays the synth on every page when My gear's **The LUMI plays** is on Synth
+  or Both and a synth is there (`docs/RIG.md`). So one white key then hits its zone pad and plays
+  the synth. Set **The LUMI plays** to soundLAB to keep the LUMI for the pads alone.
+- `App.bind.busy('beatpad', ...)` is gone with the Gear panel: nothing moves or closes a page.
+- The suite still starts from `gear.html` (`env.GEAR_URL`), which forwards into the app.
 
 ## Not built yet
 

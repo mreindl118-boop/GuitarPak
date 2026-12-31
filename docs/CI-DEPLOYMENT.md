@@ -19,10 +19,12 @@ workflow through the Pages workflow, avoiding a duplicate standalone main job.
 It uses Ubuntu, Node 24, and the locally verified **Playwright 1.62.1**. Dependencies
 install under the runner's temporary directory; Playwright installs its matching
 Chromium and required system packages. `NODE_PATH` and `CHROMIUM` point to that
-installation. It then runs **`bash tests/run.sh` with no suite exclusions**.
-The job allows thirty minutes: the first cold hosted run spent nine minutes
-installing system/browser dependencies and another nine running all suites.
-Increasing that deadline does not skip or relax any assertion.
+installation. It then runs **`bash tests/run.sh` with no suite exclusions**, on
+three machines side by side (since 2026-12-31): `SL_PART` of `SL_PARTS` picks every
+third suite of the one list in `tests/run.sh`, and suite `pages-deploy` checks that
+the parts together are the whole list, each suite once. One machine had grown to 29
+minutes for 115 suites plus up to ten for a cold install, close to the limit of 45.
+A run passes only when every part passes; nothing is retried, skipped or relaxed.
 The [official Playwright CI guide](https://playwright.dev/docs/ci-intro) documents
 the browser/dependency installation used here; the
 [setup-node v4 documentation](https://github.com/actions/setup-node/blob/v4/README.md)

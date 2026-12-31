@@ -905,6 +905,7 @@
     b.textContent = play.on ? 'Stop' : 'Play';
     b.classList.toggle('primary', !play.on);
     b.classList.toggle('danger', play.on);
+    App.emit('transport:changed', { page: 'chords' }); // the master transport (js/transport.js) mirrors it
   }
 
   // ---------------- one-minute chord changes ----------------
@@ -1021,8 +1022,8 @@
     '.ch-tonechip{border-color:var(--deg-c,var(--line));gap:7px;}' +
     '.ch-tonechip b{color:var(--deg-c,var(--accent));font-size:14px;}' +
     '.ch-fnline{font-size:14px;}' +
-    '.ch-field{display:inline-flex;flex-direction:column;gap:4px;font-size:11.5px;' +
-      'letter-spacing:1.4px;text-transform:uppercase;color:var(--label,var(--muted));font-weight:600;}' +
+    '.ch-field{display:inline-flex;flex-direction:column;gap:4px;font-size:13px;' +
+      'letter-spacing:.1px;color:var(--label,var(--muted));font-weight:500;}' +
     '.ch-palette{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px;}' +
     '.chip.ch-pal{cursor:pointer;font-family:inherit;color:var(--text);gap:7px;' +
       'border-color:var(--deg-c,var(--ctl-border));}' +
@@ -1036,7 +1037,7 @@
       'padding:7px 12px;cursor:pointer;text-align:center;color:var(--text);font-family:inherit;}' +
     '.ch-bar:hover{border-color:var(--red);}' +
     '.ch-bar-name{font-family:var(--font-condensed);font-size:17px;font-weight:700;line-height:1.15;}' +
-    '.ch-bar-roman{font-size:11.5px;color:var(--muted);}' +
+    '.ch-bar-roman{font-size:12px;color:var(--muted);}' +
     '.ch-bar.ch-active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}' +
     '.ch-bar.ch-active .ch-bar-name{color:var(--accent);}' +
     '.ch-now{display:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;' +
@@ -1490,5 +1491,15 @@
     exRender(); // key or degree palette may have changed while away
   }
 
-  App.register('chords', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onRemote: onRemote });
+  // THE MASTER TRANSPORT (js/transport.js): the progression player, as the Play / Stop button
+  // drives it (no pause). With no chords in the progression there is nothing to play here.
+  var chTransport = {
+    label: 'Chord progression',
+    state: function () { return { playing: !!play.on, paused: false, recording: false }; },
+    canPlay: function () { return play.on || st.track.length > 0; },
+    play: function () { if (!play.on) startPlayback(); },
+    stop: function () { if (play.on) stopPlayback(); }
+  };
+
+  App.register('chords', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onRemote: onRemote, transport: chTransport });
 })();

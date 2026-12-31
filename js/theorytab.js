@@ -216,6 +216,7 @@
   }
 
   function cpPaint() {
+    tpNote();
     if (!els.cpGo) return;
     els.cpGo.textContent = cp.on ? 'Stop circle practice' : 'Start circle practice';
     els.cpGo.classList.toggle('danger', cp.on);
@@ -249,10 +250,36 @@
     }
     cp.on = true;
     cp.count = 0;
+    cp.click = !metRunning; // the drill starts the click itself (the top bar's Stop then ends both)
     if (!metRunning) App.emit('met:toggle', {}); // synchronous — still inside the click
     cpPaint();
     cpStatusNow();
   }
+
+  // THE MASTER TRANSPORT (the top bar's Play / Stop): Play = the button. Stop ends what Play
+  // started: the drill, and the click when the drill started it (the page's own button leaves
+  // the click on, as before; a click that ran before the drill keeps running here too). Circle
+  // practice rides on the metronome and keeps going on other pages, as before.
+  var tpWas = false;
+  function tpNote() {
+    if (cp.on === tpWas) return;
+    tpWas = cp.on;
+    App.emit('transport:changed', { page: 'theory' });
+  }
+  function cpStop() { if (cp.on) { cp.on = false; cpPaint(); } }
+  function tpStop() {
+    var mine = cp.on && cp.click;
+    cpStop();
+    if (mine && metRunning && App.metronome && App.metronome.stop) App.metronome.stop();
+  }
+  var transport = {
+    label: 'Circle practice',
+    state: function () { return { playing: cp.on, paused: false, recording: false }; },
+    play: function () { if (!cp.on && els.cpGo) cpToggle(); },
+    stop: tpStop
+  };
+  // the top bar's Stop stops everything, the drill with it (it stops the click itself)
+  App.on('transport:claim', function (d) { if (d && d.owner === 'master') cpStop(); });
 
   function cpAdvance() {
     // move the root a fifth / a fourth / anywhere (random), KEEPING the
@@ -306,7 +333,7 @@
     '.th-noterow,.th-chordrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}' +
     '.th-note{border-color:var(--deg-c,var(--line));gap:7px;}' +
     '.th-note b{color:var(--deg-c,var(--accent));}' +
-    '.th-iv{color:var(--muted);font-size:11.5px;}' +
+    '.th-iv{color:var(--muted);font-size:12px;}' +
     '.th-chord{cursor:pointer;font-family:inherit;color:var(--text);gap:7px;border-color:var(--deg-c,var(--line));}' +
     '.th-chord b{color:var(--deg-c,var(--accent));}' +
     '.th-mt{margin-top:14px;}' +
@@ -447,6 +474,7 @@
 
   App.register('theory', {
     init: init,
-    onShow: function () { render(); } // key or colors may have changed while away
+    onShow: function () { render(); }, // key or colors may have changed while away
+    transport: transport
   });
 })();

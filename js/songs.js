@@ -268,7 +268,8 @@
   var pl = {
     running: false, idx: 0, seq: [], bpm: 120, rate: 2, click: false,
     loopA: 0, loopB: 0, timer: null, raf: 0, nextT: 0, vis: [], ctx: null,
-    guided: false, lit: []    // the key-light guide is showing; the notes it lights (now + next)
+    guided: false, lit: [],   // the key-light guide is showing; the notes it lights (now + next)
+    held: false               // paused in the middle: Play goes on from here (the master transport reads it)
   };
 
   function plSeq() {
@@ -357,32 +358,95 @@
     pl.vis.length = 0;
     pl.nextT = pl.ctx.currentTime + 0.15;
     pl.running = true;
+    pl.held = false;
     plGuide(pl.seq[pl.idx]); // show the target before the first sounding step
     App.wake.acquire('sg-run');
     pl.timer = setInterval(plTick, 25);
     plTick();
     pl.raf = requestAnimationFrame(plDraw);
     plBtn(true);
+    tpNote();
   }
 
-  function plPause() {
+  function plPause(quiet) {
     plGuideOff();
     if (!pl.running) return;
     if (pl.timer) { clearInterval(pl.timer); pl.timer = null; }
     if (pl.raf) { cancelAnimationFrame(pl.raf); pl.raf = 0; }
     pl.running = false;
+    pl.held = true;
     pl.vis.length = 0;
     App.wake.release('sg-run');
     plBtn(false);
+    if (quiet !== true) tpNote();
   }
 
   function plStop() {
-    plPause();
+    plPause(true);
     pl.idx = 0;
+    pl.held = false;
     var prev = els.tabout.querySelector('.now');
     if (prev) prev.classList.remove('now');
     plStatus('');
+    tpNote();
   }
+
+  // THE MASTER TRANSPORT (the one Play / Stop control in the top bar reads
+  // App.moduleOf('songs').transport): the bar-loop player, or the song tutorial's
+  // "Loop this part" while that is what plays. With no song loaded Play loops the
+  // tutorial's part that is playing in the song now (its first part otherwise).
+  // The same functions as the page's own buttons; nothing here asks for a device.
+  function tutorLoop() { var T = App.songTutor; return T && T.loopTarget ? T.loopTarget() : null; }
+  function tpState() {
+    var t = tutorLoop(), loop = !!(t && t.on);
+    return { playing: pl.running || loop, paused: !pl.running && !loop && !!cur && pl.held, recording: false };
+  }
+  function tpCanPlay() { return !!cur || !!tutorLoop(); }   // nothing loaded: the top bar's Play is the click's
+  function tpLabel() {
+    var t = tutorLoop();
+    if (t && (t.on || !cur)) return t.name ? t.name + ' loop' : 'Part loop';   // the top bar says "Play: Verse loop"
+    return cur ? String(cur.name || 'Song') : 'Song';
+  }
+  var tpSig = '';
+  function tpNote() {
+    var s = tpState(), k = (s.playing ? 'p' : '') + (s.paused ? 'h' : '') + (tpCanPlay() ? 'r' : '') + '|' + tpLabel();
+    if (k === tpSig) return;
+    tpSig = k;
+    App.emit('transport:changed', { page: 'songs' });
+  }
+  function tpPlay() {
+    if (App.active !== 'songs') return;             // both players stop when the page is left: neither starts away from it
+    var t = tutorLoop();
+    if (t && t.on) return;                          // the part loop is what plays
+    if (cur) {
+      if (pl.running) return;
+      plStart();
+      if (!pl.running && App.toast) {               // the loop range is empty: the status line says so, far from the top bar
+        var why = els.status ? els.status.textContent : '';
+        App.toast(why ? why.charAt(0).toUpperCase() + why.slice(1) : 'The song can’t start here');
+      }
+      return;
+    }
+    if (t) { App.songTutor.loop(t.part); return; }
+    if (App.toast) App.toast('Load a song first');
+  }
+  function tpPause() {
+    var t = tutorLoop();
+    if (t && t.on) { App.songTutor.stop(); return; }   // a part loop has no pause: it stops
+    plPause();
+  }
+  function tpStop() {
+    var t = tutorLoop();
+    if (t && t.on) App.songTutor.stop();
+    if (els.tabout) plStop();
+  }
+  var transport = {
+    label: tpLabel, state: tpState, play: tpPlay, pause: tpPause, stop: tpStop,
+    canPlay: tpCanPlay,
+    canPause: function () { var t = tutorLoop(); return !(t && t.on); }   // a part loop has no pause, the bar-loop player has
+  };
+  // the song tutorial's part loop started or stopped, or the part Play would loop is another one
+  App.on('sgt:target', tpNote);
 
   // the CONTROLLER REMOTE (js/remote.js): NEXT = the Play / Pause button,
   // BACK = from loop A again, STOP = the reset button (pause + rewind). Where
@@ -513,6 +577,7 @@
     plStop();
     cur = song;
     renderSong();
+    tpNote();
   }
 
   // ---------------- init ----------------
@@ -551,7 +616,7 @@
     rootEl.innerHTML =
       '<div class="card sg-open" id="sg-open">' +
         '<h2>Open a score</h2>' +
-        '<div class="muted small" style="margin-bottom:8px">A MIDI file, a MusicXML score (.musicxml, .xml or .mxl from MuseScore, Sibelius, Dorico, Finale), a text tab, or SHEET MUSIC: a PDF or a photo of printed music, turned into notes &mdash; then choose where it goes. Everything is read on your device.</div>' +
+        '<div class="muted small" style="margin-bottom:8px">A MIDI file, a MusicXML score (.musicxml, .xml or .mxl from MuseScore, Sibelius, Dorico, Finale), a text tab, or sheet music: a PDF or a photo of printed music, turned into notes &mdash; then choose where it goes. Everything is read on your device.</div>' +
         '<div class="row tight"><label class="btn sm primary sg-openbtn">Choose a file<input type="file" id="sg-openfile" accept=".mid,.midi,.musicxml,.xml,.mxl,.txt,audio/midi,.pdf,application/pdf,image/*" multiple hidden></label>' +
           '<span class="muted small" id="sg-openmsg" role="status">Nothing open yet.</span></div>' +
         '<div class="row tight" id="sg-scanrow" hidden>' +
@@ -560,7 +625,7 @@
           '<button type="button" class="btn sm" id="sg-scanstop" hidden>Stop</button>' +
         '</div>' +
         '<div class="row tight sg-opendest" id="sg-opendest" hidden>' +
-          '<button type="button" class="btn sm primary" id="sg-opensynth" title="Play it on your synth in the MIDI Hub Player of soundLAB Gear (tempo, key shifter, loop); opens Gear if it is closed">Play on synth</button>' +
+          '<button type="button" class="btn sm primary" id="sg-opensynth" title="Play it on your synth with the MIDI player under Gear (tempo, key shifter, loop)">Play on synth</button>' +
           '<button type="button" class="btn sm" id="sg-openpractice" title="Practice it in the Woodshed (Wait for me / Play at tempo)">Practice</button>' +
           '<button type="button" class="btn sm" id="sg-opentab" title="Show it as guitar tab on this page">Open as tab</button>' +
           '<button type="button" class="btn sm" id="sg-openkeep" title="Keep it in My library (below), to open again any time">Keep in my library</button>' +
@@ -672,14 +737,16 @@
       plPause();
       pl.loopA = parseInt(this.value, 10) || 0;
       pl.idx = 0;
-      if (running) plStart();
+      pl.held = false;
+      if (running) plStart(); else tpNote();
     });
     els.loopB.addEventListener('change', function () {
       var running = pl.running;
       plPause();
       pl.loopB = parseInt(this.value, 10) || 0;
       pl.idx = 0;
-      if (running) plStart();
+      pl.held = false;
+      if (running) plStart(); else tpNote();
     });
 
     els.play.addEventListener('click', function () { if (pl.running) plPause(); else plStart(); });
@@ -800,7 +867,7 @@
         renderLib();
       }).catch(function (e) { openSay(e && e.message ? e.message : 'Could not keep that file.'); });
     });
-    // a tab becomes a score at the shared tempo (for the Hub Player in soundLAB Gear)
+    // a tab becomes a score at the shared tempo (for the MIDI player on Gear > MIDI)
     function tabScore() {
       var song = parseAsciiTab(opened.text); if (!song) throw new Error('No six-line tab found in that file');
       var bpm = parseInt(App.store.get('met.bpm', 100), 10) || 100, notes = [];
@@ -815,27 +882,20 @@
       }
       return Promise.resolve(null);
     }
-    // PLAY ON SYNTH (2.7.0): the MIDI Hub Player is in soundLAB Gear. The file
-    // goes there over a BroadcastChannel (same site, another document: Gear as
-    // this window's side panel since 2.8.0, or Gear in its own window): an open
-    // Gear answers at once; else Gear opens (App.openApp: the panel) and asks for it.
+    // PLAY ON SYNTH: the file opens in the MIDI player on Gear > MIDI (js/midihub.js
+    // SLMidiHub.player), in this same window (3.0: it was a message to another document)
     document.getElementById('sg-opensynth').addEventListener('click', function () {
       if (!opened) return;
-      var msg = { type: 'file', name: opened.name };
-      try { if (opened.kind === 'tab') msg.score = tabScore(); else msg.buf = opened.buf.slice(0); } catch (e) { openSay(e.message); return; }
-      if (typeof BroadcastChannel === 'undefined') { openSay('This browser cannot hand files to soundLAB Gear.'); return; }
-      var ch = new BroadcastChannel('soundlab-gear'), id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sent = false, opening = false;
-      msg.id = id;
-      var stop = setTimeout(function () { ch.close(); if (!sent) openSay(App.gearDock && App.gearDock.can() ? 'soundLAB Gear did not answer. Press Gear in the tab bar and try again.' : 'soundLAB Gear did not answer. Open it from its desktop shortcut and try again.'); }, 20000);
-      ch.onmessage = function (e) {
-        var d = e.data || {};
-        if ((d.type === 'here' && d.id === id) || d.type === 'ready') { if (!sent) { sent = true; ch.postMessage(msg); } return; }
-        if (d.id !== id) return;
-        if (d.type === 'got') { clearTimeout(stop); ch.close(); var here = !!(App.gearDock && App.gearDock.state().open); openSay('Playing on the synth in soundLAB Gear: ' + (d.title || opened.name) + (here ? ' (the Gear panel)' : opening ? '' : ' (switch to its window)')); }
-        else if (d.type === 'error') { clearTimeout(stop); ch.close(); openSay(d.message || 'soundLAB Gear could not open that file.'); }
-      };
-      ch.postMessage({ type: 'hello', id: id });
-      setTimeout(function () { if (!sent) { opening = true; openSay('Opening soundLAB Gear…'); App.openApp('gear', 'midihub'); } }, 400);
+      var pl = window.SLMidiHub && SLMidiHub.player;
+      if (!pl) { openSay('The MIDI player is not available in this build.'); return; }
+      var name = opened.name, p;
+      try { p = opened.kind === 'tab' ? Promise.resolve(pl.loadScore(tabScore())) : pl.loadFile(name, opened.buf.slice(0)); } catch (e) { p = Promise.reject(e); }
+      p.then(function (sum) {
+        var title = (sum && sum.title) || name;
+        openSay('Ready on the synth: ' + title);
+        pl.show();
+        App.toast('From Songs: ' + title + '. Press Play.', 6000);
+      }).catch(function (e) { openSay((e && e.message) || 'Could not open that file.'); });
     });
     document.getElementById('sg-openpractice').addEventListener('click', function () {
       if (!opened) return;
@@ -953,6 +1013,9 @@
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) plPause();
     });
+    // the master Stop (js/transport.js) stops every transport: the player goes back to the start.
+    // The click and Jam may run along with a song as before: only the master's claim stops it.
+    App.on('transport:claim', function (d) { if (d && d.owner === 'master' && (pl.running || pl.held)) plStop(); });
 
     renderLib();
     renderSong();
@@ -987,6 +1050,7 @@
     onShow: function () { if (App.songTutor) App.songTutor.paint(); },
     onHide: onHide,
     onRemote: plRemote,
-    remoteKey: plRemoteKey
+    remoteKey: plRemoteKey,
+    transport: transport
   });
 })();

@@ -48,10 +48,11 @@ light white, since the program leaves pressed feedback to the host.
 | Situation | What the LUMI does |
 |---|---|
 | Lights output is a LUMI (by port name, or Keyboard = LUMI), Web MIDI with SysEx | painter: exact colors |
+| 3.0: this window does not drive the gear (another soundLAB window does) | nothing: no lights, no painter, from this window |
 | Until the LUMI answers BLOCKS | note-on lights, the old way |
 | No answer (`failed:no-answer`), refused API (`no-api`), firmware before 1.3.0 (`old-firmware`), program silent (`ready:unconfirmed` = `no-reply`), connection lost 4 times | hand back (`endAPIMode`), note-on lights again; not retried for that port until "Try exact colors again" (Lights & help) or an unplug |
 | No SysEx permission, iOS / Android bridges | note-on lights (the Lights & help sheet explains SysEx) |
-| Another LED keyboard | note-on brightness as before, never any SysEx |
+| Another LED keyboard | note-on brightness as before, never any SysEx. 3.0: only after Lights On for that keyboard (`lights.other`), and never the synth output |
 | Lights & help Off, or LUMI Display off (clef menu) | hand back: the LUMI's own program ("leave the keyboard's lights alone") |
 | LED scale `off` (legacy value) | painter keeps running and paints dark (night mode without a stored setting); pressed keys still flash |
 | Output changes, the port goes away, the page closes (`pagehide`) | `endAPIMode` (or forget it when the port is gone) |
@@ -59,6 +60,14 @@ light white, since the program leaves pressed feedback to the host.
 One host at a time: another soundLAB window, Key Lights or ROLI Dashboard
 driving the same LUMI fights over its program (the session restarts a few
 times, then falls back to note messages).
+
+3.0: two soundLAB windows no longer fight. One window drives the gear
+(`App.rig.owner`, `docs/RIG.md`) and only that one lights the LUMI. When
+another window takes over, this one hands back first
+(`App.midi.handover`: lights dark, `endAPIMode`) and the new one paints
+0.7 s later. The LUMI is found by its port name for the lights, whatever
+output is selected for music; a synth or a MIDI box never gets "lights".
+Key Lights and ROLI Dashboard are still other hosts.
 
 Octave buttons: the program's report moves the keybed window at once
 (`midi.rangeLo`, `midi:range` with `prev` for a press), so pages switch hands

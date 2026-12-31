@@ -38,12 +38,9 @@
   var NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   function noteName(n) { return NOTE[n % 12] + (Math.floor(n / 12) - 1); }
 
-  // the Hub mutes the app's own voice while it is open (a synth plays itself)
-  // unless the user asked to hear the app too — same rule here
-  function applyMute(on) {
-    if (!midi() || !midi().mute) return;
-    midi().mute('synthtab', on && App.store.get('midihub.hear', false) !== true);
-  }
+  // (until 3.0 this page muted soundLAB's own piano while it was open; who sounds a key is
+  // one rule on every page now: App.rig.quiet, js/rig.js)
+  function applyMute() { }
 
   // ---- the Hub's Control view, borrowed for Edit ----
   function borrow() {
@@ -112,7 +109,7 @@
     var rowId = g('row', 'fav'), ccs = rowCCs(rowId);
     face.innerHTML =
       '<div class="st-top">' +
-        '<button type="button" class="btn sm icon-btn st-explain' + (explainOn() ? ' active' : '') + '" id="st-explain" aria-pressed="' + explainOn() + '" aria-label="Explain the controls" title="Explain: what each control does on the synth">?</button>' +
+        '<button type="button" class="btn sm st-explain' + (explainOn() ? ' active' : '') + '" id="st-explain" aria-pressed="' + explainOn() + '" aria-label="Explain the controls" title="Explain: what each control does on the synth">' + App.icon('help', 16) + '<span>Explain</span></button>' +
         '<div class="seg st-mode" role="group" aria-label="Perform or edit">' +
           '<button type="button" data-mode="perform" class="' + (mode() === 'perform' ? 'active' : '') + '" aria-pressed="' + (mode() === 'perform') + '">Perform</button>' +
           '<button type="button" data-mode="edit" class="' + (mode() === 'edit' ? 'active' : '') + '" aria-pressed="' + (mode() === 'edit') + '">Edit</button>' +
@@ -521,8 +518,8 @@
     init: function (el) {
       deckRoot = el;
       App.injectCSS('synthtab',
-        '#panel-deck .mh-view[data-view=control]{display:block}' +
-        '.st-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}.st-explain{width:44px;height:44px;min-height:44px;padding:0;font:700 17px/1 var(--font-body)}' +
+        '#panel-deck .mh-view[data-view=control]{display:block !important}' +   // (borrowed from the MIDI page, which hides the views it does not show: see [hidden] in css/style.css)
+        '.st-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}.btn.sm.st-explain{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px}' +
         '.st-explain.active{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}' +
         '.st-mode button{min-height:44px;padding:0 16px}' +
         '.st-conn{display:grid;gap:6px;padding:14px 16px;margin:0 0 12px;border-color:var(--accent-line);background:var(--accent-soft)}.st-conn[hidden]{display:none}' +
@@ -537,7 +534,7 @@
         '.st-cap{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--accent-soft);color:var(--accent-ink);font-size:13px;line-height:1.4}' +
         '.st-pins{margin-top:6px;display:grid;gap:6px}.st-pingrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.st-pinhead{display:flex;justify-content:space-between;align-items:center}.st-pinhead .btn{min-height:40px}.st-slot.empty{border-style:dashed;color:var(--muted)}' +
         '.st-slot{min-height:58px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--card-2,rgba(255,255,255,.04));color:var(--text);text-align:left;display:grid;gap:2px;align-content:start;font:inherit}' +
-        '.st-slot.active{border-color:var(--accent-line);background:var(--accent-soft)}.st-slotname{font-weight:600;font-size:13px;overflow-wrap:anywhere}.st-slotsub{font-size:11px;color:var(--muted)}' +
+        '.st-slot.active{border-color:var(--accent-line);background:var(--accent-soft)}.st-slotname{font-weight:600;font-size:13px;overflow-wrap:anywhere}.st-slotsub{font-size:12px;color:var(--muted)}' +
         '.st-strips{display:grid;gap:10px;padding:14px 16px}.st-striphead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.st-lab{font-size:13px;font-weight:600;color:var(--muted)}' +
         '.st-val{font:600 15px/1 var(--font-body);font-variant-numeric:tabular-nums}.st-hero+.st-striphead .st-val,#st-superval{font:600 26px/1 var(--font-condensed);color:var(--accent-ink)}' +
         '.st-strip{position:relative;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card-2,rgba(255,255,255,.05));overflow:hidden;touch-action:none;cursor:pointer;user-select:none}' +
@@ -555,7 +552,7 @@
         '#st-form{display:grid;gap:12px}.st-formrow{display:flex;gap:8px;align-items:flex-end}.st-grow{flex:1}#st-form input[type=text]{min-height:44px;font-size:16px;width:100%;box-sizing:border-box}' +
         '.st-colours{display:flex;gap:6px;align-items:center;min-height:44px}.st-swatch{width:32px;height:32px;border-radius:50%;border:3px solid transparent;padding:0}.st-swatch.active{border-color:var(--text)}' +
         '.st-incs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.st-inc{min-height:52px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);text-align:left;display:grid;gap:2px;font:inherit}' +
-        '.st-inc.active{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-ink)}.st-incname{font-weight:600;font-size:14px}.st-incsub{font-size:11px;color:var(--muted);overflow-wrap:anywhere}' +
+        '.st-inc.active{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent-ink)}.st-incname{font-weight:600;font-size:14px}.st-incsub{font-size:12px;color:var(--muted);overflow-wrap:anywhere}' +
         '.st-splitbox{padding:10px 12px;border-radius:10px;border:1px dashed var(--line);display:grid;gap:8px}.st-splithead{display:flex;justify-content:space-between;gap:8px;align-items:baseline}' +
         '.st-splitrow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.st-splitrow .seg button,.st-splitrow .btn{min-height:44px}.st-splitrow select{min-height:44px}.st-formacts{display:flex;gap:8px}' +
         '@media (min-width:900px){.st-four{grid-template-columns:repeat(4,minmax(0,1fr))}.st-pingrid{grid-template-columns:repeat(8,minmax(0,1fr))}}');

@@ -50,7 +50,8 @@ Matt's ask (2026-12-11): "make it so practice and learn mode keys respond to
 spotify link".
 
 - **Song key tab.** While Follow Spotify has a song, the Scale lessons card on
-  the Keys page (also opened from Learn > Keys scale lessons) shows a first tab
+  the Keys page (also opened by the "Keys scale lessons" button of the instrument bar
+  on Exercises; "Learn > Keys scale lessons" before 3.0) shows a first tab
   **Song key** with five lessons in the song's key: its own scale with the right
   hand and the left hand, its pentatonic (minor for minor and Dorian songs,
   major for major and Mixolydian), 2 octaves, and in 3rds. A note above the
@@ -203,7 +204,7 @@ about 0.7 s for this. Suite `chordtrack`.
 
 ## Song tutorial (2.5.6)
 
-The first card of **Play > Songs** (`js/songtutor.js`, `App.songTutor`) turns the chords soundLAB
+The first card of **Songs > Songs** (Play > Songs before 3.0; `js/songtutor.js`, `App.songTutor`) turns the chords soundLAB
 already hears and remembers for the Spotify song (`App.nowPlaying.chordList()`, the same list
 as Active chords and the real home note) into a chord chart. It adds no listener of its own.
 

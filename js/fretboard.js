@@ -831,8 +831,10 @@
     prGuided = false;
   }
   function prRebuild() {
+    var held = !pr.running && pr.idx > 0; // a paused run starts over: the master transport hears it
     pr.idx = 0;
     pr.pausedAtIdx = -1;
+    if (held) App.emit('transport:changed', { page: 'fretboard' });
     if (!pr.running) return;
     pr.path = prPath();
     pr.seq = prSeq(pr.path, pr.pattern, pr.dir);
@@ -1281,6 +1283,7 @@
     document.querySelectorAll('.fb-alt-play').forEach(function (ab) {
       ab.innerHTML = running ? App.icon('pause', 14) + ' Pause' : App.icon('play', 14) + ' Play';
     });
+    App.emit('transport:changed', { page: 'fretboard' }); // the master transport (js/transport.js) mirrors it
   }
 
   function prStart() {
@@ -1330,6 +1333,7 @@
       var el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
+    App.emit('transport:changed', { page: 'fretboard' }); // paused -> back at the first note
   }
 
   function prToggle() {
@@ -1698,7 +1702,7 @@
 
   function init(rootEl) {
     App.injectCSS('fretboard',
-      '.fb-field{display:inline-flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--label)}' +
+      '.fb-field{display:inline-flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;letter-spacing:.1px;color:var(--label)}' +
       '.fb-board{position:relative;display:flex;flex-direction:column;gap:10px}' +
       '.fb-board.fb-max{position:fixed;inset:0;z-index:200;margin:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}' +
       // truly fullscreen: board only — every control row disappears, one floating
@@ -1706,7 +1710,7 @@
       '.fb-board.fb-max .fb-toolbar,.fb-board.fb-max .fb-practice,.fb-board.fb-max .fb-posrow{display:none}' +
       '.fb-exitmax{display:none;position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));z-index:210;width:44px;height:44px;' +
         'align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);' +
-        'background:rgba(19,17,20,0.72);color:#ede8e0;font-size:19px;line-height:1;cursor:pointer;' + // fixed dark chip: keep light glyph in BOTH themes
+        'background:rgba(13,16,20,0.74);color:#eef1f5;font-size:19px;line-height:1;cursor:pointer;' + // fixed dark chip: keep light glyph in BOTH themes
         'opacity:0.85}' +
       '.fb-exitmax:hover{opacity:1;border-color:var(--accent)}' +
       '.fb-board.fb-max .fb-exitmax{display:flex}' +
@@ -1724,9 +1728,9 @@
       // would otherwise beat .fb-exitmax's display:none — same specificity)
       '.fb-board:not(.fb-max) .fb-strokemax{display:none}' +
       '#fb-modeflash{position:absolute;top:calc(70px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:205;' +
-        'background:rgba(19,17,20,0.85);border:1px solid var(--accent);color:#ede8e0;' +
-        'border-radius:999px;padding:8px 18px;font-family:var(--font-display);font-size:17px;' +
-        'letter-spacing:1px;white-space:nowrap;opacity:0;pointer-events:none}' +
+        'background:rgba(13,16,20,0.88);border:1px solid var(--accent);color:#eef1f5;' +
+        'border-radius:999px;padding:8px 18px;font-family:var(--font-display);font-size:18px;font-weight:600;' +
+        'letter-spacing:.2px;white-space:nowrap;opacity:0;pointer-events:none}' +
       '#fb-modeflash.show{animation:fb-modeflash 1.4s ease forwards}' +
       '@keyframes fb-modeflash{0%{opacity:0}12%{opacity:1}70%{opacity:1}100%{opacity:0}}' +
       '.fb-toolbar{flex:0 0 auto}' +
@@ -1735,8 +1739,8 @@
       // (an equal-padding reset here once slid option text under the chevron)
       '#fb-board .fb-practice select{padding:6px 26px 6px 9px;font-size:13px;background-position:right 8px center}' + // id: beats the light-theme select rule
       '.fb-practice input[type=number]{padding:6px 8px;font-size:13px}' +
-      '.fb-title{font-family:var(--font-display);font-size:19px;font-weight:600;letter-spacing:1px;' +
-        'text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}' +
+      '.fb-title{font-family:var(--font-display);font-size:21px;font-weight:600;letter-spacing:.1px;' +
+        'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}' +
       '.fb-gearbtn{font-size:17px;line-height:1;padding:6px 10px}' +
       '.fb-scroll{flex:1 1 auto;min-height:0;display:flex;overflow:auto;overscroll-behavior:contain;' +
         'touch-action:pan-x pan-y;cursor:grab;scrollbar-width:thin;-webkit-overflow-scrolling:touch;' +
@@ -1757,7 +1761,7 @@
         'border-radius:12px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,0.55);' +
         'max-height:calc(100% - 66px);overflow:auto}' +
       '.fb-colpick{display:inline-flex;flex-direction:column;align-items:center;gap:3px;' +
-        'font-size:11px;color:var(--muted);font-weight:600}' +
+        'font-size:12px;color:var(--muted);font-weight:600}' +
       '.fb-colpick input[type=color]{width:36px;height:27px;border:1px solid var(--line);' +
         'border-radius:6px;padding:1px;background:var(--card2);cursor:pointer}' +
       '[data-theme=light] .fb-jam-ring{stroke:rgba(0,0,0,0.6)}' +
@@ -1790,7 +1794,7 @@
       '.fb-note{display:inline-flex;flex-direction:column;align-items:center;gap:1px;background:var(--card2);' +
         'border:1px solid var(--line);border-radius:10px;padding:7px 13px;min-width:52px}' +
       '.fb-note b{font-size:16px;line-height:1.2}' +
-      '.fb-note span{font-size:11px;color:var(--muted);font-weight:600}' +
+      '.fb-note span{font-size:12px;color:var(--muted);font-weight:600}' +
       '.fb-note.fb-note-root{border-color:var(--accent)}' +
       '.fb-note.fb-note-root b{color:var(--accent)}' +
       ':root{--fb-nut:#d8cdb8}:root[data-theme=light]{--fb-nut:#9a8c74}' +
@@ -2230,12 +2234,23 @@
     if (els.settings) els.settings.classList.remove('open');
   }
 
+  // THE MASTER TRANSPORT (js/transport.js): the practice runner, as the Play / Pause and
+  // reset buttons drive it. ONE object for the Neck, Tab and Notation pages: they share the runner.
+  var prTransport = {
+    label: 'Scale run',
+    state: function () { return { playing: !!pr.running, paused: !pr.running && pr.idx > 0, recording: false }; },
+    play: function () { if (!pr.running) prStart(); },
+    pause: prPause,
+    stop: prStop
+  };
+
   App.register('fretboard', {
     init: init,
     onShow: onShow,
     onHide: onHide,
     onRemote: prRemote,
-    remoteKey: prRemoteKey
+    remoteKey: prRemoteKey,
+    transport: prTransport
   });
 
   // ---------------- Tab + Notation as full pages ----------------
@@ -2309,7 +2324,8 @@
     onShow: function () { altShow('tab'); },
     onHide: maybePause,
     onRemote: prRemote,
-    remoteKey: prRemoteKey
+    remoteKey: prRemoteKey,
+    transport: prTransport
   });
 
   App.register('notation', {
@@ -2317,6 +2333,7 @@
     onShow: function () { altShow('notation'); },
     onHide: maybePause,
     onRemote: prRemote,
-    remoteKey: prRemoteKey
+    remoteKey: prRemoteKey,
+    transport: prTransport
   });
 })();

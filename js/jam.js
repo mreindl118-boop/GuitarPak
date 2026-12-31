@@ -172,7 +172,7 @@
   }
 
   function keyScale() {
-    var v = App.store.get('fb.scale', 'major');
+    var v = App.store.get('fb.scale', 'minorPent');   // nothing stored = the app's default key
     return Theory.parentScale(v); // pentatonic / blues -> the major or minor key around it
   }
 
@@ -914,6 +914,7 @@
     els.finish.disabled = !playing;
     els.finish.textContent = finishing ? 'Ending…' : 'Finish';
     els.resume.style.display = override ? '' : 'none';
+    App.emit('transport:changed', { page: 'jam' }); // the master transport (js/transport.js) mirrors it
   }
 
   function renderForm() {
@@ -1048,7 +1049,7 @@
       // the key is a caption for the palette, not one of its (tappable) chips
       '#jam-keylabel{background:transparent;border-color:transparent;box-shadow:none;padding-left:0;' +
         'color:var(--label);font-weight:600}' +
-      '.jam-mixlabel{font-size:12px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--label)}' +
+      '.jam-mixlabel{font-size:13px;font-weight:500;letter-spacing:.1px;color:var(--label)}' +
       '.jam-editor{margin-top:12px;padding:12px 14px;background:var(--card2);border:1px solid var(--line);border-radius:12px}'
     );
 
@@ -1454,6 +1455,13 @@
 
   App.register('jam', {
     init: init,
+    // THE MASTER TRANSPORT (js/transport.js): the band, as the Play / Stop button drives it (no pause)
+    transport: {
+      label: 'Jam band',
+      state: function () { return { playing: !!playing, paused: false, recording: false }; },
+      play: function () { play(); },
+      stop: function () { if (playing) stop(); }
+    },
     onShow: function () {
       if (playing && lightNow) lightChord(lightNow);   // back while the band plays: its chord on the keys again
       // warm the sample bank so the FIRST Play already sounds like the band

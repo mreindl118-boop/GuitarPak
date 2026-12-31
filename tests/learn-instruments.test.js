@@ -78,10 +78,13 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
     ok(guitar.rows === 6 && /Six-string guitar/.test(guitar.label), 'Guitar retains its original six-string fretboard behavior');
     await page.evaluate(() => SLQuiz.stop());
 
-    for (const destination of ['quiz', 'chords', 'theory', 'practiceplan']) {
+    for (const destination of ['quiz', 'chords', 'theory']) {
       await page.evaluate(pageId => App.switchTo(pageId), destination);
       ok(await page.locator('#learn-instruments').isVisible() && await page.locator('#learn-instrument').inputValue() === 'guitar', 'Learn category and entry links remain visible on ' + destination);
     }
+    await page.evaluate(() => App.switchTo('practiceplan'));
+    ok(!await page.locator('#learn-instruments').isVisible() && await page.locator('#ps-card [data-ps-inst]').count() === 4,
+      'Practice > Today (3.0) has its own Instrument pick: the Learn category bar is not shown there');
     await page.evaluate(() => App.switchTo('shed'));
     ok(!await page.locator('#learn-instruments').isVisible(), 'Learn category bar stays scoped to Learn pages');
     await page.evaluate(() => App.switchTo('quiz'));

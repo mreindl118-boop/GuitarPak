@@ -61,7 +61,7 @@
     '.tun-note.tun-idle { color: var(--ctl-border); text-shadow: none; }' +
     '.tun-row { align-items: flex-end; }' +
     '.tun-row .tun-strlabel { min-height: var(--h-ctl); }' +
-    '.tun-stat { font-size: 11.5px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--label); }' +
+    '.tun-stat { font-size: 13px; font-weight: 500; letter-spacing: 0.1px; color: var(--label); }' +
     '#tun-streak, #tun-best { color: var(--text); margin-left: 6px; letter-spacing: 1px; }' +
     '#tun-freq { font-variant-numeric: tabular-nums; margin-bottom: 2px; }' +
     '#tun-chips { margin: 10px 0; }' +

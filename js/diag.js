@@ -30,9 +30,7 @@
   try { ls = root.localStorage; ls.getItem(KEY); } catch (e) { ls = null; }
   var sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   var version = '', pageFn = function () { return ''; };
-  var docked = false;
-  try { docked = root.self !== root.top; } catch (e) { docked = true; }
-  function app() { return root.SL_APP === 'gear' ? (docked ? 'gear-dock' : 'gear') : 'main'; }
+  function app() { return 'main'; } // one app since 3.0 (older rows say 'gear' / 'gear-dock' for the Gear page)
   function read(k, d) { if (!ls) return d; try { var v = JSON.parse(ls.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function write(k, v) { if (!ls) return; try { ls.setItem(k, JSON.stringify(v)); } catch (e) { /* full or blocked: keep going */ } }
   function page() { try { return String(pageFn() || ''); } catch (e) { return ''; } }

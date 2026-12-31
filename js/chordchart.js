@@ -42,7 +42,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function mod12(n) { return ((n % 12) + 12) % 12; }
   function isWhite(m) { return WHITE_PCS.indexOf(mod12(m)) !== -1; }
-  function flat() { return Theory.FLAT_KEYS && Theory.FLAT_KEYS.has(App.store.get('fb.root', 0)); }
+  function flat() { return Theory.FLAT_KEYS && Theory.FLAT_KEYS.has(App.store.get('fb.root', 9)); }
 
   function blankCard() { return { id: uid(), name: '', hand: 'R', kind: 'chord', text: '', notes: [] }; }
   function blankChart(title) {
@@ -332,15 +332,69 @@
     }
     player = { timers: [] };
     step();
+    tpNote();
   }
   function stopPlay() {
     if (!player) return;
     player.timers.forEach(clearTimeout); player = null;
     if (root) { paintTools(); lightLumi(); }
+    tpNote();
   }
-  App.on('transport:claim', function (d) { if (d && d.owner !== 'chart') stopPlay(); });
+  // "Play it in" on / off (the chip, and the master transport's Record)
+  function setListen(on) {
+    on = !!on;
+    if (listen === on) return;
+    listen = on;
+    if (root) { paintTools(); say(listen ? 'Play notes on your keyboard: each one drops a dot (play it again to take it off).' : ''); }
+    tpNote();
+  }
+  // the master Stop (js/transport.js) also ends "Play it in"; every other transport only stops Play all
+  App.on('transport:claim', function (d) {
+    if (!d || d.owner === 'chart') return;
+    if (d.owner === 'master') stopAll(); else stopPlay();
+  });
+
+  // THE MASTER TRANSPORT (the one Play / Stop / Record control in the top bar reads
+  // App.moduleOf('chart').transport): Play = Play all, Record = Play it in, Stop = both off.
+  // The same functions as the page's own buttons.
+  function hasDots() { return !!chart && chart.cards.some(function (c) { return c.notes.length; }); }
+  function tpState() { return { playing: !!player, paused: false, recording: !!(visible && listen) }; }
+  var tpSig = '', tpHold = 0;
+  function tpNote() {
+    if (tpHold) return;
+    var st = tpState(), k = (st.playing ? 'p' : '') + (st.recording ? 'r' : '');
+    if (k === tpSig) return;
+    tpSig = k;
+    App.emit('transport:changed', { page: 'chart' });
+  }
+  // Play all and Play it in off, as ONE change
+  function stopAll() { tpHold++; stopPlay(); setListen(false); tpHold--; tpNote(); }
+  var transport = {
+    label: function () { return chart && chart.title ? String(chart.title) : 'Chord chart'; },
+    state: tpState,
+    play: function () {
+      if (player || !root || !visible) return;   // Play all stops when the page is left: it never starts away from it
+      if (!hasDots()) { say('Put some dots on first.'); if (App.toast) App.toast('Put some dots on the chart first'); return; }
+      playAll();
+    },
+    stop: stopAll,
+    record: function () { if (root && visible) setListen(!listen); },
+    canRecord: function () { return !!root && visible; }
+  };
   // charts synced from GitHub (js/chartsync.js): read them again
   App.on('charts:synced', function () { if (!all) return; load(); if (visible) paint(); });
+  // open one chart from another page (js/songlist.js): what the picker does, then the page
+  App.chordChart = {
+    open: function (id) {
+      var a = App.store.get('cc.charts', null);
+      if (!Array.isArray(a) || !a.some(function (c) { return c && typeof c.id === 'string' && c.id.slice(0, 20) === id; })) return false;
+      stopPlay();
+      App.store.set('cc.active', id); undo = []; sel = 0;
+      if (all) { load(); if (visible) paint(); }
+      App.switchTo('chart');
+      return true;
+    }
+  };
 
   // ---------- editing ----------
   function applyTool(ci, m) {
@@ -494,7 +548,7 @@
         case 'cc-up': if (sel > 0) change(function () { chart.cards.splice(sel - 1, 0, chart.cards.splice(sel, 1)[0]); sel--; }); break;
         case 'cc-down': if (sel < chart.cards.length - 1) change(function () { chart.cards.splice(sel + 1, 0, chart.cards.splice(sel, 1)[0]); sel++; }); break;
         case 'cc-rm': change(function () { chart.cards.splice(sel, 1); if (!chart.cards.length) chart.cards.push(blankCard()); sel = Math.min(sel, chart.cards.length - 1); }); break;
-        case 'cc-listen': listen = !listen; paintTools(); say(listen ? 'Play notes on your keyboard: each one drops a dot (play it again to take it off).' : ''); break;
+        case 'cc-listen': setListen(!listen); break;
         case 'cc-lumi': lumiOn = !lumiOn; App.store.set('cc.lumi', lumiOn); paintTools(); lightLumi(); break;
         case 'cc-playall': playAll(); break;
         case 'cc-print': window.print(); break;
@@ -562,7 +616,7 @@
   });
 
   function css() {
-    return '.cc-top .cc-titlein{font:400 26px/1.1 var(--font-display);letter-spacing:.02em;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--text);min-width:0;flex:1 1 220px;padding:4px 2px}' +
+    return '.cc-top .cc-titlein{font:600 26px/1.1 var(--font-display);background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--text);min-width:0;min-height:0;flex:1 1 220px;padding:4px 2px}' +
       '.cc-help{margin:10px 0 0}' +
       '.cc-tools{display:flex;flex-direction:column;gap:10px}' +
       '.cc-tools .row{flex-wrap:wrap}' +
@@ -588,7 +642,7 @@
       '.cc-card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px 12px;cursor:pointer}' +
       '.cc-card.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}' +
       '.cc-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}' +
-      '.cc-name{flex:1;min-width:0;font:600 18px var(--font-condensed,var(--font-body));background:transparent;border:0;border-bottom:1px dashed var(--line);color:var(--text);padding:2px}' +
+      '.cc-name{flex:1;min-width:0;min-height:0;font:600 18px var(--font-condensed,var(--font-body));background:transparent;border:0;border-bottom:1px dashed var(--line);border-radius:0;color:var(--text);padding:2px}' +
       '.cc-name::placeholder{color:var(--muted);opacity:.8}' +
       '.cc-hand{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}' +
       '.cc-text{margin-top:6px;font-size:13px;color:var(--muted)}' +
@@ -600,7 +654,7 @@
       '.cc-fing{font:700 12px var(--font-body);fill:#1d4ed8;pointer-events:none}' +
       '.cc-fingb{fill:#9cc2ff}' +
       '.cc-ord{font:700 9px var(--font-body);fill:#1c1206;pointer-events:none}' +
-      '.cc-oct{font:600 7.5px var(--font-body);fill:#8a8073;pointer-events:none}' +
+      '.cc-oct{font:600 11px var(--font-body);fill:#6f665b;pointer-events:none}' +
       '.cc-add{display:flex;align-items:center;justify-content:center;gap:8px;min-height:130px;border:2px dashed var(--line);border-radius:14px;background:transparent;color:var(--muted);font:600 15px var(--font-body);cursor:pointer}' +
       '.cc-add:hover{color:var(--text);border-color:var(--accent-line)}' +
       '@media print{body *{visibility:hidden!important}#cc-sheet,#cc-sheet *{visibility:visible!important}' +
@@ -617,8 +671,10 @@
       lumiOn = App.store.get('cc.lumi', true) !== false;
       load(); paint();
     },
-    onHide: function () { stopPlay(); visible = false; listen = false; lightLumi(); },
-    onBack: function () { return false; }
+    // hidden first: Play all and Play it in end as ONE change for the master transport
+    onHide: function () { visible = false; listen = false; stopPlay(); lightLumi(); tpNote(); },
+    onBack: function () { return false; },
+    transport: transport
   });
 
   window.SLChart = {

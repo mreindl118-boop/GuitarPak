@@ -242,6 +242,7 @@ async function newPage(browser, opts) {
     o.undone = part2().noteHigh; o.undoLabel = __q('#dx-ledit [data-lev="hi"]').textContent;
     // keys on a handle: Arrow = one key, PageUp = an octave, never past the other end
     const lo = __q('#dx-lanes [data-grip="lo"]'); lo.focus();
+    { const fc = getComputedStyle(lo); o.ring = [lo.matches(':focus-visible'), fc.outlineStyle, parseFloat(fc.outlineWidth)]; }
     const key = (k) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
     key('ArrowRight'); await __wait(80); key('ArrowRight'); await __wait(400);
     o.loKeys = part2().noteLow; o.focusKept = document.activeElement && document.activeElement.dataset.grip;
@@ -267,6 +268,7 @@ async function newPage(browser, opts) {
   ok(bars.role === 'button' && bars.exp0 === 'false' && bars.exp1 === 'true', 'a bar is a button that opens (aria-expanded)');
   ok(bars.open && bars.sel === '2' && bars.under, 'tap Part 2: its controls open right under its own bar');
   ok(bars.dim === 5 && bars.grips === 2, 'the other bars step back, the open one gets two handles');
+  ok(bars.ring[0] && bars.ring[1] === 'solid' && bars.ring[2] >= 2, 'a handle held by the keyboard shows a focus ring (3.0 look: it had none, its outline named a shadow token): ' + JSON.stringify(bars.ring));
   ok(bars.name === 'P5 Resonance Comp' && bars.keys.join(' ') === 'C3 B4', 'it names the Part and its keys in MODX names: ' + bars.name + ' ' + bars.keys.join('-'));
   ok(bars.quiet === 0, 'opening a bar sends nothing to the MODX');
   ok(bars.lo === 59 && bars.loName === 'B2' && bars.sentLo[0] === 'F0 43 10 7F 1C 07 31 01 1E 3B F7', 'Keys ◀ = lowest key B2 = Parameter Change 31 01 1E 3B: ' + bars.sentLo[0]);

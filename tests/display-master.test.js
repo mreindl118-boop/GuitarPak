@@ -73,8 +73,9 @@ async function openApp(browser) {
     ok(typeof noPort.state.reason === 'string' && noPort.state.reason.length > 0,
       'unconfigured display exposes a useful connection reason');
     // 2.5.3: the reason sent people to the LUMI practice page (Keys > LUMI), which left the app
-    ok(/Settings › MIDI keyboard/.test(noPort.state.reason) && /Key lights/.test(noPort.state.reason) && !/Keys\s*(→|›|>)\s*LUMI|LUMI practice/.test(noPort.state.reason),
-      'the reason names the place that exists (Settings › MIDI keyboard, Key lights), not the LUMI page that left: "' + noPort.state.reason + '"');
+    // 3.0: the one place for the gear is My gear (the cable button in the top bar)
+    ok(/My gear/.test(noPort.state.reason) && /Connect/.test(noPort.state.reason) && !/Keys\s*(→|›|>)\s*LUMI|LUMI practice/.test(noPort.state.reason),
+      'the reason names the place that exists (My gear and its Connect button), not the LUMI page that left: "' + noPort.state.reason + '"');
     ok(noPort.shown.indexOf(noPort.state.reason) !== -1, 'the key menu shows that reason under the LUMI Display switch: "' + noPort.shown + '"');
 
     await page.evaluate(async () => {
@@ -218,10 +219,12 @@ async function openApp(browser) {
       'a saved empty display output no longer switches the key lights off everywhere: they are on the LUMI picked in Settings: ' + JSON.stringify([none.lumi.stored, none.lumi.state.name, none.lumi.lit]));
     ok(none.off === 0 && none.on.lit === 14 && none.on.stored === '"lumi-out"' && none.on.state.outputId === 'lumi-out',
       'LUMI Display off and on again works from that state and remembers the LUMI: ' + JSON.stringify([none.off, none.on.lit, none.on.stored]));
-    ok(!none.synth.state.configured && !none.synth.state.connected && none.synth.lumiLit === 0 && none.synth.synthLights === 0,
-      'with a synth picked under Key lights and no LUMI chosen, nothing is lit and no light note goes to the synth: ' + JSON.stringify([none.synth.state.configured, none.synth.lumiLit, none.synth.synthLights]));
-    ok(/Settings › MIDI keyboard/.test(none.synth.shown) && !/Keys\s*(→|›|>)\s*LUMI/.test(none.synth.shown),
-      'the key menu then says where to pick the LUMI: "' + none.synth.shown + '"');
+    // 3.0: the lights no longer follow the selected output. A connected LUMI is found by its name and
+    // stays lit; the synth that is now the output gets no light note (it would play it)
+    ok(none.synth.state.configured && none.synth.state.connected && /LUMI/.test(none.synth.state.name) && none.synth.lumiLit === 14 && none.synth.synthLights === 0,
+      'with a synth picked as the output and no LUMI pinned, the LUMI found by its name stays lit and no light note goes to the synth: ' + JSON.stringify([none.synth.state.name, none.synth.lumiLit, none.synth.synthLights]));
+    ok(/LUMI Display is on/.test(none.synth.shown) && /LUMI/.test(none.synth.shown) && !/Keys\s*(→|›|>)\s*LUMI|Settings › MIDI keyboard/.test(none.synth.shown),
+      'and the key menu says the lights are on the LUMI: "' + none.synth.shown + '"');
     ok(none.back.state.configured && none.back.state.connected && none.back.lit === 14,
       'picking the LUMI under Key lights again brings the lights back: ' + JSON.stringify([none.back.state.name, none.back.lit]));
 

@@ -39,7 +39,7 @@
   display: block;
   font-family: var(--sl-font-cond);
   font-weight: 700;
-  font-size: var(--sl-text-sm);
+  font-size: var(--sl-text-xs);
   letter-spacing: var(--sl-eyebrow-ls);
   text-transform: uppercase;
   color: var(--sl-accent-text);
@@ -48,10 +48,9 @@
   margin: 2px 0 0;
   font-family: var(--sl-font-display);
   font-weight: 400;
-  font-size: clamp(40px, 5vw, 60px);
-  line-height: var(--sl-leading-tight);
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  font-size: clamp(38px, 4.6vw, 56px);
+  line-height: 1;
+  letter-spacing: 0;
 }
 .bp-hero-clock { display: flex; align-items: stretch; gap: var(--sl-space-2); }
 .bp-keydoor, .bp-tap {
@@ -71,8 +70,7 @@
   font-family: var(--sl-font-cond);
   font-weight: 600;
   font-size: var(--sl-text-xs);
-  letter-spacing: var(--sl-eyebrow-ls);
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--sl-ink-muted);
 }
 .bp-keydoor::before { content: 'Key'; }
@@ -116,7 +114,6 @@
   font-family: var(--sl-font-display);
   font-size: var(--sl-text-lg);
   letter-spacing: var(--sl-caps-ls);
-  text-transform: uppercase;
   transition: background var(--sl-dur-fast) var(--sl-ease), color var(--sl-dur-fast) var(--sl-ease);
 }
 .bp-mode.on { background: var(--sl-accent); color: var(--sl-accent-ink); }
@@ -176,7 +173,6 @@
   font-weight: 400;
   font-size: var(--sl-text-lg);
   letter-spacing: var(--sl-caps-ls);
-  text-transform: uppercase;
 }
 .bp-play.on { border-color: var(--sl-accent-line); background: var(--sl-accent-soft); color: var(--sl-ink); }
 .bp-rec .ic { color: var(--sl-bad); }
@@ -600,7 +596,6 @@
   font-weight: 400;
   font-size: var(--sl-text-lg);
   letter-spacing: var(--sl-caps-ls);
-  text-transform: uppercase;
   box-shadow: var(--sl-accent-glow);
 }
 .bp-btn-danger { color: var(--sl-bad); }
@@ -621,7 +616,7 @@
   .bp-chip:not(.on):not(:disabled):hover, .bp-btn:not(.bp-btn-primary):hover, .bp-iconbtn:hover { border-color: var(--sl-accent-line); }
 }
 .bp-card { padding: var(--sl-space-4); border: 1px solid var(--sl-line); border-radius: var(--sl-radius-md); background: var(--sl-surface); }
-.bp-h2 { margin: 0; font-family: var(--sl-font-display); font-weight: 400; font-size: var(--sl-text-xl); line-height: 1.05; letter-spacing: 0.02em; text-transform: uppercase; }
+.bp-h2 { margin: 0; font-family: var(--sl-font-display); font-weight: 400; font-size: var(--sl-text-xl); line-height: 1.05; letter-spacing: 0.005em; }
 .bp-p { margin: 0; color: var(--sl-ink-muted); font-size: var(--sl-text-sm); }
 .bp-hint { margin: 0; color: var(--sl-ink-muted); font-size: var(--sl-text-xs); }
 
@@ -715,9 +710,8 @@
   font-family: var(--sl-font-display);
   font-weight: 400;
   font-size: var(--sl-display-sm);
-  line-height: 1.02;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  line-height: 1.05;
+  letter-spacing: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

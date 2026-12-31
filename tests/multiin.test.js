@@ -12,6 +12,10 @@ async function newPage(browser, seed) {
   await ctx.addInitScript((seed) => {
     ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
     localStorage.setItem('guitarlab.lights.painter', 'false'); // the note-message path (a silent stand-in LUMI would wait 1.5 s since 2.8.2; the painter: tests/lumi-painter)
+    // 3.0: the LUMI plays soundLAB here (My gear's switch). Set to Synth, its keys would go on to the
+    // MODX on every page and soundLAB would stay quiet for them (suites lumiplays, rig); this suite
+    // counts what reaches the MODX as LIGHTS and what soundLAB sounds
+    localStorage.setItem('guitarlab.rig.keys', JSON.stringify('app'));
     for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
     window.__sent = { 'out-modx': [], 'out-lumi': [] };
     const mkIn = (id, name) => ({ id, name, state: 'connected', onmidimessage: null });
@@ -86,12 +90,14 @@ async function newPage(browser, seed) {
   const y = await page.evaluate(() => {
     window.__sent['out-modx'].length = 0;
     App.midi.setOutput('out-modx');
+    window.__sent['out-lumi'].length = 0;
     App.midi.guide(64, 65); __play('lumi', 60);
-    const o = { lumi: App.midi.lumi, notes: __notesTo('out-modx') };
+    const o = { lumi: App.midi.lumi, notes: __notesTo('out-modx'), toLumi: __notesTo('out-lumi'), display: App.midi.displayState.name };
     App.midi.guide(null, null); App.midi.setOutput('out-lumi');
     return o;
   });
-  ok(y.lumi === false && y.notes === 0, 'MODX output + LUMI among the inputs: not treated as a LUMI, no note-on lights sent: ' + JSON.stringify(y));
+  ok(y.notes === 0, 'the MODX picked as the output: no note-on “lights” are sent to it: ' + JSON.stringify(y));
+  ok(y.lumi === true && y.toLumi > 0 && /LUMI/.test(y.display), '3.0: the lights still go to the LUMI, found by its name (they never follow the selected output to a synth): ' + JSON.stringify(y));
 
   console.log('# MIDI Hub input picker');
   const h = await page.evaluate(() => {
