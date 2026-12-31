@@ -47,7 +47,7 @@ const J = JSON.stringify;
       tour: !!(window.Help && Help.TOURS.midihub && Help.TOURS.midihub.length)
     };
   });
-  ok(nav.active === 'midihub' && nav.group === 'Synth' && nav.pills === 'Deck|Live|Hub', 'MIDI Hub is the Hub pill of the Synth tab (1.3): ' + nav.pills);
+  ok(nav.active === 'midihub' && (nav.group || '').trim() === 'Gear' && nav.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'the MIDI Hub is the MIDI page of the Gear section (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.views === 'control,player,play,controls,rules,sysex,monitor,learn', 'eight views, Control first, then Player: ' + nav.views);
   // the shared service hears All keyboards by default (v0.79 multi-input)
   ok(nav.ports && nav.inSel === 'all' && nav.outSel === 'out1' && /In: All keyboards · Synth out: Synth Port 1/.test(nav.status), 'ports picked: All keyboards in, the synth port out: ' + nav.status);
@@ -310,7 +310,7 @@ const J = JSON.stringify;
   ok(sc.two.cut === 20 && sc.two.label === '20' && sc.two.prog === '10' && sc.otherPart === 20, 'two-way: the MODX\u2019s own cutoff and program on Part 3 move the screen; other parts don\u2019t: ' + JSON.stringify(sc.two));
   ok(sc.next.join('|') === '178 0 63|178 32 0|194 10' && sc.pnum === '11', 'Next program: bank 63/0 then program 11 on Part 3: ' + sc.next.join('|'));
   ok(sc.sendAll === 17 && sc.reset === 64, 'Send all sends every knob (17); double-tap resets a knob to its start value');
-  ok(sc.shared.lumi === 0 && sc.shared.modx === 0 && sc.back === 'modx1', 'Same as key lights is a deliberate choice (Gear still sends the LUMI nothing, 2.7.6); picking MODX-1 again goes back: ' + JSON.stringify(sc.shared));
+  ok(sc.shared.lumi === 1 && sc.shared.modx === 0 && sc.back === 'modx1', 'Same as key lights is a deliberate choice; picking MODX-1 again goes back: ' + JSON.stringify(sc.shared));
 
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();

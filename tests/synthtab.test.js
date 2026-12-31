@@ -66,7 +66,7 @@ async function newPage(browser, seed, viewport, prep) {
     o.editHidden = __q('#st-edit').hidden; o.controlInDeck = !!__q('#panel-deck .mh-view[data-view="control"]');
     return o;
   });
-  ok(nav.active === 'deck' && nav.group === 'Synth' && nav.pills === 'Deck|Live|Hub', 'the Synth tab opens on the Deck with pills Deck|Live|Hub: ' + nav.group + ' / ' + nav.pills);
+  ok(nav.active === 'deck' && (nav.group || '').trim() === 'Gear' && nav.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'the Gear section opens on the Synth page, beside Live sets, Helix, Beat Pad and MIDI (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.sent === 0 && nav.lumi === 0, 'opening the Deck sends nothing to the synth (but the MODX view’s one read request) and nothing to the LUMI');
   ok(/CFX \+ FM EP/.test(nav.now) && /Part 1/.test(nav.sub), 'the Now bar names the factory sound and the Part: ' + nav.now + ' · ' + nav.sub);
   ok(nav.strips === 5 && nav.labels.join('|') === 'Super Knob|Cutoff|Reverb|Attack|Assign knob 1', 'a Super Knob strip and four Favourites strips: ' + nav.labels.join('|'));
@@ -328,7 +328,7 @@ async function newPage(browser, seed, viewport, prep) {
     const small = vis.filter(b => b.getBoundingClientRect().height < 40).map(b => (b.textContent || b.className).trim().slice(0, 14) + ':' + Math.round(b.getBoundingClientRect().height));
     return { scrollW: document.documentElement.scrollWidth, w: innerWidth, small, caps: __qa('#panel-deck .st-cap').length, nowSize: parseFloat(getComputedStyle(__q('#st-nowname')).fontSize), tabs: __qa('#tabbar-m .tabbar-btn').length };
   });
-  ok(ph.scrollW <= ph.w && ph.small.length === 0 && ph.nowSize >= 30 && ph.caps >= 5 && ph.tabs === 3, 'no horizontal scroll, every target ≥ 40 px, the sound name ≥ 30 px, the bottom bar of soundLAB Gear (Synth, Helix, Beat Pad): ' + JSON.stringify([ph.small, ph.tabs]));
+  ok(ph.scrollW <= ph.w && ph.small.length === 0 && ph.nowSize >= 30 && ph.caps >= 5 && ph.tabs === 6, 'no horizontal scroll, every target ≥ 40 px, the sound name ≥ 30 px, the bottom bar has the six sections: ' + JSON.stringify([ph.small, ph.tabs]));
   ok(errs.length === 0, 'no page errors on the phone' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();
 

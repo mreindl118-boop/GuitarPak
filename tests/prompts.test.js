@@ -69,7 +69,7 @@ async function open(browser, viewport) {
   ok(first.pr.cur === 'Press a button for a prompt…' && first.pr.empty && !first.pr.go && !first.pr.prev && first.pr.hist.length === 0,
     'before a press: the hint line, no Go button, no Previous list: ' + J(first.pr));
   ok(/^Go\s+Fretboard$/.test(first.goLabel) && /fretboard/i.test(first.goTitle) && first.role === 'status', 'Go names the Fretboard and the prompt line is announced: ' + J([first.goLabel, first.goTitle, first.role]));
-  ok(first.old.length === 0 && first.pills === 'Exercises|Chords|Circle|Plan', 'no Trainer page or Trainer control is back, and Learn has no new button: ' + J([first.old, first.pills]));
+  ok(first.old.length === 0 && first.pills === 'Exercises|Plan|Woodshed|Circle', 'no Trainer page or Trainer control is back, and the Practice section has no new button: ' + J([first.old, first.pills]));
 
   console.log('# Random mode');
   const mode = await page.evaluate(async () => ({ pr: __roll('pp-pr-mode', [__at(9, 12), __at(12, 13)]), go: await __go(), back: __pr() }));
