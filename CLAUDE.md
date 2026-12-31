@@ -75,8 +75,9 @@ and keeps its piano quiet for MIDI keys; losing the lock = App.midi.handover(rea
 painter stopped). No Web Locks, the claude.ai viewer, or no answer in 1.5 s = owner. The live 2.8.11 does not
 know the lock: a 2.8.11 window and a 3.0 window open together both drive.
 (2) WHAT THE LUMI PLAYS: App.rig.keys() 'app' | 'synth' | 'both' (rig.keys; the first value comes from the
-old midihub.lumiPlays / midihub.hear). ONE switch in three places: My gear ("The LUMI plays": soundLAB |
-Synth | Both), the MIDI page's #mh-keys, the Synth page's #dx-lumibtn (SLMidiHub.api.lumiPlays). Synth / Both
+old midihub.lumiPlays / midihub.hear). ONE setting in three places: My gear ("The LUMI plays": soundLAB |
+Synth | Both), the MIDI page's #mh-keys (the same three), the Synth page's #dx-lumibtn (its short form: On =
+Synth, Off = soundLAB, Both reads On; SLMidiHub.api.lumiPlays). Synth / Both
 = the LUMI plays the synth ON EVERY PAGE, but only while keysToSynth() (owner, a Hub output that is there,
 trusted and not a LUMI); else it plays soundLAB: NEVER A SILENT LUMI. 2.7.0 / 2.7.5 / 2.8.3 (every keyboard
 Part's channel, the bend in each Part's own range, the band's octave shift) are unchanged; LUMI_PAGES is gone.
@@ -126,7 +127,7 @@ Turn off), "Find my gear" (#rig-find), "All notes off" (#rig-panic), "Sound in a
 keeps the focus. Chip #rig-btn: .rig-off | .rig-warn | .rig-ok (a dot) + words (.rig-words) from 1400 px.
 NEVER AGAIN: a LUMI through raw Thru; the synth guessed as "any other port"; another device standing in for
 a lost port id; note-ons as "lights" to anything but a LUMI or a keyboard the user turned lights on for; a
-mute held by a page; a second requestMIDIAccess. TESTS: suite rig (50 checks; stand-in ports named like the
+mute held by a page; a second requestMIDIAccess. TESTS: suite rig (stand-in ports named like the
 owner's: a LUMI, a U6MIDI Pro box with a MODX8+ behind MIDIOUT3 / MIDIIN2, a silent "MODX-1", the Wavetable,
 a Helix). tests/env.js gives EVERY suite an identity answer: a stand-in output NAMED MODX / MONTAGE answers
 as a MODX8+ on the input of the same name (noIdentity: true on the output = it stays silent;
@@ -152,7 +153,7 @@ is not loaded any more: no @font-face, not in sw.js ASSETS; fonts/bebasneue-400.
 docs/design/home-mockup.html. THE CASING RULE: plain case everywhere (titles, labels, tabs, buttons, chips);
 caps only for a small kicker or a badge. Left in caps on purpose: .brand (the wordmark), .np-state,
 .bp-eyebrow / .bp-pad-tag / .bp-ed-where / .bp-mark span, .hx-cat, .hxd-route, .kl-badge, .ps-eyebrow,
-.ps-len small / .ps-m small, .pp-kicker, .qz-eyebrow, .qz-nstart, the MODX view's 10-11 px labels (.dx-lab,
+.ps-len small / .ps-m small, .pp-kicker, .qz-eyebrow, .qz-nstart, the MODX view's small labels (.dx-lab,
 .dx-sllab, .dx-ax, .dx-clip). (d) CHROME: the tab bar's open section = bright words + a 2.5 px amber line
 under them (it was an outlined amber box); phone bottom bar = the open section's icon on --accent-soft; the
 sub-page strip's open page = a filled chip in plain ink (--card2 + an inset --ctl-border: amber is the

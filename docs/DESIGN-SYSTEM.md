@@ -104,7 +104,7 @@ gear", "Synth plays through".
 Capitals are only for a small kicker above a title or a badge (`--sl-eyebrow-ls` 0.12em). The ones
 in the app on purpose: the wordmark, the Follow Spotify state badge, the Beat Pad's four kickers,
 the Helix category and route labels, the lesson badge, the practice session's and the plan's
-kickers, the Exercises eyebrow and "Start" flag, and the 10 px axis labels of the MODX view.
+kickers, the Exercises eyebrow and "Start" flag, and the small axis labels of the MODX view.
 
 ## The chrome
 

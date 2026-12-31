@@ -68,8 +68,9 @@ Web Lock `soundlab-rig`. `App.rig.owner` is `null` (not known yet), `true` or `f
 
 `App.rig.keys()` = `'app'` | `'synth'` | `'both'`, stored in `rig.keys`. The first value comes from
 the old settings (`midihub.lumiPlays` false = `'app'`, `midihub.hear` true = `'both'`, else
-`'synth'`). The same switch is in three places: My gear (**The LUMI plays**: soundLAB | Synth |
-Both), the MIDI page (`#mh-keys`) and the Synth page's keyboard map (`#dx-lumibtn`).
+`'synth'`). It is one setting in three places: My gear (**The LUMI plays**: soundLAB | Synth |
+Both), the MIDI page (`#mh-keys`, the same three choices) and the Synth page's keyboard map
+(`#dx-lumibtn`, its short form: On = Synth, Off = soundLAB, and Both reads as On).
 
 | `keys()` | The LUMI's key sounds | soundLAB's piano for it |
 |---|---|---|
