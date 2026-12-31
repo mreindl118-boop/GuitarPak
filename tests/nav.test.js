@@ -91,7 +91,7 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
   await page.keyboard.press('Escape'); await page.waitForTimeout(100);
   const cx0 = { open: await shown(), order: await page.evaluate(() => [...document.querySelectorAll('.tb-tools .icon-btn')].map(b => b.id).join(',')),
     label: await page.evaluate(() => document.getElementById('ctx-btn').getAttribute('aria-label')) };
-  ok(!cx0.open && cx0.order === 'help-btn,settings-btn,ctx-btn,rig-btn,lights-btn,met-btn' && /A Minor Pentatonic · 120 BPM|· \d+ BPM/.test(cx0.label),
+  ok(!cx0.open && cx0.order === 'ctx-btn,rig-btn,met-btn,lights-btn,help-btn,settings-btn' && /A Minor Pentatonic · 120 BPM|· \d+ BPM/.test(cx0.label),
     'key / scale / tempo are tucked away behind the clef, beside the lights and metronome: ' + JSON.stringify(cx0));
   await page.click('#ctx-btn'); await page.waitForTimeout(150);
   const cx1 = { open: await shown(), exp: await page.evaluate(() => document.getElementById('ctx-btn').getAttribute('aria-expanded')) };
@@ -129,14 +129,14 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
   ({ ctx, page, errs } = await open(b, { width: 390, height: 844 }, {}, true));
   const m1 = await page.evaluate(() => {
     const bar = document.getElementById('tabbar-m').getBoundingClientRect();
-    const met = document.getElementById('met-btn').getBoundingClientRect();
+    const met = document.getElementById('met-btn').getBoundingClientRect(), corner = document.getElementById('settings-btn').getBoundingClientRect();
     const brand = document.querySelector('.brand').getBoundingClientRect();
     return { botShown: getComputedStyle(document.getElementById('tabbar-m')).display !== 'none', topShown: getComputedStyle(document.getElementById('tabbar')).display !== 'none',
       barBottom: Math.round(bar.bottom), vh: window.innerHeight, n: document.querySelectorAll('#tabbar-m .tabbar-btn').length,
-      oneRow: Math.abs(met.top - brand.top) < 24, metRight: Math.round(window.innerWidth - met.right) };
+      oneRow: Math.abs(met.top - brand.top) < 24 && Math.abs(corner.top - brand.top) < 24, cornerRight: Math.round(window.innerWidth - corner.right) };
   });
   ok(m1.botShown && !m1.topShown && m1.barBottom === m1.vh && m1.n === 6 && m1.oneRow, 'phone: six tabs fixed along the bottom in one row: ' + JSON.stringify(m1));
-  ok(m1.oneRow && m1.metRight < 20, 'phone: logo and corner icons share one row, metronome in the corner: ' + JSON.stringify(m1));
+  ok(m1.oneRow && m1.cornerRight < 20, 'phone: logo and corner icons share one row (3.0: key, My gear, metronome, help, then Settings in the corner): ' + JSON.stringify(m1));
   await page.evaluate(() => App.switchTo('fretboard')); await page.waitForTimeout(150);
   await page.tap('#ctx-btn'); await page.waitForTimeout(200);
   const m3 = await page.evaluate(() => { const c = document.getElementById('ctxbar').getBoundingClientRect(); return { open: App.ctx(), l: Math.round(c.left), r: Math.round(innerWidth - c.right), over: document.documentElement.scrollWidth > innerWidth }; });
@@ -162,7 +162,7 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
     title: document.title, manifest: document.querySelector('link[rel=manifest]').getAttribute('href'),
     panels: [...document.querySelectorAll('main > .panel')].map(p => p.id.slice(6)).sort().join('|') }));
   ok(g1.active === 'deck' && g1.at === 'index.html' && g1.on === 'Gear' && g1.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'an old Gear link opens soundLAB on Gear > Synth (a stored page that is no Gear page is not used): ' + JSON.stringify(g1));
-  ok(g1.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear' && g1.tag === 'alpha' && /^soundLAB/.test(g1.title) && g1.manifest === 'manifest.webmanifest', 'it is soundLAB: its tabs, name and manifest: ' + JSON.stringify(g1));
+  ok(g1.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear' && g1.tag === '3.0' && /^soundLAB/.test(g1.title) && g1.manifest === 'manifest.webmanifest', 'it is soundLAB: its tabs, name and manifest: ' + JSON.stringify(g1));
   ok(g1.panels === 'beatpad|chart|chords|deck|fretboard|helix|jam|liveset|midihub|notation|pads|piano|practiceplan|quiz|settings|shed|songs|tab|theory|tuner|vocal', 'one panel per page of the app, plus Settings (21): ' + g1.panels);
   const sub = async label => { await page.click('#subnav .subtab:has-text("' + label + '")'); await page.waitForTimeout(150); return page.evaluate(() => App.active); };
   ok(await sub('Helix') === 'helix' && await sub('Beat Pad') === 'beatpad' && await sub('MIDI') === 'midihub' && await sub('Live sets') === 'liveset' && await sub('Synth') === 'deck', 'Helix, Beat Pad, MIDI, Live sets and back to Synth');

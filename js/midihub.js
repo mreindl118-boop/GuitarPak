@@ -148,6 +148,7 @@
   function noteName(n) { var o = Math.floor(n / 12) - 1 - (g('naming', 0) ? 1 : 0); return NOTE_NAMES[((n % 12) + 12) % 12] + o; }
   function ccName(n) { var p = profile(); return p.cc[n] || CC_NAMES[n] || ''; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var quietProfile = false;   // the Device profile chosen by soundLAB itself says nothing
   function toast(msg) {
     if (!els.toast) return;
     els.toast.textContent = msg; els.toast.hidden = false;
@@ -356,7 +357,7 @@
     if (App.store.get('midihub.profile', null) != null || !els.profile) return;
     var info = outInfo(), r = rig(), rec = !info.none && r && r.found ? r.found(info.name) : null;
     if (info.none || info.shared) return;
-    if (/modx|montage/i.test(info.name || '') || (rec && rec.kind === 'modx')) HUB_API.setProfile('yamaha');
+    if (/modx|montage/i.test(info.name || '') || (rec && rec.kind === 'modx')) HUB_API.setProfile('yamaha', true);   // (true: no "Profile: ..." toast for a choice nobody made by hand)
   }
   function hubOutId() { return outInfo().id; }
   function portName(id) { var m = midi(); var p = m && m.ready && m.outputs.filter(function (x) { return String(x.id) === String(id); })[0]; return p ? p.name || '' : ''; }
@@ -1315,7 +1316,7 @@
       set('profile', this.value); var p = profile();
       els.bankhint.textContent = p.bankHint; els.msb.value = p.bankMsb; set('msb', p.bankMsb);
       if (p.extraCcs) { var l = ccs() || DEFAULT_CCS.slice(); p.extraCcs.forEach(function (c) { if (!l.some(function (x) { return x.cc === c.cc; })) l.unshift({ cc: c.cc, name: c.name, val: 0 }); }); set('ccs', l); }
-      renderCcs(); renderSysex(); renderNotes(); renderControl(); toast('Profile: ' + p.name);
+      renderCcs(); renderSysex(); renderNotes(); renderControl(); if (!quietProfile) toast('Profile: ' + p.name);
     });
     els.thru.addEventListener('change', function () { set('thru', this.checked); if (!this.checked) flushHub('Thru off'); paintPorts(); var r = rig(); if (r && r.refresh) r.refresh(); });
     els.loop.addEventListener('change', function () { set('loop', this.checked); flushHub('Thru changed'); paintPorts(); var r = rig(); if (r && r.refresh) r.refresh(); });
@@ -1894,7 +1895,7 @@
     pickOut: pickOut,
     flush: function (reason) { flushHub(reason || 'Stopped'); },
     panic: panic,
-    setProfile: function (k) { if (!PROFILES[k] || k === profileKey() || !els.profile) return false; els.profile.value = k; els.profile.dispatchEvent(new Event('change')); return true; },
+    setProfile: function (k, quiet) { if (!PROFILES[k] || k === profileKey() || !els.profile) return false; els.profile.value = k; quietProfile = !!quiet; try { els.profile.dispatchEvent(new Event('change')); } finally { quietProfile = false; } return true; },
     busy: function () { return PL.playing ? 'playing' : clockTimer ? 'clock' : ''; },
     g: g, set: set, ch: ch, pickPart: pickPart, profile: profile, profileKey: profileKey, PROFILES: PROFILES, partLabel: partLabel,
     kv: kv, kvGet: kvGet, setKv: setKv, kvFlush: kvFlush, allKnobs: allKnobs, knobDef: knobDef, turn: turn, turnOn: turnOn, knobName: knobName, paintKnob: paintKnob, paintKnobEl: paintKnobEl,

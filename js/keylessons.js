@@ -873,7 +873,7 @@
     '.kl-table th,.kl-table td{padding:6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.kl-table th{color:var(--muted);font-weight:600;font-size:12px}' +
     '.kl-beats{display:flex;gap:10px;justify-content:center}.kl-beats i{width:14px;height:14px;border-radius:50%;background:var(--line);transition:background .06s}' +
     '.kl-beats i.on{background:var(--accent)}.kl-beats i.on.acc{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}' +
-    '.kl-call{text-align:center;font:400 34px/1.1 var(--font-display);letter-spacing:1px;min-height:38px;text-transform:uppercase}' +
+    '.kl-call{text-align:center;font:600 34px/1.1 var(--font-display);letter-spacing:.2px;min-height:38px}' +
     '.kl-call.cd{font-size:52px;color:var(--accent)}.kl-call.perfect,.kl-call.great{color:var(--teal)}.kl-call.good,.kl-call.off{color:#ffd166}.kl-call.wrong,.kl-call.miss{color:var(--red)}' +
     // light theme: the pale yellow call is unreadable on a light card
     ':root[data-theme="light"] .kl-call.good,:root[data-theme="light"] .kl-call.off{color:var(--warn)}' +
@@ -894,7 +894,7 @@
     '.kl-streak{display:flex;align-items:center;justify-content:center;gap:12px}.kl-inftx{display:grid;gap:2px}.kl-streak b{font:400 56px/1 var(--font-display);font-variant-numeric:tabular-nums}' +
     '.kl-streak span{font-size:14px;color:var(--muted)}.kl-streak.rec b{color:var(--accent)}' +
     '.kl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}.kl-taphint{text-align:center;margin:-4px 0 4px}' +
-    '.kl-inflab{font:400 24px/1 var(--font-display);letter-spacing:1px;text-transform:uppercase;color:var(--muted)}.kl-verdict{font-weight:600}' +
+    '.kl-inflab{font:600 24px/1 var(--font-display);letter-spacing:.2px;color:var(--muted)}.kl-verdict{font-weight:600}' +
     '@media (max-width:640px){.kl-row{grid-template-columns:minmax(0,1fr) auto auto}.kl-rlv{display:none}.kl-big{font-size:52px}' +
       '.kl-run{gap:8px;padding:12px}.kl-streak b{font-size:44px}.kl-call{font-size:28px;min-height:32px}.kl-call.cd{font-size:40px}.kl-bar{margin-top:10px}}';
 

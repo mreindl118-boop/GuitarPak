@@ -1021,8 +1021,8 @@
     '.ch-tonechip{border-color:var(--deg-c,var(--line));gap:7px;}' +
     '.ch-tonechip b{color:var(--deg-c,var(--accent));font-size:14px;}' +
     '.ch-fnline{font-size:14px;}' +
-    '.ch-field{display:inline-flex;flex-direction:column;gap:4px;font-size:11.5px;' +
-      'letter-spacing:1.4px;text-transform:uppercase;color:var(--label,var(--muted));font-weight:600;}' +
+    '.ch-field{display:inline-flex;flex-direction:column;gap:4px;font-size:13px;' +
+      'letter-spacing:.1px;color:var(--label,var(--muted));font-weight:500;}' +
     '.ch-palette{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px;}' +
     '.chip.ch-pal{cursor:pointer;font-family:inherit;color:var(--text);gap:7px;' +
       'border-color:var(--deg-c,var(--ctl-border));}' +

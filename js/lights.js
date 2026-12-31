@@ -195,7 +195,7 @@
       root = el;
       App.injectCSS('lights',
         '.lc-sec{display:grid;gap:10px;padding:4px 0 16px}.lc-sec+.lc-sec{border-top:1px solid var(--line);padding-top:16px}' +
-        '.lc-sec h3{margin:0;font:600 11.5px/1.3 var(--font-body);letter-spacing:1.6px;text-transform:uppercase;color:var(--muted)}' +
+        '.lc-sec h3{margin:0;font:600 13.5px/1.3 var(--font-body);letter-spacing:.1px;color:var(--label)}' +
         '.lc-sec>.btn{justify-self:start}' +
         '.lc-help{display:flex;width:100%}.lc-help button{flex:1;min-width:0}' +
         '.lc-desc{margin:0;font-size:14.5px}.lc-sec p{margin:0}' +

@@ -453,7 +453,7 @@
   // ---------------------------------------------------------------- the card
   var CSS =
     '#sgt-card .sgt-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}' +
-    '#sgt-card .sgt-lab{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--label);font-weight:600}' +
+    '#sgt-card .sgt-lab{font-size:13px;letter-spacing:.1px;color:var(--label);font-weight:500}' +
     '#sgt-card .sgt-song{font-size:19px;font-weight:600;line-height:1.2}' +
     '#sgt-card .sgt-sub{color:var(--muted);font-size:14px}' +
     '#sgt-card .sgt-key{margin-left:auto;text-align:right;background:none;border:0;color:inherit;cursor:pointer;padding:0}' +

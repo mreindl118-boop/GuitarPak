@@ -48,9 +48,9 @@ window.App = (function () {
   var SPACE_LABELS = {
     metronome: 'Metronome', fretboard: 'Fretboard', tab: 'Tab', notation: 'Notation',
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
-    theory: 'Theory', settings: 'Settings', shed: 'Shed',
+    theory: 'Circle of fifths', settings: 'Settings', shed: 'Woodshed',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI Hub', deck: 'Synth deck', liveset: 'Live sets', practiceplan: 'Practice plan', helix: 'Helix Stadium', chart: 'Chord charts', vocal: 'Voice trainer', beatpad: 'Beat Pad'
+    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Practice plan', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad'
   };
   // overlays live outside the page list: the metronome opens as a SHEET over
   // whatever page you're on (corner icon), settings toggles in place (gear)
@@ -692,7 +692,7 @@ window.App = (function () {
     if (t !== 'light') t = 'dark';
     document.documentElement.setAttribute('data-theme', t);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', t === 'light' ? '#f3efe8' : '#131114');
+    if (meta) meta.setAttribute('content', t === 'light' ? '#f2f4f7' : '#0d1014');
     applyAccent(); // accent shades are theme-specific
   }
 

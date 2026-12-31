@@ -1048,7 +1048,7 @@
       // the key is a caption for the palette, not one of its (tappable) chips
       '#jam-keylabel{background:transparent;border-color:transparent;box-shadow:none;padding-left:0;' +
         'color:var(--label);font-weight:600}' +
-      '.jam-mixlabel{font-size:12px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--label)}' +
+      '.jam-mixlabel{font-size:13px;font-weight:500;letter-spacing:.1px;color:var(--label)}' +
       '.jam-editor{margin-top:12px;padding:12px 14px;background:var(--card2);border:1px solid var(--line);border-radius:12px}'
     );
 

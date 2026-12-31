@@ -295,7 +295,7 @@ const openBar = async page => { if (!(await page.evaluate(() => App.ctx()))) awa
   const ph = await page.evaluate(() => { const bar = document.getElementById('ctxbar').getBoundingClientRect(), sec = document.getElementById('cx-np').getBoundingClientRect(), ctl = document.querySelector('#cx-np .np-ctl').getBoundingClientRect();
     return { fits: sec.left >= bar.left - 1 && sec.right <= bar.right + 1, ctlIn: ctl.right <= bar.right + 1, ink: getComputedStyle(document.getElementById('np-title')).color, w: Math.round(bar.width) }; });
   ok(ph.fits && ph.ctlIn, 'the section fits the dropdown at 390 px: ' + JSON.stringify(ph));
-  ok(ph.ink === 'rgb(29, 26, 28)', 'light theme inks the song title with --sl-ink: ' + ph.ink);
+  ok(ph.ink === 'rgb(27, 31, 39)', 'light theme inks the song title with --sl-ink: ' + ph.ink);
   // switched on by a tap at the foot of a scrolling dropdown: the dropdown (not the page) scrolls to the song and key
   await page.evaluate(() => SLNowPlaying.setOn(false));
   const rv = await page.evaluate(async () => {

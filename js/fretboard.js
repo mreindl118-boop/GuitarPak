@@ -1698,7 +1698,7 @@
 
   function init(rootEl) {
     App.injectCSS('fretboard',
-      '.fb-field{display:inline-flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--label)}' +
+      '.fb-field{display:inline-flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;letter-spacing:.1px;color:var(--label)}' +
       '.fb-board{position:relative;display:flex;flex-direction:column;gap:10px}' +
       '.fb-board.fb-max{position:fixed;inset:0;z-index:200;margin:0;border-radius:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}' +
       // truly fullscreen: board only — every control row disappears, one floating
@@ -1706,7 +1706,7 @@
       '.fb-board.fb-max .fb-toolbar,.fb-board.fb-max .fb-practice,.fb-board.fb-max .fb-posrow{display:none}' +
       '.fb-exitmax{display:none;position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));z-index:210;width:44px;height:44px;' +
         'align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);' +
-        'background:rgba(19,17,20,0.72);color:#ede8e0;font-size:19px;line-height:1;cursor:pointer;' + // fixed dark chip: keep light glyph in BOTH themes
+        'background:rgba(13,16,20,0.74);color:#eef1f5;font-size:19px;line-height:1;cursor:pointer;' + // fixed dark chip: keep light glyph in BOTH themes
         'opacity:0.85}' +
       '.fb-exitmax:hover{opacity:1;border-color:var(--accent)}' +
       '.fb-board.fb-max .fb-exitmax{display:flex}' +
@@ -1724,9 +1724,9 @@
       // would otherwise beat .fb-exitmax's display:none — same specificity)
       '.fb-board:not(.fb-max) .fb-strokemax{display:none}' +
       '#fb-modeflash{position:absolute;top:calc(70px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:205;' +
-        'background:rgba(19,17,20,0.85);border:1px solid var(--accent);color:#ede8e0;' +
-        'border-radius:999px;padding:8px 18px;font-family:var(--font-display);font-size:17px;' +
-        'letter-spacing:1px;white-space:nowrap;opacity:0;pointer-events:none}' +
+        'background:rgba(13,16,20,0.88);border:1px solid var(--accent);color:#eef1f5;' +
+        'border-radius:999px;padding:8px 18px;font-family:var(--font-display);font-size:18px;font-weight:600;' +
+        'letter-spacing:.2px;white-space:nowrap;opacity:0;pointer-events:none}' +
       '#fb-modeflash.show{animation:fb-modeflash 1.4s ease forwards}' +
       '@keyframes fb-modeflash{0%{opacity:0}12%{opacity:1}70%{opacity:1}100%{opacity:0}}' +
       '.fb-toolbar{flex:0 0 auto}' +
@@ -1735,8 +1735,8 @@
       // (an equal-padding reset here once slid option text under the chevron)
       '#fb-board .fb-practice select{padding:6px 26px 6px 9px;font-size:13px;background-position:right 8px center}' + // id: beats the light-theme select rule
       '.fb-practice input[type=number]{padding:6px 8px;font-size:13px}' +
-      '.fb-title{font-family:var(--font-display);font-size:19px;font-weight:600;letter-spacing:1px;' +
-        'text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}' +
+      '.fb-title{font-family:var(--font-display);font-size:21px;font-weight:600;letter-spacing:.1px;' +
+        'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}' +
       '.fb-gearbtn{font-size:17px;line-height:1;padding:6px 10px}' +
       '.fb-scroll{flex:1 1 auto;min-height:0;display:flex;overflow:auto;overscroll-behavior:contain;' +
         'touch-action:pan-x pan-y;cursor:grab;scrollbar-width:thin;-webkit-overflow-scrolling:touch;' +

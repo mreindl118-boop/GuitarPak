@@ -1,7 +1,7 @@
-/* GuitarLab design system — "stage gear" identity, native-app finish.
-   Warm near-black ground, tube-amber accent, flat platform-style surfaces:
-   solid fills, hairline borders, soft radii — no gradient chrome.
-   Display face: Bebas Neue (poster caps). Body face: Barlow.
+/* soundLAB design system. 3.0 "console": a cool graphite ground, tube amber as the ONE
+   accent, flat surfaces with quiet hairlines, soft radii, no gradient chrome.
+   Titles: Barlow Condensed in plain case (until 3.0: Bebas Neue, caps only). Body: Barlow.
+   Caps are for small kickers and badges only; labels, tabs and buttons are plain case.
    Class contracts used by modules (do not rename): card, row, tight, spread,
    grid2, muted, small, big-display, mid-display, btn (primary/danger/big/sm),
    field, seg, chip, legend-dot, list, error, good, bad, tab, tabs, panel. */
@@ -30,28 +30,22 @@
   font-weight: 700;
   src: url('../fonts/barlowcond-700.woff2') format('woff2');
 }
-/* display face — iconic poster caps (single weight; caps-only, so anything
-   mixed-case that must stay readable pins itself to Barlow Condensed) */
-@font-face {
-  font-family: 'Bebas Neue';
-  font-style: normal;
-  font-weight: 400 700;
-  src: url('../fonts/bebasneue-400.ttf') format('truetype');
-}
 
 :root {
   color-scheme: dark;
-  --bg: #131114;
-  --panel: #191518;
-  --card: #1e191c;
-  --card2: #292328;
-  --inset: #141114;       /* sunken tracks: seg controls, sliders, LEDs */
-  --line: #342c2f;
+  /* 3.0 "console": a cool graphite ground (it was warm near-black), amber kept as the ONE accent */
+  --bg: #0d1014;
+  --panel: #12161b;
+  --card: #171b22;
+  --card2: #20262f;
+  --inset: #0a0c10;       /* sunken tracks: seg controls, sliders, LEDs */
+  --line: #252b35;
   --line-soft: rgba(255, 255, 255, 0.05);
-  --text: #ede8e0;
-  --muted: #a29889;
-  --label: #c9beac;       /* form labels — brighter than muted for legibility */
-  --ctl-border: #4d4247;  /* control borders — hairline but visible on cards */
+  --text: #eef1f5;
+  --muted: #98a1ae;
+  --label: #c0c7d2;       /* form labels — brighter than muted for legibility */
+  --ctl-border: #3a4350;  /* control borders — hairline but visible on cards */
+  --bar-bg: rgba(13, 16, 20, 0.88);   /* the top bar and the phone tab bar: the ground, a little see-through */
   --accent: #ffab47;        /* tube amber */
   --accent-dim: #c97f26;
   --accent-glow: rgba(255, 171, 71, 0.35);
@@ -64,14 +58,14 @@
   --h-ctl: 34px;          /* one height for toolbar controls (38 on touch) */
   --teal: #4cc9b0;
   --green: #77d98b;
-  --red: #ff6f6f;
+  --red: #ff7a7a;
   --blue: #6ea8fe;
   --purple: #b48ef0;
-  --radius: 16px;
+  --radius: 14px;
   --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.22);
   --font-body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'Bebas Neue', 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif;
-  --font-condensed: 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif; /* mixed-case display (chord names) */
+  --font-display: 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif;   /* 3.0: titles in plain case (it was Bebas Neue, caps only) */
+  --font-condensed: 'Barlow Condensed', 'Segoe UI', system-ui, sans-serif; /* the same face: chord names, big numbers */
 }
 
 /* ---------- light theme (persisted app.theme) ----------
@@ -80,17 +74,18 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f3efe8;
-  --panel: #efe9df;
-  --card: #fffdf9;
-  --card2: #f1ebe1;
-  --inset: #e7e0d3;
-  --line: #d8cfc1;
+  --bg: #f2f4f7;
+  --panel: #eaedf1;
+  --card: #ffffff;
+  --card2: #eef1f5;
+  --inset: #e2e6ec;
+  --line: #d6dbe3;
   --line-soft: rgba(0, 0, 0, 0.05);
-  --text: #2b241d;
-  --muted: #756b5c;
-  --label: #6e6355;
-  --ctl-border: #c2b6a2;
+  --text: #1b1f27;
+  --muted: #5d6673;
+  --label: #4c5461;
+  --ctl-border: #b8c0cb;
+  --bar-bg: rgba(246, 248, 250, 0.92);
   --accent: #d97e0f;        /* amber, darkened for contrast on light */
   --accent-dim: #b96a10;
   --accent-glow: rgba(217, 126, 15, 0.28);
@@ -108,13 +103,10 @@
 }
 @media (pointer: coarse) { :root { --h-ctl: 38px; } }
 
-:root[data-theme="light"] .topbar {
-  background: rgba(250, 247, 242, 0.92);
-}
 /* chevron re-inked for the light face; every layer keeps explicit repeat/
    position so nothing can ever tile it */
 :root[data-theme="light"] select {
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23b96a10' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235d6673' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 12px 7px;
@@ -178,7 +170,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
   padding-left: calc(18px + env(safe-area-inset-left, 0px));
   padding-right: calc(18px + env(safe-area-inset-right, 0px));
-  background: rgba(25, 21, 24, 0.9);
+  background: var(--bar-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
@@ -225,17 +217,17 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 }
 
 .brand .tag {
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 1.8px;
-  text-transform: uppercase;
+  font-family: var(--font-condensed);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.3px;
+  text-transform: none;
   color: var(--accent-ink);
   background: var(--accent-soft);
-  border: 1px solid var(--accent-line);
-  border-radius: 999px;
-  padding: 3px 9px;
-  margin-left: 2px;
+  border-radius: 7px;
+  padding: 4px 7px 3px;
+  margin-left: 0;
   text-shadow: none;
 }
 
@@ -252,24 +244,33 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 13px;
-  border: 1px solid transparent;
-  border-radius: 11px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
   background: transparent;
-  color: var(--label);
+  color: var(--muted);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.1px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+  transition: color 120ms ease, background 120ms ease;
 }
 @media (hover: hover) { .tabbar-btn:hover { color: var(--text); background: var(--card2); } }
-.tabbar-btn.active {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+/* 3.0: the open section is bright words with an amber line under them (it was an outlined
+   amber box: six of them in a row read as six buttons, not as "you are here") */
+.tabbar-btn.active { color: var(--text); background: transparent; }
+.tabbar-btn.active .ic { color: var(--accent-ink); }
+.tabbar-top .tabbar-btn.active::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 /* accountability: a dot on Learn until today's XP goal is met (js/xp.js) */
@@ -309,7 +310,7 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
-  background: rgba(8, 7, 9, 0.55);
+  background: rgba(5, 7, 10, 0.6);
 }
 .sheet[hidden] { display: none; }
 .sheet-card {
@@ -333,10 +334,10 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   flex: 1;
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 25px;
   font-weight: 600;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
+  line-height: 1.1;
+  letter-spacing: 0.1px;
 }
 
 /* ---------- page pills + persistent context bar (key / scale / bpm / time) ---------- */
@@ -350,9 +351,9 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   order: 1;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex-wrap: wrap;
-  padding: 2px 0 0;
+  padding: 0;
 }
 
 .subnav[hidden] { display: none; }
@@ -361,24 +362,25 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  padding: 0 14px;
+  padding: 0 13px;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-size: 13.5px;
+  border: 0;
+  border-radius: 9px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.2px;
-  color: var(--label);
+  letter-spacing: 0.1px;
+  color: var(--muted);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+  transition: color 120ms ease, background 120ms ease;
 }
 @media (hover: hover) { .subtab:hover { color: var(--text); background: var(--card2); } }
 
+/* the open page: a filled chip in plain ink (amber is the section's line above) */
 .subtab.active {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+  color: var(--text);
+  background: var(--card2);
+  box-shadow: inset 0 0 0 1px var(--ctl-border);
 }
 
 /* key / scale / mode / tempo / time: a dropdown under the clef button
@@ -450,11 +452,10 @@ html:not(.ctx-open) .ctxbar, .ctxbar[hidden] { display: none; }
 .cx-field {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
   color: var(--label);
 }
 
@@ -508,38 +509,26 @@ main {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px 22px;
-  margin-bottom: 18px;
-  box-shadow: var(--shadow-1);
+  margin-bottom: 16px;
 }
 
+/* 3.0: a card's title is plain-case condensed type, a size up, with no dot before it */
 .card h2 {
   margin: 0 0 14px;
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 600;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
+  line-height: 1.12;
+  letter-spacing: 0.1px;
   text-wrap: balance;
-}
-
-.card h2::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin: 0 10px 2px 0;
-  background: var(--accent);
-  box-shadow: 0 0 9px var(--accent-glow);
 }
 
 .card h3 {
   margin: 0 0 10px;
-  font-size: 11.5px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 1.8px;
+  color: var(--label);
+  letter-spacing: 0.1px;
 }
 
 .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
@@ -587,7 +576,7 @@ details.tips > :not(summary) { margin-top: 4px; line-height: 1.55; }
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  letter-spacing: 1px;
+  letter-spacing: 0;
   text-shadow: 0 0 30px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
@@ -637,12 +626,12 @@ details.tips > :not(summary) { margin-top: 4px; line-height: 1.55; }
 
 .btn.big {
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 600;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  padding: 14px 38px;
-  border-radius: 13px;
+  line-height: 1.15;
+  letter-spacing: 0.3px;
+  padding: 13px 36px;
+  border-radius: 12px;
 }
 
 .btn.sm { font-size: 13px; padding: 6px 12px; border-radius: 9px; }
@@ -658,22 +647,20 @@ label.field {
   display: inline-flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
   color: var(--label);
 }
 
 /* the one small control label for inline toolbars ('Position', 'Perform',
    'Energy'…) — same voice as label.field, without the column layout.
-   Casing rule: caps only for Bebas headings and these small field labels;
-   nav, pills, buttons and chips are title case. */
+   Casing rule (3.0): plain case everywhere - titles, labels, tabs, buttons and
+   chips. Caps only for a small kicker or a badge. */
 .ctl-label {
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
   color: var(--label);
 }
 
@@ -698,7 +685,7 @@ select {
   padding: 6px 36px 6px 13px;
   font-weight: 600;
   cursor: pointer;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23ffab47' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2398a1ae' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 12px 7px;
@@ -942,12 +929,11 @@ button .ic, .chip .ic { display: inline-block; }
     z-index: 60;
     gap: 0;
     padding: 4px calc(6px + env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px));
-    background: rgba(25, 21, 24, 0.96);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--bar-bg);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-top: 1px solid var(--line);
   }
-  :root[data-theme="light"] .tabbar-bottom { background: rgba(250, 247, 242, 0.96); }
   .tabbar-bottom .tabbar-btn {
     flex: 1 1 0;
     min-width: 0;
@@ -991,7 +977,7 @@ button .ic, .chip .ic { display: inline-block; }
 @media (max-width: 640px) {
   /* the clef dropdown spans the screen: Key | Scale, then BPM | Time | ▶ */
   .ctxbar { left: 12px; right: 12px; width: auto; max-width: none; gap: 10px; padding: 14px; }
-  .cx-field { gap: 5px; font-size: 10px; letter-spacing: 1px; }
+  .cx-field { gap: 5px; font-size: 12.5px; }
   .cx-field.cx-scale { flex: 1 1 calc(100% - 120px); min-width: 0; }
   .cx-field.cx-scale select { flex: 1 1 0; min-width: 0; }
   .ctxbar input[type="number"] { width: 58px; }
@@ -1144,7 +1130,7 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-stat.good { border-left-color: var(--sl-ok); }
 .vx-stat.ok { border-left-color: var(--sl-accent); }
 .vx-stat.bad { border-left-color: var(--sl-bad); }
-.vx-sl { font-size: 11px; text-transform: uppercase; letter-spacing: var(--sl-caps-ls); color: var(--sl-ink-muted); }
+.vx-sl { font-size: 12px; letter-spacing: 0.1px; color: var(--sl-ink-muted); }
 .vx-stat b { font-size: 17px; color: var(--sl-ink); }
 /* THE SCORE IN PARTS (2.8.6): five rows under the grade, each a bar, its score
    and one line of its numbers; everything else is folded (.vx-more) */
@@ -1268,7 +1254,7 @@ button .ic, .chip .ic { display: inline-block; }
 /* the key chip follows a song: a small live mark (here and on the full-screen key chip) */
 html.np-follow #ctx-btn::before, html.np-follow .fs-key::before { content: ''; position: absolute; top: 3px; left: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--sl-ok); box-shadow: 0 0 0 2px var(--sl-bg); pointer-events: none; }
 html.np-follow .fs-key { position: relative; }
-html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #131114; } /* the full-screen chip is dark in both themes */
+html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #0d1014; } /* the full-screen chip is dark in both themes */
 @media (max-width: 480px) {
   .np-song { flex-wrap: wrap; }
   .np-ctl { flex-basis: 100%; justify-content: center; }
@@ -1278,6 +1264,14 @@ html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #131114; } /* the full-sc
 
 /* ---- My gear (3.0, js/rig.js): the cable button in the top bar + its sheet ---- */
 #rig-btn { position: relative; }
+/* the words beside the cable ("LUMI plays MODX8+"): on a wide window the button is a chip like the key chip */
+.rig-words { display: none; }
+@media (min-width: 1400px) {
+  .tb-tools #rig-btn { width: auto; gap: 7px; padding: 0 14px 0 9px; color: var(--text); border-color: var(--ctl-border); background: var(--card2); font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+  .tb-tools #rig-btn .rig-words { display: inline; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
+  .tb-tools #rig-btn .rig-words:empty { display: none; }
+  .tb-tools #rig-btn::after { position: static; order: 2; flex: none; margin-left: 1px; box-shadow: none; }
+}
 /* a phone's top row holds the logo and five buttons: Lights & help opens from My gear there */
 @media (max-width: 640px) { .tb-tools #lights-btn { display: none; } }
 #rig-btn::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--sl-ink-faint); box-shadow: 0 0 0 2px var(--sl-surface); }
@@ -1299,6 +1293,10 @@ html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #131114; } /* the full-sc
 .rig-lab { font-weight: 700; color: var(--sl-ink); }
 .rig-keys .seg button { min-height: var(--sl-tap-min); padding: 0 var(--sl-space-4); font-size: var(--sl-text-md); }
 .rig-hint, .rig-note { margin: 0; color: var(--sl-ink-muted); font-size: var(--sl-text-sm); line-height: var(--sl-leading); }
+.rig-hush { display: grid; gap: var(--sl-space-2); padding: var(--sl-space-3) var(--sl-space-4); border-radius: var(--sl-radius-md); background: color-mix(in srgb, var(--sl-warn) 12%, transparent); }
+.rig-hush p { display: flex; align-items: center; gap: var(--sl-space-3); margin: 0; color: var(--sl-ink); font-size: var(--sl-text-sm); line-height: var(--sl-leading); }
+.rig-hush p span { flex: 1; min-width: 0; }
+.rig-hush .btn { flex: none; }
 .rig-note { color: var(--sl-ink); }
 .rig-acts { display: flex; flex-wrap: wrap; gap: var(--sl-space-2); margin-top: var(--sl-space-2); }
 .rig-other { display: grid; gap: var(--sl-space-2); padding: var(--sl-space-3) var(--sl-space-4); border: 1px solid var(--sl-warn); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); color: var(--sl-ink); }

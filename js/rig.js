@@ -404,6 +404,14 @@
       : st.synth.off ? 'My gear: ' + (st.synth.label || 'the synth') + ' is not answering'
       : 'My gear: ' + ([st.lumi.name ? 'LUMI' : '', st.synth.none ? '' : (st.synth.label || 'synth')].filter(Boolean).join(' + ') || 'nothing found yet');
     b.title = say; b.setAttribute('aria-label', say);
+    // the words beside the cable (wide screens only, css): where the keys go, in three words
+    var words = !st.supported ? '' : !st.ready ? 'Connect gear' : !st.owner ? 'In another window'
+      : st.synth.off ? (st.synth.label || 'Synth') + ' not answering'
+      : st.lumi.name ? 'LUMI plays ' + (!st.toSynth ? 'soundLAB' : st.keys === 'both' ? 'both' : (st.synth.label || 'the synth'))
+      : st.synth.none ? 'No gear found' : (st.synth.label || 'Synth');
+    var w = b.querySelector('.rig-words');
+    if (!w) { w = document.createElement('span'); w.className = 'rig-words'; b.appendChild(w); }   // (app.js sets the icon as the button's HTML at boot)
+    if (w.textContent !== words) w.textContent = words;
   }
 
   // ---------------------------------------------------------------- the "My gear" sheet
@@ -472,6 +480,16 @@
       '<p class="rig-hint">' + (why || { app: 'Your LUMI plays soundLAB’s own sound. Nothing goes to the synth.',
         synth: 'Your LUMI plays the synth on every page. soundLAB stays quiet for those keys.',
         both: 'Your LUMI plays the synth and soundLAB’s own sound together.' }[k]) + '</p>';
+    // WHAT CAN KEEP A KEY SILENT, said where the gear is (a line only while it applies). Each of
+    // them lives somewhere else (the key menu, Settings): a key that makes no sound looked like
+    // a broken wire, and this sheet is where one looks for the wire.
+    var hush = [], ck = document.getElementById('ctx-key'), keyName = (ck && ck.textContent) || 'the scale';
+    if (App.scaleLock && App.scaleLock.on) hush.push(['lock', 'Scale Lock is on: keys outside ' + esc(keyName) + ' make no sound.', 'Turn off']);
+    if (m.voice === 'off' && !(st.toSynth && k === 'synth')) hush.push(['voice', 'soundLAB’s own sound for MIDI keys is switched off (Settings: “soundLAB plays my keys” is on Never).', 'Turn on']);
+    if (S.get('remote.dbl', false) === true) hush.push(['dbl', 'The lowest key is a button: tapped twice it presses Next, and on practice pages it plays no note.', 'Turn off']);
+    if (hush.length) h += '<div class="rig-hush" role="note">' + hush.map(function (x) {
+      return '<p><span>' + x[1] + '</span><button type="button" class="btn sm" data-rigfix="' + x[0] + '">' + x[2] + '</button></p>';
+    }).join('') + '</div>';
     // Helix + controller: only what is there
     var hx = st.helix;
     if (hx.link || hx.midi) h += row('ok', 'Helix', (hx.link ? 'Helix Link' + (hx.route ? ' (' + hx.route + ')' : '') : '') + (hx.link && hx.midi ? ' · ' : '') + (hx.midi ? 'MIDI: ' + esc(hx.midi) : ''), '<button type="button" class="btn sm" data-riggo="helix">Open</button>');
@@ -504,6 +522,13 @@
     if (t.closest('#rig-panic')) { if (h && h.panic) h.panic(); else if (m.flushMusicalOutputs) m.flushMusicalOutputs('All notes off'); say('All notes off.'); return; }
     if ((b = t.closest('[data-rigkeys]'))) { note = ''; setKeys(b.dataset.rigkeys); return; }
     if ((b = t.closest('[data-riggo]'))) { App.switchTo(b.dataset.riggo); return; }
+    if ((b = t.closest('[data-rigfix]'))) {
+      var fix = b.dataset.rigfix;
+      if (fix === 'lock' && App.scaleLock) { App.scaleLock.set(false); say('Scale Lock is off: every key sounds.'); }
+      else if (fix === 'voice') { m.setVoice('auto'); say('soundLAB plays your keys again.'); }
+      else if (fix === 'dbl' && App.remote && App.remote.setDoubleTap) { App.remote.setDoubleTap(false); say('The lowest key is a normal key again.'); }
+      return;
+    }
   }
   function onChange(e) {
     var t = e.target, h = H();
@@ -516,11 +541,14 @@
       root.addEventListener('click', onClick);
       root.addEventListener('change', onChange);
       paintChip();
+      setTimeout(paintChip, 0);   // after app.js has put the icon into the button
     },
     onShow: function () { sheetOpen = true; note = ''; paint(); nudge(true); },
     onHide: function () { sheetOpen = false; }
   });
-  ['lights:master', 'lights:painter', 'midihub:lumiplays', 'ctl:link'].forEach(function (ev) { App.on(ev, function () { paintChip(); if (sheetOpen) paint(); }); });
+  ['lights:master', 'lights:painter', 'midihub:lumiplays', 'ctl:link', 'scale:lock', 'midi:voice', 'remote:map', 'fb:set'].forEach(function (ev) {
+    App.on(ev, function () { paintChip(); if (sheetOpen) setTimeout(paint, 0); });   // (after the key chip has its new name)
+  });
 
   App.rig = {
     get owner() { return owner; },

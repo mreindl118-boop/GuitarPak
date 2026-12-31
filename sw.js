@@ -18,7 +18,6 @@ var ASSETS = [
   'fonts/barlow-500.woff2',
   'fonts/barlowcond-600.woff2',
   'fonts/barlowcond-700.woff2',
-  'fonts/bebasneue-400.ttf',
   'fonts/slmusic.woff2',
   'js/theory.js',
   'js/diag.js',

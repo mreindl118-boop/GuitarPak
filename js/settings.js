@@ -9,8 +9,8 @@
   function init(rootEl) {
     App.injectCSS('settings',
       '.set-theme-note{margin-top:10px}' +
-      '.set-sub{margin:16px 0 8px;font-size:12px;font-weight:600;letter-spacing:1.4px;' +
-        'text-transform:uppercase;color:var(--label,var(--muted))}' +
+      '.set-sub{margin:16px 0 8px;font-size:13.5px;font-weight:600;letter-spacing:.1px;' +
+        'color:var(--label,var(--muted))}' +
       '.set-sub:first-of-type{margin-top:12px}' +
       '.set-acc{width:32px;height:32px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}' +
       '.set-acc.active{border-color:var(--text);box-shadow:0 0 0 2px var(--card)}' +
@@ -128,9 +128,11 @@
       '</div>' +
       '<div class="card" id="set-midi-card">' +
         '<h2>MIDI keyboard</h2>' +
-        '<div class="muted small">Plug in a keyboard (or a MIDI guitar) by USB, Bluetooth or a MIDI cable. soundLAB hears your notes, and a LUMI lights up the keys to play.</div>' +
+        '<div class="muted small">Plug in a keyboard (or a MIDI guitar) by USB, Bluetooth or a MIDI cable. soundLAB hears your notes, and a LUMI lights up the keys to play. ' +
+          'Your synth, your Helix and where the LUMI plays are in <b>My gear</b>, the cable button at the top.</div>' +
         '<div class="row tight" style="margin-top:12px" id="set-midi-row">' +
           '<button type="button" class="btn sm primary" id="set-midi-enable">Connect MIDI</button>' +
+          '<button type="button" class="btn sm" id="set-open-rig">Open My gear</button>' +
           '<span class="muted small" id="set-midi-msg" role="status"></span>' +
         '</div>' +
         '<div id="set-midi-ports" style="display:none">' +
@@ -792,9 +794,9 @@
     var voiceSeg = document.getElementById('set-midi-voice');
     var voiceNote = document.getElementById('set-midi-voicenote');
     var VOICE_NOTES = {
-      auto: 'Auto: soundLAB plays notes from a LUMI or other silent keyboard, and stays quiet for a MODX or other synth that makes its own sound.',
-      on: 'Always: soundLAB plays every keyboard, even a synth that makes its own sound (you hear both).',
-      off: 'Never: soundLAB only shows your notes and lights. It plays no sound for them.'
+      auto: 'Auto: soundLAB plays a LUMI or another silent keyboard, and stays quiet for keys that already sound on a synth. Where your LUMI plays (soundLAB, the synth or both) is set in My gear.',
+      on: 'Always: soundLAB also plays a synth’s own keys (you hear both). A LUMI set to play the synth stays as My gear says: choose Both there to hear soundLAB too.',
+      off: 'Never: soundLAB only shows your notes and lights. It plays no sound for any MIDI keyboard, a LUMI included.'
     };
     function paintVoice() {
       if (!voiceSeg || !VOICE_NOTES || !App.midi || !App.midi.supported) return;
@@ -842,6 +844,7 @@
     App.on('midi:bendon', function () { if (App.midi) paintBend(); });
 
     document.getElementById('set-open-lights').addEventListener('click', function () { App.switchTo('lights'); });
+    document.getElementById('set-open-rig').addEventListener('click', function () { App.switchTo('rig'); });
 
     document.getElementById('set-backup-out').addEventListener('click', function () {
       var out = {};
