@@ -466,6 +466,13 @@
       h += '<div class="rig-other" role="status"><b>Another soundLAB window is driving your gear.</b><span>This window sends no lights and passes no keys on.</span>' +
         '<button type="button" class="btn sm primary" id="rig-take">Use this window</button></div>';
     }
+    // a second clock on the cables (js/clock.js hears it): said first, it makes every tempo jump
+    var tp = App.clock && App.clock.status ? App.clock.status() : null;
+    if (tp && tp.foreign.length) {
+      h += '<div class="rig-clash" role="status">' + tp.foreign.map(function (n) {
+        return '<p><b>' + esc(n) + ' sends its own clock too.</b> Two clocks make the tempo jump: switch one off.</p>';
+      }).join('') + (tp.fix ? '<p>' + esc(tp.fix) + '</p>' : '') + '</div>';
+    }
     // LUMI
     var lightsTxt = { exact: 'lights in exact colors', on: 'lights on', off: 'lights off', none: 'no light output', '': '' }[st.lumi.lights];
     var lightsBtn = '<button type="button" class="btn sm" data-riggo="lights">Lights</button>';
@@ -512,7 +519,6 @@
     // TEMPO (js/clock.js, the one clock): soundLAB's tempo goes to the gear that is there.
     // One switch per device; a device that is not there has no row. Below the buttons: what
     // was in reach before (All notes off) stays where it was.
-    var tp = App.clock && App.clock.status ? App.clock.status() : null;
     if (tp && tp.rows.length) {
       h += '<div class="rig-tempo"><span class="rig-lab">Send soundLAB’s tempo to</span>' +
         tp.rows.map(function (r) {
@@ -521,9 +527,6 @@
             (r.pick ? cableSelect(r.pick) : '') + '</div>';
         }).join('') +
         tp.hints.map(function (t) { return '<p class="rig-hint">' + esc(t) + '</p>'; }).join('') +
-        (tp.foreign.length ? '<div class="rig-clash" role="status">' + tp.foreign.map(function (n) {
-          return '<p><b>' + esc(n) + ' sends its own clock too.</b> Two clocks make the tempo jump: switch one off.</p>';
-        }).join('') + (tp.fix ? '<p>' + esc(tp.fix) + '</p>' : '') + '</div>' : '') +
         '</div>';
     }
     setHtml(h);
