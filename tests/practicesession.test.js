@@ -104,6 +104,9 @@ async function checkIn(page, focus, fit) {
   ok(s.minutes === 10 && s.parts.map(p => p.min).join() === '3,3,2,2' && s.parts.every(p => p.blocks.length === 1 && p.blocks[0].core), 'a short session keeps only the core blocks, and the 10 that was pressed (' + s.parts.map(p => p.min).join(' + ') + ')');
   await page.click('[data-ps-step="5"]');
   ok((await S(page)).minutes === 15, 'the + button adds 5 minutes');
+  await page.click('[data-ps-step="-5"]'); await page.click('[data-ps-step="-5"]');
+  ok((await S(page)).minutes === 10 && /2 instruments need at least 10 minutes/.test(await toast(page)), 'less than 5 minutes per instrument: the number stays and a line says why (' + await toast(page) + ')');
+  await page.click('[data-ps-step="5"]');
   await page.click('[data-ps-inst="bass"]'); await page.click('[data-ps-inst="keys"]');
   s = await S(page);
   ok(s.picks.join() === 'keys' && /Keep at least one/.test(await toast(page)), 'the last instrument cannot be switched off');

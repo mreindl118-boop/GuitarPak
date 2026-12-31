@@ -517,13 +517,20 @@
   function setKind(k) { if (k !== 'tech' && k !== 'song' && k !== 'both') return false; App.store.set('ps.kind', k); guardRun(); paintAll(); return true; }
   function setSong(id) { App.store.set('ps.song', id ? String(id) : ''); paintAll(); return !id || !!song(); }
   function guardRun() { var r = App.store.get('ps.run', null); if (r && !find(r.uid)) cancel(); } // the running block was picked away
+  // a tap that asks for less or more than a session can be: say why the number stays
+  function lenLimit(m, L) {
+    var min = minLen(L), n = min / 5;
+    if (!App.toast) return;
+    if (m < min) App.toast(n === 1 ? 'The shortest session is 5 minutes.' : n + ' instruments need at least ' + min + ' minutes: 5 each.');
+    else if (m > 120) App.toast('The longest session is 120 minutes.');
+  }
   function onClick(e) {
     var t = e.target.closest('button'); if (!t) return;
     var L = rec(), p = picks(L), a;
     if ((a = t.getAttribute('data-ps-inst'))) { var k = p.indexOf(a); if (k >= 0) { if (p.length === 1) { if (App.toast) App.toast('Keep at least one instrument.'); return; } p.splice(k, 1); } else p.push(a); setPicks(p); return; }
     if (t.hasAttribute('data-ps-sing')) { setSing(t.getAttribute('data-ps-sing')); return; }
-    if ((a = t.getAttribute('data-ps-len'))) { setLen(+a); return; }
-    if ((a = t.getAttribute('data-ps-step'))) { var c = length(L); setLen(+a > 0 ? Math.floor(c / 5) * 5 + 5 : Math.ceil(c / 5) * 5 - 5); return; }
+    if ((a = t.getAttribute('data-ps-len'))) { lenLimit(+a, L); setLen(+a); return; }
+    if ((a = t.getAttribute('data-ps-step'))) { var c = length(L), m = +a > 0 ? Math.floor(c / 5) * 5 + 5 : Math.ceil(c / 5) * 5 - 5; lenLimit(m, L); setLen(m); return; }
     if ((a = t.getAttribute('data-ps-kind'))) { setKind(a); return; }
     if ((a = t.getAttribute('data-ps-open'))) { start(a); return; }
     if (t.id === 'ps-start') { var nb = nextOpen(L, null); if (nb) start(nb.uid); return; }

@@ -21,7 +21,8 @@ check-in `#ps-check` after every block.
 - **Instrument:** one or more of Guitar, Keys, Bass, Voice. The default is the
   weekday's suggestion (`SUGGEST`, Sunday to Saturday).
 - **How long?** A stepper in fives and the chips 10 15 20 30 45 60. At least
-  5 minutes per instrument, 120 at most. The last choice is kept (`ps.len`).
+  5 minutes per instrument, 120 at most; a tap that asks for less or more
+  keeps the number and says why in a toast. The last choice is kept (`ps.len`).
 - **What?** Technique, Songs or Both (`ps.kind`, default `both`).
 - **Parts.** Each instrument has a technique part and a song part
   (`TEMPLATES`). They are played one instrument after the other: its technique
