@@ -27,6 +27,7 @@ var ASSETS = [
   'js/note-palette.js',
   'js/lumi-blocks.js',
   'js/midi.js',
+  'js/rig.js',
   'js/midiguitar.js',
   'js/remote.js',
   'js/tonein.js',

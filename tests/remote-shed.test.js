@@ -334,7 +334,7 @@ async function newPage(browser, seed) {
   await ctx.close();
 
   console.log('# double-tap the lowest key (remote.dbl)');
-  ({ ctx, page, errs } = await newPage(browser, { 'remote.dbl': true }));
+  ({ ctx, page, errs } = await newPage(browser, { 'remote.dbl': true, 'remote.dbl3': true }));
   const dt = await page.evaluate(async () => {
     const o = {}, lo = App.midi.range().lo; o.lo = lo;
     // the library: NEXT does nothing there, so the key stays a key

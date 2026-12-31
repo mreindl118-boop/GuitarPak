@@ -181,7 +181,19 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function $(id) { return document.getElementById(id); }
   function outName() { var p = P(); return p ? (p.now().out || '') : ''; }
-  function isModx() { return /modx|montage/i.test(outName()) || (!outName() && App.store.get('midihub.profile', '') === 'yamaha' && !!S.perf); }
+  // 3.0: a MODX / MONTAGE is known by what it ANSWERS (js/rig.js asks the Hub's output for
+  // its name), not only by its USB port name: the owner's sits behind a MIDI box, on
+  // "MIDIOUT3 (U6MIDI Pro)". No answer known: a plain port picked by hand counts while
+  // the Hub's Device says Yamaha MODX / MONTAGE.
+  function isModx() {
+    var n = outName(), yam = App.store.get('midihub.profile', '') === 'yamaha';
+    if (/modx|montage/i.test(n)) return true;
+    if (!n) return yam && !!S.perf;
+    var r = App.rig, rec = r && r.found ? r.found(n) : null;
+    if (rec) return rec.kind === 'modx';
+    var hub = window.SLMidiHub && SLMidiHub.api, info = hub && hub.outInfo ? hub.outInfo() : null;
+    return yam && !!(r && r.plainPort && r.plainPort(n)) && !!(info && info.picked && !info.shared);
+  }
   function mName(n) { return NN[n % 12] + (Math.floor(n / 12) - 2); } // the MODX's own names: middle C = C3
   function partColor(p) { return 'var(--dx-p' + (((p - 1) % 8) + 1) + ')'; }
   var PART_HEX = ['#4d7dff', '#ff9a3c', '#34d0e0', '#ff4d4d', '#4cd964', '#b36bff', '#ffd23f', '#ff6fb5'];   // = the --dx-p1..8 colours
@@ -219,7 +231,7 @@
         paintAll();
       };
       if (!p.sysex(lib.EDIT_BUFFER_REQUEST)) { c.finish(null, 'refused'); return; }
-      c.timer = setTimeout(function () { c.finish(null, 'The MODX did not answer. On the MODX: UTILITY › Settings › MIDI I/O must be USB.'); }, READ_TIMEOUT_MS);
+      c.timer = setTimeout(function () { c.finish(null, 'The MODX did not answer. Is it on? On the MODX, UTILITY › Settings › MIDI I/O must match its cable: USB for the USB cable, MIDI for MIDI cables.'); }, READ_TIMEOUT_MS);
     })();
     return true;
   }
@@ -1173,6 +1185,8 @@
   App.on('midi:range', function () { paintZones(); paintLumi(); });
   App.on('midihub:lumishift', function () { paintLumi(); });
   App.on('midihub:lumiplays', function () { paintLumi(); });
+  // the rig learned what the output is (or the output changed): the MODX view follows
+  App.on('rig', function () { if (!root) return; paintLumi(); if (App.active === 'deck') { paintNow(); if (!S.perf && !S.reading && isModx()) autoRead(600); } });
   ['lights:master', 'lights:painter'].forEach(function (ev) { App.on(ev, function () { if (zones.owned) relightZones(); }); });
   App.on('midi:raw', onRaw);
   App.on('midi:out', onOut);

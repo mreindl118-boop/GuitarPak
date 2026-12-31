@@ -38,12 +38,9 @@
   var NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   function noteName(n) { return NOTE[n % 12] + (Math.floor(n / 12) - 1); }
 
-  // the Hub mutes the app's own voice while it is open (a synth plays itself)
-  // unless the user asked to hear the app too — same rule here
-  function applyMute(on) {
-    if (!midi() || !midi().mute) return;
-    midi().mute('synthtab', on && App.store.get('midihub.hear', false) !== true);
-  }
+  // (until 3.0 this page muted soundLAB's own piano while it was open; who sounds a key is
+  // one rule on every page now: App.rig.quiet, js/rig.js)
+  function applyMute() { }
 
   // ---- the Hub's Control view, borrowed for Edit ----
   function borrow() {

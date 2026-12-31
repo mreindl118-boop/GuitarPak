@@ -25,10 +25,12 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       }
       // a synth that is not a MODX: LUMI plays sends one channel to it (a MODX gets every
       // keyboard Part's channel since 2.7.0, suite lumiplays)
-      const lumiIn = new Port('L', 'LUMI Keys BLOCK'), out = new Port('sound', 'Roland JUNO-DS');
-      const access = { inputs: new Map([['L', lumiIn]]), outputs: new Map([['sound', out]]), sysexEnabled: true };
+      // (3.0: a LUMI's own messages never take the Hub's raw Thru; another keyboard's do)
+      const lumiIn = new Port('L', 'LUMI Keys BLOCK'), keysIn = new Port('K', 'Keystation 49'), out = new Port('sound', 'Roland JUNO-DS');
+      const access = { inputs: new Map([['L', lumiIn], ['K', keysIn]]), outputs: new Map([['sound', out]]), sysexEnabled: true };
       navigator.requestMIDIAccess = () => Promise.resolve(access);
       window.__receive = bytes => lumiIn.receive(bytes);
+      window.__receiveKeys = bytes => keysIn.receive(bytes);
       window.__bends = () => __sent.filter(s => s.id === 'sound' && (s.bytes[0] & 0xf0) === 0xe0).map(s => s.bytes);
     });
     const page = await context.newPage(), errors = [];
@@ -65,15 +67,18 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       const heard = []; App.on('midi:bend', e => heard.push(e));
       __sent.length = 0; __receive([0xe1, 0x2b, 0x41]); // one key of LUMI slide (8192 + 171 at +/-48) = one half step
       const sent = __bends(), heardN = heard.filter(e => e.chan === 1 && e.semis > 0).length;
-      // 2.6.6: on the Synth pages a LUMI plays the synth (here on channel 1: not a MODX; its notes and their bends);
-      // with LUMI plays off, the Hub's Thru passes the bend exactly as played
+      // 2.6.6: a LUMI plays the synth (here on channel 1: not a MODX; its notes and their bends).
+      // 3.0: set to play soundLAB, nothing of the LUMI reaches the synth, Thru or not (its raw
+      // MPE channels used to land on the synth's Parts); another keyboard's bend passes Thru as played
       SLMidiHub.api.lumiPlays(false);
       __sent.length = 0; __receive([0xe1, 0, 100]);
-      const thruSent = __bends();
+      const lumiThru = __bends();
       SLMidiHub.api.lumiPlays(true);
+      __sent.length = 0; __receiveKeys([0xe1, 0, 100]);
+      const thruSent = __bends();
       const set = document.querySelector('#set-midi-bend button.active');
       return { pressed: b.getAttribute('aria-pressed'), active: b.classList.contains('active'), stored: App.store.get('midi.bendOn'),
-        heard: heardN, sent, thruSent, note: note.hidden ? '' : note.textContent,
+        heard: heardN, sent, thruSent, lumiThru, note: note.hidden ? '' : note.textContent,
         settings: set && set.getAttribute('data-bend') };
     });
     ok(on.pressed === 'true' && on.active && on.stored === true, 'tap turns it on, lit, and remembered');
@@ -81,7 +86,8 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
     // 2.7.5: in the synth's own bend range (not a MODX: MIDI's default +/-2), so one half step = half way up
     const v14 = b => (b[2] << 7) | b[1], half = Math.round(8192 + (171 / 8192 * 48) / 2 * 8191);
     ok(on.sent.length === 1 && on.sent[0][0] === 224 && v14(on.sent[0]) === half, 'on: one key of LUMI slide bends the synth one half step (in its own range: ' + half + ' of 16383), on channel 1 (LUMI plays): ' + JSON.stringify(on.sent));
-    ok(on.thruSent.length === 1 && on.thruSent[0].join() === '225,0,100', 'on, LUMI plays off: Thru passes the bend unchanged: ' + JSON.stringify(on.thruSent));
+    ok(on.lumiThru.length === 0, 'on, the LUMI set to play soundLAB: its bend does not reach the synth, with Thru on too: ' + JSON.stringify(on.lumiThru));
+    ok(on.thruSent.length === 1 && on.thruSent[0].join() === '225,0,100', 'on: Thru passes another keyboard\u2019s bend unchanged: ' + JSON.stringify(on.thruSent));
     ok(/Key Bend on/.test(on.note), 'a one-line note under the chips says it is on');
     ok(on.settings === '48', 'Settings > Pitch bend shows the same choice (±48 = the LUMI by default)');
 
@@ -90,7 +96,7 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       __sent.length = 0;
       document.getElementById('cx-bend').click();
       const set = document.querySelector('#set-midi-bend button.active');
-      const sent = __bends(); __sent.length = 0; __receive([0xe1, 0, 20]);
+      const sent = __bends(); __sent.length = 0; __receive([0xe1, 0, 20]); __receiveKeys([0xe1, 0, 20]);
       return { pressed: document.getElementById('cx-bend').getAttribute('aria-pressed'), center: sent, after: __bends().length, settings: set && set.getAttribute('data-bend') };
     });
     ok(back.pressed === 'false', 'second tap turns it off');
@@ -129,13 +135,13 @@ function ok(value, message) { if (!value) throw new Error(message); checks++; co
       const wait = ms => new Promise(r => setTimeout(r, ms)), val = () => __bends().filter(b => b[0] === 0xe1).map(b => (b[2] << 7) | b[1]);
       App.midi.setBendRange(48);
       App.store.set('fb.root', 0); App.store.set('fb.scale', 'major'); App.emit('fb:set', { source: 't', root: 0, scale: 'major', mode: 1 });
-      SLMidiHub.api.lumiPlays(false); App.scaleLock.set(true); await wait(30);
-      __receive([0x91, 60, 100]); __sent.length = 0;
-      __receive([0xe1, 0, 0x60]); await wait(300);        // 12288 = a half step on a +/-2 synth: C# is not in C major
+      App.scaleLock.set(true); await wait(30);
+      __receiveKeys([0x91, 60, 100]); __sent.length = 0;
+      __receiveKeys([0xe1, 0, 0x60]); await wait(300);    // 12288 = a half step on a +/-2 synth: C# is not in C major
       const up = val(); __sent.length = 0;
-      __receive([0xe1, 0, 0x40]); await wait(300);
+      __receiveKeys([0xe1, 0, 0x40]); await wait(300);
       const back = val();
-      __receive([0x81, 60, 0]); App.scaleLock.set(false); SLMidiHub.api.lumiPlays(true);
+      __receiveKeys([0x81, 60, 0]); App.scaleLock.set(false);
       return { up, back };
     });
     const rising = a => a.every((v, i) => !i || v > a[i - 1]), falling = a => a.every((v, i) => !i || v < a[i - 1]);

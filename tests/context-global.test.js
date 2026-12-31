@@ -22,7 +22,9 @@ async function contextSnapshot(page) {
   return page.evaluate(() => {
     const b = document.getElementById('ctx-btn'), bar = document.getElementById('ctxbar');
     const r = b.getBoundingClientRect(), d = bar.getBoundingClientRect();
-    const peer = document.getElementById('lights-btn').getBoundingClientRect(); // 1.3 (A2): the clef shares its neighbours' box
+    // 1.3 (A2): the clef shares its neighbours' box. 3.0: its neighbour at every width is My gear
+    // (on a phone the Lights button is inside that sheet: six buttons did not fit one row)
+    const peer = document.getElementById('rig-btn').getBoundingClientRect();
     const brand = document.querySelector('.brand').getBoundingClientRect();
     const tools = document.querySelector('.tb-tools').getBoundingClientRect();
     return { active: App.active, visible: getComputedStyle(b).display !== 'none' && r.width > 0,

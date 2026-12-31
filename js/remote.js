@@ -39,6 +39,10 @@
 
   function g(k, d) { return App.store.get('remote.' + k, d); }
   function set(k, v) { App.store.set('remote.' + k, v); }
+  // 3.0: the lowest-key double-tap starts switched OFF once. It made the LUMI's lowest
+  // key silent on most pages (the key is reserved while it is on), which read as a dead
+  // key; the owner chose "Just play (shortcut off)" on 2026-12-18. It can be ticked again.
+  if (!g('dbl3', false)) { if (g('dbl', false) === true) set('dbl', false); set('dbl3', true); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function noteName(n) { return NOTE[n % 12] + (Math.floor(n / 12) - 1); }
 
@@ -330,7 +334,7 @@
     });
     h += '</div>' +
       '<label class="set-check"><input type="checkbox" id="rm-pt"' + (ptOn() ? ' checked' : '') + '><span>Page turner pedal<small>Page Down, Right or Down = Next; Page Up, Left or Up = Back. For a Bluetooth page turner; on a computer keyboard these keys then stop scrolling the page and changing lists (sliders keep their arrows).</small></span></label>' +
-      '<label class="set-check"><input type="checkbox" id="rm-dbl"' + (g('dbl', false) ? ' checked' : '') + '><span>Double-tap the lowest key = Next<small>For a LUMI with no pedal: the leftmost key (it moves with the octave buttons) becomes the remote key on practice pages — it does not play or count as an answer there. Keys lessons have their own double-tap (start / stop).</small></span></label>' +
+      '<label class="set-check"><input type="checkbox" id="rm-dbl"' + (g('dbl', false) ? ' checked' : '') + '><span>Double-tap the lowest key = Next<small>For a LUMI with no pedal: the leftmost key (it moves with the octave buttons) becomes the remote key on practice pages. While this is on, that key makes no sound there, does not count as an answer and does not reach your synth. Keys lessons have their own double-tap (start / stop).</small></span></label>' +
       '<details class="tips"><summary>Which buttons work?</summary><p class="muted small">Any button or pedal that sends MIDI: a foot switch on the synth (Yamaha MODX / MONTAGE: UTILITY › Settings › Controller › FS Assign set to a free CC number), the MODX Assign switches 1 / 2 (CC 86 / 87 — they also do what the Performance assigns them), a MIDI pedal box, or a key you never play (the top key of an 88). A Bluetooth page turner works as keys. Press Learn, then the button: it is ready at once, and it only advances — it never sustains, sounds or answers.</p></details>';
     host.innerHTML = h;
   }

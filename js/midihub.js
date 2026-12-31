@@ -120,6 +120,8 @@
   function g(k, d) { var v = App.store.get('midihub.' + k, d); return v === null ? d : v; }
   function set(k, v) {
     if (['rules', 'rulesApp', 'ch', 'outId', 'profile'].indexOf(k) >= 0 || (k === 'thru' && !v)) flushHub('MIDI Hub routing/rules changed');
+    // 3.0: the output is remembered by its NAME too (Windows renumbers the ids)
+    if (k === 'outId') App.store.set('midihub.outName', v == null || v === 'shared' ? '' : portName(v));
     if (k === 'kv') { kvCache = v && typeof v === 'object' ? v : null; if (kvTimer) { clearTimeout(kvTimer); kvTimer = 0; } }
     App.store.set('midihub.' + k, v);
   }
@@ -181,7 +183,7 @@
 
   // ---- sending ----
   function midi() { return App.midi; }
-  function hasOut() { var m = midi(); return !!(m && m.ready && (hubOutId() != null || m.hasOutput)); }
+  function hasOut() { var m = midi(); return !!(m && m.ready && !outInfo().none); }
   function sourceKey(bytes, origin, portId) {
     var type = bytes[0] & 0xF0;
     return JSON.stringify([origin || 'app', portId == null ? '' : String(portId), type === 0x80 ? 0x90 : type, bytes[0] & 15, bytes[1]]);
@@ -204,9 +206,24 @@
     });
     return ok;
   }
-  function flushHub(reason) {
-    stopBends();
+  // keepLive (3.0) = the focus / hidden / page-left rails: keys held on a real keyboard
+  // that the Hub passes on (the LUMI, Thru) keep sounding, their release still comes
+  function isLive(key) { try { return JSON.parse(key)[0] === 'thru'; } catch (e) { return false; } }
+  function flushHub(reason, keepLive) {
     var m = midi();
+    if (keepLive === true && m && typeof m.flushMusicalOutputs === 'function') {
+      Object.keys(sentSources).forEach(function (key) {
+        if (isLive(key)) return;
+        sentSources[key].forEach(function (target) {
+          if (!target.key) { sendOut(target.off, target.sender); return; }
+          if (sentTargets[target.key] && --sentTargets[target.key] <= 0) delete sentTargets[target.key];
+        });
+        delete sentSources[key];
+      });
+      m.flushMusicalOutputs(reason, false, true);
+      return;
+    }
+    stopBends();
     if (m && typeof m.flushMusicalOutputs === 'function') {
       // Note→CC rules also have a paired zero release. The shared musical
       // ledger knows sustain, while this mapping retains any other CC target.
@@ -249,7 +266,7 @@
     for (var i = 0; i < msgs.length; i++) {
       if (!hasOut()) continue;
       var b = msgs[i], isOn = (b[0] & 0xF0) === 0x90 && b[2] > 0;
-      var sender = midi().bindMusicalOutput ? midi().bindMusicalOutput(hubOutId()) : null;
+      var sender = midi().bindMusicalOutput ? midi().bindMusicalOutput(hubOutId(), origin === 'thru') : null;
       if (isOn) {
         var targetKey = JSON.stringify([hubOutId(), b[0] & 15, b[1]]);
         if (!sentSources[source]) sentSources[source] = [];
@@ -283,31 +300,85 @@
   // midihub.outId = a port id, 'shared' (the light output), or unset = auto:
   // a synth-named port (port 1 of a multi-port synth first), never a LUMI or
   // Windows' built-in GS Wavetable.
+  // 3.0 (js/rig.js): WHICH PORT IS THE SYNTH. Until then the output was kept by its
+  // port id alone, and a lost id fell back to "a port named like a synth, else ANY other
+  // port": the owner's MODX sits behind a MIDI box ("MIDIOUT3 (U6MIDI Pro)") while a port
+  // named MODX-1 that the MODX does not listen to is still listed. Now, in this order:
+  //   the output picked by hand, found by id, then by NAME (midihub.outName);
+  //   picked but not connected: a synth that answered soundLAB's identity request, else
+  //     NO output (never another device by itself);
+  //   nothing picked: a synth that answered, else a port NAMED like a synth, else none.
+  // outInfo() = {id, name, shared, none, picked, trusted, missing}. trusted = soundLAB may
+  // pass a keyboard's keys on to it by itself: picked by hand, or it answered as a synth,
+  // or its name says synth and it was not asked in vain this session (rig.deaf).
   var SYNTH_RE = /modx|montage|motif|yamaha|roland|korg|nord|kronos|fantom|juno|jupiter|moog|sequential|prophet|arturia|novation|waldorf|elektron|kawai|casio|synth/i;
   var NOT_SYNTH_RE = /lumi|wavetable|microsoft/i;
+  function rig() { return App.rig || null; }
   function autoOut() {
     var m = midi(); if (!m || !m.ready) return null;
-    var c = m.outputs.filter(function (p) { return !NOT_SYNTH_RE.test(p.name || ''); });
-    var named = c.filter(function (p) { return SYNTH_RE.test(p.name || ''); });
-    var pool = named.length ? named : c;
-    var first = pool.filter(function (p) { return /(-|port\s*)1\b|\s1$/i.test(p.name || ''); })[0] || pool[0];
-    return first ? first.id : null;
+    var r = rig(), s = r && r.synthOut ? r.synthOut() : null;
+    if (s) return s;
+    var named = m.outputs.filter(function (p) { return !NOT_SYNTH_RE.test(p.name || '') && SYNTH_RE.test(p.name || ''); });
+    return named.filter(function (p) { return /(-|port\s*)1\b|\s1$/i.test(p.name || ''); })[0] || named[0] || null;
   }
-  function hubOutId() {
-    var m = midi(); if (!m || !m.ready) return null;
+  function outInfo() {
+    var m = midi(), none = { id: null, name: '', shared: false, none: true, picked: false, trusted: false, missing: '' };
+    if (!m || !m.ready) return none;
+    var id = g('outId', null), name = g('outName', ''), r = rig(), list, p = null, i, s;
     // native bridges (Android / iOS) have ONE route: the service's selected
     // output. Resolving a port id here would only mislabel where bytes go
     // (the deck's LUMI guard and the Scope read this name), so say so.
-    if (m.platform && m.platform !== 'web') return null;
-    var id = g('outId', null);
-    if (id === 'shared') return null;
-    if (id != null && m.outputs.some(function (p) { return String(p.id) === String(id); })) return id;
-    return autoOut();
+    if ((m.platform && m.platform !== 'web') || id === 'shared') {
+      var sel = m.outputName || '';
+      return { id: null, name: sel, shared: true, none: !m.hasOutput, picked: true, trusted: !!m.hasOutput && !NOT_SYNTH_RE.test(sel), missing: '' };
+    }
+    list = m.outputs;
+    if (id != null) {
+      for (i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) p = list[i];
+      if (p && name && (p.name || '') !== name) p = null;                 // that spot holds another device now
+      if (!p && name) for (i = 0; i < list.length; i++) if ((list[i].name || '') === name) { p = list[i]; break; }
+      // picked by hand = trusted, except a synth soundLAB knows that is not answering now (it is off)
+      if (p) return { id: p.id, name: p.name || '', shared: false, none: false, picked: true, trusted: !(r && r.off && r.off(p.name || '')), missing: '' };
+      s = r && r.synthOut ? r.synthOut() : null;
+      if (s) return { id: s.id, name: s.name || '', shared: false, none: false, picked: false, trusted: !r.alive || r.alive(s.name || ''), missing: '' };
+      none.missing = name || '';
+      return none;
+    }
+    s = autoOut();
+    if (!s) return none;
+    // found by itself: only while it answers (a port that is only NAMED like a synth and never answered is not trusted with the LUMI's keys)
+    return { id: s.id, name: s.name || '', shared: false, none: false, picked: false, trusted: !(r && r.alive) || r.alive(s.name || ''), missing: '' };
   }
-  function portName(id) { var m = midi(); var p = m && m.outputs.filter(function (x) { return String(x.id) === String(id); })[0]; return p ? p.name || '' : ''; }
-  function hubOutName() { var id = hubOutId(), m = midi(); return id == null ? (m && m.outputName) || '' : portName(id); }
+  // The Device is chosen for you ONCE, while it was never chosen: a MODX / MONTAGE on the
+  // output (its port name says so, or it answered soundLAB's identity request behind a
+  // MIDI box) gets its own knob names, banks and Parts. Any choice made by hand stays.
+  function autoProfile() {
+    if (App.store.get('midihub.profile', null) != null || !els.profile) return;
+    var info = outInfo(), r = rig(), rec = !info.none && r && r.found ? r.found(info.name) : null;
+    if (info.none || info.shared) return;
+    if (/modx|montage/i.test(info.name || '') || (rec && rec.kind === 'modx')) HUB_API.setProfile('yamaha');
+  }
+  function hubOutId() { return outInfo().id; }
+  function portName(id) { var m = midi(); var p = m && m.ready && m.outputs.filter(function (x) { return String(x.id) === String(id); })[0]; return p ? p.name || '' : ''; }
+  function hubOutName() { return outInfo().name; }
+  // the stored id follows the port when Windows gave it a new one, and an older choice gets its name
+  function syncOut() {
+    var m = midi(), id = g('outId', null), name = g('outName', '');
+    if (!m || !m.ready || id == null || id === 'shared' || (m.platform && m.platform !== 'web')) return;
+    var info = outInfo();
+    if (!info.picked || info.none) return;
+    if (!name && info.name) App.store.set('midihub.outName', info.name);
+    if (String(info.id) !== String(id)) App.store.set('midihub.outId', info.id);
+  }
+  // 'auto' = find it, 'shared' = the key-light output, else a port id
+  function pickOut(v) {
+    set('outId', v == null || v === '' || v === 'auto' ? null : v);
+    if (els.outSel) paintPorts();
+    App.emit('midihub:out', outInfo());
+  }
   function sendOut(b, sender) {
-    var m = midi(), id = hubOutId();
+    var m = midi(), info = outInfo(), id = info.id;
+    if (info.none) return false;
     hubSending = true;
     hubEchoes.push({ key: b.join(','), until: performance.now() + (b[0] === 0xF8 ? 4 : 40) });
     if (hubEchoes.length > 256) hubEchoes.shift();
@@ -597,10 +668,29 @@
     // LUMI PLAYS THE SYNTH (below): on the Synth pages a LUMI's keys go to the synth by
     // that path only (never twice with Thru); a key still sounding there is released
     // from any page
+    // 3.0: on EVERY page, by the one switch (js/rig.js: the LUMI plays soundLAB | Synth |
+    // Both). A LUMI's keys never take the raw Thru path (its MPE channels would land on
+    // sixteen Parts). Thru never sends a synth's OWN keys back to it (they played twice:
+    // once by the synth, once by the note that came back) unless midihub.loop says the
+    // synth's Local Control is off.
     var lb = lumiMsg(d, b);
-    if (lb !== null && (lumiPlays() || lumiHolds(lb, d.portId))) { if (lb && free) lumiForward(lb, d); }
-    else if (free && g('thru', false) && t === 0xE0 && App.scaleLock && App.scaleLock.on) thruBend(b, d);
-    else if (free && g('thru', false) && b[0] !== 0xFE) forward(b, d);
+    if (lb !== null) {
+      if (lb && t === 0x90 && b[2] > 0 && rig() && rig().nudge) rig().nudge();
+      if (lb && free && (lumiPlays() || lumiHolds(lb, d.portId))) lumiForward(lb, d);
+    }
+    else if (!free || !g('thru', false) || (ownKeys(d) && (!g('loop', false) || b[0] >= 0xF0))) { /* not passed on */ }
+    else if (t === 0xE0 && App.scaleLock && App.scaleLock.on) thruBend(b, d);
+    else if (b[0] !== 0xFE) forward(b, d);
+  }
+  // this port is the keyboard of the very synth the Hub plays. Its keys go back to it only
+  // with "Its own keys too" (midihub.loop: the synth's Local Control is off), and then only
+  // channel messages: never its SysEx answers or its clock.
+  function ownKeys(d) { var r = rig(); return !!(r && r.ownKeys && r.ownKeys((d && d.port) || '', hubOutName())); }
+  function forwards(name) {
+    if (g('thru', false) !== true) return false;
+    var info = outInfo();
+    if (info.none || /lumi/i.test(info.name || '')) return false;
+    return g('loop', false) === true || !ownKeys({ port: name });
   }
   function forward(b, d) {
     var t = b[0] & 0xF0;
@@ -637,9 +727,10 @@
   // runs. Another synth, or a key split on the Hub (its Rules route the zones): channel
   // 1 as before. A key's release, a pedal-up and a held note after leaving the page go
   // to the channels its press went to (lumiSent). ----
-  var LUMI_PAGES = { deck: 1, liveset: 1, midihub: 1 };
-  function lumiPlaysOn() { return g('lumiPlays', true) !== false; }
-  function lumiPlays() { return lumiPlaysOn() && !!LUMI_PAGES[App.active]; }
+  // 3.0: the switch and the "right now" are js/rig.js's (every page; only into an output
+  // soundLAB may trust, else the LUMI plays soundLAB: never a silent LUMI)
+  function lumiPlaysOn() { var r = rig(); return r && r.keys ? r.keys() !== 'app' : g('lumiPlays', true) !== false; }
+  function lumiPlays() { var r = rig(); return r && r.keysToSynth ? r.keysToSynth() : lumiPlaysOn(); }
   // null = not a LUMI channel message; false = a LUMI message the synth never gets;
   // else the bytes to send (channel 1 here; lumiForward picks the channels)
   function lumiMsg(d, b) {
@@ -787,6 +878,8 @@
   function setLumiPlays(on) {
     on = !!on;
     if (on === lumiPlaysOn()) return on;
+    var r = rig();
+    if (r && r.keys) { r.keys(on ? 'synth' : 'app'); return on; }
     if (!on) flushHub('LUMI plays the synth: off');
     set('lumiPlays', on);
     App.emit('midihub:lumiplays', { on: on });
@@ -903,10 +996,8 @@
   }
   function paintClock() { if (els.clockBtn) { els.clockBtn.textContent = clockTimer ? 'Clock out: on · ' + Math.round(bpm()) + ' BPM' : 'Clock out: off'; els.clockBtn.classList.toggle('active', !!clockTimer); } }
 
-  // the app's own piano stays quiet while the Hub is open (a synth already
-  // sounds its notes) unless 'App voice' is ticked; other pages follow the
-  // Settings switch (midi.appSound)
-  function applyMute() { if (midi() && midi().mute) midi().mute('midihub', App.active === 'midihub' && !g('hear', false)); }
+  // (until 3.0 this page muted soundLAB's own piano while it was open. Who sounds a key
+  // is one rule on every page now: App.rig.quiet, asked by js/midi.js)
 
   // ---- views ----
   function view(name) {
@@ -929,17 +1020,31 @@
       sel.value = cur == null ? (all ? 'all' : '') : String(cur);
     };
     fill(els.inSel, m.inputs, m.inputId, true);
-    els.outSel.innerHTML = '<option value="shared">Same as key lights</option>';
-    m.outputs.forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; els.outSel.appendChild(o); });
-    var hid = hubOutId(); els.outSel.value = hid == null ? 'shared' : String(hid);
-    var inN = m.inputId === 'all' ? { name: 'All keyboards' } : m.inputs.filter(function (p) { return String(p.id) === String(m.inputId); })[0], outN = m.outputs.filter(function (p) { return String(p.id) === String(m.outputId); })[0];
-    var so = hubOutName();
-    els.status.textContent = (inN ? 'In: ' + inN.name : 'In: none') + ' · ' + (so ? 'Synth out: ' + so : 'Synth out: none') + (outN && outN.name !== so ? ' · Key lights: ' + outN.name : '');
+    // Synth out: Find it for me (nothing picked) | a port | Same as key lights
+    var info = outInfo(), stored = g('outId', null), r = rig();
+    els.outSel.innerHTML = '<option value="auto">Find it for me</option>';
+    m.outputs.forEach(function (p) {
+      var o = document.createElement('option'), rec = r && r.found ? r.found(p.name) : null;
+      o.value = p.id; o.textContent = rec ? rec.label + ' (' + p.name + ')' : p.name; els.outSel.appendChild(o);
+    });
+    var sh = document.createElement('option'); sh.value = 'shared'; sh.textContent = 'Same as key lights'; els.outSel.appendChild(sh);
+    if (info.missing) { var mo = document.createElement('option'); mo.value = '__missing'; mo.disabled = true; mo.textContent = info.missing + ' (not connected)'; els.outSel.appendChild(mo); }
+    els.outSel.value = stored === 'shared' ? 'shared' : stored == null ? 'auto' : info.missing ? '__missing' : info.none ? 'auto' : String(info.id);
+    var inN = m.inputId === 'all' ? { name: 'All keyboards' } : m.inputs.filter(function (p) { return String(p.id) === String(m.inputId); })[0];
+    var so = info.name, rec2 = so && r && r.found ? r.found(so) : null, ds = m.displayState, lightsTo = ds && ds.connected ? ds.name : '';
+    var isOff = !info.none && r && r.off && r.off(so);
+    els.status.textContent = (inN ? 'In: ' + inN.name : 'In: none') + ' · ' +
+      (info.none ? (info.missing ? 'Synth out: ' + info.missing + ' is not connected' : 'Synth out: none') : 'Synth out: ' + (rec2 && rec2.label !== so ? rec2.label + ' on ' : '') + so + (isOff ? ' (not answering)' : '')) +
+      (lightsTo && lightsTo !== so ? ' · Key lights: ' + lightsTo : '');
     els.status.className = 'mh-status ' + (inN || so ? 'ok' : 'bad');
     paintCvOut();
-    var warnLights = outN && m.lightsOn && !/lumi/i.test(outN.name || ''); // by the OUTPUT's name: a LUMI input + synth output must not paint the synth
-    els.lightsWarn.hidden = !warnLights;
-    els.thruInfo.textContent = (g('thru', false) ? 'Thru on: In → Rules → Out. ' : '') + (g('hear', false) ? '' : 'soundLAB\u2019s voice is muted here: the device makes the sound.');
+    els.lightsWarn.hidden = true;                          // 3.0: lights only ever go to a LUMI (js/midi.js)
+    // "Its own keys too": only where the synth's own keyboard is one of the inputs and Thru is on
+    var ownIn = !info.none && m.inputs.some(function (p) { return ownKeys({ port: p.name }); });
+    if (els.looplab) els.looplab.hidden = !(ownIn && g('thru', false));
+    if (els.keys) els.keys.value = r && r.keys ? r.keys() : (lumiPlaysOn() ? 'synth' : 'app');
+    els.thruInfo.textContent = (g('thru', false) ? 'Thru on: In → Rules → Out. ' : '') +
+      (r && r.keysToSynth && r.keysToSynth() ? 'The LUMI plays the synth' + (r.keys() === 'both' ? ' and soundLAB.' : '; soundLAB stays quiet for it.') : '');
   }
 
   function render() {
@@ -956,8 +1061,8 @@
           '<label class="field">Channel<select id="mh-ch">' + chOpts + '</select></label>' +
           '<label class="field">Device<select id="mh-profile">' + profOpts + '</select></label>' +
           '<label class="mh-chk" title="Pass everything from In to Out, through the Rules"><input type="checkbox" id="mh-thru"' + (g('thru', false) ? ' checked' : '') + '> Thru</label>' +
-          '<label class="mh-chk" title="On the Synth pages a LUMI\u2019s keys play the synth, like its own keys (every Part they play). Its octave buttons move them."><input type="checkbox" id="mh-lumiplays"' + (lumiPlaysOn() ? ' checked' : '') + '> LUMI plays</label>' +
-          '<label class="mh-chk" title="Also play soundLAB\u2019s own piano for the notes coming in. Off = only the device sounds (no doubled notes)."><input type="checkbox" id="mh-hear"' + (g('hear', false) ? ' checked' : '') + '> App voice</label>' +
+          '<label class="mh-chk" id="mh-looplab" hidden title="Also send the synth\u2019s own keys back to it, through the Rules. Only with Local Control off on the synth: with it on, every key plays twice."><input type="checkbox" id="mh-loop"' + (g('loop', false) ? ' checked' : '') + '> Its own keys too</label>' +
+          '<label class="field" title="What your LUMI\u2019s keys play, on every page: soundLAB\u2019s own sound, the synth (every Part its own keys play), or both. The same switch as in My gear.">LUMI plays<select id="mh-keys"><option value="app">soundLAB</option><option value="synth">Synth</option><option value="both">Both</option></select></label>' +
           '<button type="button" class="btn sm danger" id="mh-panic" title="All notes off + all sound off on every channel">Panic</button>' +
         '</div>' +
         '<div class="row tight small" style="margin-top:8px"><span id="mh-status" class="mh-status"></span><span class="muted" id="mh-thruinfo"></span></div>' +
@@ -1164,7 +1269,7 @@
       '</div>' +
       '<div class="mh-toast" id="mh-toast" hidden></div>';
 
-    var ids = ['connect', 'ports', 'in', 'out', 'ch', 'profile', 'thru', 'lumiplays', 'hear', 'panic', 'status', 'thruinfo', 'lightswarn', 'ledin', 'ledout', 'lastin', 'lastout',
+    var ids = ['connect', 'ports', 'in', 'out', 'ch', 'profile', 'thru', 'loop', 'looplab', 'keys', 'panic', 'status', 'thruinfo', 'lightswarn', 'ledin', 'ledout', 'lastin', 'lastout',
       'octdn', 'octup', 'octlabel', 'vel', 'velval', 'sus', 'alloff', 'kb', 'chlabel', 'pb', 'pbv', 'mod', 'modv', 'at', 'atv', 'msb', 'lsb', 'prog', 'sendprog', 'progprev', 'prognext', 'bankhint',
       'newcc', 'newccname', 'addcc', 'resetcc', 'ccgrid', 'switches', 'start', 'cont', 'stop', 'clock',
       'rulesin', 'rulesapp', 'addrule', 'rules', 'idreq', 'idreply', 'sxcard', 'raw', 'rawsend', 'rawerr', 'rx', 'rxcopy', 'rxraw', 'rxinfo',
@@ -1192,7 +1297,7 @@
       midi().enable().then(paintPorts).catch(function () { els.status.textContent = 'MIDI access was declined or failed.'; els.status.className = 'mh-status bad'; });
     });
     els.inSel.addEventListener('change', function () { midi().setInput(this.value); });
-    els.outSel.addEventListener('change', function () { set('outId', this.value || 'shared'); paintPorts(); toast('Synth out: ' + (hubOutName() || 'none')); });
+    els.outSel.addEventListener('change', function () { pickOut(this.value); toast('Synth out: ' + (hubOutName() || 'none')); });
     els.ch.addEventListener('change', function () { pickPart(parseInt(this.value, 10)); });
     // control view
     wireKnobs(root.querySelector('.mh-cv'));
@@ -1212,9 +1317,9 @@
       if (p.extraCcs) { var l = ccs() || DEFAULT_CCS.slice(); p.extraCcs.forEach(function (c) { if (!l.some(function (x) { return x.cc === c.cc; })) l.unshift({ cc: c.cc, name: c.name, val: 0 }); }); set('ccs', l); }
       renderCcs(); renderSysex(); renderNotes(); renderControl(); toast('Profile: ' + p.name);
     });
-    els.thru.addEventListener('change', function () { set('thru', this.checked); paintPorts(); });
-    els.lumiplays.addEventListener('change', function () { setLumiPlays(this.checked); });
-    els.hear.addEventListener('change', function () { set('hear', this.checked); applyMute(); paintPorts(); });
+    els.thru.addEventListener('change', function () { set('thru', this.checked); if (!this.checked) flushHub('Thru off'); paintPorts(); var r = rig(); if (r && r.refresh) r.refresh(); });
+    els.loop.addEventListener('change', function () { set('loop', this.checked); flushHub('Thru changed'); paintPorts(); var r = rig(); if (r && r.refresh) r.refresh(); });
+    els.keys.addEventListener('change', function () { var r = rig(); if (r && r.keys) r.keys(this.value); else setLumiPlays(this.value !== 'app'); paintPorts(); });
     els.panic.addEventListener('click', panic);
 
     // play
@@ -1747,10 +1852,20 @@
     render();
     installFilter();
     App.on('midi:raw', onRaw);
-    App.on('midihub:lumiplays', function (d) { if (els.lumiplays) els.lumiplays.checked = !!(d && d.on); });
+    App.on('midihub:lumiplays', function () { paintPorts(); });
+    App.on('rig', function () { autoProfile(); if (root && els.status) paintPorts(); });
     App.on('midi:out', function (d) { if (d && d.bytes) logMsg('out', d.bytes); });
-    App.on('midi:state', function () { flushHub('MIDI inventory changed'); paintPorts(); });
-    App.on('midi:beforeoutput', function () { flushHub('Selected MIDI output changing'); });
+    // only a change of the Hub's OWN output stops what sounds on it (until 3.0 every
+    // 'midi:state', even a second Connect press, cut every held note)
+    var outKey = '';
+    App.on('midi:state', function () {
+      syncOut();
+      autoProfile();
+      var info = outInfo(), key = info.none ? '' : String(info.id) + '|' + info.name;
+      if (key !== outKey) { outKey = key; flushHub('MIDI Hub output changed'); }
+      paintPorts();
+    });
+    App.on('midi:beforeoutput', function () { if (outInfo().shared) flushHub('Selected MIDI output changing'); });
     scaleBoundary();
     ['scale:lock', 'scale:boundary', 'fb:set', 'fb:scale'].forEach(function (name) { App.on(name, scaleBoundary); });
     App.on('tempo', paintClock);
@@ -1760,8 +1875,8 @@
       if (e.code in KB_KEYS) release(base() + KB_KEYS[e.code]);
       else if (e.code === 'Space') setSustain(false);
     });
-    window.addEventListener('blur', function () { releaseAll(); flushHub('Window lost focus'); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { releaseAll(); flushHub('App hidden'); kvFlush(); } });
+    window.addEventListener('blur', function () { releaseAll(); flushHub('Window lost focus', true); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { releaseAll(); flushHub('App hidden', true); kvFlush(); } });
     window.addEventListener('pagehide', function () { plPause(); releaseAll(); flushHub('Page closed'); kvFlush(); });
   }
 
@@ -1771,16 +1886,15 @@
     // 2.8.3: the octaves the LUMI's notes move on the synth (the Deck's band), and how far they can
     lumiShift: function (oct) { return oct === undefined ? lumiShift() : setLumiShift(oct); },
     lumiShiftRoom: lumiShiftRoom,
-    // 2.8.0 (js/bind.js): which played notes this Hub sends on to the synth right now, so
-    // soundLAB (the other window, or the page beside this panel) keeps its own keyboard
-    // sound quiet for them: 'all' = Thru, 'lumi' = LUMI plays on a Synth page, '' = none,
-    // or "App voice" is on (the player wants both)
-    forwarding: function () {
-      if (g('hear', false) || !hasOut() || /lumi/i.test(hubOutName() || '')) return '';
-      return g('thru', false) ? 'all' : lumiPlays() ? 'lumi' : '';
-    },
-    // is the Hub in the middle of something a restart of Gear would cut off? (js/bind.js: a
-    // busy Gear is never moved between its window and soundLAB's panel by an automatic rule)
+    // 3.0, for js/rig.js: the output and whether soundLAB may trust it, Thru, the profile, a
+    // full stop of what the Hub passed on, the output picked from another place
+    outInfo: outInfo,
+    thruOn: function () { return g('thru', false) === true; },
+    forwards: forwards,
+    pickOut: pickOut,
+    flush: function (reason) { flushHub(reason || 'Stopped'); },
+    panic: panic,
+    setProfile: function (k) { if (!PROFILES[k] || k === profileKey() || !els.profile) return false; els.profile.value = k; els.profile.dispatchEvent(new Event('change')); return true; },
     busy: function () { return PL.playing ? 'playing' : clockTimer ? 'clock' : ''; },
     g: g, set: set, ch: ch, pickPart: pickPart, profile: profile, profileKey: profileKey, PROFILES: PROFILES, partLabel: partLabel,
     kv: kv, kvGet: kvGet, setKv: setKv, kvFlush: kvFlush, allKnobs: allKnobs, knobDef: knobDef, turn: turn, turnOn: turnOn, knobName: knobName, paintKnob: paintKnob, paintKnobEl: paintKnobEl,
@@ -1788,15 +1902,15 @@
     cc: cc, sendCh: sendCh, send: send, sendProgram: sendProgram, progNum: progNum, paintProg: paintProg,
     hubOutId: hubOutId, hubOutName: hubOutName, hasOut: hasOut, midi: midi, get sysexOk() { var m = midi(); return !!(m && m.sysexOk); },
     // Synth out from another page (the Deck / Live connection bar): the same store the select writes
-    setOut: function (id) { set('outId', id == null || id === '' ? 'shared' : id); if (els.outSel) paintPorts(); },
+    setOut: function (id) { pickOut(id == null || id === '' ? 'shared' : id); },
     toast: toast, esc: esc, clamp: clamp, hex: hex, parseHex: parseHex, decode: decode, noteName: noteName, ccName: ccName, view: view,
     cv: function () { return root && root.querySelector('.mh-cv'); }, root: function () { return root; }, els: function () { return els; }
   };
 
   App.register('midihub', {
     init: init,
-    onShow: function () { applyMute(); paintPorts(); paintClock(); if (midi() && midi().supported && !midi().ready && App.store.get('midi.wanted', false)) midi().enable().then(paintPorts).catch(function () { }); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(); },
-    onHide: function () { plPause(); if (App.synthDeck && App.synthDeck.stop) App.synthDeck.stop(); releaseAll(); if (sustain) setSustain(false); flushHub('MIDI Hub left'); kvFlush(); if (midi() && midi().mute) midi().mute('midihub', false); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(false); },
+    onShow: function () { paintPorts(); paintClock(); if (midi() && midi().supported && !midi().ready && App.store.get('midi.wanted', false)) midi().enable().then(paintPorts).catch(function () { }); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(); },
+    onHide: function () { plPause(); if (App.synthDeck && App.synthDeck.stop) App.synthDeck.stop(); releaseAll(); if (sustain) setSustain(false); flushHub('MIDI Hub left', true); kvFlush(); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(false); },
     onBack: function () { return !!(App.synthDeck && App.synthDeck.onBack && App.synthDeck.onBack()); },
     onKey: function (e) {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+Z is undo (js/synthdeck.js), never octave down

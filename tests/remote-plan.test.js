@@ -55,7 +55,7 @@ async function newPage(browser, seed) {
   const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required'] });
 
   console.log('# Practice plan');
-  let { ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'remote.dbl': true });
+  let { ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'remote.dbl': true, 'remote.dbl3': true });
   const pp = await page.evaluate(async () => {
     const o = {}, P = App.practicePlan;
     App.practiceInstrument.set('piano');

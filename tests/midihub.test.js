@@ -50,29 +50,40 @@ const J = JSON.stringify;
   ok(nav.active === 'midihub' && (nav.group || '').trim() === 'Gear' && nav.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'the MIDI Hub is the MIDI page of the Gear section (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.views === 'control,player,play,controls,rules,sysex,monitor,learn', 'eight views, Control first, then Player: ' + nav.views);
   // the shared service hears All keyboards by default (v0.79 multi-input)
-  ok(nav.ports && nav.inSel === 'all' && nav.outSel === 'out1' && /In: All keyboards · Synth out: Synth Port 1/.test(nav.status), 'ports picked: All keyboards in, the synth port out: ' + nav.status);
+  ok(nav.ports && nav.inSel === 'all' && nav.outSel === 'auto' && /In: All keyboards · Synth out: Synth Port 1/.test(nav.status), 'ports picked: All keyboards in; nothing chosen by hand = “Find it for me”, and it found the synth port: ' + nav.status);
   ok(nav.keys === '15/10' && nav.tour, 'two octaves of keys and a help tour');
 
-  console.log('# app voice muted on the Hub');
+  console.log('# soundLAB stays quiet only for keys that go on to the synth (3.0: one rule for every page, js/rig.js)');
   const mu = await page.evaluate(() => {
     const notes = []; App.on('midi:note', d => notes.push(!!d.mute));
-    __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
-    const onHub = notes.slice();
-    document.getElementById('mh-hear').checked = true; document.getElementById('mh-hear').dispatchEvent(new Event('change'));
-    __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
-    const hear = notes.slice(2);
-    document.getElementById('mh-hear').checked = false; document.getElementById('mh-hear').dispatchEvent(new Event('change'));
+    const play = () => { const n = notes.length; __recv([0x90, 50, 90]); __recv([0x80, 50, 0]); return notes.slice(n).join(); };
+    const tick = (id, on) => { const el = document.getElementById(id); el.checked = on; el.dispatchEvent(new Event('change')); };
+    const o = {};
+    o.onHub = play();                                        // nothing passes them on: soundLAB plays them, on the Hub page too
+    SLMidiHub.api.pickOut('out1');                           // the synth chosen by hand: soundLAB trusts it with keys
+    tick('mh-thru', true);
+    o.info = document.getElementById('mh-thruinfo').textContent;
+    o.thru = play();                                         // Thru passes them on: soundLAB stays quiet
+    const keys = document.getElementById('mh-keys');
+    keys.value = 'both'; keys.dispatchEvent(new Event('change'));
+    o.both = play();                                         // Both: the synth and soundLAB
+    keys.value = 'synth'; keys.dispatchEvent(new Event('change'));
     App.switchTo('helix');
-    __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
-    const piano = notes.slice(4);
+    o.away = play();                                         // the same on any other page
+    App.switchTo('midihub');
+    tick('mh-thru', false);
+    o.off = play();
     App.midi.setAppSound(false);
-    __recv([0x90, 50, 90]); __recv([0x80, 50, 0]);
-    const off = notes.slice(6);
-    App.midi.setAppSound(true); App.switchTo('midihub');
-    return { onHub, hear, piano, off, muted: App.midi.muted, info: document.getElementById('mh-thruinfo').textContent };
+    o.never = play();                                        // Settings: soundLAB never plays my keys
+    App.midi.setAppSound(true);
+    SLMidiHub.api.pickOut('auto');
+    o.muted = App.midi.muted; o.hear = !!document.getElementById('mh-hear'); o.box = !!document.getElementById('mh-lumiplays');
+    return o;
   });
-  ok(mu.onHub.join() === 'true,true' && mu.hear.join() === 'false,false', 'Hub open: incoming notes carry mute, App voice ticked clears it: ' + J(mu));
-  ok(mu.piano.join() === 'false,false' && mu.off.join() === 'true,true' && mu.muted && /muted here/.test(mu.info), 'other pages follow the Settings switch; back on the Hub it is muted again');
+  ok(mu.onHub === 'false,false' && mu.off === 'false,false' && !mu.muted, 'no page mutes soundLAB by itself any more: keys nobody passes on sound in soundLAB, on the Hub page too: ' + J(mu));
+  ok(mu.thru === 'true,true' && mu.away === 'true,true' && /Thru on/.test(mu.info), 'Thru passes the keys on to the synth: soundLAB stays quiet for them, on every page');
+  ok(mu.both === 'false,false' && mu.never === 'true,true', '“Both” lets soundLAB sound them too; the Settings switch (Never) still mutes all');
+  ok(!mu.hear && !mu.box, 'the App voice and LUMI plays boxes are one picker now (#mh-keys)');
 
   console.log('# out: keys, controls, program, panic');
   const out1 = await page.evaluate(() => {
@@ -100,6 +111,7 @@ const J = JSON.stringify;
     'panic retains notes/sound off and bend centre on all 16 channels, plus scoped held-note/sustain cleanup');
 
   console.log('# in: raw tap, monitor, decode');
+  await page.evaluate(() => App.rig.settled());              // (the "who are you?" soundLAB sends by itself is a Monitor row too)
   const inn = await page.evaluate(() => {
     // Panic then Clear in the same frame: Clear also drops the 64 rows still
     // waiting for the monitor's next frame (they used to show up after it)
@@ -181,7 +193,9 @@ const J = JSON.stringify;
     card.querySelector('#mh-pca0').value = '30'; card.querySelector('#mh-pca1').value = '00'; card.querySelector('#mh-pca2').value = '05'; card.querySelector('#mh-pcd').value = '7F';
     card.querySelector('#mh-pcd').dispatchEvent(new Event('input'));
     const from = __sent.length; card.querySelector('#mh-pcsend').click(); card.querySelector('#mh-bdsend').click();
+    window.__rawIdentity = true;                             // this one is the user's own press: the stand-in records it (tests/env.js)
     document.getElementById('mh-idreq').click();
+    window.__rawIdentity = false;
     __recv([0xF0, 0x7E, 0x00, 0x06, 0x02, 0x43, 0x00, 0x41, 0x56, 0x06, 0x00, 0x00, 0x01, 0x00, 0xF7]);
     const prev = card.querySelector('#mh-pcprev').textContent;
     document.getElementById('mh-raw').value = 'F0 7E 7F 06 01'; document.getElementById('mh-rawsend').click();
@@ -254,7 +268,7 @@ const J = JSON.stringify;
     App.switchTo('midihub'); await wait(100);
     const o = {
       view: [...document.querySelectorAll('.mh-view')].filter(v => !v.hidden).map(v => v.dataset.view).join(),
-      outSel: document.getElementById('mh-out').value, lights: App.midi.outputId, status: document.getElementById('mh-status').textContent,
+      outSel: document.getElementById('mh-out').value, out0: SLMidiHub.outId, lights: App.midi.outputId, status: document.getElementById('mh-status').textContent,
       cvout: document.getElementById('mh-cvout').textContent,
       parts: document.querySelectorAll('#mh-parts [data-part]').length, plab: (document.querySelector('.mh-plab') || {}).textContent,
       hero: (document.querySelector('#mh-hero .mh-kn') || {}).textContent,
@@ -301,8 +315,8 @@ const J = JSON.stringify;
     o.back = SLMidiHub.outId;
     return o;
   });
-  ok(sc.view === 'control' && sc.outSel === 'modx1' && sc.lights === 'lumi', 'Control opens first; the Hub picks MODX-1 while the key lights keep the LUMI: ' + JSON.stringify({ v: sc.view, out: sc.outSel, lights: sc.lights }));
-  ok(/Synth out: MODX-1 · Key lights: LUMI Keys BLOCK/.test(sc.status) && /Part 1 → MODX-1/.test(sc.cvout), 'status names both outputs: ' + sc.status + ' / ' + sc.cvout);
+  ok(sc.view === 'control' && sc.outSel === 'auto' && sc.out0 === 'modx1' && sc.lights === 'lumi', 'Control opens first; the Hub finds MODX-1 by itself while the key lights keep the LUMI: ' + JSON.stringify({ v: sc.view, sel: sc.outSel, out: sc.out0, lights: sc.lights }));
+  ok(/Synth out: (MODX8\+ on )?MODX-1 · Key lights: LUMI Keys BLOCK/.test(sc.status) && /Part 1 → MODX-1/.test(sc.cvout), 'status names both outputs: ' + sc.status + ' / ' + sc.cvout);
   ok(sc.parts === 16 && sc.plab === 'Part' && sc.hero === 'Super Knob' && sc.knobs === 'Cutoff|Resonance|Attack|Release|Reverb|Chorus|Volume|Pan' && sc.extra === 8, 'Yamaha: 16 Parts, a big Super Knob, 8 sound knobs, 8 Assign knobs');
   ok(sc.cut === 65 && sc.sk > 0 && String(sc.sk) === sc.skLabel, 'arrow key and drag turn knobs: cutoff ' + sc.cut + ', Super Knob ' + sc.sk);
   ok(sc.toModx[0] === '176 74 65' && sc.toModx.some(b => b.startsWith('176 95 ')) && sc.toLumi === 0 && sc.toGs === 0 && sc.toModx2 === 0, 'knobs go to MODX-1 only, never the LUMI or the wavetable: ' + sc.toModx.slice(0, 3));

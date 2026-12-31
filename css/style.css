@@ -1267,3 +1267,33 @@ html.np-follow .fs-key::before { box-shadow: 0 0 0 2px #131114; } /* the full-sc
 }
 @media (prefers-reduced-motion: reduce) { .np-track, .np-knob, .np-ico { transition: none; } }
 
+
+/* ---- My gear (3.0, js/rig.js): the cable button in the top bar + its sheet ---- */
+#rig-btn { position: relative; }
+/* a phone's top row holds the logo and five buttons: Lights & help opens from My gear there */
+@media (max-width: 640px) { .tb-tools #lights-btn { display: none; } }
+#rig-btn::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--sl-ink-faint); box-shadow: 0 0 0 2px var(--sl-surface); }
+#rig-btn.rig-ok::after { background: var(--sl-ok); }
+#rig-btn.rig-warn::after { background: var(--sl-warn); }
+#panel-rig { display: grid; gap: var(--sl-space-3); font-size: var(--sl-text-md); }
+.rig-say { margin: 0; color: var(--sl-ink); line-height: var(--sl-leading); }
+.rig-row { display: grid; grid-template-columns: 14px 1fr auto; gap: var(--sl-space-3); align-items: center; padding: var(--sl-space-3) var(--sl-space-4); border: 1px solid var(--sl-line); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); }
+.rig-led { width: 12px; height: 12px; border-radius: 50%; background: var(--sl-ink-faint); }
+.rig-row.ok .rig-led { background: var(--sl-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-ok) 22%, transparent); }
+.rig-what { display: grid; gap: 2px; min-width: 0; }
+.rig-what b { font-weight: 700; color: var(--sl-ink); }
+.rig-what span { color: var(--sl-ink-muted); font-size: var(--sl-text-sm); overflow-wrap: anywhere; }
+.rig-what .rig-name { color: var(--sl-accent-text); font-weight: 700; }
+.rig-sub { margin-top: calc(var(--sl-space-2) * -1); padding: 0 var(--sl-space-4); }
+.rig-field { display: grid; gap: var(--sl-space-1); font-size: var(--sl-text-sm); color: var(--sl-ink-muted); }
+.rig-field select { min-height: var(--sl-control-h); max-width: 100%; }
+.rig-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sl-space-3); margin-top: var(--sl-space-2); }
+.rig-lab { font-weight: 700; color: var(--sl-ink); }
+.rig-keys .seg button { min-height: var(--sl-tap-min); padding: 0 var(--sl-space-4); font-size: var(--sl-text-md); }
+.rig-hint, .rig-note { margin: 0; color: var(--sl-ink-muted); font-size: var(--sl-text-sm); line-height: var(--sl-leading); }
+.rig-note { color: var(--sl-ink); }
+.rig-acts { display: flex; flex-wrap: wrap; gap: var(--sl-space-2); margin-top: var(--sl-space-2); }
+.rig-other { display: grid; gap: var(--sl-space-2); padding: var(--sl-space-3) var(--sl-space-4); border: 1px solid var(--sl-warn); border-radius: var(--sl-radius-md); background: var(--sl-surface-2); color: var(--sl-ink); }
+.rig-other span { color: var(--sl-ink-muted); font-size: var(--sl-text-sm); }
+.rig-other .btn { justify-self: start; }
+.rig-what .rig-bad { color: var(--sl-bad); font-weight: 700; }

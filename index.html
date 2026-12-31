@@ -40,6 +40,7 @@
     <button type="button" class="btn sm icon-btn" id="help-btn" aria-label="Help for this page" title="What is this page?"></button>
     <button type="button" class="btn sm icon-btn" id="settings-btn" aria-label="Settings" title="Settings"></button>
     <button type="button" class="btn sm icon-btn ctx-chip" id="ctx-btn" aria-label="Key, scale and tempo" title="Key, scale &amp; tempo" aria-expanded="false" aria-controls="ctxbar"></button>
+    <button type="button" class="btn sm icon-btn rig-off" id="rig-btn" aria-label="My gear" title="My gear" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-rig"></button>
     <button type="button" class="btn sm icon-btn" id="lights-btn" aria-label="Lights and help" title="Lights &amp; help" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-lights"></button>
     <button type="button" class="btn sm icon-btn" id="met-btn" aria-label="Metronome" title="Metronome" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-metronome"></button>
   </div>
@@ -81,6 +82,15 @@
     <section class="sheet-body" id="panel-lights"></section>
   </div>
 </div>
+<div class="sheet" id="sheet-rig" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-rig-t">
+    <div class="sheet-head">
+      <h2 id="sheet-rig-t">My gear</h2>
+      <button type="button" class="btn sm icon-btn" data-sheet-close aria-label="Close" title="Close (Esc)"></button>
+    </div>
+    <section class="sheet-body" id="panel-rig"></section>
+  </div>
+</div>
 <main>
   <section class="panel" id="panel-quiz"></section>
   <section class="panel" id="panel-practiceplan"></section>
@@ -114,6 +124,7 @@
 <script src="js/learn-instruments.js"></script>
 <script src="js/lumi-blocks.js"></script>
 <script src="js/midi.js"></script>
+<script src="js/rig.js"></script>
 <script src="js/midiguitar.js"></script>
 <script src="js/remote.js"></script>
 <script src="js/pitch-detector.js"></script>

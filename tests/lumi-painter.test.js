@@ -374,7 +374,16 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await ctx.close();
 
   console.log('# another LED keyboard: note-ons, never the painter');
+  // 3.0: lights go to a LUMI only. Another LED keyboard gets them after its lights were switched on
+  // for THAT keyboard (the Lights sheet's On stores its name in lights.other); until then nothing
   ({ ctx, page, errs } = await newPage(browser, { name: 'Launchkey 49', notLumi: true, seed: { 'lights.on': true } }));
+  await wait(500);
+  r = await page.evaluate(() => { App.midi.repaint(); return { lit: Object.keys(__lit()).length, sysex: __sysex() }; });
+  ok(r.lit === 0 && r.sysex === 0, 'a keyboard that is not a LUMI gets no lights by itself (a synth there would play them): ' + r.lit);
+  r = await page.evaluate(() => { App.midi.setLightsOn(true); return { other: App.store.get('lights.other', ''), lit: Object.keys(__lit()).length }; });
+  ok(r.other === 'Launchkey 49' && r.lit > 0, 'Lights On in the Lights sheet switches them on for that keyboard: ' + JSON.stringify(r));
+  await ctx.close();
+  ({ ctx, page, errs } = await newPage(browser, { name: 'Launchkey 49', notLumi: true, seed: { 'lights.on': true, 'lights.other': 'Launchkey 49' } }));
   await wait(500);
   r = await page.evaluate(() => {
     App.midi.repaint();                                 // (the Hub's boot-time 'midi:state' flush can release LED notes sent as music)

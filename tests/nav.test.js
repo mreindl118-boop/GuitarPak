@@ -91,7 +91,7 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
   await page.keyboard.press('Escape'); await page.waitForTimeout(100);
   const cx0 = { open: await shown(), order: await page.evaluate(() => [...document.querySelectorAll('.tb-tools .icon-btn')].map(b => b.id).join(',')),
     label: await page.evaluate(() => document.getElementById('ctx-btn').getAttribute('aria-label')) };
-  ok(!cx0.open && cx0.order === 'help-btn,settings-btn,ctx-btn,lights-btn,met-btn' && /A Minor Pentatonic · 120 BPM|· \d+ BPM/.test(cx0.label),
+  ok(!cx0.open && cx0.order === 'help-btn,settings-btn,ctx-btn,rig-btn,lights-btn,met-btn' && /A Minor Pentatonic · 120 BPM|· \d+ BPM/.test(cx0.label),
     'key / scale / tempo are tucked away behind the clef, beside the lights and metronome: ' + JSON.stringify(cx0));
   await page.click('#ctx-btn'); await page.waitForTimeout(150);
   const cx1 = { open: await shown(), exp: await page.evaluate(() => document.getElementById('ctx-btn').getAttribute('aria-expanded')) };

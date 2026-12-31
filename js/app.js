@@ -54,7 +54,7 @@ window.App = (function () {
   };
   // overlays live outside the page list: the metronome opens as a SHEET over
   // whatever page you're on (corner icon), settings toggles in place (gear)
-  var PANEL_ORDER = PAGES.concat(['metronome', 'lights', 'settings']);
+  var PANEL_ORDER = PAGES.concat(['metronome', 'lights', 'rig', 'settings']);
   // Tab GROUPS: related pages share one entry in the page menu; the members
   // show as a sub-tab strip under the context bar. Pages/modules are untouched
   // — this is navigation only, so cross-links (fb:practice) keep addressing
@@ -304,6 +304,8 @@ window.App = (function () {
     audiolines: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
     // the Gear panel (2.8.0; lucide-static 1.94): circle-gauge, square-arrow-out-up-right, panel-right-open
     dial: '<path d="M15.6 2.7a10 10 0 1 0 5.7 5.7"/><circle cx="12" cy="12" r="2"/><path d="M13.4 10.6 19 5"/>',
+    // My gear (Lucide cable)
+    rig: '<path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1"/><path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9"/><path d="M21 21v-2h-4"/><path d="M3 5h4V3"/><path d="M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3"/>',
     popout: '<path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="m21 3-9 9"/><path d="M15 3h6v6"/>',
     dockin: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m10 15-3-3 3-3"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
@@ -1093,7 +1095,7 @@ window.App = (function () {
   // The page underneath stays active (its runner, scroll and state are
   // untouched) and the sheet closes straight back to it: the corner icon,
   // the X, a tap outside the card, or Esc. Today: the metronome.
-  var SHEETS = { metronome: 'met-btn', lights: 'lights-btn' };
+  var SHEETS = { metronome: 'met-btn', lights: 'lights-btn', rig: 'rig-btn' };   // rig = My gear (js/rig.js)
   var sheet = null, sheetReturn = null;
 
   function openSheet(name) {

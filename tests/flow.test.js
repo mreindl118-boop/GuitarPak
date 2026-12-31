@@ -79,7 +79,7 @@ const setBar = (page, id, value) => page.evaluate(([id, value]) => { const el = 
 
   console.log('# no Studio button');
   const s0 = await page.evaluate(() => ({ gone: !document.getElementById('space-btn') && !document.getElementById('set-studio') && typeof App.space === 'undefined' && typeof App.setSpace === 'undefined', order: [...document.querySelectorAll('#tabs > button')].filter(x => x.getClientRects().length).map(x => x.id).join(',') }));
-  ok(s0.gone && s0.order === 'help-btn,settings-btn,ctx-btn,lights-btn,met-btn', 'the Studio is gone: no Studio button, no Settings switch, no spaces at all (3.0: Gear is a section of the one app): ' + JSON.stringify(s0));
+  ok(s0.gone && s0.order === 'help-btn,settings-btn,ctx-btn,rig-btn,lights-btn,met-btn', 'the Studio is gone: no Studio button, no Settings switch, no spaces at all (3.0: Gear is a section of the one app): ' + JSON.stringify(s0));
   await page.reload(); await page.waitForFunction(() => window.App && App.active);
   ok(await page.evaluate(() => document.getElementById('ctx-key').textContent === 'E minor pent' && document.getElementById('ctx-tempo').textContent === '96'), 'key and tempo survive a reload');
   await ctx.close();
