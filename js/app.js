@@ -1884,6 +1884,9 @@ window.App = (function () {
     toast: toast,
     remoteAction: remoteAction,
     remoteKeyPage: remoteKeyPage,
+    // the module a page registered (null when there is none): the master transport
+    // (js/transport.js) reads its `transport` object, tests read it too
+    moduleOf: function (name) { return modules[name] || null; },
     showBar: showBar,
     help: help,
     colors: colors,
