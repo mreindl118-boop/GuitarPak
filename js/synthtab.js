@@ -338,14 +338,16 @@
     return m.enable().then(function () { conn.busy = false; repaintConn(); return true; },
       function () { conn.busy = false; conn.denied = true; repaintConn(); return false; });
   }
-  // on show: reconnect without a prompt when the browser already allows MIDI for this site
+  // on show: reconnect without a prompt when the browser already allows MIDI for this site (done = the browser has answered)
   function autoConnect() {
-    var m = midi(); if (!m || !m.supported || m.ready || conn.busy) return;
-    if (App.store.get('midi.wanted', false) || m.native) { connect(); return; }
-    if (!navigator.permissions || !navigator.permissions.query) return;
-    navigator.permissions.query({ name: 'midi', sysex: true }).then(function (s) {
-      if (s.state === 'granted') connect(); else if (s.state === 'denied') { conn.denied = true; repaintConn(); }
-    }).catch(function () { /* the query is optional */ });
+    var m = midi(), none = Promise.resolve(false); if (!m || !m.supported || m.ready || conn.busy) return none;
+    if (App.store.get('midi.wanted', false) || m.native) return connect();
+    if (!navigator.permissions || !navigator.permissions.query) return none;
+    return navigator.permissions.query({ name: 'midi', sysex: true }).then(function (s) {
+      if (s.state === 'granted') return connect();
+      if (s.state === 'denied') { conn.denied = true; repaintConn(); }
+      return false;
+    }).catch(function () { return false; /* the query is optional */ });
   }
   function outOptions(cur) {
     var outs = (midi() && midi().outputs) || [];
