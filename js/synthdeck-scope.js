@@ -494,7 +494,7 @@
       '.sdk-canvas{display:block;width:100%;max-width:100%;height:240px;border-radius:10px;background:var(--card2);touch-action:pan-y;cursor:pointer}' +
       '@media (max-width:700px){.sdk-canvas{height:200px}}' +
       '.sdk-parts{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}' +
-      '.sdk-pd{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--muted);font-style:normal;font-size:10.5px;font-family:var(--font-condensed);transition:background 120ms ease,color 120ms ease,border-color 120ms ease}' +
+      '.sdk-pd{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--muted);font-style:normal;font-size:12px;font-family:var(--font-condensed);transition:background 120ms ease,color 120ms ease,border-color 120ms ease}' +
       '.sdk-pd.lit{background:var(--accent);border-color:var(--accent);color:var(--card)}' +
       '.sdk-sstat{margin-top:6px;min-height:1.4em}' +
       '@media (pointer:coarse){.sdk-stool .seg button{min-height:44px}.sdk-lane,#sdk-addlane,#sdk-sfreeze{min-height:44px}}'

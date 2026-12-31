@@ -48,8 +48,8 @@
   function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
 
   function scaleScore(instr) {
-    var rootPc = App.store.get('fb.root', 0);
-    var scaleId = App.store.get('fb.scale', 'major');
+    var rootPc = App.store.get('fb.root', 9);   // nothing stored = the app's default key, A minor pentatonic
+    var scaleId = App.store.get('fb.scale', 'minorPent');
     if (!Theory.SCALES[scaleId] || Theory.SCALES[scaleId].steps.length < 5) scaleId = 'major';
     var steps = Theory.SCALES[scaleId].steps;
     var base = (instr === 'guitar' ? 45 : 48) + Theory.mod12(rootPc);
@@ -97,7 +97,7 @@
   // Original practice material: structured melody, repeated attacks, triads
   // and rests in the user's selected scale. No copyrighted song content.
   function guidedScore(chords) {
-    var root = Theory.mod12(App.store.get('fb.root', 0)), id = App.store.get('fb.scale', 'major');
+    var root = Theory.mod12(App.store.get('fb.root', 9)), id = App.store.get('fb.scale', 'minorPent');
     var scale = Theory.SCALES[id] || Theory.SCALES.major, steps = scale.steps;
     function degree(i) { return 48 + root + steps[i % steps.length] + 12 * Math.floor(i / steps.length); }
     var notes = [];
@@ -828,7 +828,7 @@
 
   // canvas inks, re-read from the theme tokens every frame (a canvas can't use
   // CSS variables): INK = --text, RULE = --muted, BUBBLE = --card, ACC = --accent
-  var INK = '#ede8e0', RULE = '#a29889', BUBBLE = '#1e191c', ACC = '#ffab47';
+  var INK = '#eef1f5', RULE = '#98a1ae', BUBBLE = '#171b22', ACC = '#ffab47';
   function lightTheme() { return document.documentElement.getAttribute('data-theme') === 'light'; }
   function noteColor(j) {
     if (lightTheme()) { // deeper inks so judged notes (and the HUD counts) read on the pale card
@@ -1547,7 +1547,7 @@
       '.ws-combo{font-family:var(--font-condensed,var(--font-display));font-size:26px;font-weight:700;color:var(--accent-ink);min-width:52px}' +
       '.ws-pbar{display:flex;flex-direction:column;align-items:center;gap:2px;width:22px}' +
       '.ws-pbar div{width:14px;border-radius:3px 3px 0 0;align-self:center}' +
-      '.ws-pbar span{font-size:9px;color:var(--muted)}' +
+      '.ws-pbar span{font-size:12px;color:var(--muted)}' +
       '#ws-flash{position:fixed;left:50%;transform:translateX(-50%);bottom:70px;z-index:450;background:var(--card);' +
         'border:1px solid var(--accent);border-radius:10px;padding:8px 16px;transition:opacity 0.4s;opacity:0;pointer-events:none}'
     );

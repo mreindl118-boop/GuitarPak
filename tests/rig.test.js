@@ -182,6 +182,80 @@ async function open(browser, opts) {
   ok(g0.same && g0.focus && g0.label === 'Find my gear', 'the synth is asked again in the background: the sheet\u2019s controls are the same nodes, the focus stays, no “Looking…”: ' + J(g0));
   ok(g0.rebuilt && g0.focusAfter && g0.keys === 'both', 'a real change repaints the sheet and the pressed control keeps the focus: ' + J([g0.rebuilt, g0.focusAfter, g0.keys]));
 
+  console.log('# My gear says what can keep a key silent, and puts it right there');
+  const hu = await page.evaluate(async () => {
+    const o = {};
+    const lines = () => [...document.querySelectorAll('#panel-rig .rig-hush p')].map(p => ({ t: p.querySelector('span').textContent, fix: p.querySelector('[data-rigfix]').dataset.rigfix, btn: p.querySelector('[data-rigfix]').textContent }));
+    const said = () => (__q('#panel-rig .rig-note') || {}).textContent || '';
+    App.switchTo('rig'); await __wait(150);
+    o.none = [lines().length, !!__q('#panel-rig .rig-hush')];
+    // 1. Scale Lock (switched on in the key menu) shows up here while the sheet is open
+    App.scaleLock.set(true); await __wait(80);
+    o.lock = lines(); o.keyChip = __q('#ctx-key').textContent;
+    __q('#panel-rig [data-rigfix="lock"]').click(); await __wait(80);
+    o.lockOff = [App.scaleLock.on, lines().length, said()];
+    // 2. "soundLAB plays my keys: Never". With the LUMI on the synth soundLAB is quiet for those keys anyway: no line
+    App.midi.setVoice('off'); await __wait(80);
+    o.voiceSynth = lines().length;
+    App.rig.keys('both'); await __wait(80);
+    o.voice = lines();
+    __q('#panel-rig [data-rigfix="voice"]').click(); await __wait(80);
+    o.voiceOn = [App.midi.voice, lines().length, said()];
+    App.rig.keys('synth'); await __wait(60);
+    // 3. the lowest key as a button
+    App.remote.setDoubleTap(true); await __wait(80);
+    o.dbl = lines();
+    __q('#panel-rig [data-rigfix="dbl"]').click(); await __wait(80);
+    o.dblOff = [App.store.get('remote.dbl'), lines().length, said()];
+    // two at once: two lines, each with its own button
+    App.scaleLock.set(true); App.remote.setDoubleTap(true); await __wait(80);
+    o.two = lines().map(x => x.fix);
+    App.scaleLock.set(false); App.remote.setDoubleTap(false); await __wait(80);
+    o.end = [lines().length, !!__q('#panel-rig .rig-hush'), App.rig.keys()];
+    App.closeSheet(); await __wait(60);
+    return o;
+  });
+  ok(hu.none[0] === 0 && !hu.none[1], 'nothing in the way: no line');
+  ok(hu.lock.length === 1 && hu.lock[0].fix === 'lock' && /Scale Lock is on/.test(hu.lock[0].t) && hu.lock[0].t.includes(hu.keyChip) && hu.lock[0].btn === 'Turn off', 'Scale Lock on: one line that names the key, with Turn off: ' + J(hu.lock));
+  ok(hu.lockOff[0] === false && hu.lockOff[1] === 0 && /every key sounds/.test(hu.lockOff[2]), 'Turn off switches Scale Lock off, the line goes and the sheet says so: ' + J(hu.lockOff));
+  ok(hu.voiceSynth === 0 && hu.voice.length === 1 && hu.voice[0].fix === 'voice' && /switched off/.test(hu.voice[0].t) && hu.voice[0].btn === 'Turn on', 'soundLAB\u2019s own sound on Never: a line once the LUMI should sound in soundLAB (none while it plays the synth alone): ' + J([hu.voiceSynth, hu.voice]));
+  ok(hu.voiceOn[0] === 'auto' && hu.voiceOn[1] === 0 && /plays your keys again/.test(hu.voiceOn[2]), 'Turn on puts it back on Auto and the line goes: ' + J(hu.voiceOn));
+  ok(hu.dbl.length === 1 && hu.dbl[0].fix === 'dbl' && /lowest key is a button/.test(hu.dbl[0].t) && hu.dbl[0].btn === 'Turn off', 'the lowest-key double-tap: a line that says the key plays no note: ' + J(hu.dbl));
+  ok(hu.dblOff[0] === false && hu.dblOff[1] === 0 && /normal key again/.test(hu.dblOff[2]), 'Turn off makes it a normal key and the line goes: ' + J(hu.dblOff));
+  ok(J(hu.two) === J(['lock', 'dbl']) && hu.end[0] === 0 && !hu.end[1] && hu.end[2] === 'synth', 'two things in the way = two lines, each with its own button; all clear again after');
+
+  console.log('# the top-bar button says where the keys go, in words, on a wide screen only');
+  const words = () => page.evaluate(() => { const w = __q('#rig-btn .rig-words'); return { t: w ? w.textContent : null, shown: !!w && getComputedStyle(w).display !== 'none' && w.offsetWidth > 0 }; });
+  const w1280 = await words();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const wSynth = await words();
+  await page.evaluate(async () => { App.rig.keys('app'); await __wait(60); });
+  const wApp = await words();
+  await page.evaluate(async () => { App.rig.keys('both'); await __wait(60); });
+  const wBoth = await words();
+  const wOff = await page.evaluate(async () => {
+    App.rig.keys('synth'); App.rig.tune({ win: 120, stale: 150, again: 100, retry: 300 });
+    __modxOn = false; await __wait(200);
+    await __key(60); await __wait(180); await __key(60); await __wait(180);   // asked twice, no answer = off
+    const w = __q('#rig-btn .rig-words'), o = { off: App.rig.off('MIDIOUT3 (U6MIDI Pro)'), t: w.textContent, shown: getComputedStyle(w).display !== 'none' && w.offsetWidth > 0, fits: w.scrollWidth <= w.clientWidth + 1 };
+    __modxOn = true; App.rig.tune({ win: 380, stale: 15000, again: 2000, retry: 20000 });
+    await App.rig.probe({ only: 'MIDIOUT3 (U6MIDI Pro)' }); await __wait(60);
+    o.back = w.textContent;
+    return o;
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  ok(w1280.t === 'LUMI plays MODX8+' && !w1280.shown, 'under 1400 px the button is the cable icon alone (the words are in its tooltip): ' + J(w1280));
+  ok(wSynth.shown && wSynth.t === 'LUMI plays MODX8+', 'from 1400 px: “LUMI plays MODX8+”: ' + J(wSynth));
+  ok(wApp.shown && wApp.t === 'LUMI plays soundLAB' && wBoth.shown && wBoth.t === 'LUMI plays both', 'the switch changes the words: ' + J([wApp.t, wBoth.t]));
+  ok(wOff.off && wOff.shown && wOff.t === 'MODX8+ not answering' && wOff.fits && wOff.back === 'LUMI plays MODX8+', 'the synth switched off: “MODX8+ not answering”, and back when it answers: ' + J(wOff));
+  const wctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await wctx.addInitScript(rigScript, { syx: SYX, seed: {}, wanted: false });
+  const w4 = await open(browser, { ctx: wctx, wanted: false });
+  const wNone = await w4.page.evaluate(async () => { await __wait(300); const w = __q('#rig-btn .rig-words'); return { t: w ? w.textContent : null, shown: !!w && getComputedStyle(w).display !== 'none' && w.offsetWidth > 0, asks: __asks }; });
+  ok(wNone.shown && wNone.t === 'Connect gear' && wNone.asks === 0, 'before Connect it says “Connect gear” (and still asks for nothing): ' + J(wNone));
+  ok(w4.errs.length === 0, 'no page errors: ' + w4.errs.join(' | '));
+  await wctx.close();
+
   console.log('# the MODX\u2019s own keys: not doubled by soundLAB, not sent back by Thru');
   const d = await page.evaluate(async () => {
     const o = {}, mutes = []; App.on('midi:note', e => { if (e.on && /MIDIIN2/.test(e.port || '')) mutes.push(!!e.mute); });

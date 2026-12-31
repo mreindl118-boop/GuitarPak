@@ -185,7 +185,7 @@
           'Recording a beat comes back when Pads becomes rhythm practice.</div>' +
       '</div>' +
       '<div class="card">' +
-        '<h2>MIDI &amp; ROLI</h2>' +
+        '<h2>Play the pads from a keyboard</h2>' +
         '<div class="row">' +
           '<div class="pd-lbl">Pads follow<div class="seg" id="pd-mode">' +
             '<button type="button" data-pdm="roli">ROLI octave</button>' +

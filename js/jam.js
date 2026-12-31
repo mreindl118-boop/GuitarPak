@@ -172,7 +172,7 @@
   }
 
   function keyScale() {
-    var v = App.store.get('fb.scale', 'major');
+    var v = App.store.get('fb.scale', 'minorPent');   // nothing stored = the app's default key
     return Theory.parentScale(v); // pentatonic / blues -> the major or minor key around it
   }
 

@@ -228,7 +228,7 @@
   function against() { return cached('against', function () { return store('against', 'key') === 'any' ? 'any' : 'key'; }); }
   // ---------- the key (the context bar's; never a picker of our own) ----------
   function keyRoot() { return cached('root', function () { var r = App.store.get('fb.root', 9); return typeof r === 'number' && r >= 0 && r < 12 ? r : 9; }); }
-  function keyScale() { return cached('scale', function () { var sc = App.store.get('fb.scale', 'major'); return Theory.SCALES[sc] ? sc : 'major'; }); }
+  function keyScale() { return cached('scale', function () { var sc = App.store.get('fb.scale', 'minorPent'); return Theory.SCALES[sc] ? sc : 'major'; }); }   // nothing stored = the app's default key, A minor pentatonic
   function stepsOf(id) { return (Theory.SCALES[id] || Theory.SCALES.major || { steps: [0, 2, 4, 5, 7, 9, 11] }).steps; }
   function keySteps() { return stepsOf(keyScale()); }
   function inKey(m) { return keySteps().indexOf(mod12(Math.round(m) - keyRoot())) >= 0; }
@@ -306,7 +306,7 @@
 
   // ---------- targets ----------
   function scaleMidis() {
-    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'major');
+    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'minorPent');
     r = typeof r === 'number' && r >= 0 && r < 12 ? r : 9;
     var steps = (Theory.SCALES[sc] || Theory.SCALES.major || { steps: [0, 2, 4, 5, 7] }).steps;
     var base = 12 * (oct() + 1) + r, up = [];
@@ -323,7 +323,7 @@
       return { notes: ex.notes.map(function (n) { return { b: n.b, l: n.l, midi: n.m }; }), beats: ex.beats, name: ex.name };
     }
     // the key read fresh from the store (as scaleMidis does), never the 250 ms memo
-    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'major');
+    var r = App.store.get('fb.root', 9), sc = App.store.get('fb.scale', 'minorPent');
     r = typeof r === 'number' && r >= 0 && r < 12 ? r : 9;
     if (!Theory.SCALES[sc]) sc = 'major';
     var w = warmup(), base = 12 * (oct() + 1) + r;

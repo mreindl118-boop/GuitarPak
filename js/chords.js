@@ -1036,7 +1036,7 @@
       'padding:7px 12px;cursor:pointer;text-align:center;color:var(--text);font-family:inherit;}' +
     '.ch-bar:hover{border-color:var(--red);}' +
     '.ch-bar-name{font-family:var(--font-condensed);font-size:17px;font-weight:700;line-height:1.15;}' +
-    '.ch-bar-roman{font-size:11.5px;color:var(--muted);}' +
+    '.ch-bar-roman{font-size:12px;color:var(--muted);}' +
     '.ch-bar.ch-active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}' +
     '.ch-bar.ch-active .ch-bar-name{color:var(--accent);}' +
     '.ch-now{display:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;' +

@@ -308,11 +308,11 @@
       App.injectCSS('synthlive',
         '.st-lvtop{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}.st-lvsel{flex:1;min-width:140px}.st-lvsel select{min-height:44px;width:100%}.st-lvgap{flex:1}.st-lvtop .btn{min-height:44px}' +
         '.st-lvopts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.st-lvopts .btn{min-height:40px}' +
-        '.st-lvprof{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.st-lvprof select{min-height:40px;max-width:200px}.st-lvprof .btn{min-height:40px}' +
+        '.st-lvprof{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.st-lvprof select{min-height:40px;max-width:min(300px,100%)}.st-lvprof .btn{min-height:40px}' +
         '.st-lvpager{display:flex;gap:8px;align-items:center;margin:4px 0 8px}.st-lvpager .btn{min-width:44px;min-height:44px}' +
         '.st-lvgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}' +
         '.st-lvslot{min-height:64px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--card-2,rgba(255,255,255,.04));color:var(--text);text-align:left;display:grid;gap:2px;align-content:start;font:inherit;touch-action:manipulation}' +
-        '.st-lvslot.empty{border-style:dashed;color:var(--muted)}.st-lvslot.active{border-color:var(--accent-line);background:var(--accent-soft)}.st-lvn{font-size:11px;color:var(--muted)}.st-lvname2{font-weight:600;font-size:13px;overflow-wrap:anywhere}.st-lvsub{font-size:11px;color:var(--muted)}' +
+        '.st-lvslot.empty{border-style:dashed;color:var(--muted)}.st-lvslot.active{border-color:var(--accent-line);background:var(--accent-soft)}.st-lvn{font-size:12px;color:var(--muted)}.st-lvname2{font-weight:600;font-size:13px;overflow-wrap:anywhere}.st-lvsub{font-size:12px;color:var(--muted)}' +
         '.st-lvempty{display:grid;gap:10px}.st-lvempty .st-big{justify-self:start;min-height:48px}' +
         '.st-lvpick{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}.st-lvpick[hidden]{display:none}' +
         '.st-lvpickcard{width:100%;max-width:560px;max-height:90vh;overflow:auto;display:grid;gap:10px;border-radius:20px 20px 0 0}@media (min-width:700px){.st-lvpick{align-items:center}.st-lvpickcard{border-radius:16px}}' +

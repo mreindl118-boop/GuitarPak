@@ -39,7 +39,7 @@
   display: block;
   font-family: var(--sl-font-cond);
   font-weight: 700;
-  font-size: var(--sl-text-sm);
+  font-size: var(--sl-text-xs);
   letter-spacing: var(--sl-eyebrow-ls);
   text-transform: uppercase;
   color: var(--sl-accent-text);

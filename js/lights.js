@@ -202,7 +202,7 @@
         '.lc-status{font-weight:600;font-size:14.5px}.lc-status.none,.lc-status.noout{font-weight:500;color:var(--muted)}' +
         '.lc-row{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}.lc-lab{min-width:84px;font-size:13.5px;color:var(--muted);font-weight:600}' +
         '.lc-degs{display:flex;gap:6px;flex-wrap:wrap}.lc-deg{display:grid;justify-items:center;gap:2px}.lc-deg i{display:block;width:26px;height:12px;border-radius:3px}' +
-        '.lc-deg i+i{border-radius:3px}.lc-deg b{font-size:11px;color:var(--muted);font-weight:600}' +
+        '.lc-deg i+i{border-radius:3px}.lc-deg b{font-size:12px;color:var(--muted);font-weight:600}' +
         '.lc-notes{gap:5px}.lc-notes .lc-deg i{width:21px}' + // 12 note colors fit one row on a phone
 
         '#lc-bright{flex:1;min-width:120px}.lc-val{font-variant-numeric:tabular-nums;font-size:13px;min-width:3em}' +
