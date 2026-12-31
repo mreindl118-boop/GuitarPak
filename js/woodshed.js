@@ -542,6 +542,7 @@
     if (!rafId) rafId = requestAnimationFrame(draw);
     if (S.mode === 'wait') lightsUpdate(ctx.currentTime); // no clock in Wait: light the first note now
     paintHud();
+    tpNote();
   }
 
   function endRun(finished) {
@@ -553,6 +554,7 @@
     App.wake.release('ws-run');
     lightsOff();
     if (finished) finishReport();
+    tpNote();
   }
 
   function tickRun() {
@@ -1111,6 +1113,7 @@
   }
 
   function paintHud() {
+    tpNote();
     if (view !== 'session') return;
     var el = document.getElementById('ws-hud');
     if (!el || !S) return;
@@ -1141,6 +1144,7 @@
   }
 
   function renderLib() {
+    tpNote();
     if(progressUI){progressUI.unmount();progressUI=null;}
     var weak = weakQueue();
     var h =
@@ -1201,6 +1205,7 @@
   }
 
   function renderSession() {
+    tpNote();
     els.root.innerHTML =
       '<div class="card">' +
         '<div class="row spread">' +
@@ -1266,6 +1271,7 @@
   }
 
   function renderCal() {
+    tpNote();
     els.root.innerHTML =
       '<div class="card"><h2>Timing calibration</h2>' +
       '<div class="muted">Eight clicks are playing. Tap along with EVERY input you use — MIDI keys, typing keys, the touch piano. ' +
@@ -1275,6 +1281,7 @@
 
   function renderReport(acc, score, prevBest, xp, days) {
     view = 'report';
+    tpNote();
     var st = stars(acc);
     var hits = S.judged;
     var bias = hits.length ? Math.round(hits.reduce(function (a, b) { return a + b.err; }, 0) / hits.length) : 0;
@@ -1526,7 +1533,57 @@
     micStop(); lightsOff();
     view = 'performance';
     PerformancePlayer.open(els.root, sc, Object.assign({instrument:selectedInstrument()}, opts || {}, {mode:mode === 'tempo' ? 'tempo' : 'wait',onBack:function(){view='lib';renderLib();}}));
+    tpNote();
   }
+
+  // THE MASTER TRANSPORT (the top bar's Play / Stop; Pause too while a guided performance is open).
+  // Play = Count-in / Start (Again on a report), Stop = end the run unscored and stay: what the
+  // remote's NEXT and STOP do here. The library has nothing to start: canPlay() says so (the top
+  // bar's Play is the click's then). A guided performance answers for itself (PerformancePlayer.transport).
+  function runBusy() { return !!(S && view === 'session' && ((S.running && (S.timer || S.waitIdx > 0)) || S.autoT)); }
+  function pfTransport() { return view === 'performance' && window.PerformancePlayer && PerformancePlayer.transport ? PerformancePlayer.transport : null; }
+  function tpState() {
+    var pf = pfTransport();
+    if (pf) return pf.state();
+    return { playing: runBusy(), paused: false, recording: false };
+  }
+  function tpCanPlay() {
+    var pf = pfTransport();
+    return pf ? pf.canPlay() : !!S && (view === 'session' || view === 'report');
+  }
+  function tpLabel() {
+    var pf = pfTransport();
+    if (pf) return pf.label();
+    return S && S.sc && (view === 'session' || view === 'report') ? String(S.sc.title || 'Practice run') : 'Practice run';
+  }
+  var tpSig = '';
+  function tpNote() {
+    var s = tpState(), sig = view + (s.playing ? 'p' : s.paused ? 'h' : '-') + (tpCanPlay() ? 'y' : 'n') + tpLabel();
+    if (sig === tpSig) return;
+    tpSig = sig;
+    App.emit('transport:changed', { page: 'shed' });
+  }
+  function tpPlay() {
+    if (App.active !== 'shed') return;       // a run only ever plays while this page shows
+    var pf = pfTransport();
+    if (pf) { pf.play(); return; }
+    if (S && view === 'session') { if (!runBusy()) startRun(); return; }
+    if (S && view === 'report') { if (Date.now() - reportAt >= 600) again(); return; }   // the score just appeared: let it show
+    if (App.toast) App.toast('Pick something to practice first');
+  }
+  function tpPause() { var pf = pfTransport(); if (pf) pf.pause(); }
+  function tpStop() {
+    var pf = pfTransport();
+    if (pf) { pf.stop(); return; }
+    if (runBusy()) { endRun(false); paintHud(); }
+  }
+  var transport = {
+    label: tpLabel, state: tpState, play: tpPlay, pause: tpPause, stop: tpStop,
+    canPlay: tpCanPlay,
+    canPause: function () { return !!pfTransport(); }   // a guided performance can pause, a classic run cannot
+  };
+  // the top bar's Stop stops everything (a guided performance listens for itself)
+  App.on('transport:claim', function (d) { if (d && d.owner === 'master' && runBusy()) { endRun(false); paintHud(); } });
 
   function init(rootEl) {
     App.injectCSS('woodshed',
@@ -1604,6 +1661,7 @@
         e.preventDefault();
         inputNote(38, e.code === 'KeyX' ? 118 : 90, 'qwerty');
       }
-    }
+    },
+    transport: transport
   });
 })();

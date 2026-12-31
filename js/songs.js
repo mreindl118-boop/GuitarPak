@@ -268,7 +268,8 @@
   var pl = {
     running: false, idx: 0, seq: [], bpm: 120, rate: 2, click: false,
     loopA: 0, loopB: 0, timer: null, raf: 0, nextT: 0, vis: [], ctx: null,
-    guided: false, lit: []    // the key-light guide is showing; the notes it lights (now + next)
+    guided: false, lit: [],   // the key-light guide is showing; the notes it lights (now + next)
+    held: false               // paused in the middle: Play goes on from here (the master transport reads it)
   };
 
   function plSeq() {
@@ -357,32 +358,95 @@
     pl.vis.length = 0;
     pl.nextT = pl.ctx.currentTime + 0.15;
     pl.running = true;
+    pl.held = false;
     plGuide(pl.seq[pl.idx]); // show the target before the first sounding step
     App.wake.acquire('sg-run');
     pl.timer = setInterval(plTick, 25);
     plTick();
     pl.raf = requestAnimationFrame(plDraw);
     plBtn(true);
+    tpNote();
   }
 
-  function plPause() {
+  function plPause(quiet) {
     plGuideOff();
     if (!pl.running) return;
     if (pl.timer) { clearInterval(pl.timer); pl.timer = null; }
     if (pl.raf) { cancelAnimationFrame(pl.raf); pl.raf = 0; }
     pl.running = false;
+    pl.held = true;
     pl.vis.length = 0;
     App.wake.release('sg-run');
     plBtn(false);
+    if (quiet !== true) tpNote();
   }
 
   function plStop() {
-    plPause();
+    plPause(true);
     pl.idx = 0;
+    pl.held = false;
     var prev = els.tabout.querySelector('.now');
     if (prev) prev.classList.remove('now');
     plStatus('');
+    tpNote();
   }
+
+  // THE MASTER TRANSPORT (the one Play / Stop control in the top bar reads
+  // App.moduleOf('songs').transport): the bar-loop player, or the song tutorial's
+  // "Loop this part" while that is what plays. With no song loaded Play loops the
+  // tutorial's part that is playing in the song now (its first part otherwise).
+  // The same functions as the page's own buttons; nothing here asks for a device.
+  function tutorLoop() { var T = App.songTutor; return T && T.loopTarget ? T.loopTarget() : null; }
+  function tpState() {
+    var t = tutorLoop(), loop = !!(t && t.on);
+    return { playing: pl.running || loop, paused: !pl.running && !loop && !!cur && pl.held, recording: false };
+  }
+  function tpCanPlay() { return !!cur || !!tutorLoop(); }   // nothing loaded: the top bar's Play is the click's
+  function tpLabel() {
+    var t = tutorLoop();
+    if (t && (t.on || !cur)) return t.name ? t.name + ' loop' : 'Part loop';   // the top bar says "Play: Verse loop"
+    return cur ? String(cur.name || 'Song') : 'Song';
+  }
+  var tpSig = '';
+  function tpNote() {
+    var s = tpState(), k = (s.playing ? 'p' : '') + (s.paused ? 'h' : '') + (tpCanPlay() ? 'r' : '') + '|' + tpLabel();
+    if (k === tpSig) return;
+    tpSig = k;
+    App.emit('transport:changed', { page: 'songs' });
+  }
+  function tpPlay() {
+    if (App.active !== 'songs') return;             // both players stop when the page is left: neither starts away from it
+    var t = tutorLoop();
+    if (t && t.on) return;                          // the part loop is what plays
+    if (cur) {
+      if (pl.running) return;
+      plStart();
+      if (!pl.running && App.toast) {               // the loop range is empty: the status line says so, far from the top bar
+        var why = els.status ? els.status.textContent : '';
+        App.toast(why ? why.charAt(0).toUpperCase() + why.slice(1) : 'The song can’t start here');
+      }
+      return;
+    }
+    if (t) { App.songTutor.loop(t.part); return; }
+    if (App.toast) App.toast('Load a song first');
+  }
+  function tpPause() {
+    var t = tutorLoop();
+    if (t && t.on) { App.songTutor.stop(); return; }   // a part loop has no pause: it stops
+    plPause();
+  }
+  function tpStop() {
+    var t = tutorLoop();
+    if (t && t.on) App.songTutor.stop();
+    if (els.tabout) plStop();
+  }
+  var transport = {
+    label: tpLabel, state: tpState, play: tpPlay, pause: tpPause, stop: tpStop,
+    canPlay: tpCanPlay,
+    canPause: function () { var t = tutorLoop(); return !(t && t.on); }   // a part loop has no pause, the bar-loop player has
+  };
+  // the song tutorial's part loop started or stopped, or the part Play would loop is another one
+  App.on('sgt:target', tpNote);
 
   // the CONTROLLER REMOTE (js/remote.js): NEXT = the Play / Pause button,
   // BACK = from loop A again, STOP = the reset button (pause + rewind). Where
@@ -513,6 +577,7 @@
     plStop();
     cur = song;
     renderSong();
+    tpNote();
   }
 
   // ---------------- init ----------------
@@ -672,14 +737,16 @@
       plPause();
       pl.loopA = parseInt(this.value, 10) || 0;
       pl.idx = 0;
-      if (running) plStart();
+      pl.held = false;
+      if (running) plStart(); else tpNote();
     });
     els.loopB.addEventListener('change', function () {
       var running = pl.running;
       plPause();
       pl.loopB = parseInt(this.value, 10) || 0;
       pl.idx = 0;
-      if (running) plStart();
+      pl.held = false;
+      if (running) plStart(); else tpNote();
     });
 
     els.play.addEventListener('click', function () { if (pl.running) plPause(); else plStart(); });
@@ -946,6 +1013,9 @@
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) plPause();
     });
+    // the master Stop (js/transport.js) stops every transport: the player goes back to the start.
+    // The click and Jam may run along with a song as before: only the master's claim stops it.
+    App.on('transport:claim', function (d) { if (d && d.owner === 'master' && (pl.running || pl.held)) plStop(); });
 
     renderLib();
     renderSong();
@@ -980,6 +1050,7 @@
     onShow: function () { if (App.songTutor) App.songTutor.paint(); },
     onHide: onHide,
     onRemote: plRemote,
-    remoteKey: plRemoteKey
+    remoteKey: plRemoteKey,
+    transport: transport
   });
 })();
