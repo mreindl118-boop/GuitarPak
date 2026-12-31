@@ -191,9 +191,10 @@ sounding note. One `midi:state` goes out per real change (`announceOnce`).
 
 ## The lowest-key double-tap
 
-`remote.dbl` reserved the lowest key on pages with a runner: that key made no sound, was no answer
-and did not reach the synth. 3.0 switches it off once (marker `remote.dbl3`). Settings ›
-Hands-free control or `App.remote.setDoubleTap(true)` turn it on again; My gear then names it.
+While `remote.dbl` is on, the lowest key is reserved on every page that allows it (a module's
+`remoteKey`: most pages): that key makes no sound, is no answer and does not reach the synth. It
+read as a dead key. 3.0 switches it off once (marker `remote.dbl3`). Settings › Hands-free
+control or `App.remote.setDoubleTap(true)` turn it on again; My gear then names it.
 
 ## My gear, the sheet
 

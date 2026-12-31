@@ -40,6 +40,10 @@ Set it up in **Settings › Hands-free control**. The Lights & help sheet shows 
   - The Woodshed releases the key while you play.
   - The Keys page's scale lessons keep their own double-tap (`kl.dbltap`: start / stop) and are never
     claimed.
+  - **3.0: switched off once.** A reserved key makes no sound, is no answer and does not reach the
+    synth, on most pages; that read as a dead key. Whoever had the option on finds it off after the
+    update (marker `remote.dbl3`) and can tick it again. While it is on, My gear (the cable button)
+    says so and offers Turn off.
 
 ## What each page does
 
@@ -72,7 +76,7 @@ MIDI isn't a user gesture: if the sound is asleep, a toast asks for one tap on t
 - **Store keys:**
   - `remote.map`: `{next|back|stop: {midi: {t, n, ch, port, latch}|null, key: {code, key}|null}}`
   - `remote.pt`: the page-turner keys
-  - `remote.dbl`: the double-tap key
+  - `remote.dbl`: the double-tap key (`remote.dbl3`: the 3.0 switch-off was done)
   - All three are included in Settings › Backup.
 - **API:** `App.remote` exposes `learn`, `cancelLearn`, `clear`, `setLatch`, `setPageTurner`,
   `setDoubleTap`, `map`, `summary`, `bindingText`, `fire(action, via)`, `mount` and `paint`.

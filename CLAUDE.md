@@ -115,7 +115,8 @@ live), flushMusicalOutputs(reason, lumiOnly, keepLive)): a window that loses foc
 cuts a held key (pagehide, All notes off and a changed Hub output still do); onstatechange acts only when a
 port came, went or changed (inventoryPrint: a port's open / close used to cut every sounding note) and
 announces ONE 'midi:state' per change (announceOnce). THE LOWEST-KEY DOUBLE-TAP (remote.dbl) is switched off
-ONCE (marker remote.dbl3): while on, that key is reserved and silent everywhere; Settings or
+ONCE (marker remote.dbl3): while on, that key is reserved and silent on every page that declares remoteKey
+(most pages), which read as a dead key (the owner chose "Just play (shortcut off)" on 2026-12-18); Settings or
 App.remote.setDoubleTap(on) turn it on again. MY GEAR (rig.js paint()): "Connect my gear" (#rig-connect, one
 press = App.midi.enable(), the one MIDI question), rows LUMI / Synth / Helix / Controller, "Synth plays
 through" (#rig-out), "The LUMI plays", the HUSH LINES (.rig-hush, data-rigfix lock | voice | dbl: Scale Lock

@@ -1,4 +1,10 @@
-# Synth tab — Deck, Live, Hub (1.3)
+# Gear › Synth, Live sets, MIDI (the "Synth tab" of 1.3)
+
+**Since 3.0** these are three pages of the **Gear** section of the one app, with plain names:
+**Synth** (it was Deck), **Live sets** (it was Live) and **MIDI** (it was Hub). The page ids did
+not change (`deck`, `liveset`, `midihub`). There is no second app, panel or window for them any
+more, and who plays what is one module for every page: read `docs/RIG.md`. The text below keeps
+the older names Deck, Live and Hub.
 
 The Synth tab is soundLAB's control station for the synth on the cable (built around Matt's Yamaha
 MODX8+, device-agnostic by design). Three pills:
@@ -40,6 +46,10 @@ the design boards Matt chose from: the "Synth Deck design options" artifact (opt
 
 ### Connecting (1.3.1)
 
+Since 3.0 **My gear** (the cable button in the top bar) connects everything with one press and
+shows on every page what is connected, which port the synth plays through and whether it answers
+(`docs/RIG.md`). The panel below stays on these pages for the page's own controls.
+
 The Deck and Live pages show a panel until the synth is reachable, and dim their controls:
 
 | State | What it says | What it offers |
@@ -78,7 +88,17 @@ sends the synth side in the deck's safe order (bank/program → settle → knob 
 switches), then restores the app's key and the Deck's favourite strips, then the split (`{off: true}`
 switches a split off). Slots show their data: colour bar, bank/program, Scene, key, split.
 
-## The LUMI plays the synth (2.6.6)
+## The LUMI plays the synth (2.6.6; on every page since 3.0)
+
+**3.0.** The LUMI plays the synth on **every page** of soundLAB, not only on these three, and one
+switch says so: **The LUMI plays** = soundLAB | Synth | Both (`App.rig.keys()`, store `rig.keys`).
+The same switch sits in My gear, on the MIDI page (`#mh-keys`) and in the Deck's Keyboard map head
+(`#dx-lumibtn`). It reaches the synth only while a synth output is there and answering; if not,
+the LUMI plays soundLAB, so it is never silent. soundLAB's own piano keeps quiet for a key that
+goes on to the synth (`App.rig.quiet`); no page holds a mute any more, and the Hub's *LUMI plays*
+and *App voice* boxes are gone. A synth behind a MIDI box is found by asking it, so it gets every
+keyboard Part too. All of that is in `docs/RIG.md`. What follows (the messages, the channels, the
+bend, Scale Lock, the band) is unchanged; read "while a Synth page shows" as "on every page".
 
 While a Synth page shows (Deck, Live, Hub), a LUMI's keys play the synth on the Hub's
 output, like the synth's own keys: note on/off on the channel of **every Part with
@@ -88,7 +108,9 @@ hold pedal, and a bend only while Key Bend is on. Slide
 with Thru (a LUMI message takes this path only), Rules and a key split still apply, and a
 key still sounding is released after leaving the page. `midihub.lumiPlays` (default on):
 the *LUMI plays* switch in the Deck's Keyboard map head and the *LUMI plays* box on the
-Hub. The Keyboard map draws an orange band over the LUMI's two octaves
+Hub (3.0: `rig.keys` is the setting; `midihub.lumiPlays` is still written for older
+versions, and the box on the Hub became the `#mh-keys` select). The Keyboard map draws an
+orange band over the LUMI's two octaves
 (`App.midi.range()`, MODX names) that slides when its octave buttons move them.
 
 **Which channels (2.7.0).** 2.6.6 sent channel 1 only, on the belief that the MODX's Multi
@@ -137,16 +159,17 @@ the Hub's Thru under Scale Lock (in the synth channel's range).
 to Cs". The band is a slider: drag it, tap the ◀ ▶ beside its name, or click it and use the
 arrow keys (Home / End = as far as it goes). It moves whole octaves, so it always starts on
 a C, and the LUMI's notes play there on the synth. soundLAB never presses the LUMI's own
-octave buttons (Gear sends a LUMI nothing, 2.7.6), so the Hub moves the notes it sends:
+octave buttons (it sends a LUMI nothing but its lights), so the Hub moves the notes it sends:
 `SLMidiHub.api.lumiShift(oct?)`, stored as `midihub.lumiOct`, held so the LUMI's window
 (`App.midi.range()`, which its own octave buttons still move) stays inside notes 0-127
 (`lumiShiftRoom()`); bus `midihub:lumishift`. A key down keeps the note it went out as
 (`lumiNote`), so a move while it is held never strands it; the hold pedal and the bend are
 not moved. The map lights a LUMI key where it sounds. The band = `range()` + the shift.
-Since 2.8.10 the LUMI's own octave buttons move the band at once in Gear too: soundLAB's
-painter hears them and stores `midi.rangeLo`, and Gear follows that storage event (alone,
-Gear learns it from the first note outside the old window). The Hub never takes a LUMI
-message for an echo of its own sends (it dropped releases when octaves were played).
+The LUMI's own octave buttons move the band at once: the painter hears them (`midi:range`).
+From 2.8.10 to 2.8.11 the separate Gear window followed them by a storage event; 3.0 has one
+window and that follow is gone. Without the painter the first note outside the old window
+moves the band. The Hub never takes a LUMI message for an echo of its own sends (it dropped
+releases when octaves were played).
 
 ## Key splits (Hub › Rules)
 
@@ -158,6 +181,11 @@ the Rules view has a Split row (point, Part, *Two zones*, *Learn: play the split
 and every rule has a *port* field. The MODX side: Multi mode (Part n = channel n), Keyboard Control
 off for the split Parts so the synth's own keys do not double them. Thru never forwards to a
 LUMI-named output.
+
+Since 3.0 Thru also never sends the synth's own keys back to the synth (they sounded twice: once
+by the synth, once by the note that came back). The box **Its own keys too** on the MIDI page
+(`midihub.loop`) turns that on for a synth whose Local Control is off; it shows only while Thru is
+on and the synth's own input is listed. A LUMI message never takes Thru at all.
 
 ## Live
 
@@ -195,4 +223,8 @@ statechange path), offline (PWA + localStorage; export as the backup), readable 
 and slot badges; splits (rule + port, chip, bytes per zone, pedal copy, presets, the LUMI thru guard);
 Live sets (slots, MODX slot bytes, stepping, foot switch, Go live / lock / panic / exit, the Deck
 grid); profiles; the phone and iPad layouts. The LUMI bucket must stay empty throughout.
+
+`tests/rig.test.js` (3.0) is the suite for who plays what: the LUMI on every page, a MODX behind
+a MIDI box, the synth's own keys, Thru, a synth that stops answering, two windows. In every suite
+a stand-in output named MODX or MONTAGE answers the identity request (`tests/env.js`).
 `tests/synthconn.test.js`: refusals out loud next to the 1.3.1 panel (`tests/synthconnect.test.js`): the toast on the Deck / Live (the Hub keeps its own), the nudge, a refused strip drag speaking once, the Live slot that stays put, the Android one-output pick with the key lights off, and the same press sending after the fix.
