@@ -1717,14 +1717,15 @@
     plTick(); paintPlayer();
     return true;
   }
-  function plPause() {
+  function plPause(quiet) {
     if (!PL.playing) return;
     PL.pos = plNow(); PL.playing = false;
     clearInterval(PL.timer); PL.timer = 0;
-    plRelease(); PL.sender = null; paintPlayer();
+    plRelease(); PL.sender = null;
+    if (quiet !== true) paintPlayer();   // plStop paints once, at the start position
   }
   function plStop() {
-    if (PL.playing) plPause();
+    if (PL.playing) plPause(true);
     PL.pos = 0; PL.idx = 0; paintPlayer();
   }
   function plSeek(pos) {
@@ -1735,6 +1736,27 @@
     if (was) plPlay(); else paintPlayer();
   }
 
+  // THE MASTER TRANSPORT (the top bar's Play / Pause / Stop): the Player hands itself over
+  // only while a file is open (the page's `transport` is null without one). The same
+  // functions as the Player's own buttons; it plays only while this page shows, as before.
+  var plSig = '';
+  function plState() { return { playing: PL.playing, paused: !PL.playing && !!PL.song && PL.pos > 0, recording: false }; }
+  function plNote() {
+    var st = plState(), sig = !PL.song ? '' : (st.playing ? 'p' : st.paused ? 'h' : '-') + PL.song.title;
+    if (sig === plSig) return;
+    plSig = sig;
+    App.emit('transport:changed', { page: 'midihub' });
+  }
+  var plTransport = {
+    label: function () { return PL.song ? String(PL.song.title || 'MIDI file') : 'MIDI file'; },
+    state: plState,
+    play: function () { if (App.active === 'midihub') plPlay(); },
+    pause: function () { plPause(); },
+    stop: function () { plStop(); }
+  };
+  // the top bar's Stop stops everything: a playing or paused file goes back to its start
+  App.on('transport:claim', function (d) { if (d && d.owner === 'master' && (PL.playing || PL.pos > 0)) plStop(); });
+
   function paintPlayerTime() {
     PL.painted = performance.now();
     if (!els.pltime || !PL.song) return;
@@ -1742,6 +1764,7 @@
     if (els.plseek && document.activeElement !== els.plseek) els.plseek.value = Math.round(1000 * PL.pos / (PL.song.duration || 1));
   }
   function paintPlayer() {
+    plNote();
     if (!els.plinfo) return;
     var s = PL.song;
     els.plinfo.innerHTML = s ? '<b>' + esc(s.title) + '</b> <span class="muted">· ' + esc(s.source) + ' · ' + s.notes + (s.notes === 1 ? ' note · ' : ' notes · ') + clock(s.duration) +
@@ -1921,6 +1944,12 @@
       else if (e.code === 'Space') { setSustain(true); e.preventDefault(); }
     }
   });
+
+  // the Player's hand-over to the master transport: there only while a file is open
+  (function () {
+    var mod = App.moduleOf && App.moduleOf('midihub');
+    if (mod) Object.defineProperty(mod, 'transport', { enumerable: true, configurable: true, get: function () { return PL.song ? plTransport : null; } });
+  })();
 
   // test hook (Songs, the Synth Deck and the Synth tab call it too)
   window.SLMidiHub = { decode: decode, applyRules: applyRules, PROFILES: PROFILES, parseHex: parseHex, hex: hex, get rules() { return rules(); },

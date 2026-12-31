@@ -170,6 +170,7 @@
     if (voice && voice.dispose) voice.dispose(); voice = null;
     if(audioInput)audioInput.dispose();audioInput=null;
     root = null; engine = null; score = null; rawStatus = {}; inputToken=null;inputIds=[];metrics=null;
+    tpNote();
   }
   function guide(s) {
     if (!App.midi || !App.midi.guide) return;
@@ -183,6 +184,7 @@
   }
   function notesText(g) { return g && g.notes.length ? g.notes.map(name).join(' + ') : 'Rest'; }
   function paint(s) {
+    tpNote();
     if (!root || !el('status')) return;
     var running = active(s), isPause = s.status === 'paused';
     options.tempo=s.tempo;if(document.activeElement!==el('tempo'))el('tempo').value=s.tempo;
@@ -419,5 +421,34 @@
     if(INSTRUMENTS.indexOf(options.instrument)===-1)options.instrument='piano';el('instrument').value=options.instrument;
     configure();paintProgress();
   }
-  window.PerformancePlayer={open:open,close:close,stop:stop,pause:pause,remote:remote,remoteKey:remoteKey,hide:function(){pause('Practice paused when leaving this page.');if(engine)engine.releaseInput();unrouteInput();},show:routeInput,note:note,tick:function(){if(engine){engagement();engine.tick();}},snapshot:function(){if(!engine)return null;return Object.assign({},engine.snapshot(),{practice:metrics?{id:metrics.id,instrument:metrics.instrument,recorded:metrics.recorded}:null});},listenAudio:listenAudio,get audioInput(){return audioInput;},get engine(){return engine;}};
+  // THE MASTER TRANSPORT (the top bar's Play / Pause / Stop; js/woodshed.js hands this on while a
+  // guided performance is open): the same functions as Start / Pause / Resume / Stop here, by the
+  // rules of the remote's NEXT and STOP. canPlay() false = no performance is open.
+  var tpSig='';
+  function tpStatus(){return engine&&root?engine.snapshot().status:'';}
+  function tpState(){var st=tpStatus();return {playing:st==='countin'||st==='running',paused:st==='paused',recording:false};}
+  function tpNote(){
+    var st=tpStatus(),sig=st==='countin'||st==='running'?'p':st==='paused'?'h':st?'-':'';
+    if(sig===tpSig)return;
+    tpSig=sig;App.emit('transport:changed',{page:'shed'});
+  }
+  var transport={
+    label:function(){return score&&score.title?String(score.title):'Guided practice';},
+    state:tpState,
+    play:function(){
+      var st=tpStatus(),p;
+      if(!st||st==='countin'||st==='running')return;
+      if(st==='complete'&&Date.now()-(options.doneAt||0)<600)return; // just finished: let the report show
+      if(options.inputKind==='audio'&&hasChords()){if(App.toast)App.toast('Audio input cannot grade chords: choose the arpeggio version or MIDI.');return;}
+      p=st==='paused'?resume():start(st==='complete');
+      // audio input opens the device first: say so when it did not start
+      if(p&&p.then)p.then(function(){if(root&&engine&&!active(engine.snapshot())&&App.toast)App.toast(el('audio-status').textContent||'Audio input did not start.');});
+    },
+    pause:function(){var st=tpStatus();if(st==='countin'||st==='running')pause();},
+    stop:function(){var st=tpStatus();if(st==='countin'||st==='running'||st==='paused')stop();},
+    canPlay:function(){return !!tpStatus();}
+  };
+  // the top bar's Stop stops everything: a running or paused performance ends (its report shows)
+  App.on('transport:claim',function(d){if(d&&d.owner==='master')transport.stop();});
+  window.PerformancePlayer={transport:transport,open:open,close:close,stop:stop,pause:pause,remote:remote,remoteKey:remoteKey,hide:function(){pause('Practice paused when leaving this page.');if(engine)engine.releaseInput();unrouteInput();},show:routeInput,note:note,tick:function(){if(engine){engagement();engine.tick();}},snapshot:function(){if(!engine)return null;return Object.assign({},engine.snapshot(),{practice:metrics?{id:metrics.id,instrument:metrics.instrument,recorded:metrics.recorded}:null});},listenAudio:listenAudio,get audioInput(){return audioInput;},get engine(){return engine;}};
 })();

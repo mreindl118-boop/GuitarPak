@@ -332,13 +332,55 @@
     }
     player = { timers: [] };
     step();
+    tpNote();
   }
   function stopPlay() {
     if (!player) return;
     player.timers.forEach(clearTimeout); player = null;
     if (root) { paintTools(); lightLumi(); }
+    tpNote();
   }
-  App.on('transport:claim', function (d) { if (d && d.owner !== 'chart') stopPlay(); });
+  // "Play it in" on / off (the chip, and the master transport's Record)
+  function setListen(on) {
+    on = !!on;
+    if (listen === on) return;
+    listen = on;
+    if (root) { paintTools(); say(listen ? 'Play notes on your keyboard: each one drops a dot (play it again to take it off).' : ''); }
+    tpNote();
+  }
+  // the master Stop (js/transport.js) also ends "Play it in"; every other transport only stops Play all
+  App.on('transport:claim', function (d) {
+    if (!d || d.owner === 'chart') return;
+    if (d.owner === 'master') stopAll(); else stopPlay();
+  });
+
+  // THE MASTER TRANSPORT (the one Play / Stop / Record control in the top bar reads
+  // App.moduleOf('chart').transport): Play = Play all, Record = Play it in, Stop = both off.
+  // The same functions as the page's own buttons.
+  function hasDots() { return !!chart && chart.cards.some(function (c) { return c.notes.length; }); }
+  function tpState() { return { playing: !!player, paused: false, recording: !!(visible && listen) }; }
+  var tpSig = '', tpHold = 0;
+  function tpNote() {
+    if (tpHold) return;
+    var st = tpState(), k = (st.playing ? 'p' : '') + (st.recording ? 'r' : '');
+    if (k === tpSig) return;
+    tpSig = k;
+    App.emit('transport:changed', { page: 'chart' });
+  }
+  // Play all and Play it in off, as ONE change
+  function stopAll() { tpHold++; stopPlay(); setListen(false); tpHold--; tpNote(); }
+  var transport = {
+    label: function () { return chart && chart.title ? String(chart.title) : 'Chord chart'; },
+    state: tpState,
+    play: function () {
+      if (player || !root) return;
+      if (!hasDots()) { say('Put some dots on first.'); if (App.toast) App.toast('Put some dots on the chart first'); return; }
+      playAll();
+    },
+    stop: stopAll,
+    record: function () { if (root && visible) setListen(!listen); },
+    canRecord: function () { return !!root && visible; }
+  };
   // charts synced from GitHub (js/chartsync.js): read them again
   App.on('charts:synced', function () { if (!all) return; load(); if (visible) paint(); });
 
@@ -494,7 +536,7 @@
         case 'cc-up': if (sel > 0) change(function () { chart.cards.splice(sel - 1, 0, chart.cards.splice(sel, 1)[0]); sel--; }); break;
         case 'cc-down': if (sel < chart.cards.length - 1) change(function () { chart.cards.splice(sel + 1, 0, chart.cards.splice(sel, 1)[0]); sel++; }); break;
         case 'cc-rm': change(function () { chart.cards.splice(sel, 1); if (!chart.cards.length) chart.cards.push(blankCard()); sel = Math.min(sel, chart.cards.length - 1); }); break;
-        case 'cc-listen': listen = !listen; paintTools(); say(listen ? 'Play notes on your keyboard: each one drops a dot (play it again to take it off).' : ''); break;
+        case 'cc-listen': setListen(!listen); break;
         case 'cc-lumi': lumiOn = !lumiOn; App.store.set('cc.lumi', lumiOn); paintTools(); lightLumi(); break;
         case 'cc-playall': playAll(); break;
         case 'cc-print': window.print(); break;
@@ -617,8 +659,10 @@
       lumiOn = App.store.get('cc.lumi', true) !== false;
       load(); paint();
     },
-    onHide: function () { stopPlay(); visible = false; listen = false; lightLumi(); },
-    onBack: function () { return false; }
+    // hidden first: Play all and Play it in end as ONE change for the master transport
+    onHide: function () { visible = false; listen = false; stopPlay(); lightLumi(); tpNote(); },
+    onBack: function () { return false; },
+    transport: transport
   });
 
   window.SLChart = {

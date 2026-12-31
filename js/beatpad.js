@@ -1410,7 +1410,26 @@
     return false;
   }
 
-  App.register('beatpad', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onBack: onBack, onRemote: onRemote });
+  // ---- the master transport (the top bar's Play / Stop / Record) ----
+  // Play / Stop = the Play button (Space), Record = the Record button (Enter): the same engine calls.
+  // Only while the tab shows: the beat never runs on a hidden Beat Pad.
+  var transport = {
+    label: 'Beat loop',
+    state: function () { var st = E.state(); return { playing: !!st.running, paused: false, recording: !!st.recording }; },
+    play: function () { if (!visible || E.state().running) return; E.start({}); checkSound(); },
+    stop: function () { E.stop('master'); },
+    record: function () { if (!visible) return; E.record(); checkSound(); },
+    canRecord: function () { return visible; }
+  };
+  var tpSig = '--';
+  App.on('bp:state', function () {
+    var st = E.state(), sig = (st.running ? 'p' : '-') + (st.recording ? 'r' : '-');
+    if (sig === tpSig) return;
+    tpSig = sig;
+    App.emit('transport:changed', { page: 'beatpad' });
+  });
+
+  App.register('beatpad', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onBack: onBack, onRemote: onRemote, transport: transport });
 
   window.SLBeatPad = {
     engine: E,
