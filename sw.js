@@ -87,6 +87,8 @@ var ASSETS = [
   'data/modx-performances.json',
   'js/xp.js',
   'js/quiz.js',
+  'js/teachernotes.js',
+  'js/songlist.js',
   'js/practicesession.js',
   'js/practiceplan.js',
   'js/helix.js',
