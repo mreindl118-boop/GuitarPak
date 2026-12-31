@@ -112,6 +112,12 @@ the page can still be scrolled.
 The last three share `tests/modxwave-kit.js`. `SL_SLOW=4 node tests/modxlink.test.js` runs one on a processor four times
 slower: what only works on a fast machine shows there.
 
+`tests/real-modx.js` is no suite: it is the check on the owner's studio PC, with his yes. It opens the published beta in a
+Chrome of its own (an empty profile, deleted at the end), pulls Cutoff a little with a real mouse, uses Compare and Undo,
+and compares every value: through the program, then straight over MIDI, then read again from the MODX. It plays no note,
+loads no sound, picks no Scene, stores nothing. It is one file without anything to install (`node real-modx.js --out
+<folder> --pause <midi-pause.txt>`); `node tests/real-modx.js --fake` runs it against the stand-ins.
+
 ## Still to try on the real MODX
 
 Nothing here was tried on the real one when 3.1.0 was written. First: open the page (the sound's name and Parts are

@@ -1,0 +1,212 @@
+/* THE MODX WAVE PAGE ON THE REAL MODX (3.1). Not a suite: tests/run.sh never runs it. For the owner's studio PC, with his
+ * yes, while no other program loads a sound into the MODX.
+ *
+ *   node real-modx.js [--out <folder>] [--pause <path of midi-pause.txt>] [--chrome <chrome.exe>] [--only link,both,midi]
+ *
+ * It opens the published beta in a Chrome of its own (an empty profile that is deleted at the end; his own Chrome, its
+ * tabs and what it has stored are never touched) and uses the page the way a hand does, with a real mouse through
+ * Chrome's own pipe. About a minute and a half:
+ *   link   through the MODX Wave program: what the page shows; a pull, Compare, Undo
+ *   both   MIDI connected as well: soundLAB keeps its promise and sends the MODX nothing itself
+ *   midi   without the program: the MODX is found, its sound is read, it says the same as the program; a pull, Compare, Undo
+ * SILENT: it never plays a note. It moves one setting (Cutoff, by a little), puts it back and checks that every value is as
+ * it was. It loads no sound, picks no Scene and stores nothing. Its key lights and its tempo clock are off.
+ * It needs nothing installed: only Node and Chrome. Needs a file of its own only (no require of the repo), so it can be
+ * copied to the PC alone.
+ *
+ * node tests/real-modx.js --fake   the same against the stand-ins (tests/fake-modx.js, tests/fake-modxwave.js), any machine
+ */
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1] && !/^--/.test(process.argv[i + 1]) ? process.argv[i + 1] : true; };
+const FAKE = !!arg('fake', false), ORIGIN = 'https://mreindl118-boop.github.io', URL = ORIGIN + '/GuitarPak/next/index.html';
+const ONLY = String(arg('only', 'link,both,midi')).split(','), PAUSE = arg('pause', ''), REPO = path.join(__dirname, '..');
+const OUT = path.resolve(String(arg('out', path.join(os.tmpdir(), 'soundlab-real'))));
+const CHROME = arg('chrome', '') || (FAKE ? process.env.CHROMIUM || '/opt/pw-browsers/chromium' : ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'].find(f => fs.existsSync(f)));
+const T0 = Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), J = JSON.stringify;
+let fails = 0, checks = 0; const lines = [];
+function say(s) { const l = ((Date.now() - T0) / 1000).toFixed(1).padStart(6) + '  ' + s; lines.push(l); console.log(l); }
+function ok(c, msg) { checks++; if (!c) fails++; say((c ? 'PASS ' : 'FAIL ') + msg); return !!c; }
+
+// ---- Chrome's own remote control, over a pipe (messages end with a zero byte)
+function browser(profile) {
+  const child = spawn(CHROME, ['--remote-debugging-pipe', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--disable-sync',
+    '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'].concat(
+    FAKE ? ['--headless=new', '--no-sandbox', '--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36'] : [], ['--app=data:text/html,<title>soundLAB</title>']),
+  { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  let id = 0, rest = Buffer.alloc(0); const open = new Map(), on = [];
+  child.stdio[4].on('data', d => {
+    rest = Buffer.concat([rest, d]); let i;
+    while ((i = rest.indexOf(0)) >= 0) {
+      const m = JSON.parse(rest.subarray(0, i).toString()); rest = rest.subarray(i + 1);
+      if (m.id && open.has(m.id)) { const o = open.get(m.id); open.delete(m.id); if (m.error) o.no(new Error(o.what + ': ' + m.error.message)); else o.yes(m.result); } else on.forEach(f => f(m));
+    }
+  });
+  child.stdio[3].on('error', () => {}); child.stdio[4].on('error', () => {});
+  const gone = new Promise(r => child.on('exit', r));
+  child.on('error', e => { say('Chrome did not start: ' + e.message); process.exit(2); });
+  return { on: f => on.push(f), gone, kill: () => child.kill(),
+    send: (method, params, session) => new Promise((yes, no) => { const m = { id: ++id, method, params: params || {} }; if (session) m.sessionId = session; open.set(m.id, { yes, no, what: method }); child.stdio[3].write(J(m) + '\0'); }) };
+}
+
+// what runs in the page, before soundLAB does: a quiet profile, and an ear for everything it sends
+function seed(o) {
+  const put = (k, v) => { if (localStorage.getItem('guitarlab.' + k) === null) localStorage.setItem('guitarlab.' + k, JSON.stringify(v)); };
+  if (location.protocol === 'https:') { ['help.seen', 'help.done', 'qz.landed', 'mw.landed'].forEach(k => put(k, true)); put('app.tab', 'modxwave'); put('lights.on', false); put('lights.displayEnabled', false); put('rig.clock', { synth: false, helix: false }); put('mw.link', true); }
+  if (o.noLink) window.__modxLinkUrl = null;
+  window.__sent = []; window.__states = []; window.__news = [];
+  document.addEventListener('DOMContentLoaded', () => {
+    const look = () => {
+      if (!window.App || !App.modx || !App.on) { setTimeout(look, 5); return; }
+      App.on('midi:out', d => window.__sent.push([Math.round(performance.now()), d.port || '', Array.from(d.bytes || [])]));
+      App.on('modx', n => { const s = App.modx.via + '/' + App.modx.state(), l = window.__states; if (!l.length || l[l.length - 1][1] !== s) l.push([Math.round(performance.now()), s]); if (n.vals) window.__news.push(performance.now()); });
+    };
+    look();
+  });
+}
+function dump() {
+  const m = App.modx, v = {};
+  m.controls().forEach(c => (c.whole ? [0] : m.parts().map(q => q.p)).forEach(p => { const x = m.get(c.id, p); if (x !== null && x !== undefined) v[c.id + ':' + p] = x; }));
+  return { via: m.via, state: m.state(), fresh: m.fresh(), app: m.app, sound: m.sound, scene: m.scene, undo: m.undo, unsaved: m.unsaved, compare: m.comparing(), port: m.port, parts: m.parts(), v,
+    seen: { way: document.getElementById('mw-way').textContent.trim(), sound: document.getElementById('mw-sound').textContent.trim(), status: document.getElementById('mw-status').textContent.trim(), cover: document.getElementById('mw-cover').hidden ? '' : document.getElementById('mw-cover').innerText.trim() } };
+}
+function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.keys(b)))).filter(k => a[k] !== b[k]).map(k => k + ' ' + a[k] + ' -> ' + b[k]); }
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'soundlab-real-')), errs = [];
+  let app = null, b = null, S = null, script = null;
+  if (FAKE) {
+    app = require('./fake-modxwave').make({ late: 300 }); await app.start(4597);
+    const W = require('../js/modx-wire'), M = require('./fake-modx').create({ name: 'App Sound' });
+    W.LIST.forEach(c => (c.whole ? [0] : [1, 2, 3]).forEach(p => app.turn(c.id, p, M.val(W.keyOf(c, p - 1)) - c.bias))); app.base();
+  }
+  const paused = () => !!PAUSE && fs.existsSync(String(PAUSE));
+  async function run(fn, a) {
+    const r = await b.send('Runtime.evaluate', { expression: '(' + fn + ')(' + (a === undefined ? '' : J(a)) + ')', awaitPromise: true, returnByValue: true, userGesture: true }, S);
+    if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text);
+    return r.result.value;
+  }
+  // until fn is true in the page; how long it took in ms, or 0 = it never was
+  async function till(fn, ms, a) { const t = Date.now(); do { if (await run(fn, a).catch(() => false)) return Date.now() - t || 1; await wait(25); } while (Date.now() - t < ms); return 0; }
+  async function load(noLink) {
+    if (script) await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script }, S);
+    const more = FAKE ? fs.readFileSync(path.join(__dirname, 'fake-modx.js'), 'utf8') + ';if(location.protocol==="https:")FakeModx.plug(FakeModx.create({name:"App Sound"}),{lag:1});' : '';
+    script = (await b.send('Page.addScriptToEvaluateOnNewDocument', { source: more + '(' + seed + ')(' + J({ noLink }) + ')' }, S)).identifier;
+    await b.send('Page.navigate', { url: URL }, S);
+    if (!await till(() => !!(window.App && App.modx && App.active === 'modxwave' && document.getElementById('mw-sound')), 30000)) throw new Error('the page did not open: ' + await run(() => location.href + ' | ' + document.title + ' | ' + (window.App ? App.active : 'no App')));
+  }
+  async function shot(name) { try { const r = await b.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }, S); fs.writeFileSync(path.join(OUT, name + '.jpg'), Buffer.from(r.data, 'base64')); } catch (e) { say('no picture: ' + e.message); } }
+  const mouse = (type, x, y, more) => b.send('Input.dispatchMouseEvent', Object.assign({ type, x, y, button: type === 'mouseMoved' && !(more && more.buttons) ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' }, more), S);
+  const mid = s => run(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, s);
+  async function click(s) { const p = await mid(s); await mouse('mouseMoved', p.x, p.y); await mouse('mousePressed', p.x, p.y, { buttons: 1 }); await mouse('mouseReleased', p.x, p.y); }
+  // a pull at the Cutoff handle and back by Undo; every value must be as it was
+  async function pull(first) {
+    const from = await run(() => App.modx.value('cutoff', 0)), way = from > 30 ? 1 : -1, a = await mid('.mw-grip[data-id="cutoff"]');
+    await mouse('mouseMoved', a.x, a.y); await mouse('mousePressed', a.x, a.y, { buttons: 1 });
+    await run(() => { window.__news.length = 0; window.__t = performance.now(); }); const t = Date.now();
+    for (let i = 1; i <= 10; i++) { await mouse('mouseMoved', a.x, a.y + way * 2 * i, { buttons: 1 }); await wait(16); }
+    const moved = await till(f => App.modx.value('cutoff', 0) !== f, 3000, from), news = await run(() => window.__news.length ? Math.round(window.__news[0] - window.__t) : -1);
+    await wait(250); await mouse('mouseReleased', a.x, a.y + way * 20); await wait(400);
+    if (await run(() => App.modx.via === 'midi')) { const c = await till(() => { const q = App.modx.wire.engine.queue(); return !q.writes && !q.check; }, 5000); ok(c > 0, 'the MODX was asked and has confirmed it (' + (c ? c + 400 + ' ms after the hand let go' : 'not within 5 s') + ')'); }
+    const at = await run(dump), d = differ(first.v, at.v), only = d.every(k => /^cutoff:/.test(k));
+    ok(moved > 0 && d.length > 0 && only, 'a pull at Cutoff moves it: ' + d.join(', ') + (only ? '' : ' (other settings moved too)') + '; the first new value after ' + news + ' ms, the pull took ' + (Date.now() - t - 650) + ' ms');
+    ok(at.undo, 'and Undo lights up');
+    return { from, at };
+  }
+  async function back(first, what) {
+    const ms = await till(v => { const m = App.modx; return !m.undo && Object.keys(v).every(k => { const i = k.lastIndexOf(':'); return m.get(k.slice(0, i), +k.slice(i + 1)) === v[k]; }); }, 5000, first.v), d = ms ? [] : differ(first.v, (await run(dump)).v);
+    ok(ms > 0, what + (ms ? ' (' + ms + ' ms)' : ': NOT BACK: ' + (d.join(', ') || 'Undo still lit')));
+    if (!ms) { await run(() => { App.modx.undoAll(); }); await wait(1500); const e = differ(first.v, (await run(dump)).v); say('     after Undo all: ' + (e.length ? 'STILL DIFFERENT: ' + e.join(', ') : 'everything as it was')); }
+  }
+  // pull, Compare there and back, Undo
+  async function hands(first) {
+    if (paused()) { say('SKIP midi-pause.txt is there: another program loads a sound, so nothing is moved'); return; }
+    const p = await pull(first);
+    await click('#mw-compare'); const c1 = await till(v => App.modx.comparing() && App.modx.get('cutoff', v[0]) === v[1], 4000, one(first)); ok(c1 > 0, 'Compare shows the sound before (' + c1 + ' ms)'); await wait(300);
+    await click('#mw-compare'); const c2 = await till(v => !App.modx.comparing() && App.modx.get('cutoff', v[0]) === v[1], 4000, one(p.at)); ok(c2 > 0, 'and after (' + c2 + ' ms)'); await wait(300);
+    await click('#mw-undo'); await back(first, 'Undo puts every value back');
+  }
+  const one = d => { const k = Object.keys(d.v).find(k => /^cutoff:/.test(k)); return [+k.split(':')[1], d.v[k]]; };
+  const tellSound = d => { say('     sound "' + d.sound + '", Scene ' + d.scene + ', ' + d.parts.length + ' Parts: ' + d.parts.map(q => q.p + ' ' + q.name + (q.mute ? ' (muted)' : '')).join(' | ')); say('     the page says: ' + J(d.seen)); };
+
+  try {
+    say('Node ' + process.version + ', ' + CHROME + (FAKE ? ', STAND-INS' : ''));
+    if (paused()) { say('STOP midi-pause.txt is there: another program loads a sound into the MODX. Nothing was done.'); process.exitCode = 3; return; }
+    b = browser(profile);
+    const v = await Promise.race([b.send('Browser.getVersion'), wait(20000)]); if (!v) throw new Error('Chrome started but does not answer over its pipe'); say('     ' + v.product);
+    setTimeout(() => { say('STOP five minutes are over'); process.exitCode = 4; b.kill(); }, 300000).unref();
+    let page = null; for (let i = 0; i < 100 && !page; i++) { page = (await b.send('Target.getTargets')).targetInfos.find(t => t.type === 'page'); if (!page) await wait(100); }
+    S = (await b.send('Target.attachToTarget', { targetId: page.targetId, flatten: true })).sessionId;
+    b.on(m => {
+      if (FAKE && /fetching the script/.test(J(m.params || ''))) return;
+      if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception ? String(m.params.exceptionDetails.exception.description).slice(0, 300) : m.params.exceptionDetails.text);
+      if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/favicon/.test(m.params.entry.url || '')) errs.push(m.params.entry.text.slice(0, 200) + ' ' + (m.params.entry.url || ''));
+      if (m.method === 'Fetch.requestPaused') serve(m.params);
+    });
+    await b.send('Page.enable', {}, S); await b.send('Runtime.enable', {}, S); await b.send('Log.enable', {}, S);
+    // the answers a person would tap once: MIDI, and the program on this computer
+    for (const q of [{ name: 'midi', sysex: true }, { name: 'midi', sysex: false }, { name: 'local-network-access' }, { name: 'local-network' }, { name: 'loopback-network' }]) await b.send('Browser.setPermission', { permission: q, setting: 'granted', origin: ORIGIN }).catch(e => say('     (this Chrome has no permission "' + q.name + '": ' + e.message + ')'));
+    try { const w = await b.send('Browser.getWindowForTarget', { targetId: page.targetId }); await b.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { width: 1380, height: 900 } }); } catch (e) { say('     window size left as it is: ' + e.message); }
+    if (FAKE) await b.send('Fetch.enable', { patterns: [{ urlPattern: ORIGIN + '/*' }] }, S);
+    let through = null;
+
+    if (ONLY.includes('link') || ONLY.includes('both')) {
+      say('---- 1 through the MODX Wave program');
+      await load(false);
+      say('     soundLAB ' + await run(() => (document.body.innerText.match(/v\d+\.\d+\.\d+/) || ['?'])[0]) + ', allowed: ' + J(await run(async () => { const r = {}; for (const q of [{ name: 'midi', sysex: true }, { name: 'local-network-access' }, { name: 'loopback-network' }]) r[q.name] = await navigator.permissions.query(q).then(x => x.state, () => 'unknown'); return r; })));
+      const up = await till(() => App.modx.via === 'link', 9000);
+      if (ok(up > 0, 'the page finds the program' + (up ? ' (' + up + ' ms)' : ': ' + J(await run(() => ({ via: App.modx.via, state: App.modx.state(), opened: App.modx.wire.link.opened, tried: App.modx.wire.link.tried, states: window.__states })))))) {
+        const r = await till(() => App.modx.state() === 'ready' && App.modx.fresh(), 45000);
+        through = await run(dump); ok(r > 0, 'and gets the sound from it (' + r + ' ms)' + (r ? '' : ': ' + through.state)); tellSound(through); say('     ' + Object.keys(through.v).length + ' values, ' + (await run(() => App.modx.controls().length)) + ' settings, program "' + through.app + '"');
+        await wait(600); await shot('1-link');
+        if (r && ONLY.includes('link')) { if (through.undo || through.compare) say('SKIP the program has changes of its own open (Undo is lit): nothing is moved'); else await hands(through); }
+        if (r && ONLY.includes('both')) {
+          say('---- 2 MIDI connected as well');
+          await run(() => { window.__sent.length = 0; return Promise.race([Promise.resolve(App.midi.enable()).then(() => 1), new Promise(r => setTimeout(r, 8000))]); });
+          const m = await till(() => App.midi.ready, 8000); ok(m > 0, 'MIDI connects (' + m + ' ms)'); await wait(5000);
+          const st = await run(() => ({ via: App.modx.via, sent: window.__sent, rig: App.rig.status().synth }));
+          ok(st.via === 'link' && !st.sent.length, 'still through the program, and soundLAB itself has sent nothing in 5 seconds' + (st.sent.length ? ': ' + J(st.sent.slice(0, 12)) : '')); say('     My gear knows: ' + J(st.rig).slice(0, 400));
+        }
+      }
+    }
+
+    if (ONLY.includes('midi')) {
+      say('---- 3 without the program, straight over MIDI');
+      await load(true);
+      if (!await run(() => App.midi.ready)) await run(() => Promise.race([Promise.resolve(App.midi.enable()).then(() => 1), new Promise(r => setTimeout(r, 8000))]));
+      const f = await till(() => App.modx.port, 15000); ok(f > 0, 'the MODX is found: ' + J(await run(() => ({ port: App.modx.port, found: App.rig.found(App.modx.port) }))) + ' (' + f + ' ms)');
+      const r = await till(() => App.modx.state() === 'ready' && App.modx.fresh(), 60000); await wait(150); const own = await run(dump);
+      if (ok(r > 0, 'its sound is read (' + r + ' ms)' + (r ? '' : ': ' + own.state + ', ' + J(await run(() => App.modx.progress))))) {
+        tellSound(own); say('     the way there: ' + (await run(() => window.__states)).map(q => q[0] + ' ' + q[1]).join(', '));
+        await wait(600); await shot('3-midi');
+        if (through) {
+          const both = Object.keys(own.v).filter(k => k in through.v), d = both.filter(k => own.v[k] !== through.v[k]).map(k => k + ' program ' + through.v[k] + ', soundLAB ' + own.v[k]);
+          ok(!d.length && own.sound === through.sound && own.scene === through.scene, 'soundLAB reads what the program read: ' + (both.length - d.length) + ' of ' + both.length + ' values the same' + (d.length ? '; different: ' + d.slice(0, 40).join(' | ') : ''));
+          const miss = Object.keys(through.v).filter(k => !(k in own.v)), extra = Object.keys(own.v).filter(k => !(k in through.v)); if (miss.length || extra.length) say('     only in the program: ' + miss.slice(0, 20).join(' ') + (miss.length > 20 ? ' … ' + miss.length : '') + '; only in soundLAB: ' + extra.slice(0, 20).join(' ') + (extra.length > 20 ? ' … ' + extra.length : ''));
+        }
+        await run(() => { window.__sent.length = 0; }); await hands(own);
+        const s = await run(() => window.__sent.filter(q => q[2][0] === 0xF0 && (q[2][2] & 0xF0) === 0x10)), notes = await run(() => window.__sent.filter(q => (q[2][0] & 0xE0) === 0x80).length);
+        ok(!notes, 'no note was sent; ' + s.length + ' changes went out' + (s.length ? ', the last one ' + s[s.length - 1][2].map(x => x.toString(16).padStart(2, '0')).join(' ') : ''));
+        // read once more, all of it: the MODX itself says that everything is as it was
+        await run(() => { App.modx.again(); }); await wait(300); const g = await till(() => App.modx.state() === 'ready' && App.modx.fresh(), 60000), last = await run(dump), d = differ(own.v, last.v);
+        ok(g > 0 && !d.length, 'read again from the MODX: every value as it was before' + (d.length ? ': ' + d.join(', ') : ' (' + Object.keys(last.v).length + ' values, ' + g + ' ms)'));
+      }
+    }
+    ok(!errs.length, 'no error in the page' + (errs.length ? ': ' + Array.from(new Set(errs)).slice(0, 8).join(' || ') : ''));
+  } catch (e) { ok(false, 'stopped: ' + e.message); }
+  finally {
+    if (b) { try { await Promise.race([run(() => { if (window.App && App.modx && App.modx.undo) App.modx.undoAll(); }), wait(1500)]); } catch (e) { /* the page is gone */ } b.send('Browser.close').catch(() => {}); if (await Promise.race([b.gone.then(() => 0), wait(8000).then(() => 1)])) b.kill(); }
+    if (app) await app.stop();
+    for (let i = 0; i < 10; i++) { try { fs.rmSync(profile, { recursive: true, force: true }); break; } catch (e) { await wait(500); } }
+    say(fails ? fails + ' of ' + checks + ' FAILED' : 'ALL GOOD (' + checks + ')'); fs.writeFileSync(path.join(OUT, 'report.txt'), lines.join('\n') + '\n');
+    if (!process.exitCode) process.exitCode = fails ? 1 : 0; setTimeout(() => process.exit(), 200);
+  }
+
+  // --fake: the published address is answered from this folder
+  function serve(q) {
+    const f = decodeURIComponent(q.request.url.split('?')[0].slice((ORIGIN + '/GuitarPak/next/').length)), file = path.join(REPO, f || 'index.html'), good = file.startsWith(REPO) && fs.existsSync(file) && fs.statSync(file).isFile();
+    const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg' }[path.extname(file)] || 'application/octet-stream';
+    b.send('Fetch.fulfillRequest', { requestId: q.requestId, responseCode: good ? 200 : 404, responseHeaders: [{ name: 'Content-Type', value: type }], body: good ? fs.readFileSync(file).toString('base64') : '' }, S).catch(() => {});
+  }
+})();

@@ -27,10 +27,12 @@ async function open(b, o) {
       ['help.seen', 'help.done', 'qz.landed'].concat(o.fresh ? [] : ['midi.wanted']).forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
       const seed = Object.assign({ 'app.tab': 'modxwave', 'rig.keys': 'synth' }, o.seed); for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
     }
+    // a first visit: what this browser says when it is asked about MIDI ('prompt' = nobody has been asked yet)
+    if (o.fresh && navigator.permissions) { const q = navigator.permissions.query.bind(navigator.permissions); navigator.permissions.query = d => d && d.name === 'midi' ? Promise.resolve({ state: o.perm || 'prompt' }) : q(d); }
     if (o.nomidi) { navigator.requestMIDIAccess = undefined; return; }
     FakeModx.plug(FakeModx.create(Object.assign({ name: 'Test Sound', names: { 9: 'Bright Piano' } }, o.modx)), Object.assign({ lag: 0 }, o.rig));
     if (o.off) __modx.off = true;
-  }, { fresh: o.fresh, seed: o.seed, modx: o.modx, rig: o.rig, nomidi: o.nomidi, off: o.off });
+  }, { fresh: o.fresh, perm: o.perm, seed: o.seed, modx: o.modx, rig: o.rig, nomidi: o.nomidi, off: o.off });
   const p = await c.newPage(); p.errs = [];
   // before anything is asked of the page: what was clicked or typed has been handled and painted, and what it wanted to
   // change in the MODX has gone out and is confirmed (a fixed wait of 60 ms is too short on a slow machine)
