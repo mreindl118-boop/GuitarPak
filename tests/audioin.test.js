@@ -660,6 +660,60 @@ const noErrs = (errs, what) => ok(errs.length === 0, 'no page errors (' + what +
   noErrs(errs, 'no media');
   await ctx.close();
 
+  console.log('# listen only (3.1): an input that is looked at and never heard');
+  // the second fake input is the MODX, as Windows names it
+  const modx = 'let n = 0; window.__devMap = l => { n = 0; return window.__hideNames(l.map(d => d.kind === "audioinput" && d.deviceId !== "default" && d.deviceId !== "communications" ? Object.assign({}, d, { label: ["Line (Steinberg UR24C)", "Line (MODX)"][n++] || d.label }) : d)); };';
+  ({ ctx, page, errs } = await newPage(browser, {}, { perm: 'prompt', boot: modx }));
+  await page.waitForTimeout(700);
+  const l1 = await page.evaluate(async () => {
+    const heard = [];
+    App.on('audioin:ear', e => heard.push(e.on + ':' + e.why));
+    const a = await App.audioIn.listen('pic', /modx|montage/i);
+    const asked = __gum.length;
+    const b = await App.audioIn.listen('pic', /modx|montage/i, true);
+    const ear = App.audioIn.ear('pic');
+    const an = ear.context.createAnalyser(); ear.source.connect(an);
+    const buf = new Float32Array(an.fftSize); let pk = 0;
+    for (let i = 0; i < 40; i++) { an.getFloatTimeDomainData(buf); buf.forEach(v => { pk = Math.max(pk, Math.abs(v)); }); await __wait(40); }
+    const live = __streams.filter(s => s.s.getTracks().some(t => t.readyState === 'live'));
+    return { a, asked, b, pk, label: ear.label, heard, gum: __gum.slice(-1)[0].audio.deviceId, live: live.length, reaches: __reachesMaster(),
+      on: App.audioIn.state.on, chosen: App.store.get('audio.inId', ''), mon: App.audioIn.monitor };
+  });
+  ok(l1.a.on === false && l1.a.why === 'ask' && l1.asked === 0, 'without the permission nothing is opened and nothing is asked: ' + JSON.stringify(l1.a));
+  ok(l1.b.on && l1.label === 'Line (MODX)' && l1.gum && l1.gum.exact, 'a button may ask: the input named MODX opens, exactly that one: ' + l1.label);
+  ok(l1.pk > 0.01, 'it can be looked at: peak ' + l1.pk.toFixed(3));
+  ok(!l1.reaches && !l1.on && l1.chosen === '' && !l1.mon, 'it reaches no speaker, is not the chosen input and leaves Hear input off');
+  ok(l1.heard.join() === 'false:ask,true:', 'audioin:ear says what happened: ' + l1.heard.join());
+  const l2 = await page.evaluate(async () => {
+    App.audioIn.unlisten('pic');
+    await __wait(60);
+    const live = __streams.filter(s => s.s.getTracks().some(t => t.readyState === 'live')).length;
+    const none = await App.audioIn.listen('other', /helix/i);
+    const again = await App.audioIn.listen('pic', /modx/i);
+    const before = __gum.length, tw = await App.audioIn.listen('pic', /modx/i), twice = tw.on && __gum.length === before;
+    __streams[__streams.length - 1].s.getTracks()[0].onended();
+    const gone = App.audioIn.ear('pic');
+    __plug(); await __wait(500);
+    return { live, ear: !!App.audioIn.ear('pic'), none, again: again.on, twice, gone };
+  });
+  ok(l2.live === 0, 'unlisten lets go of the device');
+  ok(!l2.none.on && l2.none.why === 'none', 'no such input: it says none');
+  ok(l2.again && l2.twice, 'with the permission given it opens by itself, and only once');
+  ok(l2.gone === null && l2.ear, 'the input drops out and comes back: it listens again by itself');
+  const l3 = await page.evaluate(async () => {
+    App.audioIn.unlisten('pic');
+    const list = await App.audioIn.devices(true), id = list.filter(d => d.label === 'Line (MODX)')[0].deviceId;
+    await App.audioIn.setDevice(id);
+    const n0 = __gum.length, r = await App.audioIn.listen('pic', /modx/i);
+    const o = { on: r.on, opened: __gum.length - n0, same: App.audioIn.ear('pic').source === App.audioIn._t().src, reaches: __reachesMaster() };
+    App.audioIn.unlisten('pic'); await __wait(80);
+    o.shut = !App.audioIn._t().stream;
+    return o;
+  });
+  ok(l3.on && l3.opened === 1 && l3.same && !l3.reaches && l3.shut, 'when the shared input IS the MODX, that one is used (one stream), and closed again: ' + JSON.stringify(l3));
+  noErrs(errs, 'listen only');
+  await ctx.close();
+
   await browser.close();
   console.log(fails ? '\n' + fails + ' FAILED' : '\nALL PASS');
   process.exit(fails ? 1 : 0);

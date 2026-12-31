@@ -47,7 +47,7 @@ const J = JSON.stringify;
       tour: !!(window.Help && Help.TOURS.midihub && Help.TOURS.midihub.length)
     };
   });
-  ok(nav.active === 'midihub' && (nav.group || '').trim() === 'Gear' && nav.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'the MIDI Hub is the MIDI page of the Gear section (3.0): ' + nav.group + ' / ' + nav.pills);
+  ok(nav.active === 'midihub' && (nav.group || '').trim() === 'Gear' && nav.pills === 'MODX Wave|Synth|Live sets|Helix|Beat Pad|MIDI', 'the MIDI Hub is the MIDI page of the Gear section (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.views === 'control,player,play,controls,rules,sysex,monitor,learn', 'eight views, Control first, then Player: ' + nav.views);
   // the shared service hears All keyboards by default (v0.79 multi-input)
   ok(nav.ports && nav.inSel === 'all' && nav.outSel === 'auto' && /In: All keyboards · Synth out: Synth Port 1/.test(nav.status), 'ports picked: All keyboards in; nothing chosen by hand = “Find it for me”, and it found the synth port: ' + nav.status);

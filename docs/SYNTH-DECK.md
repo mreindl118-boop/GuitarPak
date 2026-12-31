@@ -14,7 +14,7 @@ device-agnostic: every number it sends lives in an editable, MIDI-learnable **Ma
 synth gets the same deck with standard controllers only.
 
 Files: `js/synthdeck.js` (the deck), `js/synthdeck-scope.js` (the Scope), `js/synthdeck-maps.js`
-(default maps = pure data), `data/modx-performances.json` (2,143 MODX factory Performance names),
+(default maps = pure data), `data/modx-performances.json` (2,227 MODX factory Performance names, with their kinds since 3.1),
 `docs/MODX-MIDI-REFERENCE.md` (the research the maps come from, with sources and confidence).
 Suites: `tests/synthdeck.test.js`, `tests/synthdeck-scope.test.js`. The Hub (`js/midihub.js`) mounts the
 deck into `#mh-deck` / `#mh-deck2` at the end of `render()` and hands it `HUB_API` (also

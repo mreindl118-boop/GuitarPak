@@ -757,7 +757,9 @@
   function lumiChannels(d) {
     var sp = splitSpec(), port = String((d && d.port) || '').toLowerCase();
     if (sp && sp.on !== false && (!sp.port || port.indexOf(sp.port.toLowerCase()) >= 0)) return [0];
-    var dm = window.SLDeckModx, parts = dm && typeof dm.keyParts === 'function' ? dm.keyParts() : null;
+    // the MODX Wave page, or the app it is linked to, knows the sound (js/modx.js); else the Synth page's read
+    var dm = window.SLDeckModx, parts = App.modx ? App.modx.keyParts() : null;
+    if (parts === null) parts = dm && typeof dm.keyParts === 'function' ? dm.keyParts() : null;
     if (parts === 'all') return [0, 1, 2, 3, 4, 5, 6, 7];
     return parts && parts.length ? parts.map(function (n) { return n - 1; }) : [0];
   }
@@ -782,6 +784,16 @@
     }
     if (n < 0 || n > 127) return;
     chs.forEach(function (c) { forward([t | c, n, lb[2]], d); });
+  }
+  // A key of the keyboard on the MODX Wave page (3.1), pressed with the mouse or a finger: it plays like one of the
+  // synth's own keys, on every Part they play. vel 0 = let go. false = there is no synth to play it on.
+  var tapped = Object.create(null);
+  function playKey(n, vel) {
+    var o = outInfo(), chs; if (vel && (o.none || !o.trusted || /lumi/i.test(o.name))) return false;
+    chs = vel ? lumiChannels({ port: '' }) : tapped[n]; if (!chs) return false;
+    if (vel) tapped[n] = chs; else delete tapped[n];
+    chs.forEach(function (c) { forward([(vel ? 0x90 : 0x80) | c, n, vel || 0], { port: '' }); });
+    return true;
   }
   // ---- MOVE THE LUMI (2.8.3, the owner: "give me key controls here to move it around.
   // snap to Cs"): the orange band on the Deck's Keyboard map moves the LUMI's two octaves on
@@ -820,7 +832,7 @@
   // Part: the LUMI key that moved last speaks for all of them (its MPE channels fold).
   var lumiBends = new Map(), lumiAims = {}, lumiBendNow = 0, lumiWant = 0, thruNow = {}, thruAims = {};
   function partBend(c) {
-    var dm = window.SLDeckModx, r = dm && typeof dm.bendRange === 'function' ? dm.bendRange(c + 1) : null;
+    var dm = window.SLDeckModx, r = (App.modx && App.modx.bendRange(c + 1)) || (dm && typeof dm.bendRange === 'function' ? dm.bendRange(c + 1) : null);
     return r || { up: 2, down: -2 };
   }
   // how far every Part that hears bends can go (the scale glide stays inside it)
@@ -1934,6 +1946,7 @@
     // 2.8.3: the octaves the LUMI's notes move on the synth (the Deck's band), and how far they can
     lumiShift: function (oct) { return oct === undefined ? lumiShift() : setLumiShift(oct); },
     lumiShiftRoom: lumiShiftRoom,
+    playKey: playKey,                 // 3.1: the keyboard on the MODX Wave page
     // 3.0, for js/rig.js: the output and whether soundLAB may trust it, Thru, the profile, a
     // full stop of what the Hub passed on, the output picked from another place
     outInfo: outInfo,

@@ -126,7 +126,7 @@ async function open(browser, opts) {
     for (let i = 0; i < 80 && !(SLDeckModx.state().perf && !SLDeckModx.state().reading); i++) await __wait(100);
     o.read = !!SLDeckModx.state().perf; o.parts = SLDeckModx.keyParts(); o.name = SLDeckModx.state().perf && SLDeckModx.state().perf.name;
     o.pages = {};
-    for (const p of ['quiz', 'piano', 'fretboard', 'songs', 'vocal', 'helix', 'beatpad', 'deck', 'liveset', 'midihub']) { App.switchTo(p); await __wait(120); o.pages[p] = await __key(62); o.pages[p].at = App.active; }
+    for (const p of ['quiz', 'piano', 'fretboard', 'songs', 'vocal', 'helix', 'beatpad', 'modxwave', 'deck', 'liveset', 'midihub']) { App.switchTo(p); await __wait(120); o.pages[p] = await __key(62); o.pages[p].at = App.active; }
     App.switchTo('quiz'); await __wait(100);
     return o;
   });
@@ -135,7 +135,7 @@ async function open(browser, opts) {
   ok(b.read && Array.isArray(b.parts) && b.parts.length > 0, 'that key started the MODX read from a practice page (through the box): “' + b.name + '”, keyboard Parts ' + J(b.parts));
   const want = b.read ? J(fanOf(b.parts, 62)) : '';
   const bad = Object.keys(b.pages).filter(p => b.pages[p].at !== p || J(b.pages[p].o3) !== want || b.pages[p].quiet !== 'true' || b.pages[p].om.length || b.pages[p].o1.length || b.pages[p].o2.length);
-  ok(bad.length === 0, 'the same on every page (Exercises, Piano, Neck, Songs, Voice, Helix, Beat Pad, Synth, Live sets, MIDI): once per keyboard Part, to MIDIOUT3 only, soundLAB quiet' + (bad.length ? ' — NOT on ' + J(bad.map(p => [p, b.pages[p]])) : ''));
+  ok(bad.length === 0, 'the same on every page (Exercises, Piano, Neck, Songs, Voice, Helix, Beat Pad, MODX Wave, Synth, Live sets, MIDI): once per keyboard Part, to MIDIOUT3 only, soundLAB quiet' + (bad.length ? ' — NOT on ' + J(bad.map(p => [p, b.pages[p]])) : ''));
 
   console.log('# the one switch: soundLAB | Synth | Both');
   const c = await page.evaluate(async () => {

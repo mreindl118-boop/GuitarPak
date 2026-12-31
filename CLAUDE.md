@@ -16,6 +16,28 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+3.1.0 (BETA ONLY, 2026-12-31; sw CACHE v67; numbers by merge order): THE MODX WAVE PAGE (the owner, about his own
+Windows program MODX Wave: "fix soundlab so that this is the gold standard"). Read docs/MODX-WAVE.md before touching
+js/modx-wire.js, js/modx.js, js/modx-look.js, js/modx-paint.js, js/modxwave.js or css/modxwave.css. Page 'modxwave' =
+the FIRST pill of the Gear section, prefix mw-, on App.modx. TWO WAYS TO THE INSTRUMENT, ONE FACE: 'link' = the MODX Wave
+program on the same PC (ws://127.0.0.1:4597; it lets in the published site only; it keeps the one Undo list) and 'midi' =
+soundLAB itself (one setting at a time, every change read back). THE PROMISE: while linked (App.modx.yielding())
+soundLAB asks the MODX NOTHING and changes nothing itself: js/rig.js does not even send its question
+(App.rig.told), js/synthdeck-modx.js read() refuses; the Synth, Live sets and MIDI pages take the promise back
+(hello yield false) while they are open. A new module that sends the synth anything but notes and the clock asks
+App.modx.yielding() first. ONLY VALUES: allowed() in js/modx-wire.js is the one list of what may go out; never STORE,
+never a System setting, never raw bytes past it. js/modx-wire.js and js/modx-look.js are ports of that program's own
+rules (tried on the real instrument): keep them the same. The Synth page STAYS until the owner tried this page on the
+real MODX; then its sound part goes (waveform and spectrum pads, Parts strips, Keyboard map, Scenes, Super Knob, Assign
+knobs, sound browser) and Live sets, saved sounds and the tempo move over one at a time. Also: the on-screen keys of the
+page play every keyboard Part (SLMidiHub.api.playKey); App.audioIn.listen(tag, name, ask) / ear / unlisten = an input
+only to look at, never to the speakers; data/modx-performances.json has all 2,227 factory names + `kinds`;
+SLDeckModx.zones follow App.modx on this page; .sl-stage = dark in both themes; the top bar takes ONE ROW from 1024 px
+(tabs without icons, 901-1290 px); up to 640 px the strip of a section's pages (#subnav) stays ONE ROW that slides
+(Gear has six; paintSubnav brings the open one into sight; a second row pushed the Beat Pad's last pads off a phone).
+mw.landed: the Gear section opens on this page ONCE (a suite that starts on 'deck' in index.html seeds it). Suites
+modxwire + modxlook (pure Node), modxwave, modxwave-side, modxlink (helpers tests/modxwave-kit.js; stand-ins
+tests/fake-modx.js = the MODX, tests/fake-modxwave.js = the program).
 3.0.1 (BETA ONLY, 2026-12-31; sw CACHE v66; numbers by merge order): THE MODX IS FOUND + THE LOOK-ALIKE KEY
 (the owner: "the gear side is still broken after the 3.0 rebuild"; a song in A major shown as "Gb minor").
 (1) js/rig.js asked "who are you?" only as F0 7E 7F 06 01 F7; HIS MODX8+ NEVER ANSWERS THAT, it answers only
@@ -1758,6 +1780,12 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   synthdeck-scope. UNDO (2.6.6): the one Ctrl+Z history of
                   the Synth pages lives here (see 2.6.6 at the top; suite
                   synthundo).
+js/modx-wire.js   THE MODX'S SOUND, LIVE (3.1; SLModxWire, pure): settings, allow-list, engine() / hands() / link().
+js/modx.js        App.modx: straight over MIDI or through the MODX Wave program, one face; bus 'modx'.
+js/modx-look.js   SLModxLook (pure): one wave out of a sound, its overtones, the picture that glides.
+js/modx-paint.js  SLModxPaint: only paint, and the colours of Parts and settings.
+js/modxwave.js    THE MODX WAVE PAGE (Gear, prefix mw-; css/modxwave.css; hook SLModxWave). All five: 3.1.0 at the top
+                  + docs/MODX-WAVE.md.
 js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.md,
                   hook window.SLDeckModx): real Performance name/tags from the
                   edit-buffer dump, Scenes card with Part dots, Sound (coach line,
@@ -1769,7 +1797,7 @@ js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.m
                   checks + Undo. Library js/modx-lib.js (MODX Controller's,
                   vendored). Sends ONLY via App.synthDeck.perform.sysex
                   (allow-list). Suite tests/synthdeck-modx.test.js.
-data/             app data files: modx-performances.json (2,143 MODX factory
+data/             app data files: modx-performances.json (2,227 MODX factory
                   Performance names by LSB/PC, parsed from a public Cakewalk
                   .ins list; MSB 63 and 64 share the layout). In sw ASSETS,
                   the artifact build and the APK asset copy.

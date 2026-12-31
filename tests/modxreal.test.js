@@ -30,7 +30,7 @@ function realRig({ syx, seed, opts }) {
   window.__rawIdentity = true; window.__rawClock = true;
   if (!sessionStorage.getItem('mr.seeded')) {
     sessionStorage.setItem('mr.seeded', '1');
-    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    ['help.seen', 'help.done', 'qz.landed', 'mw.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
     for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
   }
   const msgs = []; let st = -1;

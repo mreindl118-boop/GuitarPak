@@ -66,7 +66,7 @@ async function newPage(browser, seed, viewport, prep) {
     o.editHidden = __q('#st-edit').hidden; o.controlInDeck = !!__q('#panel-deck .mh-view[data-view="control"]');
     return o;
   });
-  ok(nav.active === 'deck' && (nav.group || '').trim() === 'Gear' && nav.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'the Gear section opens on the Synth page, beside Live sets, Helix, Beat Pad and MIDI (3.0): ' + nav.group + ' / ' + nav.pills);
+  ok(nav.active === 'deck' && (nav.group || '').trim() === 'Gear' && nav.pills === 'MODX Wave|Synth|Live sets|Helix|Beat Pad|MIDI', 'an old Gear address opens the Synth page, beside MODX Wave, Live sets, Helix, Beat Pad and MIDI (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.sent === 0 && nav.lumi === 0, 'opening the Deck sends nothing to the synth (but the MODX view’s one read request) and nothing to the LUMI');
   ok(/CFX \+ FM EP/.test(nav.now) && /Part 1/.test(nav.sub), 'the Now bar names the factory sound and the Part: ' + nav.now + ' · ' + nav.sub);
   ok(nav.strips === 5 && nav.labels.join('|') === 'Super Knob|Cutoff|Reverb|Attack|Assign knob 1', 'a Super Knob strip and four Favourites strips: ' + nav.labels.join('|'));
@@ -106,8 +106,10 @@ async function newPage(browser, seed, viewport, prep) {
     __q('#panel-deck [data-row="as1"]').click(); await __wait(50);
     o.as = __qa('#panel-deck .st-lab').map(x => x.textContent).slice(1).join('|');
     // Read name from synth: the dump's name block, then the Assign-names block (30 50 00)
-    __clear(); App.synthDeck.perform.readName(); await __wait(30);
-    o.request = __bytes().filter(b => /^240 /.test(b)).length;
+    // (counted at once: the question goes out in the same moment. The page's own read of the sound asks again four
+    // seconds after a synth that says nothing, and on a slow machine that fell into a wait here)
+    __clear(); App.synthDeck.perform.readName();
+    o.request = __bytes().filter(b => /^240 /.test(b)).length; await __wait(30);
     const name = 'Sweep Pad'.padEnd(20).split('').map(c => c.charCodeAt(0));
     __fromModx([0xF0, 0x43, 0x00, 0x7F, 0x1C, 0x00, 0x62, 0x07, 0x30, 0x40, 0x00].concat(name, new Array(70).fill(0), [0x00, 0xF7]));
     const names = ['Sweep', 'Grit', 'Air', '', 'Wobble', '', '', 'Shimmer'].map(s => (s || 'Assigned').padEnd(16).split('').map(c => c.charCodeAt(0)));

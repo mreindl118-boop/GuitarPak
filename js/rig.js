@@ -352,7 +352,7 @@
     }, sent ? WIN : 0);
   }
   // one more look at every output in a moment (at most four per set of ports)
-  function soon() { if (!lateT && !probeT && lateN < 4 && canProbe()) { lateN++; lateT = setTimeout(function () { lateT = 0; probe({ all: true }); }, LATE); } }
+  function soon() { if (!lateT && !probeT && lateN < 4 && canProbe() && !left()) { lateN++; lateT = setTimeout(function () { lateT = 0; probe({ all: true }); }, LATE); } }
   App.on('midi:raw', function (d) {
     var run = probing, b = d && d.bytes, inName = (d && d.port) || '';
     if (b && b[0] === 0xF0 && isBulk(b)) { bulkT = now(); if (run && run.cur && !run.redo) { run.redo = true; if (!run.wait) run.wait = bulkT; } }
@@ -388,11 +388,23 @@
     if (m && m.repaint) { try { m.repaint(); } catch (e) { /* ok */ } }
   }
   // by itself: once per set of ports (and per Hub output), a moment after MIDI is there
+  // THE MODX WAVE APP HAS THE MODX (js/modx.js, 3.1): while soundLAB is linked to it, it asks the MODX and tells
+  // whether it answers; soundLAB asks nothing by itself (Find my gear still does). Only a MODX that was never found
+  // on this computer is looked for once: the LUMI's keys need its port.
+  function left() { var x = App.modx; return !!(x && x.yielding && x.yielding() && synthOut()); }
+  function told(on) {
+    var o = outInfo(), s = synthOut(), name = !o.none && isModxPort(o.name) ? o.name : s ? s.name : '';
+    if (!name) return;
+    if (on) { if (heard(name)) emit(); return; }
+    var was = alive(name), v = lv(name);
+    v.miss = Math.max(v.miss, 2);
+    if (was) emit();
+  }
   function autoProbe() {
     clearTimeout(probeT);
     probeT = setTimeout(function () {
       probeT = 0;
-      if (!canProbe()) return;
+      if (!canProbe() || left()) return;
       var key = outputs().map(function (p) { return p.name; }).join('|') + '>' + outInfo().name;
       if (key === lastKey) return;
       lastKey = key; nudges = lateN = 0; allAt = now();
@@ -412,7 +424,7 @@
   // back: is the synth on the Hub's output (still) there? One short question at the most,
   // never while another is open.
   function nudge(force) {
-    if (probing || !canProbe()) return;
+    if (probing || !canProbe() || left()) return;
     var o = outInfo();
     if (o.none) {                                          // nothing found yet: all of them again, now and then
       if (now() - allAt > (force ? 5000 : RETRY) && (force || ++nudges <= 5)) { allAt = now(); probe(); }
@@ -681,6 +693,7 @@
     probe: probe,
     nudge: nudge,
     refresh: emit,
+    told: told,
     looking: looking,
     busy: busy,
     settled: settled,

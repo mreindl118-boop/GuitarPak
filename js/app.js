@@ -43,14 +43,14 @@ window.App = (function () {
   // Beat Pad pages are pages of soundLAB like any other. There is no second
   // document (gear.html only forwards here), no side panel, no pop-out window:
   // ONE page list, ONE MIDI service, ONE top bar.
-  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'modxwave', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
   var HOME = PAGES[0];
   var SPACE_LABELS = {
     metronome: 'Metronome', fretboard: 'Fretboard', tab: 'Tab', notation: 'Notation',
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
     theory: 'Circle of fifths', settings: 'Settings', shed: 'Woodshed',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad'
+    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
   };
   // overlays live outside the page list: the metronome opens as a SHEET over
   // whatever page you're on (corner icon), settings toggles in place (gear)
@@ -68,8 +68,9 @@ window.App = (function () {
     { id: 'gvoice', label: 'Voice', icon: 'mic', pages: ['vocal'] },
     { id: 'gplay', label: 'Songs', icon: 'note', pages: ['songs', 'jam'] },
     // the gear pages are one section of the app (2.7-2.8: soundLAB Gear, a second page and a side panel):
-    // Synth (js/synthtab.js), Live sets (js/synthlive.js), Helix (js/helix.js), Beat Pad (js/beatpad.js), MIDI (js/midihub.js)
-    { id: 'ggear', label: 'Gear', icon: 'dial', pages: ['deck', 'liveset', 'helix', 'beatpad', 'midihub'] }
+    // MODX Wave (js/modxwave.js, 3.1: shaping the MODX's sound; Synth is its older page), Synth (js/synthtab.js), Live sets (js/synthlive.js),
+    // Helix (js/helix.js), Beat Pad (js/beatpad.js), MIDI (js/midihub.js)
+    { id: 'ggear', label: 'Gear', icon: 'dial', pages: ['modxwave', 'deck', 'liveset', 'helix', 'beatpad', 'midihub'] }
   ];
   // short member names for the strip (fall back to SPACE_LABELS)
   var SUB_LABELS = {
@@ -77,7 +78,7 @@ window.App = (function () {
     chords: 'Chords', theory: 'Circle', songs: 'Songs', jam: 'Jam',
     shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad'
+    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
   };
 
   function groupOf(name) {
@@ -96,7 +97,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '3.0.1';
+  var APP_VERSION = '3.1.0';
   if (window.SLDiag) { SLDiag.version(APP_VERSION); SLDiag.page(function () { return window.App && App.active; }); } // js/diag.js: the quiet crash record
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
@@ -817,6 +818,9 @@ window.App = (function () {
     });
     el.innerHTML = h;
     el.hidden = false;
+    // on a phone the strip is one row that slides: the open page is always in sight
+    var on = el.querySelector('.active');
+    if (on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
   }
 
   function paintGear() {

@@ -216,7 +216,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
     ok(a.panel && a.code === 4 && a.link && a.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear', 'index.html holds the Beat Pad panel, its code and the controller link: ' + J([a.code, a.tabs]));
     ok(a.active === 'quiz' && a.dbs.indexOf('soundlab-beatpad') === -1 && a.ws.length === 0 && !a.audio && a.samples === 0,
       'five other pages visited: no sound database, no call to Controller Link, no kit, no audio of its own: ' + J([a.dbs, a.ws, a.samples]));
-    ok(a.after[0] === 'beatpad' && a.after[1] === 'Synth|Live sets|Helix|Beat Pad|MIDI' && a.after[2] === '', 'App.switchTo("beatpad") opens it in the Gear section, with nothing to explain: ' + J(a.after));
+    ok(a.after[0] === 'beatpad' && a.after[1] === 'MODX Wave|Synth|Live sets|Helix|Beat Pad|MIDI' && a.after[2] === '', 'App.switchTo("beatpad") opens it in the Gear section, with nothing to explain: ' + J(a.after));
     ok(a.ws2.length === 0, 'opening the page alone still asks Controller Link for nothing (Connect was never pressed): ' + J(a.ws2));
     ok(errs.length === 0, 'no page errors in soundLAB' + (errs.length ? ': ' + errs.join(' | ') : ''));
     await ctx.close();
@@ -232,7 +232,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
       panel: !!document.getElementById('panel-beatpad'), pads: document.querySelectorAll('#bp-grid .bp-pad').length, ctl: window.__ctl.slice(), dbs,
       audio: E.state().audio, samples: Object.keys(E._.samples).length, running: E.state().running, wanted: App.store.get('bp.linkWanted', null) };
   });
-  ok(b0.app === 'undefined' && b0.tabs === 'Synth|Live sets|Helix|Beat Pad|MIDI' && b0.panel && b0.pads === 12, 'the Gear section has five pages, Beat Pad among them, and its panel holds twelve pads: ' + J([b0.tabs, b0.pads]));
+  ok(b0.app === 'undefined' && b0.tabs === 'MODX Wave|Synth|Live sets|Helix|Beat Pad|MIDI' && b0.panel && b0.pads === 12, 'the Gear section has six pages, Beat Pad among them, and its panel holds twelve pads: ' + J([b0.tabs, b0.pads]));
   ok(b0.active === 'deck' && b0.ctl.length === 0 && b0.dbs.indexOf('soundlab-beatpad') === -1 && !b0.audio && b0.samples === 0 && !b0.running,
     'nothing at boot: no call to the controller link, no database, no sound made, no audio: ' + J([b0.ctl, b0.dbs, b0.samples]));
 

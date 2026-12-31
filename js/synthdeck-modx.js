@@ -210,6 +210,7 @@
   function read() {
     var lib = L(), p = P(), rig = App.rig;
     if (S.reading || !lib || !p || !isModx()) return false;
+    if (App.modx && App.modx.yielding()) return false;       // the MODX Wave app reads the MODX (js/modx.js)
     if (!App.midi || !App.midi.sysexOk) { S.readFail = 'The browser did not allow SysEx — press Connect again and allow it'; paintNow(); return false; }
     // it is still being found out which port the MODX is on (js/rig.js, about a second): read there, once that is known
     if (rig && rig.looking && rig.looking()) {
@@ -1183,14 +1184,21 @@
   // colours by the LUMI painter, note colours otherwise), for a LUMI only (any
   // other keyboard output could be a synth that would play them). One Part
   // everywhere = no split: the app's normal lights.
-  var ZONE_PAGES = { deck: 1, liveset: 1, midihub: 1 }, zones = { owned: false, lit: {} };
+  var ZONE_PAGES = { deck: 1, liveset: 1, midihub: 1, modxwave: 1 }, zones = { owned: false, lit: {} };
+  // which Parts note n plays: from this page's own read, on the MODX Wave page (3.1) from what App.modx knows
+  function zoneParts(n) {
+    var X = App.modx; if (App.active !== 'modxwave') return partsFor(n);
+    return !X || !X.fresh() ? [] : X.parts().filter(function (p) { var a = X.get('fromNote', p.p), b = X.get('toNote', p.p); return !p.mute && X.get('keyboard', p.p) !== 0 && a !== null && n >= a && n <= b; }).map(function (p) { return { part: p.p }; });
+  }
   function zoneMap() {
+    var hub = window.SLMidiHub && SLMidiHub.api, up = hub && hub.lumiShift ? 12 * hub.lumiShift() : 0;   // the band was moved (2.8.3): a key plays what it plays there
+    var known = App.active === 'modxwave' ? !!(App.modx && App.modx.fresh()) : !!S.perf;
     var r = App.midi.range(), hs = window.SLMidiHub && SLMidiHub.split ? SLMidiHub.split.get() : null, out = {}, seen = {}, n, part, ps;
     if (hs && (hs.on === false || (hs.port && !/lumi/i.test(hs.port)))) hs = null;   // off, or a split for another keyboard
     for (n = r.lo; n <= r.hi; n++) {
       if (hs && n < hs.at) part = hs.parts[0];
       else if (hs && hs.at2 && n < hs.at2) part = hs.parts[1];
-      else { ps = partsFor(n); part = ps.length ? ps[0].part : S.perf ? 0 : hs ? 1 : 0; }   // above a Hub split: the LUMI's own channel (Part 1)
+      else { ps = zoneParts(n + up); part = ps.length ? ps[0].part : known ? 0 : hs ? 1 : 0; }   // above a Hub split: the LUMI's own channel (Part 1)
       if (part) { out[n] = part; seen[part] = 1; }
     }
     return Object.keys(seen).length > 1 ? out : null;
@@ -1216,20 +1224,22 @@
   // ------------------------------------------------------------------ wiring
   App.on('midihub:split', function () { paintZones(); });
   App.on('midi:range', function () { paintZones(); paintLumi(); });
-  App.on('midihub:lumishift', function () { paintLumi(); });
+  App.on('midihub:lumishift', function () { paintZones(); paintLumi(); });
   App.on('midihub:lumiplays', function () { paintLumi(); });
   // the rig learned what the output is (or the output changed): the MODX view follows
   App.on('rig', function () { readElsewhere(); if (!root) return; paintLumi(); if (App.active === 'deck') { paintNow(); if (!S.perf && !S.reading && isModx()) autoRead(600); } });
   ['lights:master', 'lights:painter'].forEach(function (ev) { App.on(ev, function () { if (zones.owned) relightZones(); }); });
   App.on('midi:raw', onRaw);
   App.on('midi:out', onOut);
+  // the MODX Wave page (or its app) changed the sound: what was read here is old, it is read again when this page shows
+  App.on('modx', function (n) { if (App.active === 'modxwave' && (n.head || n.vals)) paintZones(); if (S.perf && (n.moved || (n.head && App.modx.sound && App.modx.sound !== S.perf.name))) S.stale = true; });
   App.on('audioin:state', function () { if (snd.on && !snd.nodes && App.audioIn.tap('deck')) wire(App.audioIn.tap('deck')); paintSnd(); });
   App.on('midi:state', function () { paintZones(); paintLumi(); if (App.active === 'deck') { paintNow(); if (!S.perf && isModx()) autoRead(600); } });
   document.addEventListener('visibilitychange', function () { if (document.hidden && snd.on) sndStop(); });
 
   window.SLDeckModx = {
     mount: mount,
-    show: function () { paintAll(); paintZones(); if (!S.perf && isModx()) autoRead(500); if (snd.on) startLoop(); },
+    show: function () { paintAll(); paintZones(); if ((!S.perf || S.stale) && isModx()) autoRead(S.perf ? 60 : 500); if (snd.on) startLoop(); },   // (an old read: again at once, before anything is changed on it)
     hide: function () { if (snd.on) sndStop(); S.held = {}; clearTimeout(autoT); paintZones(false); },
     // the LUMI's zone lights (Live set + Hub call these from their onShow / onHide)
     zones: function (show) { paintZones(show); return zones.owned ? JSON.parse(JSON.stringify(zones.lit)) : null; },
