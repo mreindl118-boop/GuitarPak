@@ -194,12 +194,12 @@
   var pr = { text: '', go: null, hist: [] };
   function rand(n) { return Math.floor(Math.random() * n); }
   function pick(list) { return list[rand(list.length)]; }
-  function keyName(pc) { return Theory.pcName(pc, Theory.FLAT_KEYS.has(pc)); }
+  function keyName(pc, sc) { return Theory.pcName(pc, Theory.keyNames(pc, sc || 'major')); }
   function randChord() { var pc = rand(12); return Theory.chordName(pc, pick(Theory.QUALITY_ORDER), Theory.FLAT_KEYS.has(pc)); }
   function twoOf(draw) { var a = draw(), b = draw(); while (b === a) b = draw(); return [a, b]; }
   var CHALLENGES = [
-    function () { return { text: 'Play "' + pick(Theory.PROGRESSIONS).name + '" in ' + keyName(rand(12)) }; },
-    function () { var pc = rand(12), sc = pick(Theory.SCALE_ORDER), bpm = 60 + rand(61); return { text: 'Improvise over ' + keyName(pc) + ' ' + Theory.SCALES[sc].name + ' at ' + bpm + ' BPM', go: { root: pc, scale: sc, bpm: bpm } }; },
+    function () { var p = pick(Theory.PROGRESSIONS); return { text: 'Play "' + p.name + '" in ' + keyName(rand(12), p.scale) }; },
+    function () { var pc = rand(12), sc = pick(Theory.SCALE_ORDER), bpm = 60 + rand(61); return { text: 'Improvise over ' + keyName(pc, sc) + ' ' + Theory.SCALES[sc].name + ' at ' + bpm + ' BPM', go: { root: pc, scale: sc, bpm: bpm } }; },
     function () { var st = twoOf(function () { return 1 + rand(6); }); return { text: 'Find every ' + keyName(rand(12)) + ' on strings ' + st[0] + ' and ' + st[1] }; },
     function () { return { text: 'Play the ' + randChord() + ' arpeggio in three positions' }; },
     function () { var pc = rand(12); return { text: 'Play the diatonic chords of ' + keyName(pc) + ' major: ' + Theory.diatonic(pc, 'major', false).map(function (c) { return c.name; }).join(' – ') }; },
@@ -207,7 +207,7 @@
   ];
   var PROMPTS = {
     'pp-pr-key': function () { var pc = rand(12); return { text: 'Key of ' + keyName(pc), go: { root: pc } }; },
-    'pp-pr-mode': function () { var pc = rand(12), sc = pick(Theory.SCALE_ORDER); return { text: keyName(pc) + ' ' + Theory.SCALES[sc].name, go: { root: pc, scale: sc } }; },
+    'pp-pr-mode': function () { var pc = rand(12), sc = pick(Theory.SCALE_ORDER); return { text: keyName(pc, sc) + ' ' + Theory.SCALES[sc].name, go: { root: pc, scale: sc } }; },
     'pp-pr-chord': function () { return { text: randChord() }; },
     'pp-pr-chal': function () { return pick(CHALLENGES)(); }
   };

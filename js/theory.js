@@ -1,7 +1,11 @@
 /* GuitarLab music-theory core. Exposed as window.Theory. No dependencies, no DOM.
  *
  * API summary (everything a module may rely on):
- *   Theory.FLAT_KEYS                        Set of pitch classes conventionally spelled flat
+ *   Theory.FLAT_KEYS                        Set of pitch classes conventionally spelled flat (as MAJOR keys)
+ *   Theory.keyNames(rootPc, scaleId)        the 12 note names as that KEY writes them; hand it to pcName /
+ *                                           midiName / chordName / scaleInfo in place of preferFlat
+ *   Theory.flatKey(rootPc, scaleId)         is that key a flat key? (F# minor no, C minor yes)
+ *   Theory.parentMajor(rootPc, scaleId)     the major key with the same key signature (F# minor -> 9, A)
  *   Theory.SCALES                           { id: { name, steps:[semitones from root] } }
  *   Theory.SCALE_ORDER                      array of scale ids in display order
  *   Theory.SCALE_GROUPS                     [{label, ids}] — grouped for pickers
@@ -76,9 +80,35 @@ window.Theory = (function () {
     major: 'major', aeolian: 'minor', majorPent: 'major pent', minorPent: 'minor pent',
     blues: 'blues', harmonicMinor: 'harm. minor', melodicMinor: 'mel. minor', phrygDom: 'phryg. dom'
   };
+  // FLATS OR SHARPS (3.0.1, the ONE rule for naming a key): a key is spelled like the major key
+  // with the same key signature. F# minor goes with A major, C# minor with E: sharps. C minor
+  // goes with Eb, G minor with Bb: flats. FLAT_KEYS alone knows major keys only: it called
+  // F# minor "Gb minor" and gave C minor a D#. Harmonic / melodic minor sign like the natural
+  // minor, phrygian dominant like the minor it comes from, a pentatonic or blues scale like the
+  // key around it. B is never a flat key. A root without a scale (a chord root) keeps FLAT_KEYS.
+  var TO_MAJOR = { major: 0, dorian: 10, phrygian: 8, lydian: 7, mixolydian: 5, aeolian: 3, locrian: 1, harmonicMinor: 3, melodicMinor: 3, phrygDom: 8 };
+  function parentMajor(root, id) { return mod12(mod12(root) + (TO_MAJOR[parentScale(id)] || 0)); }
+  function flatKey(root, id) { return mod12(root) !== 11 && FLAT_KEYS.has(parentMajor(root, id)); }
+  // ... and the black keys of the scale itself take the letter of their place in it: D harmonic
+  // minor has Bb AND C#, A blues has Eb. (Cb, E# and friends stay B, F ...: a learner's app.)
+  var namesOf = {};
+  function keyNames(root, id) {
+    var r = mod12(root), key = r + ':' + id;
+    if (namesOf[key]) return namesOf[key];
+    var out = (flatKey(r, id) ? FLAT : SHARP).slice(), sc = SCALES[parentScale(id)];
+    var at = 'CDEFGAB'.indexOf(out[r].charAt(0)), own = SCALES[id] ? SCALES[id].steps : [];
+    function letter(step, place) {
+      var pc = mod12(r + step), li = (at + place) % 7, up = mod12(pc - [0, 2, 4, 5, 7, 9, 11][li]);
+      if (SHARP[pc].length === 2 && (up === 1 || up === 11)) out[pc] = 'CDEFGAB'.charAt(li) + (up === 1 ? '#' : 'b');
+    }
+    sc.steps.forEach(letter);
+    if (own.length === 6 && own.indexOf(6) !== -1) letter(6, 4);   // the blues' flat five
+    namesOf[key] = out;
+    return out;
+  }
   function keyShort(root, id) {
     var pc = mod12(root), sc = SCALES[id];
-    return pcName(pc, FLAT_KEYS.has(pc)) + ' ' + (SCALE_SHORT[id] || (sc ? sc.name.replace(/\s*\(.*\)$/, '').toLowerCase() : ''));
+    return pcName(pc, keyNames(pc, id)) + ' ' + (SCALE_SHORT[id] || (sc ? sc.name.replace(/\s*\(.*\)$/, '').toLowerCase() : ''));
   }
 
   var TUNINGS = {
@@ -193,7 +223,7 @@ window.Theory = (function () {
 
   function pcName(pc, preferFlat) {
     pc = mod12(pc);
-    return preferFlat ? FLAT[pc] : SHARP[pc];
+    return Array.isArray(preferFlat) ? preferFlat[pc] : preferFlat ? FLAT[pc] : SHARP[pc];
   }
 
   function midiName(midi, preferFlat) {
@@ -228,7 +258,7 @@ window.Theory = (function () {
   function scaleInfo(rootPc, scaleId, preferFlat) {
     var scale = SCALES[scaleId];
     if (!scale) return null;
-    if (preferFlat === undefined) preferFlat = FLAT_KEYS.has(mod12(rootPc));
+    if (preferFlat === undefined) preferFlat = keyNames(rootPc, scaleId);
     var pcs = scale.steps.map(function (s) { return mod12(rootPc + s); });
     var pcToStep = new Map();
     scale.steps.forEach(function (s, i) { pcToStep.set(mod12(rootPc + s), i); });
@@ -278,7 +308,7 @@ window.Theory = (function () {
   function diatonic(rootPc, scaleId, sevenths) {
     var scale = SCALES[scaleId];
     if (!scale || scale.steps.length !== 7) return [];
-    var preferFlat = FLAT_KEYS.has(mod12(rootPc));
+    var preferFlat = keyNames(rootPc, scaleId);
     var S = scale.steps;
     var out = [];
     for (var i = 0; i < 7; i++) {
@@ -305,7 +335,7 @@ window.Theory = (function () {
   function resolveProgression(preset, keyPc) {
     var scale = SCALES[preset.scale];
     var dia = diatonic(keyPc, preset.scale, !!preset.sevenths);
-    var preferFlat = FLAT_KEYS.has(mod12(keyPc));
+    var preferFlat = keyNames(keyPc, preset.scale);
     return preset.steps.map(function (st) {
       var base = dia[st.deg - 1];
       var quality = st.quality || (base ? base.quality : 'maj');
@@ -606,6 +636,9 @@ window.Theory = (function () {
     freqToNote: freqToNote,
     scaleInfo: scaleInfo,
     parentScale: parentScale,
+    parentMajor: parentMajor,
+    flatKey: flatKey,
+    keyNames: keyNames,
     keyShort: keyShort,
     diatonic: diatonic,
     resolveProgression: resolveProgression,

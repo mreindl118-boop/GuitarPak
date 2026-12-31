@@ -535,7 +535,7 @@
     // key detection line
     curKey = detectKey(cur.steps);
     if (curKey) {
-      var pf = Theory.FLAT_KEYS.has(curKey.root);
+      var pf = Theory.keyNames(curKey.root, curKey.scaleId);
       els.keyname.textContent = Theory.pcName(curKey.root, pf) + ' ' + Theory.SCALES[curKey.scaleId].name;
       els.keyline.style.display = '';
     } else {

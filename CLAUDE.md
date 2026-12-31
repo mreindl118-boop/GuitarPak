@@ -16,6 +16,25 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+3.0.1 (BETA ONLY, 2026-12-31; sw CACHE v66; numbers by merge order): THE MODX IS FOUND + THE LOOK-ALIKE KEY
+(the owner: "the gear side is still broken after the 3.0 rebuild"; a song in A major shown as "Gb minor").
+(1) js/rig.js asked "who are you?" only as F0 7E 7F 06 01 F7; HIS MODX8+ NEVER ANSWERS THAT, it answers only
+F0 7E 00 06 01 F7 (measured 12-31: 3 of 3 in 9 ms). So 3.0.0 never knew the synth: LUMI into the dead USB port
+"MODX-1", its own keys doubled, soundLAB's tempo on hold (his MODX sends its own clock all the time). Now both
+forms (REQS), and: a dump on the wire (busy(): 453 pieces, 10.5 s on 5-pin MIDI) = answers come ~1.4 s late,
+the look waits and asks again; a NEW pair needs two answers (another program's answer arrives here too); one
+MODX on two cables = the one it speaks on now (movedTo(); the MIDI page's outInfo() gives moved, the pick
+stays saved); an unknown input that speaks, or LUMI keys while no synth is known = one more look. The MODX view
+(js/synthdeck-modx.js read()) reads once, on the port that answers, and shows "Reading the MODX… NN %"
+(READ_PIECES 450). A STAND-IN MUST BE AS DEAF AS THE REAL ONE: tests/env.js, rig, clock answer only the 00
+form; suite modxreal = the measured MODX. (2) js/modefinder.js: the LOOK-ALIKE (A major <-> F# minor, the same
+seven notes) needs LOOK_LEAD .10 more, LOOK_HOME of the arrivals and LOOK_SEC 45 s, and never wins when the
+database AND the listening check both named the key (opts.both, nowplaying bothSay()); one-note modes only when
+the changed note is used INSTEAD of the plain one (A G D E stays A major). (3) NAMES OF KEYS: ONE RULE,
+Theory.keyNames(root, scale) = the 12 note names as that key writes them (F# minor, C minor with Eb Ab Bb, D
+harmonic minor with Bb AND C#, A blues with Eb); hand it to pcName / midiName / chordName / scaleInfo where a
+preferFlat went. FLAT_KEYS alone is for a root without a scale (MAJOR keys only: it made "Gb minor"). The key
+menu's root list renames itself for the scale beside it. Suites keynames (pure Node), modes, modxreal.
 3.0.0 (BETA ONLY, 2026-12-31; sw CACHE v65; numbers by merge order): ONE APP, ONE WIRING, A NEW LOOK (the
 owner: "theres some sort of block between soundlab and soundlab gear where i lose control of the mod via lumi
 keys", "we need this to be a seamless app", "iron out all the double tap overload midi mess mixed wires ...
@@ -87,7 +106,7 @@ keysToSynth(); another keyboard -> only while Thru really forwards it to a trust
 'both'. selfSounding() is also true for the input a synth ANSWERED on (rig.synthIn). GONE: App.midi.mute(owner,
 on), muteFrom, the Hub's #mh-hear "App voice" and #mh-lumiplays, and the three per-page mutes (Hub, Synth
 tab, Live sets). Never add a per-page mute: ask App.rig.
-(4) WHICH PORT IS WHAT: the synth is ASKED (Universal Identity Request F0 7E 7F 06 01 F7: no sound; 380 ms
+(4) WHICH PORT IS WHAT: the synth is ASKED (Universal Identity Request, both forms since 3.0.1: no sound; 380 ms
 per port; only the owner, only Web MIDI with SysEx, only after the user connected MIDI). Asked by itself: the
 Hub's output when it was picked by hand, else every output not in SKIP_RE (never a LUMI / ROLI, a Helix /
 Line 6, Windows' Wavetable, a virtual or loop port); "Find my gear" asks them all. The output asked and the
@@ -950,9 +969,9 @@ js/rig.js         THE ONE WIRING (3.0; App.rig = window.SLRig; loaded right afte
                   LUMI PLAYS (keys() 'app' | 'synth' | 'both', store rig.keys;
                   keysToSynth()), WHICH KEYS soundLAB KEEPS QUIET FOR
                   (quiet(port), asked by midi.js mutedFrom), WHICH PORT IS WHAT
-                  (the identity request F0 7E 7F 06 01 F7; the output asked +
+                  (the identity request, both forms, 3.0.1; the output asked +
                   the input that answered = a pair kept by port NAME in
-                  rig.found; found / synthIn / synthOut / ownKeys / plainPort;
+                  rig.found; found / synthIn / synthOut / movedTo / ownKeys / plainPort;
                   probe(opts) = Find my gear; identity(bytes)), IS THE SYNTH ON
                   (alive / off / deaf, nudge(force), refresh, settled(),
                   tune({win, stale, retry, again}) for suites), status() + bus
@@ -1096,7 +1115,8 @@ js/nowplaying.js  FOLLOW SPOTIFY (2.3, docs/SPOTIFY.md; App.nowPlaying /
                   Spotify's key (key changes, chord tracker). Hand pick ('you')
                   or a hand change = off. The chord listener runs for modes even
                   with Active chords off (onChord gated). SongKey MODES gained
-                  lydian 'l' + phrygian 'p'. Suite modes.
+                  lydian 'l' + phrygian 'p'. Suite modes. 3.0.1: the look-alike
+                  (relative major / minor) needs real proof (3.0.1 at the top).
                   RIGHT OR WRONG (2.5.8): thumbs beside the key (.np-vote,
                   data-npvote up|down; same thumb again = take back), np.votes
                   per song (cap 200; a 'down' keeps shown/spotify/confidence/
@@ -2425,7 +2445,8 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   a fake helper). Run them
   before every release and add a suite or checks for new features.
   3.0, MIDI STAND-INS: tests/env.js adds an init script to every context: a
-  stand-in output NAMED MODX or MONTAGE answers the identity request as a
+  stand-in output NAMED MODX or MONTAGE answers the identity request (only the
+  F0 7E 00 form, like the real one: 3.0.1) as a
   MODX8+ on the input of the same name (noIdentity: true on the output = it
   stays silent; window.__rawIdentity = true switches the helper off, suite rig
   does). The question itself is not handed to the stand-in's recorder. A suite

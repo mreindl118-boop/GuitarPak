@@ -93,7 +93,7 @@
   // ---------------- helpers ----------------
 
   function preferFlat() {
-    return Theory.FLAT_KEYS.has(Theory.mod12(state.root));
+    return Theory.keyNames(state.root, state.scale);
   }
 
   function isPent() {

@@ -1635,7 +1635,7 @@
     var o = g('plShift', null) || {}, sc = function (x, d) { return SHIFT_SCALES.indexOf(x) !== -1 ? x : d; }, rt = function (x, d) { x = parseInt(x, 10); return x >= 0 && x <= 11 ? x : d; };
     return { on: o.on === true, fr: rt(o.fr, 0), fs: sc(o.fs, 'major'), tr: rt(o.tr, 9), ts: sc(o.ts, 'aeolian') };
   }
-  function keyName(root, scale) { return Theory.pcName(root, Theory.FLAT_KEYS.has(root)) + ' ' + (scale === 'aeolian' ? 'minor' : Theory.SCALES[scale].name.replace(/\s*\(.*\)$/, '').toLowerCase()); }
+  function keyName(root, scale) { return Theory.pcName(root, Theory.keyNames(root, scale)) + ' ' + (scale === 'aeolian' ? 'minor' : Theory.SCALES[scale].name.replace(/\s*\(.*\)$/, '').toLowerCase()); }
   // duration-weighted pitch classes against each major / natural minor key;
   // ties go to the key whose tonic sounds most
   function detectSongKey(song) {
@@ -1796,6 +1796,7 @@
     var sh = plShift(), t = plTrans();
     els.plshift.checked = sh.on; els.plkeys.hidden = !sh.on; els.pltrans.value = String(t);
     els.plfr.value = String(sh.fr); els.plfs.value = sh.fs; els.pltr.value = String(sh.tr); els.plts.value = sh.ts;
+    [[els.plfr, sh.fs], [els.pltr, sh.ts]].forEach(function (x) { for (var i = 0; i < x[0].options.length; i++) x[0].options[i].textContent = Theory.pcName(i, Theory.keyNames(i, x[1])); });
     var parts = [];
     if (s && s.key) parts.push('Sounds like ' + keyName(s.key.root, s.key.scale) + '.');
     if (sh.on) parts.push('Playing ' + keyName(sh.fr, sh.fs) + ' as ' + keyName(sh.tr, sh.ts) + '.');

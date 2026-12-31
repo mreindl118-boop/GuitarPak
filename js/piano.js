@@ -79,7 +79,7 @@
   function curRoot() { var v = App.store.get('fb.root', 9); return (typeof v === 'number' && v >= 0 && v < 12) ? Math.floor(v) : 9; }
   function curScale() { var v = App.store.get('fb.scale', 'minorPent'); return Theory.SCALES[v] ? v : 'minorPent'; }
   function curMode() { var v = App.store.get('fb.mode', 1); return (typeof v === 'number' && v >= 1 && v <= 7) ? Math.floor(v) : 1; }
-  function preferFlat() { return Theory.FLAT_KEYS.has(curRoot()); }
+  function preferFlat() { return Theory.keyNames(curRoot(), curScale()); }
 
   // which hand the practice is for (pn.hand): decides WHERE the practice
   // window sits (right hand above middle C, left hand an octave below —

@@ -175,7 +175,6 @@
   var pinHtml = '', patHtml = '', delArm = 0;
   var DEG = ['1', '♭2', '2', '♭3', '3', '4', '♯4', '5', '♭6', '6', '♭7', '7'];
   var SOL = ['Do', 'Ra', 'Re', 'Me', 'Mi', 'Fa', 'Fi', 'Sol', 'Le', 'La', 'Te', 'Ti'];
-  var MODE_OFF = { major: 0, dorian: 2, phrygian: 4, lydian: 5, mixolydian: 7, aeolian: 9, locrian: 11, harmonicMinor: 9, melodicMinor: 9 };
 
   function store(k, d) { return App.store.get('vx.' + k, d); }
   function put(k, v) { App.store.set('vx.' + k, v); forget(); }
@@ -245,10 +244,7 @@
   // the key signature: + sharps / - flats of the key's parent major
   function keySig() { return cached('sig', function () { return sigFor(keyRoot(), keyScale()); }); }
   function sigFor(r, id) {
-    var off = MODE_OFF[id];
-    if (id === 'phrygDom') { r += 5; off = 9; } // 5th mode of harmonic minor: that minor key's signature
-    if (off == null) off = Theory.parentScale && Theory.parentScale(id) === 'aeolian' ? 9 : 0;
-    var maj = mod12(r - off);
+    var maj = Theory.parentMajor(r, id);
     var N = { 0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: Theory.FLAT_KEYS && Theory.FLAT_KEYS.has(6) ? -6 : 6, 5: -1, 10: -2, 3: -3, 8: -4, 1: -5 };
     return N[maj];
   }

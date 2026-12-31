@@ -59,7 +59,7 @@
     var down = seq.slice(0, -1).reverse();
     var all = seq.concat(down);
     var notes = all.map(function (m, i) { return { m: m, t: i, d: 0.9, v: 96 }; });
-    var name = Theory.pcName(rootPc, Theory.FLAT_KEYS.has(rootPc)) + ' ' + Theory.SCALES[scaleId].name.replace(/\s*\(.*\)$/, '');
+    var name = Theory.pcName(rootPc, Theory.keyNames(rootPc, scaleId)) + ' ' + Theory.SCALES[scaleId].name.replace(/\s*\(.*\)$/, '');
     return mkScore(name + ' scale', instr, 80, notes, true, 'generator');
   }
 
@@ -90,7 +90,7 @@
     for (var i = 0; i + 3 < seq.length; i++) {
       for (var j = 0; j < 4; j++) { notes.push({ m: seq[i + j], t: t, d: 0.45, v: 96 }); t += 0.5; }
     }
-    var name = Theory.pcName(Theory.mod12(rootPc), Theory.FLAT_KEYS.has(rootPc));
+    var name = Theory.pcName(Theory.mod12(rootPc), Theory.keyNames(rootPc, 'minorPent'));
     return mkScore(name + ' pentatonic fours', 'guitar', 88, notes, true, 'generator');
   }
 
@@ -113,7 +113,7 @@
       [0,2,4].forEach(function (n) { put(degree(n),20,2); });
       [0,1,2,3,4,3,2,1,0].forEach(function(n,i) { put(degree(n),23+i*.75,.5); });
     }
-    return mkScore(Theory.pcName(root,Theory.FLAT_KEYS.has(root))+' '+scale.name+' · '+(chords?'Chord journey':'Melody and rhythm'), 'piano', chords?72:84, notes, true, 'original-generator');
+    return mkScore(Theory.pcName(root,Theory.keyNames(root,id))+' '+scale.name+' · '+(chords?'Chord journey':'Melody and rhythm'), 'piano', chords?72:84, notes, true, 'original-generator');
   }
 
   // The full 40 PAS rudiments. flam: one grace ~30ms before the marked

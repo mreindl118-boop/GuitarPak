@@ -92,7 +92,7 @@ const setBar = (page, id, value) => page.evaluate(([id, value]) => { const el = 
       const k = document.getElementById('ctx-key'), r = k.getBoundingClientRect(), tools = document.getElementById('tabs').getBoundingClientRect(), brand = document.querySelector('.brand').getBoundingClientRect();
       return { text: k.textContent, w: Math.round(r.width), over: document.documentElement.scrollWidth > innerWidth, oneRow: Math.abs(tools.top + tools.height / 2 - (brand.top + brand.height / 2)) < 14 && tools.right <= innerWidth + 0.5 };
     });
-    ok(ph.text === 'Ab harm. minor' && ph.w > 30 && !ph.over && ph.oneRow, w + ' px: the key reads in the top row, no sideways scroll: ' + JSON.stringify(ph));
+    ok(ph.text === 'G# harm. minor' && ph.w > 30 && !ph.over && ph.oneRow, w + ' px: the key reads in the top row, no sideways scroll: ' + JSON.stringify(ph));
     ok(errs.length === 0, 'no page errors (' + w + ')' + (errs.length ? '\n    ' + errs.join('\n    ') : ''));
     await ctx.close();
   }

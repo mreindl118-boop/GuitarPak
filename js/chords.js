@@ -172,8 +172,12 @@
   // the key stays NON_KEY grey) or by note (every tone in its note color)
   var NON_KEY = '#8f867c';
 
+  function keyFlat() { return Theory.keyNames(st.keyPc, st.scaleId); }
+  // the explored chord: a root of the key is named the key's way (F# in A major), a borrowed one
+  // the usual way (Bb in A major, not A#); the root picker says the same as the title
+  function rootFlat(pc) { return keyInfo().pcSet.has(Theory.mod12(pc)) ? keyFlat() : Theory.FLAT_KEYS.has(Theory.mod12(pc)); }
   function keyInfo() {
-    return Theory.scaleInfo(st.keyPc, st.scaleId, Theory.FLAT_KEYS.has(st.keyPc));
+    return Theory.scaleInfo(st.keyPc, st.scaleId, keyFlat());
   }
 
   // { color, isKeyRoot, deg (1-based or 0 if outside the key) } for a pitch class
@@ -191,7 +195,7 @@
   }
 
   function exName() {
-    return Theory.chordName(ex.rootPc, ex.quality, Theory.FLAT_KEYS.has(st.keyPc));
+    return Theory.chordName(ex.rootPc, ex.quality, rootFlat(ex.rootPc));
   }
 
   // the big horizontal neck: high e on top (tab orientation), 5-fret window
@@ -204,7 +208,7 @@
     }
     var NS = 'http://www.w3.org/2000/svg';
     var kinfo = keyInfo();
-    var pf = Theory.FLAT_KEYS.has(st.keyPc);
+    var pf = rootFlat(ex.rootPc);
     var tun = Theory.TUNINGS.standard.midi;
     var LEFT = 74, TOP = 24, ROW = 36, COLW = 100, COLS = 5;
     var gw = COLS * COLW, gh = 5 * ROW;
@@ -334,7 +338,7 @@
   function keyFunction() {
     var info = keyInfo();
     var deg = info.pcToStep.get(ex.rootPc);
-    var keyName = Theory.pcName(st.keyPc, Theory.FLAT_KEYS.has(st.keyPc)) + ' ' +
+    var keyName = Theory.pcName(st.keyPc, keyFlat()) + ' ' +
       (Theory.SCALES[st.scaleId] ? Theory.SCALES[st.scaleId].name.replace(/\s*\(.*\)$/, '') : '');
     if (deg === undefined) {
       return { html: esc(exName()) + '’s root isn’t in ' + esc(keyName) +
@@ -359,7 +363,7 @@
   function renderTheory() {
     var q = Theory.QUALITIES[ex.quality];
     var kinfo = keyInfo();
-    var pf = Theory.FLAT_KEYS.has(st.keyPc);
+    var pf = rootFlat(ex.rootPc);
 
     // spelled tones: interval label + note name, colored by key degree
     var tones = '';
@@ -454,7 +458,7 @@
     if (!shape) { els.sheetWrap.innerHTML = ''; return; }
     var midis = Theory.chordVoicing(shape.frets);
     var kinfo = keyInfo();
-    var pf = Theory.FLAT_KEYS.has(st.keyPc);
+    var pf = rootFlat(ex.rootPc);
     var GAP = 10, LEFT = 70, W = 320;
     var topPad = 6 * GAP, staffH = 8 * GAP;
     var H = staffH + topPad * 2;
@@ -689,8 +693,9 @@
   }
 
   function renderKeyLabel() {
+    for (var i = 0; els.exRoot && i < els.exRoot.options.length; i++) els.exRoot.options[i].textContent = Theory.pcName(i, rootFlat(i));
     if (!els.keyLabel) return;
-    els.keyLabel.textContent = Theory.pcName(st.keyPc, Theory.FLAT_KEYS.has(st.keyPc)) +
+    els.keyLabel.textContent = Theory.pcName(st.keyPc, keyFlat()) +
       ' ' + (Theory.SCALES[st.scaleId] ? Theory.SCALES[st.scaleId].name : st.scaleId);
   }
 
