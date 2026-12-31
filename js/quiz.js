@@ -596,6 +596,60 @@
     return q;
   };
 
+  // CHORD SHAPES (unit 'shapes'): the six white-key chords, each in its three
+  // shapes on the keys. The LOWEST key played decides the shape (q.bass), so
+  // root position and the two inversions are three different answers; the
+  // "Play the chord, any inversion" levels above are graded as before.
+  // Items 'sh:<chord>.<shape>' (sh:C.0, sh:Dm.1, sh:Am.2).
+  var SHAPE_ROOTS = [['C', 'maj'], ['D', 'min'], ['E', 'min'], ['F', 'maj'], ['G', 'maj'], ['A', 'min']];
+  var SHAPE_NAME = ['root position', 'first inversion', 'second inversion'];
+  var SHAPE_RULE = ['the root is the lowest note', 'the root goes on top', 'the root sits in the middle'];
+  function shapeIds(inv) {
+    var out = [];
+    SHAPE_ROOTS.forEach(function (c) {
+      (inv === 'all' ? [0, 1, 2] : [inv]).forEach(function (v) { out.push(c[0] + (c[1] === 'min' ? 'm' : '') + '.' + v); });
+    });
+    return out;
+  }
+  GEN.shape = function (o) {
+    var id = pickW(shapeIds(o.inv), 'sh:'), inv = +id.slice(-1), sym = id.slice(0, -2);
+    var qual = /m$/.test(sym) ? 'min' : 'maj', root = nt(LET.indexOf(sym.charAt(0)), 0, 4);
+    var notes = buildChord(root, qual), voiced = notes.slice(), k;
+    for (k = 0; k < inv; k++) { var b = voiced.shift(); voiced.push(nt(b.L, b.acc, b.oct + 1)); }
+    var midis = voiced.map(midiOf);
+    if (midis[midis.length - 1] > 83) midis = midis.map(function (m) { return m - 12; }); // stay on the two octaves the screen draws
+    var label = chordLabel(root, qual), cap = SHAPE_NAME[inv].charAt(0).toUpperCase() + SHAPE_NAME[inv].slice(1);
+    var q = { kind: 'set', board: 'keys', pcs: {}, item: 'sh:' + id, sig: id,
+      miss: o.inv === 'all' ? SHAPE_NAME[inv] : label,
+      shape: notes.map(function (n) { return mod(midiOf(n), 12); }), // root, third, fifth: the place of the bass in it names the shape played
+      bass: mod(midis[0], 12),
+      prompt: 'Play ' + label + ' in ' + SHAPE_NAME[inv],
+      hint: o.inv === 'all' ? 'The lowest key you play decides the shape.' : cap + ': ' + SHAPE_RULE[inv] + '.',
+      explain: label + ' in ' + SHAPE_NAME[inv] + ' = ' + voiced.map(nm).join(' ') + '. ' + cap + ': ' + SHAPE_RULE[inv] + '.',
+      audio: [{ m: midis, at: 0, d: 1.8 }], reveal: { keys: midis.slice() } };
+    midis.forEach(function (m) { q.pcs[mod(m, 12)] = true; });
+    return q;
+  };
+  // the right notes with another one at the bottom are another shape: '' = the
+  // shape asked for (or a question that asks for none), else what to say
+  function shapeMiss(q, keys) {
+    if (!q || q.bass == null || !keys || !keys.length) return '';
+    var low = mod(Math.min.apply(null, keys), 12);
+    if (low === q.bass) return '';
+    var was = q.shape ? q.shape.indexOf(low) : -1;
+    return was >= 0 ? 'You played ' + SHAPE_NAME[was] + '.' : 'Not quite.';
+  }
+  // a shape keeps its order on the keyboard: the whole shape moves by octaves
+  // into the keys the keyboard has (lights folded one by one into a 24-key LUMI
+  // would turn an inversion over)
+  function shapeInRange(keys, range) {
+    var lo = Math.min.apply(null, keys), hi = Math.max.apply(null, keys), d = 0;
+    if (!range || !(range.hi - range.lo >= hi - lo)) return keys.slice();
+    while (lo + d < range.lo) d += 12;
+    while (hi + d > range.hi) d -= 12;
+    return lo + d < range.lo ? keys.slice() : keys.map(function (k2) { return k2 + d; });
+  }
+
   GEN.diatonic = function (o) {
     if (o.task === 'ear') {
       var ton = 55 + rnd(7);
@@ -973,6 +1027,8 @@
     ctri: '<p>All five triads together. Listen for the 3rd first (major or minor), then the 5th (perfect, diminished or augmented).</p>',
     c7: '<p>Add a 7th to a triad. <b>maj7</b> = major triad + major 7th (C E G B). <b>7</b> (dominant) = major triad + minor 7th (C E G B♭). <b>m7</b> = minor triad + minor 7th (C E♭ G B♭). <b>m7♭5</b> = diminished triad + minor 7th (C E♭ G♭ B♭).</p>',
     c4x: '<p><b>°7</b> stacks three minor 3rds (B D F A♭). <b>6</b> adds a major 6th to a major triad (C E G A). <b>m6</b> adds a major 6th to a minor triad (C E♭ G A). <b>7sus4</b> = sus4 + minor 7th (C F G B♭).</p>',
+    shapes: '<p>A triad has three notes, and you can stack them three ways. <b>Root position</b>: the root is the lowest note (C E G). <b>First inversion</b>: the bottom note moves to the top, so the root goes on top (E G C). <b>Second inversion</b>: move the bottom note up once more, and the root sits in the middle (G C E).</p>' +
+      '<p>The white keys alone give you six of these chords: <b>C, F and G</b> are major, <b>D, E and A</b> are minor. Play each one in all three shapes. The lowest key you play decides the shape, in any octave. Keep the hand close to the keys and change shape with as little movement as you can.</p>',
     cdia: '<p>Every degree of a scale has its own chord. Major keys: <b>I ii iii IV V vi vii°</b>: capitals are major, lower case minor, ° diminished. In C that is C Dm Em F G Am B°. Minor keys, with the raised 7th: <b>i ii° III iv V VI vii°</b>.</p>',
     smm: '<p><b>Major</b>: W W H W W W H (whole and half steps). <b>Natural minor</b>: W H W W H W W. Same notes, different home: A minor uses C major’s notes.</p>',
     smin: '<p><b>Natural minor</b> has ♭3, ♭6 and ♭7. <b>Harmonic minor</b> raises the 7th, leaving a wide gap between 6 and 7. <b>Melodic minor</b> raises the 6th and the 7th.</p>',
@@ -1090,6 +1146,14 @@
         ['ear', [
           ['I, IV or V?', 'diatonic', { task: 'ear', nums: [0, 3, 4] }],
           ['I, ii, IV, V or vi?', 'diatonic', { task: 'ear', nums: [0, 1, 3, 4, 5] }]]]
+      ] },
+      // a SIDE unit (see NODES): a technique drill beside the course, open from the start
+      { id: 'shapes', name: 'Chord shapes', learn: LEARN.shapes, side: true, modes: [
+        ['piano', [
+          ['White-key chords, root position', 'shape', { inv: 0 }],
+          ['First inversion', 'shape', { inv: 1 }],
+          ['Second inversion', 'shape', { inv: 2 }],
+          ['All three shapes', 'shape', { inv: 'all' }]]]
       ] }
     ] },
     { id: 'scales', name: 'Scales', blurb: 'Recognize, play and hear major, minor, pentatonic and modal scales.', units: [
@@ -1156,24 +1220,36 @@
       });
     });
   });
+  // a side unit's levels come after the course's (the course's order, "next level" included, is as it was)
+  LEVELS = LEVELS.filter(function (l) { return !l.unit.side; }).concat(LEVELS.filter(function (l) { return l.unit.side; }));
 
 
   // ================= the path =================
   // One node per unit × practice mode, in course order. A node opens when the
   // node before it has a passed level (or a jump test reached it); its ring
   // fills as its levels are passed.
-  var NODES = [], NODE_BY_ID = {}, UNIT_TOPIC = {};
-  COURSE.forEach(function (t) {
-    t.units.forEach(function (u) {
-      UNIT_TOPIC[u.id] = t;
-      u.modes.forEach(function (m) {
-        var nd = { i: NODES.length, id: u.id + '|' + m.key, topic: t, unit: u, mode: m.key, levels: m.levels };
-        m.levels.forEach(function (l) { l.node = nd; });
-        NODES.push(nd);
-        NODE_BY_ID[nd.id] = nd;
+  // A SIDE unit (u.side: Chord shapes) is a drill beside the course. Its nodes
+  // are numbered AFTER every course node, so no course node's number moves when
+  // one is added (the jump test stores a node NUMBER per instrument, and the
+  // step before a node decides whether it is open); it is open from the start,
+  // opens nothing, has no jump test and is never "you are here". PATH is the
+  // order the path is DRAWN in: course order, a side unit inside its topic.
+  var NODES = [], NODE_BY_ID = {}, UNIT_TOPIC = {}, PATH = [];
+  [false, true].forEach(function (side) {
+    COURSE.forEach(function (t) {
+      t.units.forEach(function (u) {
+        if (!!u.side !== side) return;
+        UNIT_TOPIC[u.id] = t;
+        u.modes.forEach(function (m) {
+          var nd = { i: NODES.length, id: u.id + '|' + m.key, topic: t, unit: u, mode: m.key, levels: m.levels, side: side };
+          m.levels.forEach(function (l) { l.node = nd; });
+          NODES.push(nd);
+          NODE_BY_ID[nd.id] = nd;
+        });
       });
     });
   });
+  COURSE.forEach(function (t) { t.units.forEach(function (u) { u.modes.forEach(function (m) { PATH.push(NODE_BY_ID[u.id + '|' + m.key]); }); }); });
 
   // ================= state + persistence =================
 
@@ -1196,6 +1272,7 @@
     }
     if (pcs.length) {
       var range = App.midi && App.midi.range ? App.midi.range() : { lo: 48, hi: 71 };
+      if (q.shape && candidates.length) return shapeInRange(candidates, range); // a chord shape: these keys, in this order
       return pcs.map(function (pc) {
         var match = candidates.filter(function (n) { return Number.isInteger(n) && n >= 0 && n <= 127 && mod(n, 12) === mod(pc, 12); })[0];
         if (match != null) return match;
@@ -1228,7 +1305,7 @@
     }
     lumiQuestion = cur.q; lumiOwned = true;
     var targets = lumiTargets(cur.q);
-    if (cur.answered && Date.now() < lumiFeedbackUntil && m.reveal) {
+    if (cur.answered && Date.now() < lumiFeedbackUntil && m.reveal && !cur.q.shape) { // (a chord shape keeps its three keys: every C would hide the shape)
       m.guide(null, null); // answer feedback owns the same pitches briefly
       m.reveal(targets.map(function (n) { return mod(n, 12); }), Math.max(1, lumiFeedbackUntil - Date.now()));
     } else m.guide(targets, null);
@@ -1302,8 +1379,8 @@
     return null;
   }
   function nextInCourse(l) {
-    var levels = availableLevels(), i = levels.indexOf(l);
-    return i >= 0 && i + 1 < levels.length ? levels[i + 1] : null;
+    var levels = availableLevels(), i = levels.indexOf(l), nx = i >= 0 && i + 1 < levels.length ? levels[i + 1] : null;
+    return nx && !nx.unit.side === !l.unit.side ? nx : null; // the course's last level does not run on into a side drill
   }
 
   // ================= sound =================
@@ -1602,7 +1679,7 @@
     if (q.show && q.show.type === 'keys') for (m in q.show.marks) marks[m] = q.show.marks[m];
     if (cur.answered) {
       ((q.reveal && q.reveal.keys) || []).forEach(function (k) { marks[fold(k)] = 'ok'; });
-      (cur.played || []).forEach(function (k) { var f = fold(k); if (marks[f] !== 'ok') marks[f] = 'bad'; });
+      if (!(q.shape && cur.lastOk)) (cur.played || []).forEach(function (k) { var f = fold(k); if (marks[f] !== 'ok') marks[f] = 'bad'; });
     } else {
       Object.keys(cur.got).forEach(function (k) { marks[fold(+k)] = 'on'; });
       Object.keys(cur.tap).forEach(function (k) { marks[+k] = 'on'; });
@@ -1752,7 +1829,8 @@
     if (cur.res.length >= cur.n) finish(); else newQ();
   }
 
-  function resolve(ok, picked, note) {
+  // say (optional): the sentence for a miss that is neither a wrong note nor a wrong choice (another chord shape)
+  function resolve(ok, picked, note, say) {
     if (!cur || view !== 'run' || covered() || cur.responsePaused) return;
     var q = cur.q;
     if (cur.answered) return;
@@ -1788,7 +1866,7 @@
     if (fb) {
       fb.className = 'qz-fb ' + (ok ? 'ok' : 'bad');
       var pk = !ok && picked && q.choices ? q.choices.filter(function (c) { return c.id === picked; })[0] : null;
-      fb.innerHTML = '<b>' + (ok ? 'Correct.' : cur.timedOut ? 'Time’s up.' : note != null ? 'You played ' + esc(PC_LABEL[mod(note, 12)]) + '.' : pk ? 'You chose ' + esc(pk.label) + '.' : 'Not quite.') + '</b> ' + esc(q.explain || '');
+      fb.innerHTML = '<b>' + (ok ? 'Correct.' : cur.timedOut ? 'Time’s up.' : say ? esc(say) : note != null ? 'You played ' + esc(PC_LABEL[mod(note, 12)]) + '.' : pk ? 'You chose ' + esc(pk.label) + '.' : 'Not quite.') + '</b> ' + esc(q.explain || '');
     }
     paintFoot();
     paintProg();
@@ -1897,7 +1975,11 @@
     if (!q.pcs[pc]) { cur.played = Object.keys(cur.got).map(Number); resolve(false, null, midi); return; }
     var have = {};
     Object.keys(cur.got).forEach(function (k) { have[mod(+k, 12)] = true; });
-    if (Object.keys(q.pcs).every(function (p2) { return have[p2]; })) { cur.played = Object.keys(cur.got).map(Number); resolve(true); }
+    if (Object.keys(q.pcs).every(function (p2) { return have[p2]; })) {
+      cur.played = Object.keys(cur.got).map(Number);
+      var sm = shapeMiss(q, cur.played); // a chord shape: the lowest key played decides
+      if (sm) resolve(false, null, null, sm); else resolve(true);
+    }
     else paintAns();
   }
 
@@ -1908,7 +1990,8 @@
     var hk = Object.keys(have);
     var ok = hk.length === Object.keys(q.pcs).length && hk.every(function (p2) { return q.pcs[p2]; });
     cur.played = Object.keys(cur.tap).map(Number);
-    resolve(ok);
+    var sm = ok ? shapeMiss(q, cur.played) : ''; // a chord shape: the lowest key tapped decides
+    if (sm) resolve(false, null, null, sm); else resolve(ok);
   }
 
   function toPath(nodeIdx) {
@@ -1959,14 +2042,16 @@
   if (['path', 'topics', 'progress'].indexOf(homeTab) < 0) homeTab = 'path';
 
   function nodeDone(nd, p) { var c = 0; nd.levels.forEach(function (l) { if (passed(p, l)) c++; }); return c; }
+  function courseNodes() { return NODES.filter(function (n) { return !n.side && modeAllowed(n.mode); }); }
   function unlocked(i, p) {
-    var nodes = availableNodes(), position = nodes.indexOf(NODES[i]);
+    if (NODES[i] && NODES[i].side) return modeAllowed(NODES[i].mode); // a side drill is open from the start
+    var nodes = courseNodes(), position = nodes.indexOf(NODES[i]);
     return position >= 0 && (position === 0 || nodeDone(NODES[i], p) > 0 || nodeDone(nodes[position - 1], p) > 0 || i <= XP().jump());
   }
   // "you are here": the newest open node not started yet, else the first unfinished one
   // (steps a jump test skipped over don't count as "not started")
   function currentNode(p) {
-    var nodes = availableNodes(), position, firstOpen = -1, jmp = XP().jump();
+    var nodes = courseNodes(), position, firstOpen = -1, jmp = XP().jump();
     for (position = 0; position < nodes.length; position++) {
       var nd = nodes[position], i = nd.i;
       if (!unlocked(i, p)) break;
@@ -2018,7 +2103,8 @@
 
   function pathHTML() {
     var p = prog(), ci = currentNode(p), h = '', sec = null, k = 0, n = 0;
-    NODES.forEach(function (nd, i) {
+    PATH.forEach(function (nd) {
+      var i = nd.i;
       if (!modeAllowed(nd.mode)) return;
       if (nd.topic !== sec) {
         if (sec) h += '</div></section>';
@@ -3234,6 +3320,41 @@
         reason: targets.length ? 'Structured answer pitches.' : 'This question has no structured playable pitch target.' };
     },
     theory: { nt: nt, midiOf: midiOf, nm: nm, addIv: addIv, IV: IV, buildChord: buildChord, buildScale: buildScale, keyChords: keyChords, KEYS: KEYS }
+  };
+
+  // A DOOR FOR OTHER PAGES (Practice > Today): open a unit the way a tap on its
+  // path node does. open(unitId, mode?) -> true | false: switches to Exercises
+  // and opens that unit's card on the path (lesson, levels, Start); no mode =
+  // the unit's first one this instrument has. false = no such unit or mode.
+  // When the instrument being learned has no such mode (the piano keys while
+  // Guitar is picked), the Learn instrument moves to the one that has it
+  // first, as picking it by hand would. units() -> [{ id, name, topic, modes }].
+  App.exercises = {
+    open: function (unitId, mode) {
+      var t = UNIT_TOPIC[unitId], u = null;
+      if (t) t.units.forEach(function (x) { if (x.id === unitId) u = x; });
+      if (!u) return false;
+      var keys = u.modes.map(function (m) { return m.key; });
+      if (mode == null) mode = keys.filter(modeAllowed)[0] || keys[0];
+      var nd = NODE_BY_ID[unitId + '|' + mode];
+      if (!nd) return false;
+      if (!modeAllowed(mode)) {
+        var want = mode === 'piano' ? 'piano' : mode === 'neck' ? 'guitar' : null;
+        if (!want || !App.practiceInstrument) return false;
+        if (cur && view === 'run') stopExercise(); // a run keeps the instrument it began with: it ends first
+        App.practiceInstrument.set(want);
+        if (!modeAllowed(mode)) return false;
+      }
+      if (cur && view === 'run') stopExercise();
+      if (App.active !== 'quiz') App.switchTo('quiz');
+      toPath(nd.i);
+      return true;
+    },
+    units: function () {
+      var out = [];
+      COURSE.forEach(function (t) { t.units.forEach(function (u) { out.push({ id: u.id, name: u.name, topic: t.id, modes: u.modes.map(function (m) { return m.key; }) }); }); });
+      return out;
+    }
   };
 
   App.register('quiz', {

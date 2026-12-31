@@ -143,6 +143,23 @@
     return path;
   }
 
+  // A HAND POSITION (the five-finger exercise of js/keylessons.js): five keys
+  // next to each other under one hand. While one is set, the page draws those
+  // keys at full strength with the fingers 1-5 on them, in place of the
+  // practice window and its scale fingering (render()). It changes nothing
+  // the runner plays. keys = ascending midi list; null = the window again.
+  // Returns true when the picture changed (the rings are drawn again by the
+  // caller: a fresh svg has none).
+  var handPos = null;
+  function setHandPos(keys) {
+    var was = handPos ? handPos.keys.join() : '';
+    handPos = keys && keys.length ? { keys: keys.slice(), f: fingering(keys.map(function (m) { return { midi: m }; })) } : null;
+    if ((handPos ? handPos.keys.join() : '') === was) return false;
+    render();
+    if (handPos) showKeys(handPos.keys[0], handPos.keys[handPos.keys.length - 1]);
+    return true;
+  }
+
   // Scale fingering per ascending path position (1 = thumb … 5 = pinky),
   // key-aware for 7-note scales: the octave splits into a 3-finger and a
   // 4-finger group, each started by the thumb on a WHITE key — on the tonic
@@ -202,6 +219,7 @@
     var rh;
     if (n === 8) rh = [1, 2, 3, 1, 2, 3, 4, 5];        // 7-note scales
     else if (n === 6) rh = [1, 2, 3, 1, 2, 5];          // pentatonics
+    else if (n === 5) rh = [1, 2, 3, 4, 5];             // one hand position: a finger per key, the thumb never crosses
     else {
       rh = [];
       for (var i = 0; i < n; i++) rh.push(i === n - 1 ? 5 : (i % 3) + 1);
@@ -656,6 +674,11 @@
       var fsetL = fingering(ppath, 'left');
       ppath.forEach(function (n, i) { fingerMapL[n.midi - 12] = fsetL[i]; });
     }
+    if (handPos) { // a lesson's hand position: its five keys and their fingers, nothing else
+      mwin = [handPos.keys[0], handPos.keys[handPos.keys.length - 1]];
+      fingerMap = {}; fingerMapL = {};
+      handPos.keys.forEach(function (m, i) { fingerMap[m] = handPos.f[i]; });
+    }
 
     els.title.textContent = Theory.pcName(root, pf) + ' ' + Theory.SCALES[scaleId].name;
     updateOctLabel();
@@ -809,6 +832,21 @@
       var svg = els.stage.querySelector('svg');
       if (svg) window.scrollTo({ top: els.stage.offsetTop + frac * svg.getBoundingClientRect().height - 220 });
     }
+  }
+
+  // a hand position that walks along the keyboard stays in sight on a narrow
+  // screen: the sideways strip scrolls only when some of its keys are out of
+  // view, and then one white key before it stays in the picture
+  function showKeys(lo, hi) {
+    if (state.orient !== 'h' || !els.stage) return;
+    var svg = els.stage.querySelector('svg');
+    if (!svg) return;
+    var kw = W * svg.getBoundingClientRect().width / (whiteIndex(HI) * W + W);
+    if (!kw) kw = W;
+    var x0 = whiteIndex(lo) * kw, x1 = (whiteIndex(hi) + 1) * kw, at = els.stage.scrollLeft;
+    if (x0 >= at && x1 <= at + els.stage.clientWidth) return;
+    var n = Math.max(0, whiteIndex(lo) - 1);
+    els.stage.scrollLeft = n ? n * kw + 2 : 0; // +2 = the stage's left padding
   }
 
   // ---------------- interaction ----------------
@@ -2076,6 +2114,8 @@
     hand: function () { return hand; },
     path: function (octaves, h) { return practicePath(octaves, h); },   // h: 'left' | 'right'; none = the chosen hand ('both': the right)
     fingering: function (path, h) { return fingering(path, h); },
+    // a lesson's hand position: handPos([midi x5]) draws those keys and their fingers 1-5, handPos(null) the practice window again
+    handPos: function (keys) { return setHandPos(keys); },
     ring: function (midi, next) { ppRing(midi, next); ledGuide(midi == null ? -1 : midi, next == null ? -1 : next); },
     clearRing: function () { ppRing(null, null); ledClear(); },
     flash: flashKey,

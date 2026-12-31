@@ -99,10 +99,11 @@ const PLAY = async (right) => {
   console.log('# the path: locks, current step, unlocking');
   ({ ctx, page, errs } = await newPage(browser));
   const p0 = await page.evaluate(() => ({ view: SLQuiz.view, path: !!document.querySelector('.qz-path'), n: SLQuiz.nodes({ available: true }).length,
+    side: SLQuiz.nodes({ available: true }).filter(id => /^shapes\|/.test(id)).length, // Chord shapes: a drill beside the course, open from the start
     n0: SLQuiz.node(0), n1: SLQuiz.node(1), cur: SLQuiz.current(), start: !!document.querySelector('#qz-node-0 .qz-nstart'),
     locked: document.querySelectorAll('.qz-node.locked').length, cont: document.getElementById('qz-cont').getAttribute('data-qzl'), contTxt: document.getElementById('qz-cont').textContent.trim() }));
   ok(p0.view === 'home' && p0.path && p0.n > 30, 'home opens on the path: ' + p0.n + ' steps');
-  ok(p0.n0.open && !p0.n1.open && p0.cur === 0 && p0.start && p0.locked === p0.n - 1, 'fresh: only step 1 open + marked Start: ' + JSON.stringify([p0.n0, p0.n1, p0.locked]));
+  ok(p0.n0.open && !p0.n1.open && p0.cur === 0 && p0.start && p0.side === 1 && p0.locked === p0.n - 1 - p0.side, 'fresh: only step 1 of the course open + marked Start (the side drill is open too): ' + JSON.stringify([p0.n0, p0.n1, p0.locked]));
   ok(p0.cont === 'notes/nat/treble/1' && p0.contTxt === 'Start', 'Start button opens level 1: ' + p0.cont);
   const pop = await page.evaluate(() => {
     document.querySelector('[data-qzn="1"]').click();

@@ -72,6 +72,8 @@
     return { id: id, tier: tier, name: name, root: root, scale: scale, hand: hand, oct: oct || 1, pat: pat || 'scale' };
   }
   var LESSONS = [
+    // the five-finger exercise (pat 'f5', see fivePlan): the first thing a teacher asks for
+    L('five-r', 'start', 'Five-finger exercise', 0, 'major', 'right', 2, 'f5'), L('five-l', 'start', 'Five-finger exercise', 0, 'major', 'left', 2, 'f5'),
     L('c-r', 'start', 'C major', 0, 'major', 'right'), L('c-l', 'start', 'C major', 0, 'major', 'left'),
     L('g-r', 'start', 'G major', 7, 'major', 'right'), L('g-l', 'start', 'G major', 7, 'major', 'left'),
     L('f-r', 'start', 'F major', 5, 'major', 'right'), L('f-l', 'start', 'F major', 5, 'major', 'left'),
@@ -90,6 +92,61 @@
   ];
   var BY_ID = {};
   LESSONS.forEach(function (l) { BY_ID[l.id] = l; });
+
+  // THE FIVE-FINGER EXERCISE (pat 'f5'): the hand rests on five keys next to
+  // each other and plays 1-2-3-4-5-4-3-2-1, the last note held to the end of
+  // its bar. Then the WHOLE hand moves up one step of the scale and plays it
+  // again. One "time through" is one hand position:
+  //   1x = the home position alone; 2x / 4x = that many positions going up,
+  //   then one long note back home; ∞ = up every position (home to the octave
+  //   above) and back down, round and round: each position is one loop (the
+  //   streak, Speed up and the loop count work as in a scale lesson).
+  // The positions and their order are Theory.exerciseSeq 'f5'. The finger on
+  // each key is the Keys page's answer for those five keys (App.keys.fingering:
+  // 1-5, the thumb never crosses), and the page draws the position the hand is
+  // in with those numbers (App.keys.handPos). Targets carry .pos (the path
+  // index of the position's lowest key); rests are slots without a target.
+  var FIVE_N = 9, FIVE_TOP = 8;
+  function fivePlan(k, path, rate, n) {
+    var top = Math.max(1, Math.min(FIVE_TOP, path.length - 4));   // positions there are: 8 in a 7-note scale
+    var slots = Math.ceil(FIVE_N / (4 * rate)) * 4 * rate;        // the nine notes, then a rest to the bar line
+    var fingers = [], notes = [], tour = [], p, c, j;
+    for (p = 0; p < top; p++) fingers.push(k.fingering(path.slice(p, p + 5)));
+    var seq = n ? Theory.exerciseSeq(path.slice(0, Math.min(n, top) + 4), 'f5', 'up') : Theory.exerciseSeq(path.slice(0, top + 4), 'f5', 'updown');
+    for (c = 0; c * FIVE_N < seq.length; c++) {
+      p = seq[c * FIVE_N];
+      tour.push(p);
+      for (j = 0; j < FIVE_N; j++) {
+        var pi = seq[c * FIVE_N + j];
+        notes.push({ midi: path[pi].midi, f: fingers[p][pi - p] || 0, pos: p, slot: c * slots + j, hold: j === FIVE_N - 1 ? slots - FIVE_N + 1 : 0 });
+      }
+    }
+    // a run of more than one position ends with one long note back home
+    if (n && tour.length > 1) notes.push({ midi: path[0].midi, f: fingers[0][0] || 0, pos: 0, slot: tour.length * slots, hold: 4 * rate });
+    return { path: path, slots: slots, tour: tour, fingers: fingers, notes: n ? notes : [], shown: null };
+  }
+  // endless: the note in slot s of loop number `loop` (slots past the ninth are the rest)
+  function fiveNote(F, loop, s) {
+    if (s >= FIVE_N) return null;
+    var p = F.tour[loop % F.tour.length], o = s < 5 ? s : FIVE_N - 1 - s;
+    return { midi: F.path[p + o].midi, f: F.fingers[p][o] || 0, pos: p };
+  }
+  // endless: the note that comes after everything handed out so far (shown during the rest, so the hand can move early)
+  function fiveNext() {
+    var I = R.inf, F = R.five, s = I.k % F.slots, loop = I.loop + (s === 0 && I.k > 0 ? 1 : 0);
+    if (s >= FIVE_N) { loop = I.loop + 1; s = 0; }
+    return fiveNote(F, loop, s);
+  }
+  // the keyboard shows the five keys under the hand, with the finger on each
+  function fiveShow(a) {
+    var F = R && R.five, k = K();
+    if (!F || !a || a.pos == null || F.shown === a.pos) return;
+    F.shown = a.pos;
+    if (k && k.handPos) k.handPos(F.path.slice(a.pos, a.pos + 5).map(function (x) { return x.midi; }));
+  }
+  function fiveName(l, pos) { return Theory.pcName(Theory.mod12(l.root + Theory.SCALES[l.scale].steps[pos % 7]), Theory.FLAT_KEYS.has(l.root)) + ' position'; }
+  // the run is over: the Keys page draws its practice window again
+  App.on('kl:run', function (e) { var k = K(); if (e && !e.on && k && k.handPos) k.handPos(null); });
 
   // SONG KEY lessons: the same course shapes in the key of the Spotify song.
   // [pattern id, hand, octaves, pattern, pentatonic]
@@ -162,7 +219,7 @@
       inf: p.inf && typeof p.inf === 'object' ? p.inf : {}, runs: Array.isArray(p.runs) ? p.runs : [] };
   }
   function saveProg(id, p) { var all = progAll(); all[id] = p; App.store.set('kl.prog', all); }
-  function sel() { return lessonById(App.store.get('kl.sel', 'c-r')) || BY_ID[App.store.get('kl.selCourse', 'c-r')] || LESSONS[0]; }
+  function sel() { return lessonById(App.store.get('kl.sel', 'c-r')) || BY_ID[App.store.get('kl.selCourse', 'c-r')] || BY_ID['c-r'] || LESSONS[0]; } // (an unknown saved id still falls back to C major, right hand)
   function reps() { var r = +App.store.get('kl.reps', 2); return r === 1 || r === 4 || r === 0 ? r : 2; }
   function speedup() { return App.store.get('kl.speedup', true) !== false; }
   // 2.3.2: OFF unless switched on (it started drills by accident while
@@ -304,20 +361,26 @@
     k.stopRunner();
     App.emit('fb:set', { source: 'kl', root: l.root, scale: l.scale, mode: 1 });
     k.setHand(l.hand);
+    if (k.handPos) k.handPos(null); // a hand position left by the run before this one
     k.render();
     k.scrollTo(true);
     var path = k.path(l.oct), fing = k.fingering(path);
-    var one = Theory.exerciseSeq(path, l.pat, 'updown'), seq = [], inf = !isDemo && nReps === 0;
-    if (!inf) {
+    var ctx = App.getAudio(), bpm = STEPS[step][0], rate = STEPS[step][1];
+    var inf = !isDemo && nReps === 0;
+    // the five-finger exercise: Listen first plays two positions, so the move is heard
+    var five = l.pat === 'f5' ? fivePlan(k, path, rate, isDemo ? 2 : nReps) : null;
+    var one = five ? Theory.exerciseSeq(path.slice(0, 5), 'f5', 'up') : Theory.exerciseSeq(path, l.pat, 'updown'), seq = [];
+    if (!inf && !five) {
       for (var r = 0; r < nReps; r++) seq = seq.concat(one);
       seq.push(one[0]); // close on the tonic
     }
-    var ctx = App.getAudio(), bpm = STEPS[step][0], rate = STEPS[step][1];
     var beat = 60 / bpm, spn = beat / rate, t0 = ctx.currentTime + 0.25, first = t0 + 4 * beat;
     return {
       l: l, step: step, demo: !!isDemo, ctx: ctx, bpm: bpm, rate: rate, beat: beat, spn: spn, t0: t0, first: first,
-      lat: ctx.outputLatency || ctx.baseLatency || 0, help: k.assist(), one: one, path: path, fing: fing,
-      targets: seq.map(function (pi, i) {
+      lat: ctx.outputLatency || ctx.baseLatency || 0, help: k.assist(), one: one, path: path, fing: fing, five: five,
+      targets: five ? five.notes.map(function (x, i) {
+        return { i: i, midi: x.midi, pc: Theory.mod12(x.midi), f: x.f, at: first + x.slot * spn, j: null, err: 0, pos: x.pos, hold: x.hold };
+      }) : seq.map(function (pi, i) {
         return { i: i, midi: path[pi].midi, pc: Theory.mod12(path[pi].midi), f: fing[pi] || 0, at: first + i * spn, j: null, err: 0 };
       }),
       inf: inf ? { k: 0, nextAt: first, loop: 0, bpm0: bpm, bpm: bpm, speedup: speedup(), dirty: {}, streak: 0, best: 0,
@@ -363,7 +426,7 @@
 
   // infinite mode: the next note of the endless loop (tempo can rise per loop)
   function genTarget() {
-    var I = R.inf, pos = I.k % R.one.length;
+    var I = R.inf, F = R.five, pos = I.k % (F ? F.slots : R.one.length);
     if (pos === 0 && I.k > 0) {
       I.loop++;
       if (I.speedup && !I.dirty[I.loop - 1] && I.bpm < I.bpm0 + 60) {
@@ -372,9 +435,12 @@
         R.spn = R.beat / R.rate;
       }
     }
-    var pi = R.one[pos], tg = { i: I.k, midi: R.path[pi].midi, pc: Theory.mod12(R.path[pi].midi), f: R.fing[pi] || 0,
+    // the five-finger exercise: this slot's note of the position the loop is in, or nothing (the rest before the hand moves)
+    var pi = F ? -1 : R.one[pos], nt = F ? fiveNote(F, I.loop, pos) : { midi: R.path[pi].midi, f: R.fing[pi] || 0 };
+    var tg = { i: I.k, midi: nt ? nt.midi : -1, pc: nt ? Theory.mod12(nt.midi) : -1, f: nt ? nt.f : 0,
       at: I.nextAt, j: null, err: 0, loop: I.loop };
-    R.targets.push(tg);
+    if (nt && F) tg.pos = nt.pos;
+    if (nt) R.targets.push(tg);
     if (I.k % R.rate === 0) { // on the beat: the click, accented every 4
       var bn = I.k / R.rate;
       click(R.ctx, tg.at, bn % 4 === 0);
@@ -423,7 +489,7 @@
       while (R.demoK < R.targets.length && R.targets[R.demoK].at < now + 0.15) {
         var dn = R.targets[R.demoK++];
         if (dn.at < now - 0.05) continue; // a stall: never a late burst
-        var v = K().play(dn.midi, dn.at - now, Math.max(0.3, R.spn * 1.4), 0.5);
+        var v = K().play(dn.midi, dn.at - now, Math.max(0.3, R.spn * (dn.hold ? dn.hold * 0.9 : 1.4)), 0.5);
         if (v) R.voices.push(v);
       }
     }
@@ -450,6 +516,8 @@
     if (cur !== R.shown) {
       R.shown = cur;
       var a = R.targets[cur], b = R.targets[cur + 1];
+      // the five-finger exercise: the keys under the hand and their fingers move with it (also during the rest of an endless run)
+      if (R.five) { if (!a && R.inf) a = fiveNext(); fiveShow(a); }
       if (a) K().ring(a.midi, b ? b.midi : null); else K().clearRing();
       paintHud();
     }
@@ -596,7 +664,19 @@
       '<span class="muted small">Credit: ' + esc(creditInstrument()) + '. Shared keyboard course. Play along with the click. Right notes on the beat level you up.</span></div>' + inner + '</div>';
   }
 
-  function lessonLine(l) { return (l.oct === 2 ? '2 octaves' : '1 octave') + ' · up and down' + (l.pat === 'i3' ? ' in 3rds' : ''); }
+  function lessonLine(l) {
+    if (l.pat === 'f5') return 'Fingers ' + (l.hand === 'left' ? '5-4-3-2-1-2-3-4-5' : '1-2-3-4-5-4-3-2-1') + ' · the hand moves up one step each time';
+    return (l.oct === 2 ? '2 octaves' : '1 octave') + ' · up and down' + (l.pat === 'i3' ? ' in 3rds' : '');
+  }
+  // the five-finger exercise: what 1x / 2x / 4x / ∞ play, and how to hold the hand
+  function fiveHTML(l) {
+    var n = reps();
+    return '<p class="kl-five" id="kl-five"><b>' + (n === 0 ? '∞ walks the hand up all eight positions, C to the next C, and back down, until you stop.'
+      : n === 1 ? '1× plays the C position once.'
+      : n + '× plays ' + (n === 2 ? 'the C position, then the D position,' : 'four positions, C D E F,') + ' and ends back on C.') + '</b> ' +
+      (n === 1 ? 'With 2× or more the whole hand moves up one white key each time through. Keep your fingers low and close to the keys.'
+        : 'The whole hand moves up one white key each time through. Keep your fingers low and close to the keys, and move the hand as one piece.') + '</p>';
+  }
 
   function listHTML() {
     applySong();
@@ -629,7 +709,8 @@
           }).join('') +
           '</div>' + (reps() === 0 ? '<button type="button" class="chip fb-chip' + (speedup() ? ' active' : '') + '" id="kl-speedup" aria-pressed="' + speedup() + '" title="Every loop without a mistake adds 4 bpm">Speed up</button>' : '') +
           '<button type="button" class="kl-helpbtn" id="kl-help">Help: ' + K().ASSIST_NAMES[help] + '</button></div>' +
-        (reps() === 0 ? '<p class="kl-infnote">Infinite: the scale loops until you stop. Right notes on the beat build your streak; a wrong, late or missed note starts it over.' +
+        (l.pat === 'f5' ? fiveHTML(l) : '') +
+        (reps() === 0 ? '<p class="kl-infnote">Infinite: ' + (l.pat === 'f5' ? 'each position is one loop.' : 'the scale loops until you stop.') + ' Right notes on the beat build your streak; a wrong, late or missed note starts it over.' +
           (p.inf[p.step] ? ' <b>Best streak at this level: ' + p.inf[p.step] + '</b>' : '') + '</p>' : '') +
         '<div class="kl-acts"><button type="button" class="btn primary" id="kl-start">' + App.icon('play', 13) + ' Start</button>' +
           '<button type="button" class="btn" id="kl-listen">Listen first</button></div>' +
@@ -691,12 +772,12 @@
       if (sn) { sn.textContent = I.streak; sn.parentNode.classList.toggle('rec', I.streak > rec && I.streak > 0); }
       if (sl) sl.textContent = I.streak > rec && rec > 0 ? 'streak · new record!' : 'streak · best ' + Math.max(rec, I.best);
       if (h && (h.j === 'wrong' || h.j === 'miss' || h.j === 'off') && I.broke) { call.textContent = 'Streak broken at ' + I.broke; I.broke = 0; }
-      if (cnt) cnt.textContent = 'Loop ' + (I.loop + 1) + ' · ' + I.bpm + ' bpm' + (R.wrong ? ' · ' + R.wrong + ' wrong' : '');
+      if (cnt) cnt.textContent = (R.five && R.five.shown != null ? fiveName(R.l, R.five.shown) + ' · ' : '') + 'Loop ' + (I.loop + 1) + ' · ' + I.bpm + ' bpm' + (R.wrong ? ' · ' + R.wrong + ' wrong' : '');
       return;
     }
     var done = R.targets.filter(function (x) { return x.j; }).length;
     if (bar) bar.style.width = (100 * (R.demo ? Math.max(0, R.shown) : done) / R.targets.length) + '%';
-    if (cnt && !R.demo) cnt.textContent = R.targets.filter(function (x) { return x.j && x.j !== 'miss'; }).length + ' of ' + R.targets.length + ' notes' + (R.wrong ? ' · ' + R.wrong + ' wrong' : '');
+    if (cnt && !R.demo) cnt.textContent = (R.five && R.five.shown != null ? fiveName(R.l, R.five.shown) + ' · ' : '') + R.targets.filter(function (x) { return x.j && x.j !== 'miss'; }).length + ' of ' + R.targets.length + ' notes' + (R.wrong ? ' · ' + R.wrong + ' wrong' : '');
   }
 
   function paintBeat(now) {
@@ -891,6 +972,8 @@
     '.kl-ax{font:500 11px var(--font-body);fill:var(--muted)}.kl-dot{fill:var(--accent);stroke:var(--card2);stroke-width:2}.kl-miss{fill:none;stroke:var(--muted);stroke-width:1.5}' +
     '.kl-notes{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px}' +
     '.kl-infnote{margin:0;font-size:13.5px;color:var(--muted)}.kl-infnote b{color:var(--text);font-weight:600}' +
+    // the five-finger exercise's line on the card (3.0 tokens only)
+    '.kl-five{margin:0;font-size:var(--sl-text-sm);line-height:var(--sl-leading);color:var(--sl-ink-muted)}.kl-five b{color:var(--sl-ink);font-weight:600}' +
     '.kl-streak{display:flex;align-items:center;justify-content:center;gap:12px}.kl-inftx{display:grid;gap:2px}.kl-streak b{font:400 56px/1 var(--font-display);font-variant-numeric:tabular-nums}' +
     '.kl-streak span{font-size:14px;color:var(--muted)}.kl-streak.rec b{color:var(--accent)}' +
     '.kl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}.kl-taphint{text-align:center;margin:-4px 0 4px}' +
