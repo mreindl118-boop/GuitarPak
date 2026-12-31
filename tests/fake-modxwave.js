@@ -26,7 +26,7 @@ function make(o) {
   const key = (id, p) => id + ':' + p, clamp = (c, v) => Math.max(c.min, Math.min(c.max, v));
   function fill() {
     vals.clear(); undo.length = 0; pulls.clear(); s.compare = false; s.unsaved = false; s.scene = 1;
-    controls.forEach(c => (c.whole ? [0] : s.parts.map(q => q.p)).forEach(p => vals.set(key(c.id, p), c.toggle ? 0 : c.min < 0 ? 0 : 50)));
+    controls.forEach(c => (c.whole ? [0] : s.parts.map(q => q.p)).forEach(p => vals.set(key(c.id, p), c.toggle ? 0 : c.min < 0 ? 0 : Math.min(c.max, 50))));
     [[1, 90, -24, 0, 54], [2, 102, 0, 55, 127], [3, 70, 26, 72, 127]].forEach(q => { if (vals.has(key('volume', q[0]))) { vals.set(key('volume', q[0]), q[1]); vals.set(key('pan', q[0]), q[2]); vals.set(key('fromNote', q[0]), q[3]); vals.set(key('toNote', q[0]), q[4]); vals.set(key('keyboard', q[0]), 1); } });
     start = new Map(vals);
   }
@@ -83,6 +83,7 @@ function make(o) {
   h.turn = (id, p, v) => put(id, p, v);
   h.end = (g, q) => { pulls.clear(); tellAll({ t: 'drop', g, why: q }); };
   h.steps = () => undo.length;
+  h.base = () => { start = new Map(vals); changed = new Map(); undo.length = 0; };      // the values as they are now = the sound as it came
   fill();
   return h;
 }
