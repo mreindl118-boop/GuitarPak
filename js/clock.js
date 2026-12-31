@@ -31,8 +31,11 @@
  *   gear sheet (js/rig.js draws them from status()) and the MIDI page's Clock out button.
  * TIMING  ticks are handed to the port LOOK ms ahead with their own timestamps (Web
  *   MIDI keeps the time, a busy page does not make the tempo wobble), from a loop a
- *   Worker drives (page timers slow down in a covered window). A stall never ends in a
- *   burst of late ticks: the grid jumps forward. A tempo change moves the NEXT tick's
+ *   Worker drives (page timers slow down in a covered window). A device that follows
+ *   COUNTS the ticks to know where the beat is, so a stall (a long task, a sleeping
+ *   computer) must not lose any inside a beat: whole beats that were missed are left
+ *   out, the rest is made up at up to twice the pace (never a burst, never a tick dated
+ *   back), then the clock is on its own times again. A tempo change moves the NEXT tick's
  *   distance: no burst, no gap. While the click runs, tick 0 of every beat sits on the
  *   click's beat (App.metronome.nearestBeat, mapped to performance time with the audio
  *   output's own timestamp), and a Start waits for that tick. The phone and tablet
@@ -183,7 +186,7 @@
   }
 
   // ---------------------------------------------------------------- the loop
-  var run = { on: false, next: 0, n: 0, began: false, pend: null, pendAt: 0, go: false, chk: 0 };
+  var run = { on: false, next: 0, n: 0, last: -1e12, began: false, pend: null, pendAt: 0, go: false, chk: 0 };
   var epoch = 0;     // counts the moments our own ticks changed their place (heard() starts over)
   var stop = null;   // ends the Worker timer
   function step(t) {
@@ -196,9 +199,14 @@
       return 0;
     }
     var p = 60000 / bpm() / PPQ, look = bridged() ? 0 : LOOK, sent = 0, grid, at;
-    if (!run.on) { run.on = true; run.next = t + 1; run.n = 0; run.chk = t; epoch++; emit(); }
-    // behind by more than a tick and a half (a long task, a sleeping computer): jump forward
-    if (run.next < t - 1.5 * p) { var k = Math.ceil((t - run.next) / p); run.next += k * p; run.n = (run.n + k) % PPQ; epoch++; }
+    if (!run.on) { run.on = true; run.next = t + 1; run.n = 0; run.last = -1e12; run.chk = t; epoch++; emit(); }
+    // behind (a long task, a sleeping computer): the beats that were missed whole are left
+    // out, so the tick numbers stay where they were; the loop below makes up the rest
+    if (run.next < t - 1.5 * p) {
+      var beats = Math.floor((t - run.next) / (p * PPQ));
+      if (beats > 0) run.next += beats * PPQ * p;
+      epoch++;
+    }
     grid = lock(p);
     // a Start goes out with tick 0: the click's beat when there is one, else the next tick
     if (run.pend && !run.go) {
@@ -207,12 +215,15 @@
       else if (!real || t - run.pendAt > GRID_WAIT) { run.n = 0; run.go = true; }
     }
     while (run.next <= t + look) {
-      at = Math.max(run.next, t);
+      // never dated back, and never closer to the last tick than half a step (a clock that
+      // is behind catches up at twice the pace at most)
+      at = Math.max(run.next, t, run.last + p / 2);
+      if (at > t + look) break;
       if (run.pend && run.go && run.n === 0) {
         if (transport(run.pend === 'continue' ? 0xFB : 0xFA, Math.max(t, at - 1))) run.began = true;
         run.pend = null; run.go = false;
       }
-      tick(at);
+      tick(at); run.last = at;
       run.n = (run.n + 1) % PPQ; run.next += p; sent++;
     }
     if (t - run.chk > 1000 || t < run.chk) { run.chk = t; watch(t); }

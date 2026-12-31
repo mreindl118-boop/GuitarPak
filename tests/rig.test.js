@@ -357,6 +357,45 @@ async function open(browser, opts) {
   ok(w3.errs.length === 0, 'no page errors: ' + w3.errs.join(' | '));
   await w3.ctx.close();
 
+  console.log('# My gear: the Tempo block, soundLAB\u2019s tempo to the synth and the Helix (3.0, js/clock.js; the engine itself: suite clock)');
+  const c4 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await c4.addInitScript(rigScript, { syx: SYX, seed: {}, wanted: true });
+  await c4.addInitScript(() => { window.__rawClock = true; });      // tests/env.js: this block wants to see the ticks
+  const w4 = await open(browser, { ctx: c4 });
+  await w4.page.waitForFunction(() => App.clock && App.clock.on && App.rig.owner === true, null, { timeout: 8000 });
+  const tp = await w4.page.evaluate(async () => {
+    const f8 = id => (__by[id] || []).filter(b => b.length === 1 && b[0] === 0xF8).length;
+    const rt = id => (__by[id] || []).filter(b => b.length === 1 && b[0] >= 0xF8).length;
+    const rows = () => [...document.querySelectorAll('#panel-rig .rig-tempo .rig-trow')].map(r => ({ name: r.querySelector('b').textContent, say: r.querySelector('.rig-what span').textContent, sw: (r.querySelector('.rig-sw') || { getAttribute: () => null }).getAttribute('aria-checked') }));
+    __clear(); await __wait(700);
+    const o = { o3: f8('o3'), hx: f8('hx'), others: ['ol', 'o1', 'o2', 'om', 'gs'].map(rt), targets: App.clock.targets().map(t => t.kind + ':' + t.name) };
+    __q('#rig-btn').click(); await __wait(150);
+    o.lab = (__q('#panel-rig .rig-tempo .rig-lab') || {}).textContent; o.rows = rows();
+    o.hints = [...document.querySelectorAll('#panel-rig .rig-tempo .rig-hint')].map(x => x.textContent);
+    o.clash = !!__q('#panel-rig .rig-clash');
+    const swEl = __q('#panel-rig .rig-sw[data-rigclock="synth"]'), box = swEl.getBoundingClientRect(), hit = getComputedStyle(swEl, '::before');
+    o.tap = [Math.round(box.width + 2 * Math.abs(parseFloat(hit.left) || 0)), Math.round(box.height + 2 * Math.abs(parseFloat(hit.top) || 0))];
+    o.role = swEl.getAttribute('role') + ':' + swEl.getAttribute('aria-label');
+    swEl.click(); await __wait(200);
+    o.off = rows(); o.store = App.store.get('rig.clock'); o.sheet = App.sheet;
+    __clear(); await __wait(400);
+    o.o3Off = f8('o3'); o.hxOff = f8('hx');
+    __q('#panel-rig .rig-sw[data-rigclock="synth"]').click(); await __wait(300);
+    o.back = rows(); o.o3Back = f8('o3');
+    return o;
+  });
+  ok(J(tp.targets) === J(['synth:' + OUT3, 'helix:Helix Stadium XL']) && tp.o3 >= 10 && tp.hx >= 10, 'soundLAB\u2019s tempo goes to the synth that answered and to the Helix\u2019s own port, by itself: ' + J([tp.targets, tp.o3, tp.hx]));
+  ok(tp.others.every(n => n === 0), 'never a tick to the LUMI, the other box ports, the unused MODX USB port or the Wavetable synth: ' + J(tp.others));
+  ok(/Send soundLAB\u2019s tempo to/.test(tp.lab || '') && J(tp.rows.map(r => r.name + ':' + r.sw)) === J(['MODX8+:true', 'Helix:true']) && tp.rows.every(r => /Gets soundLAB\u2019s tempo: 120/.test(r.say)) && !tp.clash,
+    'My gear has one switch per device, both on, no warning: ' + J(tp.rows));
+  ok(tp.hints.some(h => /UTILITY > Tempo Settings > MIDI Sync = MIDI/.test(h)) && tp.hints.some(h => /Receive MIDI Clock/.test(h)), 'with the one setting each device needs to follow: ' + J(tp.hints));
+  ok(/^switch:Send soundLAB\u2019s tempo to MODX8\+$/.test(tp.role) && tp.tap[0] >= 44 && tp.tap[1] >= 44, 'a real switch, big enough to tap: ' + J([tp.role, tp.tap]));
+  ok(tp.off[0].sw === 'false' && tp.off[0].say === 'Off' && tp.store && tp.store.synth === false && tp.store.helix === true && tp.sheet === 'rig' && tp.o3Off === 0 && tp.hxOff >= 5,
+    'switched off for the synth: its ticks stop, the Helix keeps its own, the sheet stays open: ' + J([tp.off[0], tp.o3Off, tp.hxOff]));
+  ok(tp.back[0].sw === 'true' && tp.o3Back >= 3, 'and on again: ' + J([tp.back[0], tp.o3Back]));
+  ok(w4.errs.length === 0, 'no page errors: ' + w4.errs.join(' | '));
+  await c4.close();
+
   await browser.close();
   console.log(fails ? fails + ' FAILED' : checks + ' checks PASS');
   process.exitCode = fails ? 1 : 0;

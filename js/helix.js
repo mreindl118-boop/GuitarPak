@@ -152,9 +152,11 @@
 
   // ---- soundLAB's CLOCK (3.0, js/clock.js): the Helix's tempo ---------------------------
   // The My gear switch "Send soundLAB's tempo to: Helix" is its own yes, for the tempo
-  // only: MIDI timing ticks (F8) go to the Helix's own MIDI port WITHOUT the Arm gate (a
-  // tick changes no sound, no preset and no switch; the Helix follows it only while its
-  // Receive MIDI Clock is not Off). Nothing but a single F8 passes here. The port is found
+  // only: MIDI timing ticks (F8) go to the Helix's own MIDI port WITHOUT the Arm gate. A
+  // tick loads no preset and presses no switch, but it is not nothing: while the Helix
+  // follows (its Receive MIDI Clock is not Off), its tempo is soundLAB's, so a delay set
+  // in note values and the Tap light move with it. That is what the switch is for, and
+  // why it has a switch. Nothing but a single F8 passes here. The port is found
   // by the same allow-list (isHelix): the page's own port, or, before this page was ever
   // opened, the Helix-named output in the app's list (no access of its own is asked for,
   // no input is listened to), and it is checked again before every tick.
@@ -168,7 +170,13 @@
     for (i = 0; i < list.length; i++) if (isHelix(list[i])) return { id: list[i].id, name: list[i].name || 'Helix' };
     return null;
   }
-  function clockMode() { return clockPort() ? 'midi' : hasMidiOut() ? 'taps' : 'none'; }
+  function clockMode() {
+    if (clockPort()) return 'midi';
+    // (the phone app's MIDI can come up before this page is built: its 'midi:state' was
+    // missed then, and the clock asks without the page ever being shown)
+    if (midi.mode === 'none' && !midi.access && appOk()) midiPick();
+    return hasMidiOut() ? 'taps' : 'none';
+  }
   function clockTx(b, at) {
     if (!b || b.length !== 1 || b[0] !== 0xF8) return false;
     var p = clockPort();

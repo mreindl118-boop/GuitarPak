@@ -111,19 +111,29 @@ async function open(browser, opts) {
     const o3 = __f8('o3'), g = __gaps(o3), p120 = 60000 / 120 / 24, p90 = 60000 / 90 / 24;
     const odd = g.filter(x => Math.abs(x - p120) > 0.001 && Math.abs(x - p90) > 0.001);
     const firstSlow = g.findIndex(x => Math.abs(x - p90) < 0.001), late = o3.filter(t => t > __T - 1000 && t <= __T).length;
-    // the page hangs for half a second
-    __clear(); __T += 500; const n = App.clock.step(__T); const early = __f8('o3').filter(t => t < __T).length;
-    __run(500);
-    const g2 = __gaps(__f8('o3'));
+    // the page hangs for half a second: no tick is lost inside the beat, none comes in a burst
+    const before = o3[o3.length - 1];
+    __clear(); __T += 500; const tStall = __T; const n = App.clock.step(__T); const early = __f8('o3').filter(t => t < tStall).length;
+    __run(1000);
+    const s3 = __f8('o3'), g2 = __gaps(s3), tail = g2.slice(-12);
+    const made = g2.filter(x => x < p90 - 0.001), count = s3.length, should = (s3[s3.length - 1] - before) / p90;
+    // ... and for seven and a half beats (a sleeping computer): the whole beats are left out, the rest is made up
+    const before2 = s3[s3.length - 1];
+    __clear(); __T += 5000; const tLong = __T; const n2 = App.clock.step(__T); __run(1500);
+    const s4 = __f8('o3'), g4 = __gaps(s4), should2 = (s4[s4.length - 1] - before2) / p90, left = should2 - s4.length;
     __tempo(120); __run(200);
-    return { odd, firstSlow, slowAfter: g.slice(firstSlow).every(x => Math.abs(x - p90) < 0.001), late, n, early, min2: Math.min(...g2), max2: Math.max(...g2), p90,
+    return { odd, firstSlow, slowAfter: g.slice(firstSlow).every(x => Math.abs(x - p90) < 0.001), late, n, early, min2: Math.min(...g2), tailMin: Math.min(...tail), tailMax: Math.max(...tail), p90,
+      made: made.length, count, should, n2, left, min4: Math.min(...g4), early2: s4.filter(t => t < tLong).length, tail4: g4.slice(-12).every(x => Math.abs(x - p90) < 0.001),
       lead: (o3[firstSlow] - t0 - 300) };
   });
   ok(r.odd.length === 0 && r.firstSlow > 0 && r.slowAfter, 'the ticks go from 20.833 ms apart to 27.778 ms apart with nothing in between: ' + J(r.odd));
   ok(r.late === 36, 'a second at 90 = 36 ticks: ' + r.late);
   ok(r.lead < 100, 'the new tempo is on the cable within a tenth of a second (' + r.lead.toFixed(0) + ' ms: the ticks already handed on play out)');
-  ok(r.n <= 4 && r.early === 0, 'after a half-second stall the clock goes on from now: ' + r.n + ' ticks in that look, none dated back');
-  ok(Math.abs(r.min2 - r.p90) < 0.001 && Math.abs(r.max2 - r.p90) < 0.001, 'and keeps its even step after it');
+  ok(r.n <= 6 && r.early === 0 && r.min2 > r.p90 / 2 - 0.001, 'after a half-second stall no burst: ' + r.n + ' ticks in the first look, none dated back, never closer than half a step (' + r.min2.toFixed(2) + ' ms)');
+  ok(r.made >= 12 && Math.abs(r.count - r.should) < 0.001, 'the ' + r.made + ' ticks it missed are made up at twice the pace at most: ' + r.count + ' ticks sent where ' + r.should.toFixed(3) + ' belong (a device that counts them is still on the beat)');
+  ok(Math.abs(r.tailMin - r.p90) < 0.001 && Math.abs(r.tailMax - r.p90) < 0.001, 'then it keeps its even step again');
+  ok(Math.abs(r.left - Math.round(r.left)) < 0.001 && Math.round(r.left) > 0 && Math.round(r.left) % 24 === 0 && r.early2 === 0 && r.min4 > r.p90 / 2 - 0.001 && r.tail4,
+    'after five seconds of nothing the whole beats are left out (' + Math.round(r.left) + ' ticks = ' + (Math.round(r.left) / 24) + ' beats), the rest is made up, no burst (' + r.n2 + ' in the first look)');
 
   console.log('# Start, Stop and Continue follow the top bar’s transport; the synth only');
   r = await page.evaluate(async () => {
@@ -530,6 +540,8 @@ async function open(browser, opts) {
       ok(J(r.tr) === J(['250', '252']), 'with Start and Stop: ' + J(r.tr));
     } else {
       r = await p.evaluate(async () => {
+        // (the phone's MIDI can be up before the Helix page is built: the page missed that news then)
+        SLHelix.midi.mode = 'none';
         const o = { platform: App.midi.platform, mode: SLHelix.clock.mode(), targets: App.clock.targets().map(t => t.kind), status: App.clock.status().rows.map(x => x.kind + ':' + x.mode + ':' + x.say) };
         await __wait(200); o.f8 = __sends().filter(x => x === '248').length;
         window.__posts.length = 0;
