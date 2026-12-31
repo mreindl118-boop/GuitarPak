@@ -24,6 +24,12 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Three machines, each with a third of the suites: one machine needed 29 minutes for all 115
+    # and up to 10 for a cold install, close to its limit. Every part must pass.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     # A cold hosted install took 9 minutes; retain time for all UI contexts and the sheet music
     # suites (omr-e2e and sheetlab run the real recognition models, about 5 minutes together).
     timeout-minutes: 45
@@ -53,6 +59,9 @@ jobs:
           echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
           echo "CHROMIUM=$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')" >> "$GITHUB_ENV"
       - name: Run every regression suite
+        env:
+          SL_PART: ${{ matrix.part }}
+          SL_PARTS: 3
         run: bash tests/run.sh
       - name: Show suite logs on failure
         if: failure()

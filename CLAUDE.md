@@ -2401,6 +2401,13 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   this machine; Python 3.12 is on PATH.
 - TESTS (tests/, v0.72.0): headless Playwright suites — `tests/run.sh`
   (all) or `tests/run.sh game quiz` — serves the repo on 4573 itself
+  (3.0: the online run has THREE MACHINES, SL_PART 1 | 2 | 3 of SL_PARTS=3 =
+  every third suite of the list, ~11 min instead of ~30; SL_LIST=1 prints the
+  names; suite pages-deploy checks that no suite is left out. A SLOW MACHINE
+  IS A CASE: soundLAB asks the synth "who are you?" 500 ms after MIDI is
+  there, so the question can fall into any check: 'midi:out' says kind 'ask'
+  for it, and to look for such faults run the suites on a copy with that 500
+  in js/rig.js set to ~1700)
   (tests/serve.py). Needs Node + playwright + Chromium (cloud: NODE_PATH=
   /opt/node22/lib/node_modules, Chromium at /opt/pw-browsers; env.js reads
   SL_URL / CHROMIUM / AAPT). Suites: fingering (pure Node), lights (a fake

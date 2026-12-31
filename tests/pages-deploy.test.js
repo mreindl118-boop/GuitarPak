@@ -51,6 +51,15 @@ try {
   ok(/pull_request:/.test(testWorkflow) && !/pull_request_target|secrets: inherit/.test(testWorkflow) && /persist-credentials: false/.test(testWorkflow), 'PR tests use no privileged target event, inherited secrets or persisted checkout credential');
   ok(/playwright@1\.62\.1/.test(testWorkflow) && /node-version: '24'/.test(testWorkflow) && /playwright install --with-deps chromium/.test(testWorkflow), 'CI pins the locally verified Playwright version, Node 24 and its matching Chromium');
   ok(/run: bash tests\/run.sh[ \t]*\n/.test(testWorkflow) && !/tests\/run.sh[ \t]+\S|SL_SKIP|SKIP_UPDATE/.test(testWorkflow), 'CI invokes every default suite, including the existing file-protocol cases without a skip or bypass');
+  {
+    // the suites run on several machines side by side: together they are the whole list, once each
+    const n = +(testWorkflow.match(/SL_PARTS: (\d+)/) || [])[1], parts = ((testWorkflow.match(/part: \[([\d, ]+)\]/) || [])[1] || '').split(',').map(Number);
+    const list = (part, of) => { const r = spawnSync('bash', ['tests/run.sh'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', env: Object.assign({}, process.env, { SL_LIST: '1', SL_PART: String(part), SL_PARTS: String(of) }) }); return { code: r.status, names: r.stdout.trim().split('\n') }; };
+    const all = list(1, 1).names, each = parts.map(p => list(p, n)), got = [].concat(...each.map(x => x.names));
+    ok(n > 0 && parts.join() === Array.from({ length: n }, (_, i) => i + 1).join() && each.every(x => x.code === 0) && all.length > 100 && got.length === all.length && same(got.slice().sort(), all.slice().sort()) && new Set(got).size === all.length,
+      'the ' + n + ' machines together run every one of the ' + all.length + ' suites, once each: ' + each.map(x => x.names.length).join(' + '));
+    ok(list(n + 1, n).code !== 0, 'a part without suites is an error, never a pass');
+  }
   ok(!/git\s+push[^\n]*(?:--force|\s-f(?:\s|$)|\s\+\S)/.test(script), 'the actual deployment script has no forced push or forced refspec');
   command('bash', ['-n', '-c', script], root);
   fs.mkdirSync(checkout);
