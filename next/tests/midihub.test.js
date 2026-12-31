@@ -47,7 +47,7 @@ const J = JSON.stringify;
       tour: !!(window.Help && Help.TOURS.midihub && Help.TOURS.midihub.length)
     };
   });
-  ok(nav.active === 'midihub' && (nav.group || '').trim() === 'Gear' && nav.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'the MIDI Hub is the MIDI page of the Gear section (3.0): ' + nav.group + ' / ' + nav.pills);
+  ok(nav.active === 'midihub' && (nav.group || '').trim() === 'Gear' && nav.pills === 'MODX Wave|Synth|Live sets|Helix|Beat Pad|MIDI', 'the MIDI Hub is the MIDI page of the Gear section (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.views === 'control,player,play,controls,rules,sysex,monitor,learn', 'eight views, Control first, then Player: ' + nav.views);
   // the shared service hears All keyboards by default (v0.79 multi-input)
   ok(nav.ports && nav.inSel === 'all' && nav.outSel === 'auto' && /In: All keyboards · Synth out: Synth Port 1/.test(nav.status), 'ports picked: All keyboards in; nothing chosen by hand = “Find it for me”, and it found the synth port: ' + nav.status);
@@ -213,7 +213,7 @@ const J = JSON.stringify;
   ok(/no SysEx template/.test(sx.generic), 'Generic profile: no builder, raw hex only');
   ok(sx.sent[0] === 'F0 43 10 7F 1C 07 30 00 05 7F F7' && sx.prev === 'Will send: ' + sx.sent[0], 'Yamaha parameter change built from address + data: ' + sx.sent[0]);
   ok(sx.sent[1] === 'F0 43 20 7F 1C 07 00 00 00 F7', 'Yamaha bulk request: ' + sx.sent[1]);
-  ok(sx.sent[2] === 'F0 7E 7F 06 01 F7' && /^Yamaha · family 00 41/.test(sx.id), 'identity request sent and the reply decoded: ' + sx.id);
+  ok(sx.sent[2] === 'F0 7E 00 06 01 F7' && sx.sent[3] === 'F0 7E 7F 06 01 F7' && /^Yamaha · family 00 41/.test(sx.id), '“who are you?” sent in both forms (a MODX answers only the first) and the reply decoded: ' + sx.id);
   ok(/must end with F7/.test(sx.err), 'raw hex validation: ' + sx.err);
   ok(sx.msb === '63' && sx.superKnob && sx.notes >= 4, 'Yamaha profile sets bank MSB 63, adds Super Knob, has its own notes');
   ok(sx.roland[0] === 'F0 41 00 00 00 00 0A 12 00 00 00 00 40 40 F7', 'Roland DT1 with checksum: ' + sx.roland[0]);

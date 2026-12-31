@@ -51,6 +51,9 @@ picked by hand counts while the MIDI page's Device says Yamaha MODX / MONTAGE (`
   MODXLib.isAllowedSafeRequest (dump / parameter requests) and
   MODXLib.isAllowedEdit (cited edit-buffer Parameter Changes). No System
   address, no bulk write, no Store. LUMI outputs are refused by the funnel.
+- The read waits for `App.rig` to know which cable the MODX answers on, runs once on that one, and
+  says how far it is ("Reading the MODX… 40 %"; 10.5 s over 5-pin MIDI cables). When the MODX moves
+  to its other cable meanwhile it starts again there (at most 3 times).
 - Sent without a tap: only the read-only dump request when the Deck opens on a
   MODX/MONTAGE output and after a Program Change.
 - A non-MODX synth: Sound + Playing only, no SysEx.

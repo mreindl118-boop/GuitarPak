@@ -183,7 +183,7 @@
   // resolve a token against the CURRENT key — this is what makes a key change
   // in the bar re-harmonize the whole song live
   function resolveToken(tok) {
-    var pf = Theory.FLAT_KEYS.has(keyPc());
+    var pf = Theory.keyNames(keyPc(), keyScale());
     if (tok.abs) {
       var pc = Theory.mod12(tok.abs.rootPc);
       var q0 = Theory.QUALITIES[tok.abs.quality] ? tok.abs.quality : 'maj';
@@ -530,7 +530,7 @@
       roman: ch.roman || '',
       tones: chordTones(ch),
       suggestedScale: sc,
-      suggestedName: Theory.pcName(ch.rootPc, Theory.FLAT_KEYS.has(ch.rootPc)) + ' ' +
+      suggestedName: Theory.pcName(ch.rootPc, Theory.keyNames(ch.rootPc, sc)) + ' ' +
         Theory.SCALES[sc].name.replace(/\s*\(.*\)$/, '')
     };
   }
@@ -958,7 +958,7 @@
         '<b>' + esc(d.roman) + '</b>' + esc(d.name) + '</button>';
     });
     els.palette.innerHTML = h;
-    var pf = Theory.FLAT_KEYS.has(keyPc());
+    var pf = Theory.keyNames(keyPc(), keyScale());
     els.keyLabel.textContent = Theory.pcName(keyPc(), pf) + ' ' +
       Theory.SCALES[keyScale()].name.replace(/\s*\(.*\)$/, '');
   }

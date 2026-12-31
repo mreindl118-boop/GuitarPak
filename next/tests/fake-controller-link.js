@@ -7,7 +7,9 @@
 //
 //   const link = require('./fake-controller-link');
 //   const h = link.make({ conn: 'usb' });       // opts: conn 'usb' | 'wireless' | 'none', hello: false (never says
-//                                                // hello), pong: true (answers ping), refuse: origin => true (403)
+//                                                // hello), pong: true (answers ping), refuse: origin => true (403),
+//                                                // onMessage(m, clientId, send(o)) = answers of another program
+//                                                // (tests/fake-modxwave.js), onGone(clientId) = that page left
 //   await h.start();                             // h.port, h.url  (start(port) = that port again, after a stop())
 //   // point the page at it BEFORE it loads (honoured on pages served from localhost only):
 //   //   localStorage.setItem('guitarlab.bp.linkUrl', JSON.stringify(h.url))
@@ -60,6 +62,7 @@ function make(opts) {
     let m; try { m = JSON.parse(text); } catch (e) { h.msgs.push({ bad: text, at: performance.now(), n: h.msgs.length }); return; }
     h.msgs.push({ m, at: performance.now(), n: h.msgs.length, client: c.id });
     if (m && m.t === 'ping' && h.pong) c.sock.write(encode(JSON.stringify({ t: 'pong' })));
+    if (opts.onMessage) opts.onMessage(m, c.id, o => { if (h.clients.indexOf(c) >= 0) c.sock.write(encode(JSON.stringify(o))); });
   }
   // client -> server frames are masked; text may come in pieces
   function onData(c, chunk) {
@@ -96,7 +99,7 @@ function make(opts) {
     h.clients.push(c); h.origins.push(origin);
     sock.on('data', d => { try { onData(c, d); } catch (e) { h.msgs.push({ bad: String(e), at: performance.now(), n: h.msgs.length }); } });
     sock.on('error', () => {});
-    sock.on('close', () => { h.clients = h.clients.filter(x => x !== c); h.closed++; h.lastClose = { id: c.id, clean: c.closeSeen, at: performance.now() }; });
+    sock.on('close', () => { h.clients = h.clients.filter(x => x !== c); h.closed++; h.lastClose = { id: c.id, clean: c.closeSeen, at: performance.now() }; if (opts.onGone) opts.onGone(c.id); });
     if (h.hello) c.sock.write(encode(JSON.stringify({ t: 'hello', v: 1, conn: h.conn })));
   }
 

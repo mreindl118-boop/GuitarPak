@@ -12,13 +12,23 @@
  *      song starts there.
  *   3. Spotify's own home note gets a head start. Another note wins only when the chords
  *      clearly say so. One changed note counts too: lots of bVII in a major key =
- *      Mixolydian on the same home, lots of major IV in a minor key = Dorian.
+ *      Mixolydian on the same home, lots of major IV in a minor key = Dorian. Only
+ *      INSTEAD of the plain note: a song that plays A G D E uses G and G# alike, that is
+ *      A major with a borrowed chord.
+ *   4. THE LOOK-ALIKE (3.0.1): A major and F# minor have the same seven notes, and the two
+ *      checks behind the key Spotify's song got (the song database, our own listening
+ *      check) both know major from minor. A mode they could never name (Mixolydian,
+ *      Dorian ...) is one thing; the look-alike they could have named and did not. So it
+ *      needs a much bigger lead AND chords that really come home to it, and when both
+ *      checks agreed on the home note (opts.both) the chords alone never overrule them.
+ *      Why: a song in A major (both checks) was turned into F# minor while it played.
  *
  * find(base, chords, opts) -> { key: {pc, mode}, base, changed: bool, confidence: 'clear'|'leaning'|'base'|'none',
  *                               why, scores: [{pc, mode, score}], seconds, changes }
  *   base:   {pc, mode}  the key Spotify / the song database gave (major or minor)
  *   chords: [[t10, 'root:q'], ...]  (chordfollow.js list; t10 = tenths of a second)
- *   opts:   { end: song length in s (optional) }
+ *   opts:   { end: song length in s (optional), both: the song database and the listening
+ *             check named the same key (optional) }
  *
  * Browser: window.SLModeFinder.  Node: module.exports.
  */
@@ -42,6 +52,9 @@
   var MIN_CHANGES = 6;      // chord changes needed
   var CLEAR = 0.10;         // a lead this big (over Spotify's key and the next idea) = clear
   var MIN_LEAD = 0.03;      // a near-tie keeps Spotify's key
+  var LOOK_LEAD = 0.10;     // the look-alike (A major <-> F# minor) needs this much more ...
+  var LOOK_HOME = 0.12;     // ... and this share of all the arrivals must land on it ...
+  var LOOK_SEC = 45;        // ... after this many seconds of chords
   var ONE_NOTE = 0.14;      // share of the time on the changed note's chord that makes it a mode
   var LAST_MAX = 4;         // s: the last chord counts this long at most
 
@@ -94,9 +107,10 @@
 
     var set = parentOf(base), basePc = mod12(base.pc);
     var cands = MODES.map(function (m) { return { pc: mod12(set + m.off), mode: m.mode, q: m.q }; });
-    // one note changed, same home: Mixolydian of a major key, Dorian of a minor key
-    if (base.mode === 'major') cands.push({ pc: basePc, mode: 'mixolydian', q: 'maj', oneNote: share(mod12(basePc + 10), 'maj') });
-    if (base.mode === 'minor') cands.push({ pc: basePc, mode: 'dorian', q: 'min', oneNote: share(mod12(basePc + 5), 'maj') });
+    // one note changed, same home: Mixolydian of a major key (its bVII, against the chords with
+    // the plain 7th: V and iii), Dorian of a minor key (its major IV, against bVI and iv)
+    if (base.mode === 'major') cands.push({ pc: basePc, mode: 'mixolydian', q: 'maj', oneNote: share(mod12(basePc + 10), 'maj'), plain: share(mod12(basePc + 7), 'maj') + share(mod12(basePc + 4), 'min') });
+    if (base.mode === 'minor') cands.push({ pc: basePc, mode: 'dorian', q: 'min', oneNote: share(mod12(basePc + 5), 'maj'), plain: share(mod12(basePc + 8), 'maj') + share(mod12(basePc + 5), 'min') });
 
     cands.forEach(function (c) {
       var id = c.pc + ':' + c.q;
@@ -107,16 +121,21 @@
     });
     var baseC = cands.filter(function (c) { return c.pc === basePc && c.mode === base.mode; })[0];
     // the one-note modes take the base key's home score when their changed chord is used a lot
-    cands.forEach(function (c) { if (c.oneNote != null) c.score = c.oneNote >= ONE_NOTE ? baseC.score + c.oneNote * 0.5 : 0; });
+    cands.forEach(function (c) { if (c.oneNote != null) c.score = c.oneNote >= ONE_NOTE && c.oneNote > c.plain * 1.2 ? baseC.score + c.oneNote * 0.5 : 0; });
 
     var ranked = cands.slice().sort(function (x, y) { return y.score - x.score; });
     res.scores = ranked.map(function (c) { return { pc: c.pc, mode: c.mode, score: Math.round(c.score * 1000) / 1000 }; });
     var top = ranked[0];
     var isBase = top === baseC;
-    var lead = isBase ? top.score - ranked[1].score : top.score - baseC.score - (RARE[top.mode] || 0);
+    var look = (base.mode === 'major' && top.mode === 'minor') || (base.mode === 'minor' && top.mode === 'major');
+    var lead = isBase ? top.score - ranked[1].score : top.score - baseC.score - (RARE[top.mode] || 0) - (look ? LOOK_LEAD : 0);
+    var came = arriveAll ? (arrive[top.pc + ':' + top.q] || 0) / arriveAll : 0;
+    if (look && (opts.both || total < LOOK_SEC || came < LOOK_HOME)) lead = -1;
     if (isBase || lead < MIN_LEAD) {
       res.confidence = 'base';
-      res.why = 'The chords agree: ' + name(baseC) + ' is home.';
+      res.why = isBase ? 'The chords agree: ' + name(baseC) + ' is home.'
+        : look && opts.both ? 'Both checks say ' + name(baseC) + ', and the chords use its notes.'
+        : 'The chords do not clearly say otherwise: ' + name(baseC) + ' stays home.';
       return res;
     }
     res.key = { pc: top.pc, mode: top.mode };
@@ -142,7 +161,7 @@
     return noteName(k) + ' ' + WORD[k.mode];
   }
 
-  var api = { find: find, stretches: stretches, parentOf: parentOf, MIN_SEC: MIN_SEC, MIN_CHANGES: MIN_CHANGES };
+  var api = { find: find, stretches: stretches, parentOf: parentOf, MIN_SEC: MIN_SEC, MIN_CHANGES: MIN_CHANGES, LOOK_SEC: LOOK_SEC };
   if (typeof window !== 'undefined') window.SLModeFinder = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

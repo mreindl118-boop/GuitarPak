@@ -87,6 +87,16 @@
     theory: [
       { t: 'Theory', x: 'The circle of fifths and a guide to what chords live in every key. Tap around the circle — the app’s key follows. To train your ear on the degrees of this key, open Exercises › Scale degrees › In your key.' }
     ],
+    modxwave: [
+      { t: 'MODX Wave', x: 'The sound your MODX has right now, as a wave you can pull. Every change goes straight to the MODX, and Undo takes the last one back. It is only kept when you press STORE on the MODX.' },
+      { sel: '#mw-wave', t: 'Pull the wave', x: 'Weight, movement, brightness, edge and plain: take a dot and pull it up or down. With a mouse you can grab the wave anywhere. Tap a dot twice to put it back.' },
+      { sel: '#mw-note', t: 'How a note starts and ends', x: 'Start fades a note in, ring-out lets it ring after you let go, and the last dot moves it away from you into the room.' },
+      { sel: '#mw-scenes', t: 'Eight Scenes', x: 'Tap one to go there. Hold one down to keep the shape you have now in it.' },
+      { sel: '.mw-tabs', t: 'Room, Build, Sounds, Inside', x: 'Room: every Part is a ball. Nearer to you is louder, its ring is the reverb, and a touch shapes that Part alone. Build: which keys play which Part, and adding or swapping one. Sounds: every factory sound by kind. Inside: what you hear, as pictures.' },
+      { sel: '#mw-keys', t: 'Your keys', x: 'All 88 keys with the Parts over them. Pull the end of a bar to change which keys play it, tap a key to hear it. The bright frame is your LUMI: the arrows move it up and down the keyboard.' },
+      { sel: '#mw-way', t: 'Straight, or through the app', x: 'With the MODX Wave app open on this PC, this page works through it and both show the same. Without it, soundLAB talks to the MODX itself.' },
+      { sel: '#mw-details', t: 'Every setting', x: 'Details shows them all as sliders, for the whole sound or for one Part.' }
+    ],
     deck: [
       { sel: '#st-now', t: 'Your synth, on this screen', x: 'The sound the synth is on, its Part and program. Prev and Next step programs; Save preset keeps the sound, the strips, the buttons, the Scene, the key split and the app’s key as one preset. The grid under it is your Live set page (or your pinned sounds).' },
       { sel: '.st-strips', t: 'Strips, not knobs', x: 'Tap or drag anywhere along a strip; drag up or down away from it for fine steps. The Super Knob is the wide one. The row picker is the synth’s knob-function button: Favourites is yours, the others follow the MODX rows; Assign knobs are named by what the Performance wired them to.' },

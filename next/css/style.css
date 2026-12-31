@@ -275,6 +275,16 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   background: var(--accent);
 }
 
+/* a tablet on its side: words without icons, so that the sections and the tools share one row (3.1; two rows took
+   52 px from every page) */
+@media (min-width: 901px) and (max-width: 1290px) {
+  .topbar { gap: 10px; }
+  .tabbar-top { margin-left: 4px; }
+  .tabbar-top .tabbar-btn { padding: 8px 10px; }
+  .tabbar-top .tabbar-btn .ic { display: none; }
+  .tabbar-top .tabbar-btn.active::before { left: 10px; right: 10px; }
+}
+
 /* accountability: a dot on Learn until today's XP goal is met (js/xp.js) */
 .tabbar-btn { position: relative; }
 .goal-due .tabbar-btn[data-group="gtheory"]::after {
@@ -421,7 +431,7 @@ html:not(.ctx-open) .ctxbar, .ctxbar[hidden] { display: none; }
 .ctx-key { max-width: 15ch; overflow: hidden; text-overflow: ellipsis; }
 .ctx-tempo { color: var(--label); font-variant-numeric: tabular-nums; }
 .ctx-tempo::before { content: '\00b7'; margin-right: 6px; }
-@media (max-width: 1080px) and (min-width: 901px) { .ctx-tempo { display: none; } }
+@media (max-width: 1060px) and (min-width: 901px) { .ctx-tempo { display: none; } .tb-tools { gap: 2px; } }
 @media (max-width: 640px) { .ctx-tempo { display: none; } .tb-tools #ctx-btn.ctx-chip { padding: 0 17px 0 2px; gap: 2px; font-size: 12.5px; } .ctx-chip .ic { width: 18px; height: 18px; } }
 @media (max-width: 380px) { .ctx-chip .ic { display: none; } .tb-tools #ctx-btn.ctx-chip { height: 34px; padding: 0 15px 0 8px; font-size: 12px; } .ctx-key { max-width: 11ch; } .ctx-chip .ctx-caret { right: 4px; } }
 /* a page's key title is a door to the same picker */
@@ -989,6 +999,11 @@ button .ic, .chip .ic { display: inline-block; }
   .wordmark { height: 21px; }
   /* logo + five icons on ONE row down to 360 px */
   .tb-tools { gap: 2px; }
+  /* the pages of a section stay on one row too: a longer strip slides sideways (3.1, Gear has six), and app.js
+     brings the open page into it */
+  .subnav { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+  .subnav::-webkit-scrollbar { display: none; }
+  .subtab { flex: none; padding: 0 9px; font-size: 13.5px; }
 }
 /* 360-380 px phones: five corner controls still share the logo's row */
 @media (max-width: 380px) {

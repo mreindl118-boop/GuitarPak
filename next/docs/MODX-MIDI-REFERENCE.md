@@ -56,16 +56,21 @@ Two places hold CC numbers. GLOBAL (Utility > Settings > MIDI I/O; saved in the 
 | Parameter Request | `F0 43 3n 7F 1C 07 aH aM aL F7` -> the MODX replies with the Parameter Change above | https://arachsys.github.io/montage/sysex ; https://yamahasynth.com/community/modx-series-synthesizers/modx-sysex-further-applications | high (MONTAGE), medium (MODX) | Used by forum members to read undocumented registers on MODX too. |
 | Bulk Dump Request | `F0 43 2n 7F 1C 07 aH aM aL F7` | https://raw.githubusercontent.com/arachsys/webmidi/master/montage/scratchpad.html | high | Working MODX code: `f0 43 20 7f 1c 07 0e 25 00 f7`. |
 | Bulk Dump (reply / send) | `F0 43 0n 7F 1C bb bb 07 aH aM aL dd ... cc F7` ; bb bb = 7-bit big-endian byte count; cc = checksum | https://yamahasynth.com/community/modx-series-synthesizers/how-to-change-part-via-sysex-58083 ; errata https://yamahamusicians.com/forum/threads/modx-modx-quality-issues-with-data-list-documents.20588/ | high | The Data List's checksum text is WRONG. Correct rule (verified against the example `F0 43 00 7F 1C 00 04 07 0E 52 00 19 F7`: 07+0E+52+00 = 0x67, (-0x67) & 0x7F = 0x19): checksum = two's complement of the sum from the MODEL ID byte through the last data byte, low 7 bits; the byte count is NOT included. In that example the count is 4 for a header block with no data (it seems to span model ID + 3 address bytes; verify on p.193 before generating dumps). |
-| Universal Device Inquiry | Send `F0 7E 00 06 01 F7`; reply `F0 7E 7F 06 02 43 00 41 mm 06 vv ...` ; mm = 0x56 MODX6, 0x57 MODX7, 0x58 MODX8; 0x4E/0x4F/0x50 MONTAGE 6/7/8; the scratchpad derives the version as 1.0 + 0.1*byte[10] | https://raw.githubusercontent.com/arachsys/webmidi/master/montage/scratchpad.html | high (MODX/MONTAGE) | MODX+ model bytes UNVERIFIED (may equal the MODX's). Useful for the Hub's auto-profile. |
+| Universal Device Inquiry | Send `F0 7E 00 06 01 F7`; reply `F0 7E 7F 06 02 43 00 41 mm 06 vv ...` ; mm = 0x56 MODX6, 0x57 MODX7, 0x58 MODX8; 0x4E/0x4F/0x50 MONTAGE 6/7/8; the scratchpad derives the version as 1.0 + 0.1*byte[10] | https://raw.githubusercontent.com/arachsys/webmidi/master/montage/scratchpad.html | high (MODX/MONTAGE) | MEASURED on a MODX8+ (2026-12-31): the reply is `F0 7E 7F 06 02 43 00 41 6A 06 00 00 00 7F F7`, 9 ms after the question, about 1.4 s after it while a bulk dump runs. `F0 7E 7F 06 01 F7` (device id 7F) got NO answer, 0 of 3. |
 | Nothing is transmitted when a parameter changes on the panel (apart from controllers set to CC/SysEx) | "Nothing. You must poll the edit buffer." | https://yamahasynth.com/community/modx-series-synthesizers/external-hardware-controller-for-fm-x-programmingdesign/paged/2 | medium | A live visualiser must poll (bulk 0E 25 00 or parameter requests). |
 
 **3.0, how soundLAB uses the Device Inquiry** (`js/rig.js`, docs/RIG.md "How the synth is found"): it
-sends `F0 7E 7F 06 01 F7` (device id 7F = every device) to each output that could be a synth and reads
-the maker and family of the reply. Maker `43` with family `00 41` is a MODX or MONTAGE, whatever the
+sends the question to each output that could be a synth, with device id 00 (the form a MODX answers) and
+then 7F (every device: other makers), and reads the maker and family of the reply. Maker `43` with family `00 41` is a MODX or MONTAGE, whatever the
 port is called, so one behind a MIDI interface is found too. The member byte only picks the name that is
 shown (`YAMAHA_41`: 4E / 4F / 50, 56 / 57 / 58, and 68 / 69 / 6A for the MODX6+ / 7+ / 8+, the bytes of
-`js/modx-lib.js`). The MODX+ bytes are still unverified on hardware: an unknown member byte reads
+`js/modx-lib.js`). 6A = MODX8+ is measured, 68 and 69 are not: an unknown member byte reads
 "MODX / MONTAGE", and nothing else depends on it.
+
+**Reading a whole sound (measured, MODX8+ over 5-pin MIDI, 2026-12-31)**: the answer to
+`F0 43 20 7F 1C 07 0E 25 00 F7` is 453 messages, 31,624 bytes. The first comes after 99 ms, the last
+after 10.5 s (the cable's 3,125 bytes a second), the longest pause between two is 57 ms. A MODX with
+Clock Out on sends its clock (F8, 24 per beat at its own tempo) all the time, and Active Sensing.
 
 ### 2b. Address map (3-byte, MODX/MODX+ unless stated). p = Part 1-16 as 0-F.
 

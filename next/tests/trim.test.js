@@ -60,9 +60,10 @@ const J = JSON.stringify;
 
 // ---- what this app is (A2 and A3b edit these lists) ----
 // the page list of js/app.js (PAGES), in its order; Settings is an overlay page
-// (3.0: the gear pages deck, liveset, midihub, helix and beatpad are pages of this app again: tests/nav + tests/gear)
+// (3.0: the gear pages deck, liveset, midihub, helix and beatpad are pages of this app again: tests/nav + tests/gear;
+// 3.1: the MODX Wave page came before them)
 const PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads',
-  'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  'modxwave', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
 // pages that left the app: App.switchTo(id) goes where MOVED in js/app.js says (home when it names no page) and says why
 const STUDIO = { say: /Studio is no longer part of soundLAB\./, to: 'quiz' };
 const MOVED = { arrange: STUDIO, tracks: STUDIO, song: STUDIO, ideas: STUDIO,

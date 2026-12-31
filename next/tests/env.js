@@ -3,15 +3,19 @@
 const path = require('path'), fs = require('fs');
 const ch = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 // A REAL MODX ANSWERS "WHO ARE YOU?" (3.0, js/rig.js): soundLAB asks the plain MIDI outputs
-// for the synth's name (the Universal Identity Request F0 7E 7F 06 01 F7, about half a
-// second after MIDI is connected) and trusts a port with the LUMI's keys only while it
-// answers. The suites' stand-in ports were written before that: they only record what they
+// for the synth's name (the Universal Identity Request, F0 7E 00 06 01 F7 and
+// F0 7E 7F 06 01 F7, about half a second after MIDI is connected) and trusts a port with
+// the LUMI's keys only while it answers. THE STAND-IN ANSWERS ONLY THE FIRST FORM, because
+// the real one does (measured on the owner's MODX8+, 2026-12-31): 3.0.0 asked the second
+// form alone, these stand-ins answered it, every suite passed, and on the real rig the
+// synth was never found. A stand-in must never be kinder than the instrument.
+// The suites' stand-in ports were written before that: they only record what they
 // are sent, and the suites count those bytes. So every browser context made through
 // Playwright here gets this first init script:
 //   - an output NAMED MODX or MONTAGE answers the question as a MODX8+ on the input of the
 //     same name, like the instrument does (`noIdentity: true` on the output = it stays
 //     silent, a MODX that is switched off);
-//   - the question itself is not handed to any stand-in's own recorder.
+//   - the question itself (both forms) is not handed to any stand-in's own recorder.
 // A suite that tests the question (suite rig) sets window.__rawIdentity = true in its own
 // init script: then nothing is answered or hidden here and its own ports do the talking.
 // What the app shows of the question (the Hub's Monitor row, 'midi:out') is the app's own:
@@ -33,7 +37,7 @@ function modxAnswers() {
         if (!window.__rawClock && b && b.length === 1 && b[0] >= 0xF8 && arguments.length > 1 && arguments[1] > 0) return undefined;
         if (!window.__rawIdentity && b && b.length === 6 && b[0] === 0xF0 && b[1] === 0x7E && b[3] === 0x06 && b[4] === 0x01) {
           var inp = null;
-          if (!out.noIdentity && /modx|montage/i.test(out.name || '')) access.inputs.forEach(function (i) { if (!inp && i.name === out.name) inp = i; });
+          if (b[2] === 0x00 && !out.noIdentity && /modx|montage/i.test(out.name || '')) access.inputs.forEach(function (i) { if (!inp && i.name === out.name) inp = i; });
           if (inp) setTimeout(function () { if (inp.onmidimessage) inp.onmidimessage({ data: new Uint8Array(REPLY) }); }, 1);
           return undefined;
         }

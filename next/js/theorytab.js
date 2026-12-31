@@ -39,7 +39,7 @@
   }
 
   function keyName() {
-    var pf = Theory.FLAT_KEYS.has(curRoot());
+    var pf = Theory.keyNames(curRoot(), curScale());
     return Theory.pcName(curRoot(), pf) + ' ' + Theory.SCALES[curScale()].name;
   }
 
@@ -103,7 +103,7 @@
           '" class="th-lb th-lb-sig">' + KEYSIG[i] + '</text>';
       }
     }
-    var pf = Theory.FLAT_KEYS.has(root);
+    var pf = Theory.keyNames(root, scale);
     s += '<text x="170" y="164" class="th-center">' + esc(Theory.pcName(root, pf)) + '</text>';
     s += '<text x="170" y="188" class="th-center-sub">' +
       esc(Theory.SCALES[scale].name.replace(/\s*\(.*\)$/, '')) + '</text>';
@@ -115,7 +115,7 @@
 
   function renderGuide() {
     var root = curRoot(), scale = curScale();
-    var info = Theory.scaleInfo(root, scale, Theory.FLAT_KEYS.has(root));
+    var info = Theory.scaleInfo(root, scale, Theory.keyNames(root, scale));
     // the heading face is caps-only ("Bb" would read "BB"): typographic
     // accidentals keep the key name right
     els.guideTitle.textContent = keyName().replace(/^([A-G])b/, '$1♭').replace(/^([A-G])#/, '$1♯');
@@ -151,15 +151,15 @@
     var rel = '';
     if (scale === 'major') {
       var rm = Theory.mod12(root + 9);
-      rel += relBtn(rm, 'aeolian', 'Relative minor: ' + Theory.pcName(rm, Theory.FLAT_KEYS.has(rm)) + 'm');
-      rel += relBtn(root, 'aeolian', 'Parallel minor: ' + Theory.pcName(root, Theory.FLAT_KEYS.has(root)) + 'm');
+      rel += relBtn(rm, 'aeolian', 'Relative minor: ' + Theory.pcName(rm, Theory.keyNames(rm, 'aeolian')) + 'm');
+      rel += relBtn(root, 'aeolian', 'Parallel minor: ' + Theory.pcName(root, Theory.keyNames(root, 'aeolian')) + 'm');
     } else if (scale === 'aeolian') {
       var rM = Theory.mod12(root + 3);
       rel += relBtn(rM, 'major', 'Relative major: ' + Theory.pcName(rM, Theory.FLAT_KEYS.has(rM)));
       rel += relBtn(root, 'major', 'Parallel major: ' + Theory.pcName(root, Theory.FLAT_KEYS.has(root)));
     } else {
       rel += relBtn(root, 'major', Theory.pcName(root, Theory.FLAT_KEYS.has(root)) + ' Major');
-      rel += relBtn(root, 'aeolian', Theory.pcName(root, Theory.FLAT_KEYS.has(root)) + ' Minor');
+      rel += relBtn(root, 'aeolian', Theory.pcName(root, Theory.keyNames(root, 'aeolian')) + ' Minor');
     }
     els.related.innerHTML = rel;
   }
@@ -236,9 +236,9 @@
       nextTxt = 'a surprise key';
     } else {
       var nxt = Theory.mod12(root + (cp.dir > 0 ? 7 : 5));
-      nextTxt = Theory.pcName(nxt, Theory.FLAT_KEYS.has(nxt));
+      nextTxt = Theory.pcName(nxt, Theory.keyNames(nxt, curScale()));
     }
-    els.cpStatus.textContent = 'Now ' + Theory.pcName(root, Theory.FLAT_KEYS.has(root)) +
+    els.cpStatus.textContent = 'Now ' + Theory.pcName(root, Theory.keyNames(root, curScale())) +
       ' — next ' + nextTxt + ' in ' + cp.bars + (cp.bars === 1 ? ' bar' : ' bars') + '.';
   }
 

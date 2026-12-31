@@ -329,6 +329,11 @@
   // gave. A new answer replaces one already in use only after it holds for 3 looks in a row
   // (about 6 s), so the key never flickers while the chords come in.
   var MF = window.SLModeFinder, MODE_EVERY = 2000, MODE_HOLD = 3;
+  // the song database AND our own listening check named this very key
+  function bothSay(s, k) {
+    var d = s.db && s.db.ok && s.db.key, a = s.audio && s.audio.ok && s.audio.best;
+    return !!(d && a && d.pc === k.pc && d.mode === k.mode && a.pc === k.pc && a.mode === k.mode);
+  }
   function modeCheck(force, quiet) {
     var s = st.song;
     if (!s || !MF || handChanged()) return;       // a key changed by hand: the mode found so far waits with it
@@ -338,7 +343,7 @@
     var base = startKey(), was = modeOn() ? SK.keyId(realKey()) : '';
     if (!st.modes || !base || !CF || CF.state().song !== s.id) { s.mode = null; s.modeNext = null; }
     else {
-      var r = MF.find(base, CF.list(), { end: s.np.duration || 0 });
+      var r = MF.find(base, CF.list(), { end: s.np.duration || 0, both: bothSay(s, base) });
       var id = r.changed ? SK.keyId(r.key) : 'base', cur = s.mode && s.mode.changed ? SK.keyId(s.mode.key) : 'base';
       if (!s.mode || s.mode.confidence === 'none' || !SK.sameKey(s.mode.base, base) || id === cur) { s.mode = r; s.modeNext = null; }
       else {

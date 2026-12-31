@@ -146,6 +146,11 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
   await page.evaluate(() => App.switchTo('quiz')); await page.waitForTimeout(150);
   await page.tap('#tabbar-m .tabbar-btn:has-text("Songs")'); await page.waitForTimeout(200);
   ok(await page.evaluate(() => App.active) === 'songs', 'phone: bottom tab navigates');
+  const st = await page.evaluate(() => { const el = document.getElementById('subnav'), bad = []; let rows = 0;
+    [...document.querySelectorAll('#tabbar-m .tabbar-btn')].forEach(t => { t.click(); [...el.querySelectorAll('.subtab')].map(x => x.dataset.page).forEach(pg => { App.switchTo(pg); const on = el.querySelector('.active'), r = on.getBoundingClientRect();
+      rows = Math.max(rows, new Set([...el.children].map(x => Math.round(x.getBoundingClientRect().top))).size); if (r.left < 0 || r.right > innerWidth) bad.push(pg); }); });
+    App.switchTo('songs'); return { rows, bad }; });
+  ok(st.rows === 1 && !st.bad.length, 'phone: the pages of every section stay on one row, and the open page is in sight: ' + JSON.stringify(st));
   await page.tap('#met-btn'); await page.waitForTimeout(300);
   const m2 = await page.evaluate(() => { const c = document.querySelector('#sheet-metronome .sheet-card').getBoundingClientRect(); return { bottom: Math.round(c.bottom), vh: window.innerHeight, w: Math.round(c.width) }; });
   ok(m2.bottom === m2.vh && m2.w === 390, 'phone: metronome opens as a bottom sheet: ' + JSON.stringify(m2));
@@ -161,11 +166,11 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
     pills: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'), tag: (document.querySelector('.brand .tag') || {}).textContent,
     title: document.title, manifest: document.querySelector('link[rel=manifest]').getAttribute('href'),
     panels: [...document.querySelectorAll('main > .panel')].map(p => p.id.slice(6)).sort().join('|') }));
-  ok(g1.active === 'deck' && g1.at === 'index.html' && g1.on === 'Gear' && g1.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'an old Gear link opens soundLAB on Gear > Synth (a stored page that is no Gear page is not used): ' + JSON.stringify(g1));
-  ok(g1.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear' && g1.tag === '3.0' && /^soundLAB/.test(g1.title) && g1.manifest === 'manifest.webmanifest', 'it is soundLAB: its tabs, name and manifest: ' + JSON.stringify(g1));
-  ok(g1.panels === 'beatpad|chart|chords|deck|fretboard|helix|jam|liveset|midihub|notation|pads|piano|practiceplan|quiz|settings|shed|songs|tab|theory|tuner|vocal', 'one panel per page of the app, plus Settings (21): ' + g1.panels);
+  ok(g1.active === 'deck' && g1.at === 'index.html' && g1.on === 'Gear' && g1.pills === 'MODX Wave|Synth|Live sets|Helix|Beat Pad|MIDI', 'an old Gear link opens soundLAB on Gear > Synth (a stored page that is no Gear page is not used): ' + JSON.stringify(g1));
+  ok(g1.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear' && g1.tag === '3.1' && /^soundLAB/.test(g1.title) && g1.manifest === 'manifest.webmanifest', 'it is soundLAB: its tabs, name and manifest: ' + JSON.stringify(g1));
+  ok(g1.panels === 'beatpad|chart|chords|deck|fretboard|helix|jam|liveset|midihub|modxwave|notation|pads|piano|practiceplan|quiz|settings|shed|songs|tab|theory|tuner|vocal', 'one panel per page of the app, plus Settings (22): ' + g1.panels);
   const sub = async label => { await page.click('#subnav .subtab:has-text("' + label + '")'); await page.waitForTimeout(150); return page.evaluate(() => App.active); };
-  ok(await sub('Helix') === 'helix' && await sub('Beat Pad') === 'beatpad' && await sub('MIDI') === 'midihub' && await sub('Live sets') === 'liveset' && await sub('Synth') === 'deck', 'Helix, Beat Pad, MIDI, Live sets and back to Synth');
+  ok(await sub('Helix') === 'helix' && await sub('Beat Pad') === 'beatpad' && await sub('MIDI') === 'midihub' && await sub('Live sets') === 'liveset' && await sub('MODX Wave') === 'modxwave' && await sub('Synth') === 'deck', 'Helix, Beat Pad, MIDI, Live sets, MODX Wave and back to Synth');
   ok(await page.evaluate(async () => { App.switchTo('songs'); await new Promise(r => setTimeout(r, 120)); return App.active === 'songs' && (document.querySelector('#tabbar .tabbar-btn.active') || {}).textContent === 'Songs'; }), 'a practice page asked for from a Gear page opens: one app');
   ok(errs.length === 0, 'no page errors (Gear)' + (errs.length ? '\n    ' + errs.join('\n    ') : ''));
   await ctx.close();
