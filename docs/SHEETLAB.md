@@ -1,13 +1,16 @@
-# Sheet music to notes (SheetLab, in Play › Songs)
+# Sheet music to notes (SheetLab, in Songs › Songs)
+
+(3.0: the Play section is called Songs, so the page is Songs › Songs. It was Play › Songs. "Play on
+synth" opens Gear › MIDI's Player in the same window.)
 
 Turn a PDF, a scan or a photo of printed sheet music into MIDI and MusicXML, on the device. It is not a
-page of its own: the **Open a score** card at the top of Play › Songs takes the file, and the result has
+page of its own: the **Open a score** card at the top of Songs › Songs takes the file, and the result has
 the same choices as a MIDI file. (Brought back in 2.6.1 from the unmerged 1.4.0 work, PR #90, without its
 Scan and Library pages: see "What changed from PR #90" at the end.)
 
 ## Use it
 
-1. Play › Songs › **Open a score** › **Choose a file**: a PDF, or one or more pictures (PNG, JPG, WEBP,
+1. Songs › Songs › **Open a score** › **Choose a file**: a PDF, or one or more pictures (PNG, JPG, WEBP,
    BMP; TIFF / HEIC where the browser opens them). Several pictures are pages, in name order.
 2. The first time, the card asks before anything downloads: **Download the reader (107 MB, once)**
    (77 MB of models, 28 MB of runtime, 2 MB of PDF reader). After that it works offline. Your files are

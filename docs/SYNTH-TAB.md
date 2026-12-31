@@ -92,8 +92,9 @@ switches a split off). Slots show their data: colour bar, bank/program, Scene, k
 
 **3.0.** The LUMI plays the synth on **every page** of soundLAB, not only on these three, and one
 switch says so: **The LUMI plays** = soundLAB | Synth | Both (`App.rig.keys()`, store `rig.keys`).
-The same switch sits in My gear, on the MIDI page (`#mh-keys`) and in the Deck's Keyboard map head
-(`#dx-lumibtn`). It reaches the synth only while a synth output is there and answering; if not,
+It is one setting with three choices in My gear and on the MIDI page (`#mh-keys`); the button in
+the Deck's Keyboard map head (`#dx-lumibtn`) is its short form (On = Synth, Off = soundLAB; Both
+reads as On). The LUMI reaches the synth only while a synth output is there and answering; if not,
 the LUMI plays soundLAB, so it is never silent. soundLAB's own piano keeps quiet for a key that
 goes on to the synth (`App.rig.quiet`); no page holds a mute any more, and the Hub's *LUMI plays*
 and *App voice* boxes are gone. A synth behind a MIDI box is found by asking it, so it gets every

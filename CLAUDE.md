@@ -1206,7 +1206,11 @@ js/keylessons.js  │ SCALE LESSONS on the Keys page (mounted into #pn-lessons
                   │  clean notes ('off'/miss/wrong break it); kl.speedup
                   │  adds +4 bpm per clean loop (max +60); best streak per
                   │  level in kl.prog[id].inf[step] (runs get inf + bpm).
-                  │  DOUBLE-TAP CONTROL (v0.79.0, kl.dbltap default on):
+                  │  DOUBLE-TAP CONTROL (v0.79.0, kl.dbltap default on; OFF by
+                  │  default since 2.3.2, old values reset once via kl.dbltap2,
+                  │  and a start needs 1.5 s with no other key first. It is NOT
+                  │  remote.dbl, the remote's lowest-key double-tap, which 3.0
+                  │  switched off once: see 3.0 at the top):
                   │  two strikes of the CONTROL KEY (App.midi.range().lo,
                   │  a LUMI's leftmost key) within 350 ms start the lesson
                   │  from list/done, and stop a run unless the 2nd strike

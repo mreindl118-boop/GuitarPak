@@ -59,6 +59,14 @@ Two places hold CC numbers. GLOBAL (Utility > Settings > MIDI I/O; saved in the 
 | Universal Device Inquiry | Send `F0 7E 00 06 01 F7`; reply `F0 7E 7F 06 02 43 00 41 mm 06 vv ...` ; mm = 0x56 MODX6, 0x57 MODX7, 0x58 MODX8; 0x4E/0x4F/0x50 MONTAGE 6/7/8; the scratchpad derives the version as 1.0 + 0.1*byte[10] | https://raw.githubusercontent.com/arachsys/webmidi/master/montage/scratchpad.html | high (MODX/MONTAGE) | MODX+ model bytes UNVERIFIED (may equal the MODX's). Useful for the Hub's auto-profile. |
 | Nothing is transmitted when a parameter changes on the panel (apart from controllers set to CC/SysEx) | "Nothing. You must poll the edit buffer." | https://yamahasynth.com/community/modx-series-synthesizers/external-hardware-controller-for-fm-x-programmingdesign/paged/2 | medium | A live visualiser must poll (bulk 0E 25 00 or parameter requests). |
 
+**3.0, how soundLAB uses the Device Inquiry** (`js/rig.js`, docs/RIG.md "How the synth is found"): it
+sends `F0 7E 7F 06 01 F7` (device id 7F = every device) to each output that could be a synth and reads
+the maker and family of the reply. Maker `43` with family `00 41` is a MODX or MONTAGE, whatever the
+port is called, so one behind a MIDI interface is found too. The member byte only picks the name that is
+shown (`YAMAHA_41`: 4E / 4F / 50, 56 / 57 / 58, and 68 / 69 / 6A for the MODX6+ / 7+ / 8+, the bytes of
+`js/modx-lib.js`). The MODX+ bytes are still unverified on hardware: an unknown member byte reads
+"MODX / MONTAGE", and nothing else depends on it.
+
 ### 2b. Address map (3-byte, MODX/MODX+ unless stated). p = Part 1-16 as 0-F.
 
 | Area | Address | Parameter | Value | Source URL | Confidence |
