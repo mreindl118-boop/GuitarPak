@@ -341,6 +341,18 @@
   App.on('transport:claim', function (d) { if (d && d.owner !== 'chart') stopPlay(); });
   // charts synced from GitHub (js/chartsync.js): read them again
   App.on('charts:synced', function () { if (!all) return; load(); if (visible) paint(); });
+  // open one chart from another page (js/songlist.js): what the picker does, then the page
+  App.chordChart = {
+    open: function (id) {
+      var a = App.store.get('cc.charts', null);
+      if (!Array.isArray(a) || !a.some(function (c) { return c && typeof c.id === 'string' && c.id.slice(0, 20) === id; })) return false;
+      stopPlay();
+      App.store.set('cc.active', id); undo = []; sel = 0;
+      if (all) { load(); if (visible) paint(); }
+      App.switchTo('chart');
+      return true;
+    }
+  };
 
   // ---------- editing ----------
   function applyTool(ci, m) {
