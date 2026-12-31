@@ -123,7 +123,8 @@
     }
     // a run of more than one position ends with one long note back home
     if (n && tour.length > 1) notes.push({ midi: path[0].midi, f: fingers[0][0] || 0, pos: 0, slot: tour.length * slots, hold: 4 * rate });
-    return { path: path, slots: slots, tour: tour, fingers: fingers, notes: n ? notes : [], shown: null };
+    // lead: how long before a position's first note the keyboard moves to it, in slots = half of the long note before it
+    return { path: path, slots: slots, tour: tour, fingers: fingers, notes: n ? notes : [], shown: null, lead: (slots - FIVE_N + 1) / 2, wait: false };
   }
   // endless: the note in slot s of loop number `loop` (slots past the ninth are the rest)
   function fiveNote(F, loop, s) {
@@ -131,11 +132,14 @@
     var p = F.tour[loop % F.tour.length], o = s < 5 ? s : FIVE_N - 1 - s;
     return { midi: F.path[p + o].midi, f: F.fingers[p][o] || 0, pos: p };
   }
-  // endless: the note that comes after everything handed out so far (shown during the rest, so the hand can move early)
+  // endless: the note that comes after everything handed out so far, and when (the next position's first
+  // note is handed out only 0.6 s ahead; the keyboard has to move to it before that)
   function fiveNext() {
-    var I = R.inf, F = R.five, s = I.k % F.slots, loop = I.loop + (s === 0 && I.k > 0 ? 1 : 0);
-    if (s >= FIVE_N) { loop = I.loop + 1; s = 0; }
-    return fiveNote(F, loop, s);
+    var I = R.inf, F = R.five, s = I.k % F.slots, loop = I.loop + (s === 0 && I.k > 0 ? 1 : 0), at = I.nextAt;
+    if (s >= FIVE_N) { loop = I.loop + 1; at += (F.slots - s) * R.spn; s = 0; }
+    var nt = fiveNote(F, loop, s);
+    nt.at = at;
+    return nt;
   }
   // the keyboard shows the five keys under the hand, with the finger on each
   function fiveShow(a) {
@@ -513,11 +517,23 @@
     }
     var cd = heard < R.first ? Math.ceil((R.first - heard) / R.beat) : 0;
     if (cd !== R.cd) { R.cd = cd; paintHud(); }
-    if (cur !== R.shown) {
+    // the five-finger exercise: the keys under the hand, the ring and the key lights stay with a position
+    // through the first half of its long last note (the hit and the held key stay in sight), then move to
+    // the next position, on a click: the second half is for moving the hand
+    var F = R.five, nx = null, wait = false, redo = cur !== R.shown;
+    if (F) {
+      nx = R.targets[cur] || (R.inf ? fiveNext() : null);
+      wait = !!(nx && F.shown != null && nx.pos !== F.shown && nx.at - heard > F.lead * R.spn);
+      if (wait !== F.wait || (nx && F.shown == null)) redo = true;
+      F.wait = wait;
+    }
+    if (redo) {
       R.shown = cur;
       var a = R.targets[cur], b = R.targets[cur + 1];
-      // the five-finger exercise: the keys under the hand and their fingers move with it (also during the rest of an endless run)
-      if (R.five) { if (!a && R.inf) a = fiveNext(); fiveShow(a); }
+      if (F) {
+        if (wait) { a = R.demo ? R.targets[cur - 1] : null; b = null; } // the long note: nothing new to play yet (Listen first keeps its ring on it)
+        else { if (!a) { a = nx; b = null; } fiveShow(a); }             // endless: the next note is not handed out yet
+      }
       if (a) K().ring(a.midi, b ? b.midi : null); else K().clearRing();
       paintHud();
     }

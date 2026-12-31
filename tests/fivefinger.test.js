@@ -41,6 +41,15 @@ const J = JSON.stringify;
         }).sort((a, b) => a.x - b.x).map(o => Theory.midiName(o.m) + '=' + o.f).join(' ');
       },
       names(list) { return list.map(t => Theory.midiName(t.midi)).join(' '); },
+      // the key the "play this now" ring sits on (a note name), or null when nothing is ringed
+      ring() {
+        const r = document.getElementById('pn-now');
+        if (!r || r.getAttribute('opacity') !== '1') return null;
+        const g = [...document.querySelectorAll('#pn-svg .pn-dotg')].find(d => d.getAttribute('data-cx') === r.getAttribute('cx') && d.getAttribute('data-cy') === r.getAttribute('cy'));
+        return g ? Theory.midiName(+g.getAttribute('data-midi')) : '?';
+      },
+      // wait until the run's clock (what the player hears) reaches t
+      async until(t) { const R = App.keysLessons.run, ac = App.getAudio(); while (R && App.keysLessons.run === R && ac.currentTime - R.lat < t) await wait(4); },
       seed(id, step) { localStorage.setItem('guitarlab.kl.prog', JSON.stringify({ [id]: { step } })); },
       // what a run is made of, read without playing it
       plan(id, reps, step) {
@@ -64,7 +73,7 @@ const J = JSON.stringify;
           while (ac.currentTime < at) await wait(4);
           App.emit('midi:note', { on: true, midi: tg.midi, vel: 90 });
           App.emit('midi:note', { on: false, midi: tg.midi, vel: 0 });
-          if (each) { await wait(40); each(tg, R); }
+          if (each) { await wait(40); await each(tg, R); }
         }
         let n = 0;
         while (App.keysLessons.run && n++ < 600) await wait(25);
@@ -158,7 +167,24 @@ const J = JSON.stringify;
     await T.wait(120);
     o.countIn = T.hand();
     o.hud0 = document.getElementById('kl-count').textContent;
-    await T.play((tg, R) => { if (tg.i === 2 || tg.i === 12) { o.hands.push(T.hand()); o.huds.push(document.getElementById('kl-count').textContent); o.ring = !!document.getElementById('pn-now'); } });
+    await T.play(async (tg, R) => {
+      const hud = () => document.getElementById('kl-count').textContent;
+      if (tg.i === 2 || tg.i === 12) { o.hands.push(T.hand()); o.huds.push(hud()); o.ring = T.ring(); }
+      if (tg.i === 7) o.key = document.querySelector('#pn-svg .pn-key[data-midi="48"]');
+      if (tg.i === 8) {   // the long last note of the C position: the keyboard stays, then moves half way to the next first note
+        const next = R.targets[9], half = (next.at - tg.at) / 2;
+        o.long = { hand: T.hand(), hud: hud(), ring: T.ring(), same: document.querySelector('#pn-svg .pn-key[data-midi="48"]') === o.key, light: JSON.stringify(guides[guides.length - 1]), lead: R.five.lead };
+        await T.until(next.at - half - 0.25);
+        o.before = { hand: T.hand(), ring: T.ring(), same: document.querySelector('#pn-svg .pn-key[data-midi="48"]') === o.key };
+        delete o.key;
+        await T.until(next.at - half + 0.15);
+        o.moved = { hand: T.hand(), hud: hud(), ring: T.ring(), light: JSON.stringify(guides[guides.length - 1]), early: +(next.at - (App.getAudio().currentTime - R.lat)).toFixed(2), beat: +R.beat.toFixed(3) };
+      }
+      if (tg.i === 17) {  // the last note of the D position: then home
+        await T.until(R.targets[18].at - (R.targets[18].at - tg.at) / 2 + 0.1);
+        o.home = { hand: T.hand(), hud: hud(), ring: T.ring() };
+      }
+    });
     App.midi.guide = g0;
     const last = App.keysLessons.last;
     o.view = App.keysLessons.view;
@@ -172,7 +198,13 @@ const J = JSON.stringify;
     'during the count-in the keyboard shows the five keys under the hand with fingers 1 to 5: ' + run.countIn + ' · "' + run.hud0 + '"');
   ok(run.hands[0] === 'C3=1 D3=2 E3=3 F3=4 G3=5' && run.hands[1] === 'D3=1 E3=2 F3=3 G3=4 A3=5', 'the drawn hand moves up with the exercise: ' + run.hands[1]);
   ok(/^C position · 3 of 19/.test(run.huds[0]) && /^D position · 13 of 19/.test(run.huds[1]), 'the count names the position: ' + J(run.huds));
-  ok(run.ring, 'the note to play is ringed on the redrawn keyboard');
+  ok(run.ring === 'A3', 'the note to play next is ringed on the redrawn keyboard (' + run.ring + ', the top of the D position)');
+  ok(run.long && run.long.hand === 'C3=1 D3=2 E3=3 F3=4 G3=5' && /^C position · 9 of 19/.test(run.long.hud) && run.long.ring === null && run.long.same && run.long.light === '[null,null]',
+    'the long last note: the keyboard stays on the C position and is not drawn again (the hit and the held key stay in sight), nothing new is ringed or lit: ' + J(run.long));
+  ok(run.before && run.before.hand === 'C3=1 D3=2 E3=3 F3=4 G3=5' && run.before.ring === null && run.before.same, 'still so shortly before the middle of the long note');
+  ok(run.moved && run.moved.hand === 'D3=1 E3=2 F3=3 G3=4 A3=5' && /^D position · 9 of 19/.test(run.moved.hud) && run.moved.ring === 'D3' && run.moved.light === '[50,52]' &&
+    run.long.lead === 4 && run.moved.early > 0.3, 'half way through it the keyboard, the ring and the light move to the D position, ' + (run.moved && run.moved.early) + ' s before its first note: ' + J(run.moved));
+  ok(run.home && run.home.hand === 'C3=1 D3=2 E3=3 F3=4 G3=5' && /^C position · 18 of 19/.test(run.home.hud) && run.home.ring === 'C3', 'and back home for the last note: ' + J(run.home));
   ok(run.view === 'done' && run.st && run.st.total === 19 && run.st.hits === 19 && run.st.miss === 0 && run.st.wrong === 0 && run.st.score >= 85 && run.stars === 3,
     'nineteen right notes on the beat, nothing missed in the rests: ' + J(run.st && { hits: run.st.hits, miss: run.st.miss, wrong: run.st.wrong, score: run.st.score }));
   ok(run.prog && run.prog.passed === 9 && run.prog.best['9'] >= 85 && run.prog.runs.length === 1 && run.prog.runs[0].instrument === 'piano',
@@ -214,7 +246,11 @@ const J = JSON.stringify;
     const R = App.keysLessons.run, o = { demo: R.demo, n: R.targets.length, pos: R.targets.map(t => t.pos).join('') };
     await T.wait(150);
     o.hand = T.hand();
-    const t0 = performance.now();
+    const t0 = performance.now(), t8 = R.targets[8], t9 = R.targets[9];
+    await T.until(t8.at + (t9.at - t8.at) / 4);
+    o.long = { hand: T.hand(), ring: T.ring() };
+    await T.until(t9.at - (t9.at - t8.at) / 2 + 0.1);
+    o.moved = { hand: T.hand(), ring: T.ring() };
     let n = 0;
     while (App.keysLessons.run && n++ < 1200) await T.wait(25);
     await T.wait(80);
@@ -226,6 +262,8 @@ const J = JSON.stringify;
   });
   ok(demo.demo && demo.n === 19 && demo.pos === '0000000001111111110', 'Listen first: the C and the D position, then home, whatever the times-through says (' + demo.n + ' notes)');
   ok(demo.hand === 'C2=5 D2=4 E2=3 F2=2 G2=1', 'the left hand is drawn 5-4-3-2-1 from the bottom: ' + demo.hand);
+  ok(demo.long && demo.long.hand === 'C2=5 D2=4 E2=3 F2=2 G2=1' && demo.long.ring === 'C2', 'while the long note sounds the ring stays on it: ' + J(demo.long));
+  ok(demo.moved && demo.moved.hand === 'D2=5 E2=4 F2=3 G2=2 A2=1' && demo.moved.ring === 'D2', 'then the hand moves up, before the next position starts: ' + J(demo.moved));
   ok(demo.view === 'list' && demo.same && demo.ms > 5000, 'it ends by itself and saves nothing (' + demo.ms + ' ms)');
   ok(demo.after !== demo.hand && !/=5 .*=4 .*=3 .*=2 .*=1$/.test(demo.after) || demo.after.split(' ').length !== 5, 'and gives the keyboard back: ' + demo.after);
 
@@ -239,6 +277,8 @@ const J = JSON.stringify;
     o.tour = R.five.tour.join('');
     o.fingers = R.five.fingers.map(f => f.join('')).join(' ');
     o.slots = R.five.slots;
+    await T.wait(120);
+    o.countIn = { hand: T.hand(), ring: T.ring(), hud: document.getElementById('kl-count').textContent, handed: R.targets.length };
     let guard = 0;
     while (App.keysLessons.run && seen.size < 19 && guard++ < 200000) {
       const tg = R.targets.find(t => !seen.has(t.i) && !t.j);
@@ -248,6 +288,7 @@ const J = JSON.stringify;
       while (ac.currentTime < at) await T.wait(3);
       App.emit('midi:note', { on: true, midi: tg.midi, vel: 90 });
       App.emit('midi:note', { on: false, midi: tg.midi, vel: 0 });
+      if (seen.size === 9) { await T.wait(40); o.long = { hand: T.hand(), ring: T.ring(), hud: document.getElementById('kl-count').textContent }; }
       if (seen.size % 9 === 1) { await T.wait(40); o.log.push(tg.i + ':' + Theory.midiName(tg.midi) + ':pos' + tg.pos + ':loop' + tg.loop + ':f' + tg.f); o.huds.push(document.getElementById('kl-count').textContent); o.hands.push(T.hand()); }
     }
     o.live = { loop: R.inf.loop, streak: R.inf.streak, hits: R.inf.hits, miss: R.inf.miss, wrong: R.wrong, bpm: R.inf.bpm, bpm0: R.inf.bpm0, speedup: R.inf.speedup };
@@ -266,6 +307,9 @@ const J = JSON.stringify;
   ok(J(inf.log) === J(['0:C3:pos0:loop0:f1', '16:D3:pos1:loop1:f1', '32:E3:pos2:loop2:f1']), 'each position is one loop, with the rest between them: ' + J(inf.log));
   ok(inf.rests, 'nothing is asked for in the rest slots');
   ok(/^C position · Loop 1 · /.test(inf.huds[0]) && /^D position · Loop 2 · /.test(inf.huds[1]) && /^E position · Loop 3 · /.test(inf.huds[2]), 'the count names the position and the loop: ' + J(inf.huds));
+  ok(inf.countIn.hand === 'C3=1 D3=2 E3=3 F3=4 G3=5' && inf.countIn.ring === 'C3' && /^C position/.test(inf.countIn.hud) && inf.countIn.handed === 0,
+    'the hand is drawn from the count-in on, before the first note is handed out: ' + J(inf.countIn));
+  ok(inf.long && inf.long.hand === 'C3=1 D3=2 E3=3 F3=4 G3=5' && inf.long.ring === null && /^C position/.test(inf.long.hud), 'the long last note keeps the keyboard where it is: ' + J(inf.long));
   ok(inf.hands[1] === 'D3=1 E3=2 F3=3 G3=4 A3=5' && inf.hands[2] === 'E3=1 F3=2 G3=3 A3=4 B3=5', 'the drawn hand follows: ' + inf.hands[2]);
   ok(inf.live.streak === 19 && inf.live.hits === 19 && inf.live.miss === 0 && inf.live.wrong === 0, 'nineteen in a row, the rests break nothing: ' + J(inf.live));
   ok(!inf.live.speedup || inf.live.bpm === inf.live.bpm0 + 8, 'Speed up adds 4 bpm after each clean position (' + inf.live.bpm0 + ' → ' + inf.live.bpm + ')');
