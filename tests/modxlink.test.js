@@ -56,7 +56,7 @@ async function thePage(b) {
   await p.evaluate(() => { document.querySelector('#mw-tab-room').click(); SLModxWave.pick(0); });
   a.turn('volume', 1, 20); a.turn('superKnob', 0, 99); await p.waitForFunction(() => App.modx.get('volume', 1) === 20 && document.querySelector('#mw-super b').textContent === '99', null, { timeout: 2000 }).catch(() => { });
   ok(await p.evaluate(() => /volume 20,/.test(document.querySelector('.mw-orb[data-part="1"]').getAttribute('aria-label')) && document.querySelector('#mw-super b').textContent === '99'), 'turned on the MODX: the orb and the Super Knob follow');
-  await p.click('#mw-details'); t = await p.evaluate(() => ({ r: document.querySelector('.mw-set[data-id="reverb"]').getAttribute('aria-valuemax'), n: !!document.querySelector('.mw-set[data-id="newThing"]') }));
+  await p.click('#mw-details'); await p.waitForSelector('.mw-set[data-id="reverb"]'); t = await p.evaluate(() => ({ r: document.querySelector('.mw-set[data-id="reverb"]').getAttribute('aria-valuemax'), n: !!document.querySelector('.mw-set[data-id="newThing"]') }));
   ok(t.r === '100', 'the limits are the app’s own, not a copy (its Reverb ends at 100)'); ok(t.n, 'a setting this soundLAB does not know is there too');
   await p.click('#mw-details');
   await drag(p, '#mw-super', 0, 200, { n: 10, held: async () => { a.turn('superKnob', 0, 64); await p.waitForTimeout(80); t = await p.evaluate(() => App.modx.get('superKnob', 0)); } });
@@ -137,7 +137,7 @@ async function comesAndGoes(b) {
   await p.evaluate(o => { __by[o] = []; }, OUT); t0 = Date.now(); await a.stop();
   await p.waitForFunction(() => App.modx.via !== 'link', null, { timeout: 3000 }); await p.waitForTimeout(1500);
   t = (await sent(p)).filter(x => /^f0 43/.test(x)); ok(t.length === 0, 'the app is closed: soundLAB waits a moment (it may still be letting go of the MODX)');
-  ok(await p.evaluate(() => __till(() => App.modx.via === 'midi' && App.modx.state() === 'ready' && App.modx.fresh(), 20000)) > 0 && Date.now() - t0 > 3000, 'then it reads the MODX itself');
+  ok(await p.evaluate(() => __till(() => App.modx.via === 'midi' && App.modx.state() === 'ready' && App.modx.fresh(), 45000)) > 0 && Date.now() - t0 > 3000, 'then it reads the MODX itself');
   t = await p.evaluate(() => ({ n: document.getElementById('mw-sound').textContent, w: document.querySelector('#mw-way span').textContent, u: document.getElementById('mw-undo').disabled })); ok(t.n === 'Test Sound' && /straight over MIDI/.test(t.w) && t.u, 'the page shows what is really in the MODX, straight over MIDI, nothing to undo');
   await drag(p, g('cutoff'), 0, -40); ok(await p.evaluate(() => App.modx.undo && __modx.log.length > 0), 'it can be moved'); a.clear();
   await a.start(port); await a.wait(() => a.got('hello').length, 7000); await p.waitForTimeout(300);
@@ -161,11 +161,18 @@ async function when(b) {
     const p = await open(b, {}); await p.waitForFunction(() => window.App && App.modx && App.modx.via === 'midi', null, { timeout: 9000 });
     ok(await p.evaluate(() => !App.modx.wire.link.connected() && !App.modx.wire.link.tried), 'on an address the app does not let in it is never tried: straight over MIDI'); await p.context().close();
   })(), (async () => {
-    const p = await page(b, { url: 'ws://127.0.0.1:9' }, {}); const t = await p.evaluate(() => __till(() => App.modx.via === 'midi' && App.modx.state() === 'ready', 20000));
+    const p = await page(b, { url: 'ws://127.0.0.1:9' }, {}); const t = await p.evaluate(() => __till(() => App.modx.via === 'midi' && App.modx.state() === 'ready', 45000));
     ok(t > 0 && await p.evaluate(() => __socks.length >= 1), 'no app there: the page does it itself (ready after ' + t + ' ms)'); await p.waitForTimeout(200);
     errs(p, 'no app'); await p.context().close();
   })()]);
+  // a busy computer: the app is there, but its hello takes a while. It is waited for, and the MODX is asked nothing meanwhile
+  const slow = app.make({ late: 1800 }); await slow.start();
+  const q = await page(b, slow), t = await linked(q); await q.waitForTimeout(100);
+  const asked = (await sent(q)).filter(x => /^f0 43/.test(x));
+  ok(t > 0 && slow.linked() && !asked.length, 'the app answers late: it is waited for' + (asked.length ? ', but the MODX was asked ' + asked.length + ' times' : '') + ' (' + t + ' ms)');
+  errs(q, 'late'); await q.context().close(); await slow.stop();
   await a.stop();
 }
 
-run(async b => { await Promise.all([thePage(b), thePromise(b), comesAndGoes(b), when(b)]); });
+// (two at a time: reading a sound is about 640 questions, and a test machine has few processors)
+run(async b => { await Promise.all([thePage(b), thePromise(b)]); await Promise.all([comesAndGoes(b), when(b)]); });

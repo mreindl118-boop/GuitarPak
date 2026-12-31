@@ -403,10 +403,13 @@
       o.halo.style.transform = 'translate(' + (x - h).toFixed(1) + 'px,' + (y - h).toFixed(1) + 'px)'; o.halo.style.width = o.halo.style.height = (2 * h).toFixed(1) + 'px';
       o.orb.style.transform = 'translate(' + (x - r).toFixed(1) + 'px,' + (y - r).toFixed(1) + 'px) scale(' + up.toFixed(3) + ')'; o.orb.style.width = o.orb.style.height = (2 * r).toFixed(1) + 'px';
     });
-    // the names, each below its orb and never on another name
+    // the names, each below its orb and never on another name; above it when another orb is in the way below
+    function onName(t) { return used.some(function (u) { return t.x < u.x + u.w && u.x < t.x + t.w && t.y < u.y + 19 && u.y < t.y + 19; }); }
+    function onOrb(t, o, more) { return orbs.some(function (q) { return q !== o && Math.hypot(Math.max(t.x - q.x, 0, q.x - t.x - t.w), Math.max(t.y - q.y, 0, q.y - t.y - 19)) < q.r + more; }); }
     orbs.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (o) {
-      if (!o.w) o.w = o.tag.offsetWidth; var t = { x: clamp(o.x - o.w / 2, 4, Math.max(4, box.w - 4 - o.w)), y: o.y + o.r * 1.12 + 3, w: o.w }, n = 0;
-      while (n++ < 16 && used.some(function (u) { return t.x < u.x + u.w && u.x < t.x + t.w && t.y < u.y + 19 && u.y < t.y + 19; })) t.y += 19;
+      if (!o.w) o.w = o.tag.offsetWidth; var t = { x: clamp(o.x - o.w / 2, 4, Math.max(4, box.w - 4 - o.w)), y: o.y + o.r * 1.12 + 3, w: o.w }, n = 0, top = { x: t.x, y: o.y - o.r * 1.12 - 22, w: o.w };
+      o.high = (onOrb(t, o, o.high ? 6 : 0) || onName(t)) && top.y > 2 && !onOrb(top, o, 0) && !onName(top);
+      if (o.high) t = top; else while (n++ < 16 && onName(t)) t.y += 19;
       used.push(t); o.tag.style.transform = 'translate(' + t.x.toFixed(1) + 'px,' + t.y.toFixed(1) + 'px)';
     });
   }

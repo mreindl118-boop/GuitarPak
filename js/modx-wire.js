@@ -598,7 +598,7 @@
   // dropped([g], why), yield() -> bool. The app keeps Undo and Compare; nothing here talks to the MODX.
   var URL = 'ws://127.0.0.1:4597';
   function link(io) {
-    var ws = null, L = { up: false, tried: false, controls: [], by: {}, head: null, vals: new Map(), note: null, ask: null, yielding: null };
+    var ws = null, L = { up: false, opened: false, tried: false, controls: [], by: {}, head: null, vals: new Map(), note: null, ask: null, yielding: null };
     var late = new Map(), held = {}, said = 0, retry = 0, closeAt = 0;
 
     function bump(what) { if (io.changed) io.changed(what); }
@@ -608,7 +608,7 @@
     }
     function hello() { L.yielding = io.yield() === true; return send({ t: 'hello', v: 1, app: 'soundLAB', yield: L.yielding }); }
     function lost() {
-      var was = L.up; ws = null; L.up = false; L.head = null; L.vals.clear(); L.ask = null; late.clear();
+      var was = L.up; ws = null; L.up = false; L.opened = false; L.head = null; L.vals.clear(); L.ask = null; late.clear();
       var g = Object.keys(held); held = {};
       if (g.length && io.dropped) io.dropped(g, 'The MODX Wave app is gone');
       L.tried = true; if (was) L.lostAt = io.now();
@@ -619,7 +619,7 @@
       var s; try { s = io.socket(URL); } catch (e) { L.tried = true; bump('link'); return; }
       if (!s) { L.tried = true; bump('link'); return; }
       ws = s; closeAt = 0;
-      s.onopen = function () { if (ws === s) hello(); };
+      s.onopen = function () { if (ws !== s) return; L.opened = true; hello(); };
       s.onmessage = function (ev) { if (ws === s) message(ev.data); };
       s.onclose = function () { if (ws === s) lost(); };
       s.onerror = function () { };

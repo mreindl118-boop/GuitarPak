@@ -11,6 +11,7 @@
  *   app.got('pull')                       // what the pages sent, by type: [{m, at, n, client}]; app.clear()
  *   app.end(g, why)                       // it takes a pull away from the page
  *   await app.stop() / app.start(port)    // the app is closed / opened again
+ *   make({ late: 1800 })                  // its hello comes that much later (a busy computer); make({ reading: 60 }) = how long a read takes
  * Differences to soundLAB's own list, on purpose: it has one setting the page does not know, and its Reverb ends at 100:
  * a page that copied the list instead of using this one is caught.
  */
@@ -49,7 +50,8 @@ function make(o) {
     const no = q => send({ t: 'no', a: m.t, why: q });
     if (m.t === 'hello') {
       if (m.v !== 1) { no('This page is too new for this app'); return; }
-      pages.set(id, m.yield === true); send({ t: 'hello', v: 1, app: 'MODX Wave', controls }); send(headOf()); if (s.fresh) send(all()); return;
+      const hi = () => { pages.set(id, m.yield === true); send({ t: 'hello', v: 1, app: 'MODX Wave', controls }); send(headOf()); if (s.fresh) send(all()); };
+      if (o.late) setTimeout(hi, o.late); else hi(); return;
     }
     if (!pages.has(id)) return;
     if (m.t === 'ping') { send({ t: 'pong' }); return; }

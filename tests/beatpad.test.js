@@ -144,7 +144,11 @@ function helpers() {
 function fakeMidi() {
   window.__sent = { 'out-synth': [], 'out-lumi': [] };
   const mkIn = (id, name) => ({ id, name, state: 'connected', onmidimessage: null });
-  const mkOut = (id, name) => ({ id, name, state: 'connected', send: b => window.__sent[id].push(Array.from(b)) });
+  // soundLAB's own question to the synth ("what sound is on?", F0 43 2n / 3n: a LUMI key asks it, again 4 s later while
+  // no answer comes) is no music: it goes to a list of its own. What a LUMI is sent is counted down to the last byte.
+  window.__asked = [];
+  const ask = (id, b) => id === 'out-synth' && b[0] === 0xF0 && b[1] === 0x43 && (b[2] & 0xE0) === 0x20;
+  const mkOut = (id, name) => ({ id, name, state: 'connected', send: b => { (ask(id, b) ? window.__asked : window.__sent[id]).push(Array.from(b)); } });
   const lumi = mkIn('in-lumi', 'LUMI Keys Block ALXJ (Bluetooth MIDI IN)');
   const access = {
     inputs: new Map([['in-lumi', lumi]]),

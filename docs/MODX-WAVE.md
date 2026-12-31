@@ -65,7 +65,8 @@ to it; this is what soundLAB does with them.
 
 - **When it connects:** when the page opens; at the start of soundLAB only on a computer where it answered before
   (`mw.link`). Only on Windows and only from the published address. Not there: tried again every 5 s while the page is on
-  screen (30 s otherwise), and the page works straight over MIDI meanwhile.
+  screen (30 s otherwise), and the page works straight over MIDI meanwhile. The page gives it 0.9 s to answer first, and
+  4 s when it is there but its hello is still on the way (a busy computer).
 - **The promise:** `{"t":"hello","v":1,"app":"soundLAB","yield":true}` means that soundLAB asks the MODX nothing and
   changes nothing itself. `js/rig.js` then does not even ask "who are you?": it takes the program's word
   (`App.rig.told`). Notes and the tempo clock stay direct. The LUMI plays the Parts the program says the keys play.
@@ -107,6 +108,9 @@ the page can still be scrolled.
 | `modxwave` | The stage with a real mouse and keys |
 | `modxwave-side` | Build, Sounds, Inside, Details, what is missing, phones and tablets with a real finger |
 | `modxlink` | Through the program, against `tests/fake-modxwave.js` |
+
+The last three share `tests/modxwave-kit.js`. `SL_SLOW=4 node tests/modxlink.test.js` runs one on a processor four times
+slower: what only works on a fast machine shows there.
 
 ## Still to try on the real MODX
 

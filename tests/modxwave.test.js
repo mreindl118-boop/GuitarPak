@@ -55,7 +55,7 @@ run(async b => {
   const now0 = await vals(p, 'filterDepth'); await p.click('#mw-compare'); await p.waitForTimeout(120);
   const cmp = await p.evaluate(() => ({ on: document.getElementById('mw-compare').getAttribute('aria-pressed'), say: document.getElementById('mw-say').textContent }));
   ok((await vals(p, 'filterDepth'))[0] === 64 && cmp.on === 'true' && /before your changes/.test(cmp.say), 'Compare plays the sound before the changes, and says so');
-  await log(p); await drag(p, g('cutoff'), 0, -40); ok((await log(p)).length === 0, 'and holds still meanwhile');
+  await log(p); await drag(p, g('cutoff'), 0, -40); const still = await log(p); ok(still.length === 0, 'and holds still meanwhile' + (still.length ? ': ' + still.slice(0, 3) : ''));
   await p.click('#mw-compare'); await p.waitForTimeout(120); ok(J(await vals(p, 'filterDepth')) === J(now0), 'a second press brings the changes back');
   await p.focus('#mw-undo'); await p.keyboard.press('Control+z'); await p.waitForTimeout(80); ok((await vals(p, 'cutoff'))[0] === 64, 'Ctrl+Z takes one step back');
   const u = await mid(p, '#mw-undo'); await p.mouse.move(u.x, u.y); await p.mouse.down(); await p.waitForTimeout(820); await p.mouse.up(); await p.waitForTimeout(150);

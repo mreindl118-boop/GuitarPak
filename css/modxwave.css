@@ -111,6 +111,7 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-wave { cursor: ns-resize; }
 .mw-note { cursor: ew-resize; }
 .mw-cap { position: absolute; left: 12px; top: 8px; color: var(--sl-ink-muted); font-size: 12.5px; pointer-events: none; }
+#mw-notecap { left: auto; right: 12px; } /* the handle for the start of a note lives in the left corner */
 .mw-word { position: absolute; bottom: 7px; color: var(--mw-c); font-size: 14px; white-space: nowrap; pointer-events: none; transition: color var(--sl-dur-fast); }
 .mw-word.on { color: var(--sl-ink); }
 .mw-wave .mw-word { left: calc(16px + var(--mw-at) * (100% - 32px)); transform: translateX(-50%); }

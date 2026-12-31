@@ -10,6 +10,12 @@ const J = JSON.stringify, FAKE = path.join(__dirname, 'fake-modx.js');
 const at = (id, p) => { const c = W.BY[id]; return c.whole ? c.key : W.partKey(p - 1, c.off); };
 const OUT = 'MIDIOUT3 (U6MIDI Pro)', LUMI = 'ROLI LUMI Keys BLOCK';
 
+const REST = async () => {
+  const E = window.App && App.modx ? App.modx.wire.engine : null, end = performance.now() + 1500;
+  for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(r));
+  while (E && performance.now() < end) { const q = E.queue(); if (!q.writes && !q.check) break; await new Promise(r => setTimeout(r, 8)); }
+};
+
 async function open(b, o) {
   o = o || {};
   const c = await b.newContext(Object.assign({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' }, o.context));
@@ -26,11 +32,16 @@ async function open(b, o) {
     if (o.off) __modx.off = true;
   }, { fresh: o.fresh, seed: o.seed, modx: o.modx, rig: o.rig, nomidi: o.nomidi, off: o.off });
   const p = await c.newPage(); p.errs = [];
+  // before anything is asked of the page: what was clicked or typed has been handled and painted, and what it wanted to
+  // change in the MODX has gone out and is confirmed (a fixed wait of 60 ms is too short on a slow machine)
+  const ask = p.evaluate.bind(p); p.evaluate = async (f, a) => { await ask(REST); return ask(f, a); };
   p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|favicon/.test(m.text())) p.errs.push(m.text()); });
+  // SL_SLOW=6 node tests/modxlink.test.js: the page on a processor six times slower, as on a busy test machine
+  if (+process.env.SL_SLOW > 1) await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SL_SLOW });
   await p.goto(o.url || env.URL);
   return p;
 }
-const ready = p => p.evaluate(() => __till(() => App.modx.state() === 'ready' && App.modx.fresh(), 25000));
+const ready = p => p.evaluate(() => __till(() => App.modx.state() === 'ready' && App.modx.fresh(), 45000));
 const val = (p, id, part) => p.evaluate(k => __modx.val(k), at(id, part));
 const vals = (p, id) => p.evaluate(k => k.map(x => __modx.val(x)), [1, 2, 3].map(q => at(id, q)));
 const mid = (p, s) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; }, s);

@@ -24,7 +24,7 @@
   if (!W || !A) return;
   var S = A.store;
   var SITE = 'https://mreindl118-boop.github.io', OLD = { deck: 1, liveset: 1, midihub: 1 };
-  var WAIT = 900, NEAR = 5000, FAR = 30000, REST = 3200, SURE = 8000, QUICK = 800, FRAME = 16;
+  var WAIT = 900, HELLO = 4000, NEAR = 5000, FAR = 30000, REST = 3200, SURE = 8000, QUICK = 800, FRAME = 16;
 
   var page = false, since = 0;           // the MODX Wave page is on screen, since when
   var stay = false;                      // own changes are not undone yet: the app may not take over by itself
@@ -112,7 +112,8 @@
     if (link.up && (yielding() || (page && A.rig && A.rig.owner === false))) next = 'link';
     else if (page && !link.up) {
       // give the app a moment to answer; after a lost connection it holds the MODX for about three seconds more
-      if (url() && !link.tried) wait = WAIT - (t - since);
+      // (it is there, but a slow or busy computer has not got its hello through yet: longer)
+      if (url() && !link.tried) wait = (link.opened ? HELLO : WAIT) - (t - since);
       if (link.lostAt) wait = Math.max(wait, REST - (t - link.lostAt));
       if (wait <= 0) next = 'midi';
     } else if (page && stay) next = 'midi';
