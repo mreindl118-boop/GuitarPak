@@ -7,7 +7,7 @@
   var SHARED = ['treble', 'bass', 'staff', 'ear', 'theory'];
   var MODES = { piano: SHARED.concat(['piano']), synth: SHARED.concat(['piano']), guitar: SHARED.concat(['neck']),
     bass: SHARED.concat(['neck']), drums: ['theory'], voice: SHARED, other: SHARED };
-  var PAGES = ['quiz', 'chords', 'theory', 'practiceplan'];
+  var PAGES = ['quiz', 'chords', 'theory']; // 3.0: not on Practice > Today, which has its own instrument pick
   var NOTES = {
     piano: 'Keyboard note exercises, shared notation and ear training, plus the actual keys scale lessons.',
     synth: 'Keyboard note exercises and keys lessons. Synth technique and patch programming are not a separate quiz curriculum.',

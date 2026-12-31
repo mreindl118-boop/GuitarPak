@@ -1,65 +1,116 @@
-# Practice session (Learn > Plan)
+# Practice session (the engine of Practice › Today)
 
-`js/practicesession.js` — prefix `ps-`, store `ps.*`, hook `App.practiceSession`
-/ `window.SLSession`, suite `tests/practicesession.test.js`.
+`js/practicesession.js` — prefix `ps-`, store `ps.*`, hook
+`App.practiceSession` / `window.SLSession`, suite
+`tests/practicesession.test.js`. The page around it: `docs/PRACTICE-PLAN.md`.
 
 ## What it is
 
-Not a page. Three small pieces on top of what the app already has:
+One practice session a day, in **two lanes**:
 
-1. **The session card** `#ps-card`, the first card of Learn > Plan (mounted by
-   `practiceplan.js` init).
-2. **The countdown chip** `#ps-chip` in the top bar, shown only while a block
-   runs. A tap opens the session card (or the check-in when time is up).
-3. **The check-in dialog** `#ps-check` after every block.
+- **Technique** — skills: fingers, scales, chords, theory.
+- **Songs** — the specifics: one song at a time.
+
+Not a page of its own. It draws three things into the Today page (the setup
+card `#ps-card`, the lanes `#ps-lanes`, the count `#pp-count`), keeps a
+countdown chip `#ps-chip` in the top bar while a block runs, and asks a short
+check-in `#ps-check` after every block.
 
 ## How a session is built
 
-- Pick one or more of Guitar / Keys / Bass / Voice. Default = the weekday's
-  suggestion (`SUGGEST`, Sun..Sat).
-- Pick the minutes (stepper in 5s, chips 10-60; 5 minutes per part at least,
-  120 at most). The last choice is remembered (`ps.len`).
-- The minutes split **evenly into parts, one instrument after the other**.
-  Inside a part every block keeps its share (`fit`), 2 minutes at least; under
-  12 minutes a part keeps only its `core` blocks.
-- **Voice is the only thing that rides on another instrument.** Voice plus an
-  instrument offers "Sing with <instrument>" (a sing-and-play part right after
-  that instrument: play alone, hum, speak, sing) or "On its own".
-- **Keys uses the teacher's plan when one was accepted** (`teacherBlocks`): the
-  blocks are the Plan's own piano items and start through
-  `App.practicePlan.launch`, so the Plan's measured completion still applies.
-  Without accepted notes the built-in Keys template is used.
+- **Instrument:** one or more of Guitar, Keys, Bass, Voice. The default is the
+  weekday's suggestion (`SUGGEST`, Sunday to Saturday).
+- **How long?** A stepper in fives and the chips 10 15 20 30 45 60. At least
+  5 minutes per instrument, 120 at most; a tap that asks for less or more
+  keeps the number and says why in a toast. The last choice is kept (`ps.len`).
+- **What?** Technique, Songs or Both (`ps.kind`, default `both`).
+- **Parts.** Each instrument has a technique part and a song part
+  (`TEMPLATES`). They are played one instrument after the other: its technique
+  first, then its song work.
+- **Minutes.** With both lanes the time is shared about 45 % technique and
+  55 % songs (`SHARE`), then evenly between a lane's parts. Inside a part every
+  block keeps its share, 2 minutes at least; a part with less than 12 minutes
+  keeps only its core blocks (`fit`).
+- **Voice rides in the Songs lane.** Voice plus another instrument offers
+  "Sing with `<instrument>`": a sing-and-play part right after that
+  instrument, or "On its own". With only Technique shown, Voice practices on
+  its own.
+- **Guitar by weekday:** Friday is chords and neck, every other day scales and
+  lead. Block ids are stable, so a finished block stays finished when the
+  setup changes.
+
+## The Songs lane
+
+- **Song picker** `#ps-song` (`ps.song`): the app's song list
+  (`App.songList.all()`, optional) plus songs that only the teacher's notes
+  name. A song marked for this week reads "· this week".
+- A song block opens the picked song in the tool the song list says
+  (`App.songList.open(id)`): its chart, its saved song, its library item. A
+  song that is only a name in the notes, or no song at all, opens the block's
+  own tool (Charts for Keys, the Woodshed for Guitar and Bass, Voice for
+  Voice).
+- Under the picker: the teacher's notes for that song. The chips above it are
+  the teacher's "how to practice" list, or three built-in ones.
+
+## The teacher's notes beside the blocks
+
+`App.practicePlan.teacher()` gives the notes (see `docs/PRACTICE-PLAN.md`).
+A technique note shows under the Keys block of its skill (`five`, `scale`,
+`chords`, `theory`, `improv`): this week's first, two at most. Everything here
+is optional: with no notes, no song list and no Exercises door the session
+works the same, with its built-in blocks.
 
 ## Running a block
 
-`start(uid)` sets the Learn category to the part's instrument, pushes the
-block's key / scale / tempo over the bus (`fb:set`, `tempo`, `fb:practice` for
-the Neck runner), switches to the block's page and shows its one-line hint as
-an `App.toast`. A block that names `at` (a selector) opens with that part of
-the page in view: Friday's guitar block "One-minute changes" lands on the
-one-minute chord changes card of Chords (`#ch-cc-card`). The clock (`ps.run`) is wall-clock based and ticks on a 500 ms
-interval; `App.wake` tag `ps-run` keeps the screen on.
+`start(uid)` sets the Learn category to the block's instrument, hands on its
+key, scale and tempo (`fb:set`, `tempo`, `fb:practice` for the Neck runner),
+opens its tool and shows its one-line hint as an `App.toast`. Three blocks
+open more than a page:
 
-- 1 minute left (blocks over 2 minutes): one soft beep.
-- Time up: the alarm chimes every 2 s (through `App.getAudio()`, so master
-  volume applies) until the check-in is touched, 1 minute at most. `ps.sound`
-  switches the sound off; the dialog still opens.
-- Check-in: focus (Locked in / Drifted / Lost it) and difficulty (Too easy /
-  Just right / Too hard), an optional note, one line of advice, then **Next**
-  starts the following block straight away.
+- Five-finger exercise asks the Keys lessons for lesson `five-r`
+  (`App.keysLessons.open`), when that lesson exists.
+- Chord shapes asks Exercises for the unit `shapes` on the piano
+  (`App.exercises.open`), when that door exists.
+- A block that names `at` (a selector) opens with that part of its page in
+  view: Friday's "One-minute changes" lands on `#ch-cc-card` of Chords.
 
-## Rules it keeps
+The clock (`ps.run`) runs on the wall clock with a 500 ms ticker. Pause,
+Resume, +1 min, "I'm done" and "Open `<tool>`" are on the setup card; the chip
+in the top bar shows the time left on every page. A short beep comes one
+minute before the end of a block longer than two minutes. When the time is up
+the alarm repeats every two seconds until the check-in is touched, one minute
+at most (`ps.sound`, on by default, switches both sounds).
+A reload brings a running block back **paused**: sound and the clock never
+start by themselves. Nothing starts at boot.
 
-- Nothing starts, sounds, prompts or switches pages at boot or on a reload. A
-  block that was running comes back **paused**.
-- No new page, pill or tab. Outside Learn > Plan only the chip shows, and only
-  during a session.
-- It never writes other modules' progress. Its own record is
-  `ps.log[day] = { picks, len, sing, blocks: { uid: { done, focus, fit, note,
-  secs, at } }, win }`, 90 days kept.
+## Check-in and the log
 
-## Not done yet
+The check-in asks how the focus was and whether the block fitted, with room
+for a note, then offers the next open block. `ps.log[day] = { picks, len,
+sing, blocks: { uid: { done, secs, focus, fit, note, at } }, win }`, kept for
+90 days. The head of the page reads its count, the streak and "This week: N
+days, M min" from it.
 
-- The controller remote's Next / Back still drive the Plan's own blocks.
-- No per-day history view of the check-ins (the data is stored).
-- Bass exercises are 4-string; a 5-string's low B is not covered.
+## The controller remote
+
+`remote(action)`, called by the page's `onRemote`:
+
+- **next** — time is up: opens the check-in. Else starts the next open block.
+  With the last open block running: "I'm done" (the check-in).
+- **back** — opens the running block's tool again; a paused clock goes on.
+- **stop** — pauses the running block.
+
+Each returns a short label for the remote's display, or `false` when there is
+nothing to do.
+
+## Store, events, API
+
+Store: `ps.kind`, `ps.song`, `ps.len`, `ps.sound`, `ps.log`, `ps.run`.
+Bus: `ps:state` (a block started, finished or was cancelled); it listens to
+`practiceplan:shown`.
+
+`App.practiceSession = { mount, state, setPicks, setLength, setKind, setSong,
+start, pause, resume, finish, cancel, repaint, remote }`. `state()` returns
+`{ day, picks, sing, kind, song, songs, minutes, lanes [{ id, name, min }],
+parts [{ lane, inst, name, min, blocks }], log, run, streak, week { days, min
+} }`. Tests also use `_weekday(n)` and `_skip(ms)`.

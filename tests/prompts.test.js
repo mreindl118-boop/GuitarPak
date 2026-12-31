@@ -1,5 +1,6 @@
-// RANDOM PRACTICE PROMPTS on Learn > Plan (js/practiceplan.js, #pp-prompts).
-// The card came over from the Trainer page in 2.5.1 with the same four
+// RANDOM PRACTICE PROMPTS on Practice > Today (js/practiceplan.js, #pp-prompts:
+// the "Random ideas" fold since 3.0; this suite opens it once, the way a person
+// leaves it open). The card came over from the Trainer page in 2.5.1 with the same four
 // buttons: Random key, Random mode, Random chord, Random challenge. A prompt
 // is an idea, not a block: nothing is timed, counted or stored. When a prompt
 // carries a key (and a scale, and a tempo), "Go" hands it to the fretboard
@@ -40,6 +41,7 @@ async function open(browser, viewport) {
     if (sessionStorage.getItem('seeded')) return; // once: a reload keeps what the app saved
     sessionStorage.setItem('seeded', '1');
     ['help.seen', 'help.done', 'qz.landed'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    localStorage.setItem('guitarlab.pp.open', JSON.stringify({ ideas: true })); // the fold was left open
   });
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
@@ -52,7 +54,7 @@ async function open(browser, viewport) {
 (async () => {
   const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
 
-  console.log('# the card on Learn > Plan, first visit');
+  console.log('# the fold on Practice > Today, first visit');
   let { ctx, page, errs } = await open(browser);
   const first = await page.evaluate(async () => {
     App.switchTo('practiceplan'); await __wait(250);
@@ -63,13 +65,13 @@ async function open(browser, viewport) {
       old: ['tr-pr-key', 'tr-pr-mode', 'tr-pr-chord', 'tr-pr-chal', 'tr-pr-go', 'panel-trainer'].filter(id => __q(id)),
       pills: Array.from(document.querySelectorAll('#subnav .subtab')).map(b => b.textContent.trim()).join('|') };
   });
-  ok(first.cards.slice(0, 3).join() === 'ps-card,pp-prompts,pp-profile', 'the prompts are the second card of Plan, right under the practice session: ' + J(first.cards));
-  ok(first.h === 'Random practice prompts' && first.btns.join() === 'pp-pr-key=Random key,pp-pr-mode=Random mode,pp-pr-chord=Random chord,pp-pr-chal=Random challenge',
+  ok(first.cards.join() === 'ps-card,pp-notesd,pp-prompts', 'the prompts are the last fold of Today, under the session and the teacher’s notes: ' + J(first.cards));
+  ok(first.h === 'Random ideas' && first.btns.join() === 'pp-pr-key=Random key,pp-pr-mode=Random mode,pp-pr-chord=Random chord,pp-pr-chal=Random challenge',
     'the card has its name and the four buttons it had on the Trainer: ' + J([first.h, first.btns]));
   ok(first.pr.cur === 'Press a button for a prompt…' && first.pr.empty && !first.pr.go && !first.pr.prev && first.pr.hist.length === 0,
     'before a press: the hint line, no Go button, no Previous list: ' + J(first.pr));
   ok(/^Go\s+Fretboard$/.test(first.goLabel) && /fretboard/i.test(first.goTitle) && first.role === 'status', 'Go names the Fretboard and the prompt line is announced: ' + J([first.goLabel, first.goTitle, first.role]));
-  ok(first.old.length === 0 && first.pills === 'Exercises|Plan|Woodshed|Circle', 'no Trainer page or Trainer control is back, and the Practice section has no new button: ' + J([first.old, first.pills]));
+  ok(first.old.length === 0 && first.pills === 'Today|Exercises|Woodshed|Circle', 'no Trainer page or Trainer control is back, and the Practice section has no new button: ' + J([first.old, first.pills]));
 
   console.log('# Random mode');
   const mode = await page.evaluate(async () => ({ pr: __roll('pp-pr-mode', [__at(9, 12), __at(12, 13)]), go: await __go(), back: __pr() }));
@@ -158,18 +160,18 @@ async function open(browser, viewport) {
   const reloaded = await page.evaluate(async () => { App.switchTo('practiceplan'); await __wait(250); return __pr(); });
   ok(reloaded.cur === 'Press a button for a prompt…' && reloaded.empty && !reloaded.go && !reloaded.prev && reloaded.hist.length === 0, 'after a reload the card starts empty again: ' + J(reloaded));
 
-  console.log('# the rest of the Plan page is as it was');
+  console.log('# the rest of the Today page works beside it');
   const plan = await page.evaluate(async () => {
     __roll('pp-pr-chal', [__at(4, 6), __at(6, 12)]);
-    const tour = !!document.querySelector('#pp-prompts') && !!document.querySelector('#pp-today') && !!document.querySelector('#pp-gaps');
-    const start = document.querySelector('#pp-today [data-pp-open]'), title = start.closest('li').querySelector('h3').textContent.trim();
+    const tour = !!document.querySelector('#pp-prompts') && !!document.querySelector('#ps-card') && !!document.querySelector('#ps-lanes');
+    const start = document.querySelector('#ps-lanes [data-ps-open]'), title = start.querySelector('.ps-t b').textContent.trim();
     start.click(); await __wait(200);
-    const page1 = App.active; App.switchTo('practiceplan'); await __wait(200);
+    const page1 = App.active; App.practiceSession.cancel(); App.switchTo('practiceplan'); await __wait(200);
     __q('ps-start').click(); await __wait(200);
     const run = App.practiceSession.state().run, page2 = App.active; App.practiceSession.cancel(); App.switchTo('practiceplan'); await __wait(200);
     return { tour: tour, title: title, page1: page1, page2: page2, ran: !!run, pr: __pr() };
   });
-  ok(plan.page1 !== 'practiceplan' && plan.ran && plan.page2 !== 'practiceplan', 'a plan block and the practice session still start from their own buttons: ' + J([plan.title, plan.page1, plan.page2, plan.ran]));
+  ok(plan.page1 !== 'practiceplan' && plan.ran && plan.page2 !== 'practiceplan', 'a block and the Start button still start the session from their own buttons: ' + J([plan.title, plan.page1, plan.page2, plan.ran]));
   ok(/^Play the diatonic chords of Gb major: /.test(plan.pr.cur) && plan.tour, 'and the prompt is untouched by them: ' + J(plan.pr.cur));
   ok(errs.length === 0, 'no page error' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();

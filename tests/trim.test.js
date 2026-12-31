@@ -35,7 +35,7 @@
 //
 // A2a = the Trainer page is out (2.5.1). One-minute chord changes is a card on
 // Chords with the Trainer's saved pair and best scores, the random prompts are
-// a card on Plan (suite prompts); the session log and the interval ear trainer
+// a fold on Practice > Today (3.0; suite prompts); the session log and the interval ear trainer
 // are gone:
 //   - no Trainer panel, pill, tour or control; an old link lands on Chords and
 //     says where things went, a remembered Train member says it once
@@ -66,7 +66,7 @@ const PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 
 // pages that left the app: App.switchTo(id) goes where MOVED in js/app.js says (home when it names no page) and says why
 const STUDIO = { say: /Studio is no longer part of soundLAB\./, to: 'quiz' };
 const MOVED = { arrange: STUDIO, tracks: STUDIO, song: STUDIO, ideas: STUDIO,
-  trainer: { say: /Trainer page is gone\. Chord changes are on Guitar › Chords, random prompts on Practice › Plan, ear tests in Exercises\./, to: 'chords' },
+  trainer: { say: /Trainer page is gone\. Chord changes are on Guitar › Chords, random ideas on Practice › Today, ear tests in Exercises\./, to: 'chords' },
   synth: { say: /Synth page is gone\..*pick a synth under Keyboard sound/, to: 'piano' },
   lumipractice: { say: /LUMI practice page is gone\..*drills are in Practice › Exercises\..*Key lights work on every page/, to: 'piano' } };
 // a tab or pill with one of these names would be a way into a removed page ("Songs" is not "Song")
@@ -220,7 +220,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   ok(gone.cards.length === 0, 'Settings has no Studio card and no Plugins card' + lines(gone.cards));
   ok(gone.pads === 8 && gone.remap, 'Pads is play-only: eight pads and Remap stay: ' + J([gone.pads, gone.remap]));
 
-  console.log('# A2a the Trainer page is gone; one-minute chord changes is on Chords with the old pair and best score, the random prompts are on Plan');
+  console.log('# A2a the Trainer page is gone; one-minute chord changes is on Chords with the old pair and best score, the random prompts are on Practice > Today');
   const a2 = await page.evaluate(async () => {
     const q = id => document.getElementById(id), o = {};
     App.switchTo('shed'); await __wait(200);
@@ -236,11 +236,11 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     App.switchTo('quiz'); await __wait(150);
     return o;
   });
-  ok(a2.pills === 'Exercises|Plan|Woodshed|Circle' && !a2.script, 'the Woodshed\'s section is Exercises | Plan | Woodshed | Circle (no Trainer) and js/trainer.js is not loaded: ' + J([a2.pills, a2.script]));
+  ok(a2.pills === 'Today|Exercises|Woodshed|Circle' && !a2.script, 'the Woodshed\'s section is Today | Exercises | Woodshed | Circle (no Trainer) and js/trainer.js is not loaded: ' + J([a2.pills, a2.script]));
   ok(a2.cards.join('|') === 'Chord explorer|Progression player|One-minute chord changes', 'Chords has three cards, the third is One-minute chord changes: ' + J(a2.cards));
   ok(a2.pair.join() === 'Am,F' && a2.best === 'Best: 31', 'the card opens on the pair the Trainer saved (Am, F) with its best score: ' + J([a2.pair, a2.best]));
   ok(a2.rest[0] === '60' && a2.rest[1] === true && a2.rest[2] === true, 'at rest: 60 on the clock, the +1 button locked, Start open: ' + J(a2.rest));
-  ok(a2.prompts === 'Random key|Random mode|Random chord|Random challenge', 'Plan has the random prompts with their four buttons: ' + J(a2.prompts));
+  ok(a2.prompts === 'Random key|Random mode|Random chord|Random challenge', 'Today has the random prompts with their four buttons: ' + J(a2.prompts));
 
   console.log('# A1 the kept sounds work with no engine');
   const snd = await page.evaluate(async () => {
@@ -477,7 +477,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     const train = document.querySelector('#tabbar .tabbar-btn[data-group="gtheory"]');
     if (train) train.click();
     await __wait(200);
-    o.train = [App.active, __shown(), __seen('quiz')]; o.trainToast = __toast(); o.member = read('app.gtab.gtheory');
+    o.train = [App.active, __shown(), __seen('practiceplan')]; o.trainToast = __toast(); o.member = read('app.gtab.gtheory');
     if (t) { t.hidden = true; t.textContent = ''; }
     App.switchTo('piano'); await __wait(150);
     const again = document.querySelector('#tabbar .tabbar-btn[data-group="gtheory"]');
@@ -488,9 +488,9 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   });
   ok(stale2.boot.join() === 'chords,chords,true' && MOVED.trainer.say.test(stale2.bootToast) && stale2.bootTab === 'chords',
     'app.tab = trainer boots to Chords, says where the Trainer went, and stores a real page: ' + J([stale2.boot, stale2.bootToast, stale2.bootTab]));
-  ok(stale2.train.join() === 'quiz,quiz,true' && MOVED.trainer.say.test(stale2.trainToast) && stale2.member === 'quiz',
-    'the Practice tab remembered the Trainer: it opens Exercises, says it once, and remembers Exercises: ' + J([stale2.train, stale2.trainToast, stale2.member]));
-  ok(stale2.again[0] === 'quiz' && stale2.again[1] === '', 'the next tap on Practice says nothing: ' + J(stale2.again));
+  ok(stale2.train.join() === 'practiceplan,practiceplan,true' && MOVED.trainer.say.test(stale2.trainToast) && stale2.member === 'practiceplan',
+    'the Practice tab remembered the Trainer: it opens the section\'s first page (Today since 3.0), says it once, and remembers that page: ' + J([stale2.train, stale2.trainToast, stale2.member]));
+  ok(stale2.again[0] === 'practiceplan' && stale2.again[1] === '', 'the next tap on Practice says nothing: ' + J(stale2.again));
   ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale Trainer ids)' + lines(errs.concat(logs)));
   await ctx.close();
 
