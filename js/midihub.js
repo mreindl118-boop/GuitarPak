@@ -1846,7 +1846,7 @@
       '.mh-mono{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px;color:var(--text)}' +
       '.mh-seg{margin:0 0 12px;flex-wrap:wrap}' +
       '.mh-kb{position:relative;height:150px;user-select:none;touch-action:none}' +
-      '.mh-wk{position:absolute;top:0;bottom:0;background:#f4f1ea;border:1px solid #8a8378;border-radius:0 0 5px 5px;color:#5a5248;font-size:10px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;cursor:pointer}' +
+      '.mh-wk{position:absolute;top:0;bottom:0;background:#f4f1ea;border:1px solid #8a8378;border-radius:0 0 5px 5px;color:#5a5248;font-size:12px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;cursor:pointer}' +
       '.mh-bk{position:absolute;top:0;height:60%;background:#1b1719;border:1px solid #000;border-radius:0 0 4px 4px;z-index:2;cursor:pointer}' +
       '.mh-wk.on{background:var(--accent)}.mh-bk.on{background:var(--accent-dim)}' +
       '.mh-vs{text-align:center}.mh-vs input[type=range]{writing-mode:vertical-lr;direction:rtl;height:120px;width:30px}' +
@@ -1855,11 +1855,11 @@
       '.mh-val{min-width:26px;text-align:right}' +
       '.mh-rule{padding:10px 14px;margin-bottom:8px}.mh-rule.off{opacity:.55}.mh-rule .row{margin-bottom:6px}.mh-rule .row:last-child{margin-bottom:0}.mh-w{width:44px}' +
       '.mh-rule input[type=number],.mh-sxcard input[type=number]{width:68px}' +
-      '.mh-hexin{width:40px;text-align:center}' +
+      '.mh-hexin{width:46px;padding-left:4px;padding-right:4px;text-align:center}' +
       '#mh-raw,#mh-rx{width:100%;min-height:64px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}' +
       '.mh-err{color:var(--red)}' +
       '.mh-mon{height:420px;overflow:auto;background:var(--card2);border:1px solid var(--line);border-radius:8px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px}' +
-      '.mh-r{display:grid;grid-template-columns:64px 34px 34px 1fr 1fr;gap:8px;padding:2px 8px;border-bottom:1px solid var(--line-soft)}.mh-r.in .mh-dir{color:var(--accent)}.mh-r.out .mh-dir{color:var(--green)}.mh-t,.mh-hex{color:var(--muted)}' +
+      '.mh-r{display:grid;grid-template-columns:64px 34px 34px 1fr 1fr;gap:8px;padding:2px 8px;border-bottom:1px solid var(--line-soft)}.mh-r.in .mh-dir{color:var(--accent-ink)}.mh-r.out .mh-dir{color:var(--sl-ok,var(--green))}.mh-t,.mh-hex{color:var(--muted)}' +
       '.mh-learn ol,.mh-learn ul{padding-left:20px;line-height:1.5}.mh-learn h3{margin-top:16px}' +
       '.mh-table{border-collapse:collapse;width:100%;font-size:13px}.mh-table td,.mh-table th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}.mh-table th{background:var(--card2)}' +
       '.mh-toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--card);border:1px solid var(--accent);padding:8px 14px;border-radius:9px;z-index:50;font-size:13px}' +
@@ -1874,7 +1874,7 @@
       '.mh-knob svg{width:72px;height:72px}.mh-knob.hero svg{width:132px;height:132px}.mh-knob.hero{padding:14px 28px 12px}' +
       '.mh-ktrack{fill:none;stroke:var(--line);stroke-width:6;stroke-linecap:round}.mh-karc{fill:none;stroke:var(--accent);stroke-width:6;stroke-linecap:round}' +
       '.mh-kptr{stroke:var(--text);stroke-width:4;stroke-linecap:round}' +
-      '.mh-kv{font:400 26px/1 var(--font-display);font-variant-numeric:tabular-nums}.mh-knob.hero .mh-kv{font-size:40px}.mh-kn{font-size:13px;font-weight:600}.mh-knob small{font-size:11px}' +
+      '.mh-kv{font:400 26px/1 var(--font-display);font-variant-numeric:tabular-nums}.mh-knob.hero .mh-kv{font-size:40px}.mh-kn{font-size:13px;font-weight:600}.mh-knob small{font-size:12px}' +
       '.mh-cv h3{margin:16px 0 8px}' +
       '.mh-cv-prog{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-top:16px}.mh-cv-prog .btn{min-height:52px;font-size:16px}' +
       '.mh-cv-pnum{display:grid;justify-items:center;gap:2px;min-width:110px}.mh-cv-pnum b{font:400 44px/1 var(--font-display)}' +

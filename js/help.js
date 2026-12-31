@@ -20,7 +20,7 @@
       { sel: '#pp-prompts', t: 'Random ideas', x: 'Not sure what to play? Tap a button and it deals you a key, a mode, a chord or a challenge. When the prompt has a key, Go sets up the Fretboard for it and starts the runner.' }
     ],
     metronome: [
-      { t: 'Metronome', x: 'It opens over whatever page you’re on and keeps clicking after you close it — the icon in the top corner glows and pulses on the beat while it runs. Its tempo is the ONE shared tempo: the Jam band and the practice runners follow it.' },
+      { t: 'Metronome', x: 'It opens over whatever page you’re on and keeps clicking after you close it — the icon in the top corner glows and pulses on the beat while it runs. Its tempo is the one shared tempo: the Jam band and the practice runners follow it.' },
       { sel: '#met-tap', t: 'Tap tempo', x: 'Tap along to a song and the BPM follows your taps. −5 / −1 / +1 / +5 and the slider fine-tune it.' },
       { sel: '#met-dots', t: 'Accents', x: 'Tap a beat dot to cycle it between accent, normal and muted.' },
       { sel: '#met-trbox', t: 'Tempo trainer', x: 'Speeds you up automatically: +N BPM every M bars until the target. Sounds lets you pick each click’s voice.' }
@@ -91,7 +91,7 @@
       { sel: '#st-now', t: 'Your synth, on this screen', x: 'The sound the synth is on, its Part and program. Prev and Next step programs; Save preset keeps the sound, the strips, the buttons, the Scene, the key split and the app’s key as one preset. The grid under it is your Live set page (or your pinned sounds).' },
       { sel: '.st-strips', t: 'Strips, not knobs', x: 'Tap or drag anywhere along a strip; drag up or down away from it for fine steps. The Super Knob is the wide one. The row picker is the synth’s knob-function button: Favourites is yours, the others follow the MODX rows; Assign knobs are named by what the Performance wired them to.' },
       { sel: '#st-chips', t: 'Buttons and Scenes', x: 'Arp and Motion seq are the panel buttons; Split sends the keys below a point to another Part; Assign 1 and 2 are the two switches by the Super Knob; Scenes 1–8 recall what the Performance stored in them.' },
-      { sel: '#st-explain', t: 'Explain', x: 'Switch on the ? and every control gets a line about what it does on the synth and what it sends. Edit shows everything: knob pages, every button, your Sounds with the bank browser, the Scope and the Map.' }
+      { sel: '#st-explain', t: 'Explain', x: 'Switch on Explain and every control gets a line about what it does on the synth and what it sends. Edit shows everything: knob pages, every button, your Sounds with the bank browser, the Scope and the Map.' }
     ],
     liveset: [
       { sel: '#st-lvgrid', t: 'Pages of 16', x: 'A Live set is pages of 16 slots, like the synth’s own Live Sets. Edit slots, then tap a slot to put a preset on it (or a MODX Live Set slot). Tap a filled slot to load it; Next and Prev step through them across pages.' },

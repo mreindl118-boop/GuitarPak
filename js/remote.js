@@ -369,7 +369,7 @@
     '.rm-list{display:grid;gap:8px;margin:10px 0 12px}' +
     '.rm-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;transition:border-color .2s,background .2s}' +
     '.rm-row.fired{border-color:var(--accent-line);background:var(--accent-soft)}' +
-    '.rm-name{display:flex;flex-direction:column;font-weight:600}.rm-name small{font-weight:400;font-size:11.5px}' +
+    '.rm-name{display:flex;flex-direction:column;font-weight:600}.rm-name small{font-weight:400;font-size:12px}' +
     '.rm-what{grid-column:1/-1;grid-row:2;overflow-wrap:anywhere}.rm-row .btn{min-height:var(--h-ctl,40px)}.rm-row .btn[hidden]{display:none}' +
     '.rm-latch{grid-column:1/-1;display:flex;gap:6px;align-items:center}.rm-note{margin:6px 0 0}');
 

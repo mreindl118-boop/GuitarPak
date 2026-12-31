@@ -140,7 +140,7 @@
   --sl-key-black: #262a31;
   --sl-string: #6f7384;
   --sl-fret: #c9ccd8;
-  --sl-focus: 0 0 0 3px rgba(201, 111, 10, 0.5);
+  --sl-focus: 0 0 0 3px rgba(138, 74, 0, 0.75);   /* 3:1 or more on a white card (the half-clear amber was 1.9:1) */
   --sl-shadow-1: 0 1px 3px rgba(0, 0, 0, 0.1);
   --sl-shadow-2: 0 10px 30px rgba(23, 26, 31, 0.08);
 }

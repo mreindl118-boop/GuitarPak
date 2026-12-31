@@ -333,7 +333,7 @@
     '.th-noterow,.th-chordrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}' +
     '.th-note{border-color:var(--deg-c,var(--line));gap:7px;}' +
     '.th-note b{color:var(--deg-c,var(--accent));}' +
-    '.th-iv{color:var(--muted);font-size:11.5px;}' +
+    '.th-iv{color:var(--muted);font-size:12px;}' +
     '.th-chord{cursor:pointer;font-family:inherit;color:var(--text);gap:7px;border-color:var(--deg-c,var(--line));}' +
     '.th-chord b{color:var(--deg-c,var(--accent));}' +
     '.th-mt{margin-top:14px;}' +

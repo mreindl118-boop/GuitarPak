@@ -1460,7 +1460,7 @@
       '@media (min-width:1100px){.pn-stage:not(.pn-v) svg{width:100%;height:auto}' +
         // labels sized up to offset the ~0.84 scale
         '.pn-stage:not(.pn-v) .pn-dott{font-size:12.5px}.pn-stage:not(.pn-v) .pn-fing,.pn-stage:not(.pn-v) .pn-fingb{font-size:12.5px}' +
-        '.pn-stage:not(.pn-v) .pn-qwl,.pn-stage:not(.pn-v) .pn-qwlb{font-size:11px}.pn-stage:not(.pn-v) .pn-oct{font-size:12.5px}}' +
+        '.pn-stage:not(.pn-v) .pn-qwl,.pn-stage:not(.pn-v) .pn-qwlb{font-size:12px}.pn-stage:not(.pn-v) .pn-oct{font-size:12.5px}.pn-stage:not(.pn-v) .pn-rangel{font-size:12.5px}}' +
       '.pn-key{cursor:pointer;transition:fill 60ms ease}' +
       '.pn-nxtring{animation:pn-nx 1.1s ease-in-out infinite}' +
       '@keyframes pn-nx{0%,100%{opacity:0.6}50%{opacity:0.25}}' +

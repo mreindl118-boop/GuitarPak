@@ -54,6 +54,7 @@
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 60%, transparent);
   --accent-ink: var(--accent);  /* accent as TEXT (deepened in the light theme) */
+  --focus-ring: var(--accent);  /* the keyboard focus ring (the deeper amber in the light theme) */
   --warn: #ffb36b;
   --h-ctl: 34px;          /* one height for toolbar controls (38 on touch) */
   --teal: #4cc9b0;
@@ -92,6 +93,7 @@
   /* accent-colored labels (active tab / pill / seg / chip) need >= 4.5:1 on
      the pale cards; follows Settings › Accent via the inline --accent */
   --accent-ink: color-mix(in srgb, var(--accent) 70%, #000);
+  --focus-ring: var(--accent-ink);   /* the fill amber is under 3:1 on the grey grounds */
   --warn: #9a5a0c;
   /* status colors re-inked for text on a light card (>= 4.5:1) */
   --teal: #12806b;
@@ -427,7 +429,7 @@ html:not(.ctx-open) .ctxbar, .ctxbar[hidden] { display: none; }
 .key-link { cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
 .key-link::after { content: ''; flex: none; width: 6px; height: 6px; border-right: 1.5px solid var(--label); border-bottom: 1.5px solid var(--label); transform: translateY(-2px) rotate(45deg); }
 @media (hover: hover) { .key-link:hover { color: var(--accent-ink); } }
-.key-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.key-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 6px; }
 /* "Use it on": the key travels to another tool */
 .cx-go { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .cx-go-label { font-size: 12.5px; color: var(--muted); margin-right: 2px; }
@@ -611,6 +613,10 @@ details.tips > :not(summary) { margin-top: 4px; line-height: 1.55; }
 @media (hover: hover) { .btn:hover { border-color: var(--accent-line); } }
 .btn:active { transform: translateY(1px); background: var(--inset); }
 
+/* a label dressed as a button (a file picker's "Import" or "Open file") centers its words the way
+   a real button does; it sat at the top of its box until 3.0 */
+label.btn { display: inline-flex; align-items: center; justify-content: center; }
+
 .btn.primary {
   background: var(--accent);
   color: #221302;
@@ -675,6 +681,20 @@ select, input[type="number"], input[type="text"] {
   font-weight: 500;
   font-family: var(--font-body);
 }
+/* 3.0: every other typing field (no type, password, search, date ...) and text area wears the same
+   face. Until then they kept the browser's grey box (the note under a chart keyboard, the GitHub key
+   in Settings). :where() has no weight of its own, so a module's own class still wins. */
+:where(input:not([type]), input[type="password"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="date"], textarea) {
+  background-color: var(--card2);
+  color: var(--text);
+  border: 1px solid var(--ctl-border);
+  border-radius: 10px;
+  padding: 6px 12px;
+  min-height: var(--h-ctl);
+  font-size: 15px;
+  font-weight: 500;
+}
+:where(input:not([type]), input[type="password"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="date"], textarea)::placeholder { color: var(--muted); opacity: 0.85; }
 
 /* Dropdowns read as flat app buttons with a chevron. The chevron is the ONLY
    background image, and it carries explicit repeat/position/size — a shorthand
@@ -700,10 +720,10 @@ select option { background: var(--card); color: var(--text); font-weight: 500; }
 /* typing fields + dropdowns: an accent halo instead of the outline; every
    other control (sliders, checkboxes, buttons) keeps the global ring */
 select:focus, input[type="number"]:focus, input[type="text"]:focus { outline: none; border-color: var(--accent-line); }
-select:focus-visible, input[type="number"]:focus-visible, input[type="text"]:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+select:focus-visible, input[type="number"]:focus-visible, input[type="text"]:focus-visible { border-color: var(--focus-ring); box-shadow: 0 0 0 3px var(--accent-soft); }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 6px; }
 
 input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
 
@@ -942,8 +962,8 @@ button .ic, .chip .ic { display: inline-block; }
     padding: 6px 2px 4px;
     border: 0;
     border-radius: 10px;
-    font-size: 11px;
-    letter-spacing: 0.3px;
+    font-size: 12px;
+    letter-spacing: 0.2px;
   }
   .tabbar-bottom .tabbar-btn.active { background: transparent; }
   /* the active section gets a soft pill behind its icon, not color alone */
@@ -1006,7 +1026,7 @@ button .ic, .chip .ic { display: inline-block; }
 @media (max-width: 900px) { .vx-wrap { grid-template-columns: minmax(0, 1fr); } }
 .vx-inrow, .vx-modes, .vx-tr { margin-bottom: var(--sl-space-3); }
 .vx-meters { display: grid; gap: 4px; min-width: 110px; }
-.vx-m { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--sl-ink-muted); }
+.vx-m { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sl-ink-muted); }
 .vx-m i { flex: 1; height: 7px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); overflow: hidden; }
 .vx-m b { display: block; height: 100%; width: 0; background: var(--sl-ok); transition: width 60ms linear; }
 .vx-m b.clip { background: var(--sl-bad); }
@@ -1033,13 +1053,13 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-hint.bad { color: var(--sl-bad); }
 .vx-sub { min-height: 16px; }
 .vx-tone { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; }
-.vx-chip { font-size: 11px; line-height: 1.2; padding: 3px 8px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); border: 1px solid var(--sl-line); color: var(--sl-ink); }
+.vx-chip { font-size: 12px; line-height: 1.2; padding: 3px 8px; border-radius: var(--sl-radius-pill); background: var(--sl-surface-2); border: 1px solid var(--sl-line); color: var(--sl-ink); }
 .vx-chip.good { border-color: var(--sl-ok); }
 .vx-chip.ok { border-color: var(--sl-accent); }
 .vx-chip.bad { border-color: var(--sl-bad); }
 .vx-chip.idle { color: var(--sl-ink-muted); }
 .vx-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; margin-bottom: var(--sl-space-3); }
-.vx-n { display: inline-flex; flex-direction: column; align-items: center; min-width: 48px; padding: 3px 8px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--sl-line); font-size: 11px; color: var(--sl-ink-muted); font-variant-numeric: tabular-nums; }
+.vx-n { display: inline-flex; flex-direction: column; align-items: center; min-width: 48px; padding: 3px 8px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--sl-line); font-size: 12px; color: var(--sl-ink-muted); font-variant-numeric: tabular-nums; }
 .vx-n b { font-size: 15px; color: var(--sl-ink); }
 .vx-n.good { border-bottom-color: var(--sl-ok); }
 .vx-n.ok { border-bottom-color: var(--warn); }
@@ -1064,6 +1084,8 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-pat { margin: calc(var(--sl-space-2) * -1) 0 var(--sl-space-3); }
 /* label.field is inline-flex, which beats the hidden attribute: the Sing to row hides its fields here */
 .vx-modes > label.field[hidden], .vx-pat[hidden], .vx-pin[hidden] { display: none; }
+/* a phone: "Warm-up" stays one word in the Sing to switch (it broke after its hyphen) */
+@media (max-width: 480px) { #vx-mode button { padding-left: 10px; padding-right: 10px; } #vx-mode button:first-child { white-space: nowrap; } }
 .vx-pcs { display: flex; flex-wrap: wrap; gap: 4px; }
 .vx-pc { min-width: 30px; padding: 3px 7px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--c, var(--sl-line-strong)); color: var(--sl-ink); font-size: 13px; font-weight: 700; text-align: center; }
 .vx-patw { margin: 4px 0 0; }
@@ -1208,7 +1230,7 @@ button .ic, .chip .ic { display: inline-block; }
 .np-art { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2) center / cover no-repeat; color: var(--sl-ink-faint); box-shadow: var(--sl-shadow-1); }
 .np-art.has-art .ic { display: none; }
 .np-meta { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
-.np-state { font-size: 11px; font-weight: 600; letter-spacing: var(--sl-eyebrow-ls); text-transform: uppercase; color: var(--sl-ink-muted); }
+.np-state { font-size: 12px; font-weight: 600; letter-spacing: var(--sl-eyebrow-ls); text-transform: uppercase; color: var(--sl-ink-muted); }
 .np-title { font-size: var(--sl-text-md); font-weight: 600; line-height: 1.25; }
 .np-title, .np-artist, .np-album { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-artist { font-size: var(--sl-text-sm); color: var(--sl-ink); }
@@ -1235,7 +1257,7 @@ button .ic, .chip .ic { display: inline-block; }
 .np-why { margin: 0; font-size: var(--sl-text-xs); line-height: var(--sl-leading); color: var(--sl-ink-muted); }
 .np-alts { display: flex; align-items: center; gap: var(--sl-space-2); flex-wrap: wrap; padding-top: 4px; }
 .np-altlabel { font-size: var(--sl-text-xs); color: var(--sl-ink-muted); }
-.np-alts .chip small { font-size: 11px; color: var(--sl-ink-muted); }
+.np-alts .chip small { font-size: 12px; color: var(--sl-ink-muted); }
 .np-alts .np-again { border-color: var(--sl-accent-line); color: var(--sl-accent-text); background: var(--sl-accent-soft); }
 /* 2.5.3 right or wrong: two quiet thumbs at the end of the key line; a bar once 5 songs are marked wrong */
 .np-vote { margin-left: auto; display: inline-flex; gap: 4px; }

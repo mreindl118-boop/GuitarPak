@@ -965,7 +965,7 @@
     '.kl-row.on{border-color:var(--accent);background:var(--accent-soft)}' +
     '.kl-rname{display:grid;font-weight:600;font-size:14.5px}.kl-rname small{font-weight:500;color:var(--muted);font-size:12.5px}' +
     '.kl-rlv{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}.kl-rstars{color:var(--accent);letter-spacing:1px;min-width:3.2em;text-align:right}' +
-    '.kl-badge{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:var(--accent);color:#221302}' +
+    '.kl-badge{font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:var(--accent);color:#221302}' +
     '.kl-helpbtn{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px 0}' +
     '.kl-hist summary{cursor:pointer;font-size:13.5px;color:var(--muted);font-weight:600}' +
     '.kl-tblwrap{overflow-x:auto}.kl-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:6px}' +
@@ -980,7 +980,7 @@
     '.kl-zone{position:absolute;top:0;bottom:0;left:calc(50% - 11.7%);width:23.4%;background:color-mix(in srgb,#4cc9b0 18%,transparent)}' +
     '.kl-mid{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--muted)}' +
     '.kl-needle i{position:absolute;top:4px;bottom:4px;width:6px;margin-left:-3px;border-radius:3px;background:var(--accent);opacity:0;left:50%;transition:left .12s ease}' +
-    '.kl-needle em{position:absolute;bottom:-18px;font-style:normal;font-size:11px;color:var(--muted)}.kl-needle em.l{left:0}.kl-needle em.r{right:0}' +
+    '.kl-needle em{position:absolute;bottom:-18px;font-style:normal;font-size:12px;color:var(--muted)}.kl-needle em.l{left:0}.kl-needle em.r{right:0}' +
     '.kl-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:14px}.kl-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}' +
     '.kl-runrow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}' +
     '.kl-score{display:flex;align-items:baseline;gap:14px}.kl-big{font:400 64px/1 var(--font-display)}.kl-stars{font-size:26px;color:var(--accent);letter-spacing:2px}' +
