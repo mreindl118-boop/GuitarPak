@@ -47,7 +47,7 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
   await page.click('#subnav .subtab:has-text("Tuner")'); await page.waitForTimeout(200);
   ok(await page.evaluate(() => App.active) === 'tuner', 'the Tuner is a page under Guitar');
   ok(await clickTab('Practice') === 'quiz', 'Practice opens Exercises');
-  ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Exercises|Plan|Woodshed|Circle', 'Practice pages: Exercises | Plan | Woodshed | Circle');
+  ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Today|Exercises|Woodshed|Circle', 'Practice pages: Today | Exercises | Woodshed | Circle (3.0: Today is first; a first launch still lands on Exercises)');
   ok(await clickTab('Voice') === 'vocal' && await page.evaluate(() => document.getElementById('subnav').hidden), 'Voice is one page, with no row of page buttons');
   ok(await clickTab('Songs') === 'songs' && (await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Songs|Jam', 'Songs pages: Songs | Jam');
   await clickTab('Keys'); await page.evaluate(() => window.scrollTo(0, 600)); await page.waitForTimeout(150);

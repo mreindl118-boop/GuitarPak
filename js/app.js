@@ -50,7 +50,7 @@ window.App = (function () {
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
     theory: 'Circle of fifths', settings: 'Settings', shed: 'Woodshed',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Practice plan', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad'
+    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad'
   };
   // overlays live outside the page list: the metronome opens as a SHEET over
   // whatever page you're on (corner icon), settings toggles in place (gear)
@@ -62,7 +62,7 @@ window.App = (function () {
   var GROUPS = [
     // 3.0 (Matt: "rename anything you need to make this app more legible and simple"): six
     // sections named for what is in them. Learn / Play / Train were three words for practice.
-    { id: 'gtheory', label: 'Practice', icon: 'target', pages: ['quiz', 'practiceplan', 'shed', 'theory'] }, // Exercises = the home
+    { id: 'gtheory', label: 'Practice', icon: 'target', pages: ['practiceplan', 'quiz', 'shed', 'theory'] }, // Today first; Exercises = the home
     { id: 'ginst', label: 'Guitar', icon: 'guitar', pages: ['fretboard', 'chords', 'tab', 'notation', 'tuner'] },
     { id: 'gkeys', label: 'Keys', icon: 'keys', pages: ['piano', 'chart', 'pads'] }, // 2.5.2: the Synth page is the Keyboard sound picker on Piano; 2.5.3: the LUMI practice page is gone
     { id: 'gvoice', label: 'Voice', icon: 'mic', pages: ['vocal'] },
@@ -77,7 +77,7 @@ window.App = (function () {
     chords: 'Chords', theory: 'Circle', songs: 'Songs', jam: 'Jam',
     shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Plan', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad'
+    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad'
   };
 
   function groupOf(name) {
@@ -830,7 +830,7 @@ window.App = (function () {
     tracks:  { say: 'The Studio is no longer part of soundLAB.' },
     song:    { say: 'The Studio is no longer part of soundLAB.' },
     ideas:   { say: 'The Studio is no longer part of soundLAB.' },
-    trainer: { to: 'chords', ms: 9000, say: 'The Trainer page is gone. Chord changes are on Guitar › Chords, random prompts on Practice › Plan, ear tests in Exercises.' },
+    trainer: { to: 'chords', ms: 9000, say: 'The Trainer page is gone. Chord changes are on Guitar › Chords, random ideas on Practice › Today, ear tests in Exercises.' },
     synth:   { to: 'piano', ms: 7000, say: 'The Synth page is gone. It was this keyboard: pick a synth under Keyboard sound, above the keys.' },
     lumipractice: { to: 'piano', ms: 7000, say: 'The LUMI practice page is gone. Play-the-note and play-the-chord drills are in Practice › Exercises. Key lights work on every page.' }
   };

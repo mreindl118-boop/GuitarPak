@@ -13,10 +13,11 @@
 
   var TOURS = {
     practiceplan: [
-      { t: 'Practice plan', x: 'A short session built from your teacher’s notes. Open Teacher’s lesson notes, paste or import the text, review the mapping and accept it. Each student keeps a separate plan on this device.' },
-      { sel: '#pp-today', t: 'One block at a time', x: 'Start opens the linked tool with its supported settings. New lesson runs and recorded playing or answering time measure completion. Old scores and idle page time do not finish today’s blocks. A Next pedal or synth button (Settings › Hands-free control) opens the next unfinished block from here, and Back opens the last one again.' },
-      { sel: '#pp-gaps', t: 'What to build next', x: 'Unmatched assignments and missing setup hooks become module gaps with their original text. Export them to choose future improvements. Google Doc links are bookmarks; no account connection is required.' },
-      { sel: '#pp-prompts', t: 'Random practice prompts', x: 'Not sure what to play? Tap a button and it deals you a key, a mode, a chord or a challenge. When the prompt has a key, Go sets up the Fretboard for it and starts the runner.' }
+      { t: 'Today', x: 'One practice session with two lanes. Technique is skills: fingers, scales, chords, theory. Songs is one song at a time. Pick your instrument and the minutes, then press Start.' },
+      { sel: '#ps-card', t: 'Set it up', x: 'Pick one instrument or more, how long you have, and what you want today: Technique, Songs or Both. The minutes are shared out for you. Start opens the first block in the right tool. A clock in the top bar counts down, and a short check-in comes when the time is up.' },
+      { sel: '#ps-lanes', t: 'Two lanes', x: 'Tap any block to start that one. In the Songs lane, pick the song you are working on: its blocks open that song. A Next pedal or synth button (Settings › Hands-free control) starts the next open block, Back opens the running block’s tool again and Stop pauses it.' },
+      { sel: '#pp-notesd', t: 'Teacher’s notes', x: 'Copy your teacher’s lesson notes and press Paste. They are saved at once and show up beside the blocks and songs above. They stay on this device. The link to the doc is only a bookmark.' },
+      { sel: '#pp-prompts', t: 'Random ideas', x: 'Not sure what to play? Tap a button and it deals you a key, a mode, a chord or a challenge. When the prompt has a key, Go sets up the Fretboard for it and starts the runner.' }
     ],
     metronome: [
       { t: 'Metronome', x: 'It opens over whatever page you’re on and keeps clicking after you close it — the icon in the top corner glows and pulses on the beat while it runs. Its tempo is the ONE shared tempo: the Jam band and the practice runners follow it.' },

@@ -55,7 +55,7 @@ async function newPage(browser, seed, locked) {
     first: document.querySelector('#tabbar .tabbar-btn').textContent,
     pills: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent) }));
   ok(nav.v.trim() === 'Practice' && nav.first.trim() === 'Practice', 'the Practice section is first + active (3.0): ' + JSON.stringify(nav));
-  ok(nav.pills.join('|') === 'Exercises|Plan|Woodshed|Circle', 'its pages: ' + nav.pills.join('|'));
+  ok(nav.pills.join('|') === 'Today|Exercises|Woodshed|Circle', 'its pages: ' + nav.pills.join('|'));
   ok(await page.evaluate(() => JSON.parse(localStorage.getItem('guitarlab.qz.landed'))) === true, 'qz.landed stored');
   ok(await page.evaluate(() => !!document.querySelector('.qz-path') && !!document.querySelector('.qz-strip')), 'home opens on the path with the stats strip');
   await page.evaluate(() => document.querySelector('[data-qzh="topics"]').click());
