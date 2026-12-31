@@ -79,10 +79,12 @@
     function chart(daily) {
       var rows = daily.filter(function (d) { return d.hasObservation || count(d.sessionCount) > 0; });
       if (!rows.length) { q('chart').innerHTML = '<p class="pgu-empty">No recorded practice observations in this range. Start a performance to build this instrument’s history.</p>'; return; }
-      var width = 760, height = 190, left = 48, right = 18, top = 18, bottom = 38;
+      // drawn at the width it is shown at: on a phone the 760 px drawing was scaled down and its 11 px labels came out under 5 px
+      var shown = Math.round(q('chart').clientWidth || 0);
+      var width = shown >= 240 ? Math.min(760, shown) : 760, height = 190, left = 48, right = 18, top = 18, bottom = 38;
       var max = Math.max(1, Math.max.apply(null, rows.map(function (d) { return count(d.engagedSeconds) / 60; })));
       var unit = (width - left - right) / Math.max(1, daily.length), plotHeight = height - top - bottom;
-      var bars = '', labels = '', labelEvery = Math.max(1, Math.ceil(daily.length / 8));
+      var bars = '', labels = '', labelEvery = Math.max(1, Math.ceil(daily.length / Math.max(2, Math.floor((width - left - right) / 86))));   // 8 date labels at full width, fewer on a narrow chart
       daily.forEach(function (d, index) {
         var observed = d.hasObservation || count(d.sessionCount) > 0;
         var minutes = count(d.engagedSeconds) / 60, x = left + index * unit + unit * 0.15;

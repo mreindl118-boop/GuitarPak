@@ -600,7 +600,7 @@
       '.cc-fing{font:700 12px var(--font-body);fill:#1d4ed8;pointer-events:none}' +
       '.cc-fingb{fill:#9cc2ff}' +
       '.cc-ord{font:700 9px var(--font-body);fill:#1c1206;pointer-events:none}' +
-      '.cc-oct{font:600 10px var(--font-body);fill:#6f665b;pointer-events:none}' +
+      '.cc-oct{font:600 11px var(--font-body);fill:#6f665b;pointer-events:none}' +
       '.cc-add{display:flex;align-items:center;justify-content:center;gap:8px;min-height:130px;border:2px dashed var(--line);border-radius:14px;background:transparent;color:var(--muted);font:600 15px var(--font-body);cursor:pointer}' +
       '.cc-add:hover{color:var(--text);border-color:var(--accent-line)}' +
       '@media print{body *{visibility:hidden!important}#cc-sheet,#cc-sheet *{visibility:visible!important}' +

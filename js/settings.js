@@ -109,7 +109,7 @@
       '</div>' +
       '<div class="card">' +
         '<h2>Backup</h2>' +
-        '<div class="muted small">Updates NEVER clear your settings &mdash; they live on this device and survive every version. ' +
+        '<div class="muted small">Updates never clear your settings &mdash; they live on this device and survive every version. ' +
           'If things ever look reset, you are probably in a different install (a Chrome tab vs the desktop app, or another browser profile). ' +
           'Export moves everything &mdash; preferences, palettes, jam songs, practice progress &mdash; between installs.</div>' +
         '<div class="row tight" style="margin-top:12px">' +

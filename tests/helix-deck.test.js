@@ -184,6 +184,10 @@ const rpcs = (page, addr) => page.evaluate(a => window.__net.filter(m => m.op ==
   r = await ph.page.evaluate(async () => { document.querySelector('[data-dt="0:5"]').click(); await new Promise(r => setTimeout(r, 100)); return { w: document.documentElement.scrollWidth, vw: innerWidth }; });
   ok(r.w <= r.vw, 'no sideways scroll at 390 px: ' + J(r));
   if (process.env.SHOT) { await ph.page.evaluate(() => { const h = document.querySelector('.hx-head'); h.scrollIntoView(); }); await ph.page.screenshot({ path: process.env.SHOT + '/phone.png', fullPage: true }); }
+  // the Rig view (3.0 look): its seven footswitch modes were one row 567 px wide, and a phone zooms the
+  // whole page out to fit the widest thing on it (innerWidth grows), so compare with the 390 px asked for
+  r = await ph.page.evaluate(async () => { document.querySelector('#hx-views button[data-view="rig"]').click(); await new Promise(r => setTimeout(r, 300)); const s = document.getElementById('hx-fsmode').getBoundingClientRect(); return { w: document.documentElement.scrollWidth, vw: innerWidth, segRight: Math.round(s.right), modes: document.querySelectorAll('#hx-fsmode button').length }; });
+  ok(r.vw === 390 && r.w <= 390 && r.segRight <= 390 && r.modes === 7, 'the Rig view fits a phone too: the seven footswitch modes wrap: ' + J(r));
   await ph.ctx.close();
 
   await browser.close();

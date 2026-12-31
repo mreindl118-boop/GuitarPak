@@ -54,6 +54,7 @@
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 60%, transparent);
   --accent-ink: var(--accent);  /* accent as TEXT (deepened in the light theme) */
+  --focus-ring: var(--accent);  /* the keyboard focus ring (the deeper amber in the light theme) */
   --warn: #ffb36b;
   --h-ctl: 34px;          /* one height for toolbar controls (38 on touch) */
   --teal: #4cc9b0;
@@ -92,6 +93,7 @@
   /* accent-colored labels (active tab / pill / seg / chip) need >= 4.5:1 on
      the pale cards; follows Settings › Accent via the inline --accent */
   --accent-ink: color-mix(in srgb, var(--accent) 70%, #000);
+  --focus-ring: var(--accent-ink);   /* the fill amber is under 3:1 on the grey grounds */
   --warn: #9a5a0c;
   /* status colors re-inked for text on a light card (>= 4.5:1) */
   --teal: #12806b;
@@ -427,7 +429,7 @@ html:not(.ctx-open) .ctxbar, .ctxbar[hidden] { display: none; }
 .key-link { cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
 .key-link::after { content: ''; flex: none; width: 6px; height: 6px; border-right: 1.5px solid var(--label); border-bottom: 1.5px solid var(--label); transform: translateY(-2px) rotate(45deg); }
 @media (hover: hover) { .key-link:hover { color: var(--accent-ink); } }
-.key-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.key-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 6px; }
 /* "Use it on": the key travels to another tool */
 .cx-go { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .cx-go-label { font-size: 12.5px; color: var(--muted); margin-right: 2px; }
@@ -718,10 +720,10 @@ select option { background: var(--card); color: var(--text); font-weight: 500; }
 /* typing fields + dropdowns: an accent halo instead of the outline; every
    other control (sliders, checkboxes, buttons) keeps the global ring */
 select:focus, input[type="number"]:focus, input[type="text"]:focus { outline: none; border-color: var(--accent-line); }
-select:focus-visible, input[type="number"]:focus-visible, input[type="text"]:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+select:focus-visible, input[type="number"]:focus-visible, input[type="text"]:focus-visible { border-color: var(--focus-ring); box-shadow: 0 0 0 3px var(--accent-soft); }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+input[type="range"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 6px; }
 
 input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
 
@@ -1082,6 +1084,8 @@ button .ic, .chip .ic { display: inline-block; }
 .vx-pat { margin: calc(var(--sl-space-2) * -1) 0 var(--sl-space-3); }
 /* label.field is inline-flex, which beats the hidden attribute: the Sing to row hides its fields here */
 .vx-modes > label.field[hidden], .vx-pat[hidden], .vx-pin[hidden] { display: none; }
+/* a phone: "Warm-up" stays one word in the Sing to switch (it broke after its hyphen) */
+@media (max-width: 480px) { #vx-mode button { padding-left: 10px; padding-right: 10px; } #vx-mode button:first-child { white-space: nowrap; } }
 .vx-pcs { display: flex; flex-wrap: wrap; gap: 4px; }
 .vx-pc { min-width: 30px; padding: 3px 7px 2px; border-radius: var(--sl-radius-sm); background: var(--sl-surface-2); border-bottom: 3px solid var(--c, var(--sl-line-strong)); color: var(--sl-ink); font-size: 13px; font-weight: 700; text-align: center; }
 .vx-patw { margin: 4px 0 0; }

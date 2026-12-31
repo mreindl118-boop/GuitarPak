@@ -551,7 +551,7 @@
     rootEl.innerHTML =
       '<div class="card sg-open" id="sg-open">' +
         '<h2>Open a score</h2>' +
-        '<div class="muted small" style="margin-bottom:8px">A MIDI file, a MusicXML score (.musicxml, .xml or .mxl from MuseScore, Sibelius, Dorico, Finale), a text tab, or SHEET MUSIC: a PDF or a photo of printed music, turned into notes &mdash; then choose where it goes. Everything is read on your device.</div>' +
+        '<div class="muted small" style="margin-bottom:8px">A MIDI file, a MusicXML score (.musicxml, .xml or .mxl from MuseScore, Sibelius, Dorico, Finale), a text tab, or sheet music: a PDF or a photo of printed music, turned into notes &mdash; then choose where it goes. Everything is read on your device.</div>' +
         '<div class="row tight"><label class="btn sm primary sg-openbtn">Choose a file<input type="file" id="sg-openfile" accept=".mid,.midi,.musicxml,.xml,.mxl,.txt,audio/midi,.pdf,application/pdf,image/*" multiple hidden></label>' +
           '<span class="muted small" id="sg-openmsg" role="status">Nothing open yet.</span></div>' +
         '<div class="row tight" id="sg-scanrow" hidden>' +

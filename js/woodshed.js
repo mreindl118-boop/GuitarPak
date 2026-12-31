@@ -1268,7 +1268,7 @@
   function renderCal() {
     els.root.innerHTML =
       '<div class="card"><h2>Timing calibration</h2>' +
-      '<div class="muted">Eight clicks are playing. Tap along with EVERY input you use — MIDI keys, typing keys, the touch piano. ' +
+      '<div class="muted">Eight clicks are playing. Tap along with every input you use — MIDI keys, typing keys, the touch piano. ' +
       'The median offset per input is stored and silently applied to all scoring.</div>' +
       '<div class="jam-now" id="ws-cal-count" style="margin-top:10px">0 / 8</div></div>';
   }

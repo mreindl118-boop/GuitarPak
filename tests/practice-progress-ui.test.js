@@ -170,6 +170,18 @@ const stat = key => '[data-pgu-stat="' + key + '"]';
     }));
     ok(!accessible.overflows && accessible.controls && accessible.labelled && accessible.noBadNumbers && accessible.noReset,
       'mobile layout keeps page width bounded and exposes labeled controls without reset/import actions');
+    // the chart is drawn at the width it is shown at (3.0 look): its labels are readable on a phone and do not run into each other
+    await ui.locator('[data-pgu="instrument"]').selectOption('piano');
+    await ui.locator('[data-pgu-days="90"]').click();
+    const phoneChart = await ui.evaluate(root => {
+      const svg = root.querySelector('.pgu-chart svg'); if (!svg) return null;
+      const texts = Array.from(svg.querySelectorAll('text')), m = texts[0].getScreenCTM();
+      const dates = texts.slice(2).map(t => t.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+      let overlap = false; for (let i = 1; i < dates.length; i++) if (dates[i].left < dates[i - 1].right - 1) overlap = true;
+      return { px: +(parseFloat(getComputedStyle(texts[0]).fontSize || 11) * Math.sqrt(m.a * m.a + m.b * m.b)).toFixed(1), box: svg.getAttribute('viewBox'), dates: dates.length, overlap, rects: svg.querySelectorAll('rect').length };
+    });
+    ok(phoneChart && phoneChart.px >= 10 && phoneChart.dates >= 2 && !phoneChart.overlap && phoneChart.rects >= 1,
+      'on a phone the chart is drawn at its own width: labels of 10 px or more that do not run into each other: ' + JSON.stringify(phoneChart));
     await context.close();
 
     console.log('# actual player engagement and XP');
