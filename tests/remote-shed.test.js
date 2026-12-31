@@ -46,6 +46,7 @@ async function newPage(browser, seed) {
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.URL);
   await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.remote && window.Woodshed && window.PerformancePlayer && PerformancePlayer.remote);
+  await page.evaluate(() => App.rig.settled());   // soundLAB's own question to the synth is answered: the answer is raw MIDI too
   await page.evaluate(() => {
     window.R = a => App.remoteAction(a, { via: 'test' });
     window.raws = []; App.on('midi:raw', d => raws.push(Array.from(d.bytes).join(' ')));

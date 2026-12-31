@@ -58,6 +58,7 @@ async function newPage(browser, seed) {
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.URL);
   await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.active && App.remote && App.practicePlan && App.practiceSession);
+  await page.evaluate(() => App.rig.settled());   // soundLAB's own question to the synth is answered: the answer is raw MIDI too
   return { ctx, page, errs };
 }
 
@@ -158,6 +159,7 @@ async function newPage(browser, seed) {
   console.log('# after a reload, and typed notes');
   await page.reload();
   await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.active && App.remote && App.practicePlan && App.practiceSession);
+  await page.evaluate(() => App.rig.settled());   // soundLAB's own question to the synth is answered: the answer is raw MIDI too
   const pr = await page.evaluate(async () => {
     const o = {}, P = App.practiceSession;
     App.switchTo('practiceplan'); await __wait(120);
