@@ -229,8 +229,8 @@
   }
   var muteOwners = {};
   function muted() { return voiceMode() === 'off' || Object.keys(muteOwners).length > 0; }
-  // 2.8.0: an owner may also mute only the keyboards whose port name matches (js/bind.js:
-  // the LUMI while soundLAB Gear sends its keys to the synth, so a key plays ONE sound)
+  // an owner may also mute only the keyboards whose port name matches (the keyboard whose
+  // keys are passed on to the synth, so a key plays ONE sound)
   var portMutes = {};
   function portMuted(name) { for (var k in portMutes) { if (portMutes[k].test(name || '')) return true; } return false; }
   function mutedFrom(name) { return muted() || (voiceMode() === 'auto' && selfSounding(name)) || portMuted(name); }
@@ -562,14 +562,7 @@
     var route = selectedOutputRoute();
     return route && knownLumi(route.name) ? route : null;
   }
-  // 2.7.6: soundLAB Gear (gear.html) never lights the LUMI. Only the main
-  // soundLAB app paints it; two windows painting the same LUMI made it flash
-  // white and reset (the owner, 2026-12-19). Gear still READS the LUMI (LUMI
-  // plays the synth, Key Bend, the range band), but sends it nothing: no light
-  // notes, no BLOCKS painter, no endAPIMode, no music bytes.
-  var NO_LUMI_OUT = window.SL_APP === 'gear';
   function lightOutputRoute() {
-    if (NO_LUMI_OUT) return null;
     return pinnedDisplayId() != null ? configuredLumiRoute() : selectedOutputRoute();
   }
   function hasLightOutput() { return !!lightOutputRoute(); }
@@ -592,7 +585,6 @@
         !enabled ? 'LUMI Display is off.' : 'LUMI Display is on: ' + route.name + '.' };
   }
   function setDisplayEnabled(on) {
-    if (NO_LUMI_OUT) return displayState();   // Gear has no LUMI lights: the main app's switch stays as it is
     var current = configuredLumiRoute();
     if (on !== false && current && pinnedDisplayId() == null) App.store.set('lights.outputId', String(current.id));
     App.store.set('lights.displayEnabled', on !== false);
@@ -857,7 +849,6 @@
   }
   function rawOutput(route, bytes, kind) {
     if (!route || !originalOutput(route)) return false;
-    if (NO_LUMI_OUT && knownLumi(route.name)) return false;   // Gear: never a byte to the LUMI
     if (route.native) { if (!post({ cmd: 'send', data: bytes })) return false; }
     else { try { route.port.send(bytes); } catch (e) { return false; } }
     App.emit('midi:out', { bytes: bytes, portId: route.id, port: route.name || '', kind: kind });
@@ -1009,7 +1000,6 @@
   }
   function painterNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
   function painterSend(route, bytes) {
-    if (NO_LUMI_OUT) return false;
     if (!route || route.native || !originalOutput(route)) return false;
     try { route.port.send(bytes); return true; } catch (e) { return false; }   // no 'midi:out': the painter's pings are not music
   }
@@ -1484,19 +1474,14 @@
     // the top-bar Key Bend chip, Settings and the MIDI Hub repaint / let go on this
     App.emit('midi:bendon', { on: on, range: bendRange });
   }
-  // 2.8.0: Key Bend and its strength are set in ONE key menu (soundLAB's) while Gear
-  // is its panel: a change in the other document (a storage event) applies here too
+  // A second window of soundLAB shares the store: Key Bend and its strength changed
+  // there (a storage event) apply here too
   window.addEventListener && window.addEventListener('storage', function (e) {
     if (!e || e.newValue == null) return;
     if (e.key === 'guitarlab.midi.bendOn') bendSwitched(bendOn());
     else if (e.key === 'guitarlab.midi.bendRange') { bendRange = bendClamp(App.store.get('midi.bendRange', 48)); App.emit('midi:bendon', { on: bendOn(), range: bendRange }); }
-    // ... and where the LUMI's 24 keys are now: only soundLAB runs the painter, which hears the
-    // LUMI's octave buttons at once (NO_LUMI_OUT). Gear alone hears its notes, and an octave up
-    // still plays 12 keys inside the old window, so its band stayed behind
-    else if (e.key === 'guitarlab.midi.rangeLo' && NO_LUMI_OUT) { var at = parseInt(e.newValue, 10); if (at >= 0) setWindow(at, true); }
-    // ... and the keyboard to listen to: Settings > MIDI keyboard is soundLAB's while Gear is its
-    // panel, so the choice made there is this document's too (a port this one does not have
-    // falls back as at start, and the two settle on one value)
+    // ... and the keyboard to listen to (a port this window does not have falls back as at
+    // start, and the two settle on one value)
     else if (e.key === 'guitarlab.midi.inputId' && !native && access) {
       var want = App.store.get('midi.inputId', null);
       if (want == null) want = ALL;

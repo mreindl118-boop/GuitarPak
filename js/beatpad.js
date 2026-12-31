@@ -946,7 +946,7 @@
   }
   function connect(user) {
     var L = ctl();
-    if (!L) { toast('The controller part of soundLAB Gear did not load. Reload the page.'); return false; }
+    if (!L) { toast('The controller part of soundLAB did not load. Reload the page.'); return false; }
     App.store.set('bp.linkWanted', true);
     clearTimeout(quietT);
     try { L.connect(user ? true : undefined); L.quiet(true); } catch (e) { /* shown by the link's own state */ }
@@ -1115,8 +1115,6 @@
     if (sheet === 'setup' && d && d.what !== 'edit') paintSetup();
   });
   App.on('bp:state', function () { if (visible) { mark('bar'); mark('loop'); mark('pads'); kick(); } });
-  // Gear panel (js/bind.js, when present): a Gear that plays or records is never moved between its window and soundLAB's panel
-  App.on('bp:state', function () { try { if (App.bind && App.bind.busy) { var st = E.state ? E.state() : null; App.bind.busy('beatpad', !!(st && (st.running || st.recording))); } } catch (e) { /* no panel */ } });
   App.on('bp:render', function () { if (visible) { mark('pads'); kick(); if (sheet === 'ed') paintEditor(); } });
   App.on('bp:count', function (d) {
     if (!visible || !d) return;

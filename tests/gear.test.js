@@ -1,17 +1,15 @@
-// soundLAB Gear is its own app (2.7.0; Matt: "a partition for soundlab gear as a
-// separate app with a unique icon, take it out of the main app"). Before, 2.6.2
-// made Gear a second space of the same window. Now:
-//   index.html = soundLAB: Learn | Guitar | Keys | Play | Train, no Gear button,
-//     no Synth / Helix code loaded; an old link or stored tab to a Gear page lands
-//     on Exercises and says where Gear went.
-//   gear.html = soundLAB Gear: Synth (Deck, Live, Hub) | Helix, its own title,
-//     manifest and icon; a practice page asked for there stays in Gear.
-//   Both share one store (same origin): the key and tempo set in one window
-//   follow in the other (storage events); each keeps its own last page.
-// 2.8.0: with both open, Gear is soundLAB's side panel (js/geardock.js, suite
-// geardock). THIS suite is the two apps APART, each from its own source, so it
-// switches the bind off (window.SL_BIND = false = no Gear button, no panel): what
-// each app is by itself, and what the shared store does between two windows.
+// ONE APP (3.0; Matt: "theres some sort of block between soundlab and soundlab gear
+// where i lose control of the mod via lumi keys ... we need this to be a seamless
+// app"). 2.7.0 made soundLAB Gear a second page (gear.html), 2.8.0 a side panel of
+// soundLAB (an iframe of that page) with a pop-out window. Two documents meant two
+// MIDI connections, two Connect steps and keys that reached the synth only while
+// the other document showed the right page. Now:
+//   index.html = soundLAB, all of it: Practice | Guitar | Keys | Voice | Songs |
+//     Gear. The Gear tab holds Synth, Live sets, Helix, Beat Pad and MIDI as normal
+//     pages. No iframe, no panel, no pop-out, no second document.
+//   gear.html only forwards an old link or shortcut to index.html, on the Gear tab.
+//   Two WINDOWS of soundLAB (the installed app and a browser tab) still share one
+//     store: the key and tempo set in one follow in the other (storage events).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const env = require('./env');
@@ -23,108 +21,110 @@ const J = JSON.stringify;
   const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   await ctx.addInitScript(() => {
-    window.SL_BIND = false; // the two apps apart (see the head of this file)
     if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1');
     ['help.seen', 'help.done', 'qz.landed'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
-    if (!localStorage.getItem('guitarlab.app.tab')) localStorage.setItem('guitarlab.app.tab', JSON.stringify('deck')); // a 2.6.x profile left on the Synth Deck
   });
   const errs = [];
   const open = async url => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(url); await p.waitForFunction(() => window.App && App.active); await p.waitForTimeout(250); return p; };
 
-  console.log('# soundLAB: the practice app');
+  console.log('# soundLAB: one app, the gear pages in it');
   const sl = await open(env.URL);
-  const a = await sl.evaluate(() => ({ app: App.appId, active: App.active, tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'),
-    cross: !!document.querySelector('.tabbar-space, [data-space]'), panels: ['deck', 'liveset', 'midihub', 'helix'].filter(p => document.getElementById('panel-' + p)),
-    code: ['SLMidiHub', 'SLSynthDeck', 'SLSynthTab', 'SLSynthLive', 'SLHelix', 'SLDeckModx'].filter(k => window[k]),
-    toast: (document.getElementById('app-toast') || {}).textContent || '', manifest: document.querySelector('link[rel=manifest]').getAttribute('href') }));
-  ok(a.app === 'practice' && a.tabs === 'Learn|Guitar|Keys|Play|Train' && !a.cross, 'five tabs and no Gear button: ' + a.tabs);
-  ok(a.panels.length === 0 && a.code.length === 0, 'no Synth or Helix page and none of their code: ' + J([a.panels, a.code]));
-  ok(a.active === 'quiz' && /soundLAB Gear/.test(a.toast), 'a stored Synth Deck tab opens Exercises and says Gear is its own app: ' + a.toast);
-  ok(a.manifest === 'manifest.webmanifest', 'soundLAB keeps its own manifest');
-  const b = await sl.evaluate(async () => { App.switchTo('helix'); await new Promise(r => setTimeout(r, 100)); return App.active; });
-  ok(b === 'quiz', 'App.switchTo("helix") stays in soundLAB (home)');
+  const a = await sl.evaluate(() => ({ active: App.active, tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'),
+    old: ['appId', 'docked', 'bind', 'gearDock', 'openApp', 'appUrl', 'setSpace', 'space'].filter(k => k in App),
+    cross: !!document.querySelector('.tabbar-space, [data-space], .tabbar-gear, .tabbar-sep, .tag-gear'), frames: document.querySelectorAll('iframe').length,
+    panels: ['deck', 'liveset', 'midihub', 'helix', 'beatpad'].filter(p => !document.getElementById('panel-' + p)),
+    code: ['SLMidiHub', 'SLSynthDeck', 'SLSynthTab', 'SLSynthLive', 'SLHelix', 'SLDeckModx', 'SLBeatPad', 'SLControllerLink', 'SLQuiz', 'Woodshed'].filter(k => !window[k]),
+    scripts: [...document.scripts].map(s => s.getAttribute('src') || '').filter(s => /bind\.js|geardock|gear-inbox/.test(s)),
+    title: document.title, manifest: document.querySelector('link[rel=manifest]').getAttribute('href') }));
+  ok(a.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear', 'six sections, Gear the last of them: ' + a.tabs);
+  ok(a.active === 'quiz', 'a first start opens Exercises');
+  ok(a.panels.length === 0 && a.code.length === 0, 'the Synth, Helix and Beat Pad pages and their code are here, beside the practice pages: ' + J([a.panels, a.code]));
+  ok(a.old.length === 0 && !a.cross && a.frames === 0 && a.scripts.length === 0, 'no second app: no app id, bind, dock, crossing button, GEAR badge or iframe: ' + J([a.old, a.cross, a.frames, a.scripts]));
+  ok(/^soundLAB/.test(a.title) && a.manifest === 'manifest.webmanifest', 'one title, one manifest');
+  const gone = ['js/bind.js', 'js/geardock.js', 'js/gear-inbox.js', 'gear.webmanifest', 'icons/gear.svg', 'icons/gear-192.png', 'icons/gear-512.png', 'icons/gear.ico', 'docs/GEAR-PANEL.md'].filter(f => fs.existsSync(path.join(env.ROOT, f)));
+  ok(gone.length === 0, 'the panel, the bind, the inbox and the Gear manifest and icons are off the disk: ' + J(gone));
 
-  console.log('# soundLAB Gear: its own app');
-  const gp = await open(env.GEAR_URL);
-  const g = await gp.evaluate(() => ({ app: App.appId, active: App.active, space: App.space, title: document.title,
-    tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'), cross: !!document.querySelector('.tabbar-space, [data-space]'),
-    tag: getComputedStyle(document.querySelector('.brand .tag-gear')).display, icon: document.querySelector('link[rel=icon]').getAttribute('href'),
-    manifest: document.querySelector('link[rel=manifest]').getAttribute('href'), touch: document.querySelector('link[rel=apple-touch-icon]').getAttribute('href'),
-    code: ['SLMidiHub', 'SLSynthDeck', 'SLSynthTab', 'SLSynthLive', 'SLHelix'].filter(k => !window[k]), practice: ['SLQuiz', 'Woodshed'].filter(k => window[k]),
-    go: document.getElementById('cx-go').children.length }));
-  ok(g.app === 'gear' && g.space === 'gear' && g.title === 'soundLAB Gear' && g.tabs === 'Synth|Helix|Beat Pad' && !g.cross, 'Gear: three tabs, Synth, Helix and Beat Pad, its own title: ' + J([g.title, g.tabs]));
-  ok(g.active === 'deck', 'a first start opens the Synth Deck');
-  ok(g.tag !== 'none' && g.icon === 'icons/gear.svg' && g.manifest === 'gear.webmanifest' && g.touch === 'icons/gear-192.png', 'its own badge, icon and manifest: ' + J([g.tag, g.icon, g.manifest]));
-  ok(g.code.length === 0 && g.practice.length === 0, 'the Synth and Helix code, and no practice pages: ' + J([g.code, g.practice]));
-  ok(g.go === 0, 'the key menu has no "Use the key on" row of practice pages');
-  const m = JSON.parse(fs.readFileSync(path.join(env.ROOT, 'gear.webmanifest'), 'utf8'));
-  const files = m.icons.map(i => i.src).concat(['icons/gear.ico']).filter(f => !fs.existsSync(path.join(env.ROOT, f)));
-  ok(m.name === 'soundLAB Gear' && m.start_url === 'gear.html' && m.id === 'gear.html' && files.length === 0, 'the manifest names Gear, starts at gear.html, its icons are on disk: ' + J(files));
+  console.log('# the Gear tab');
+  const g = await sl.evaluate(async () => {
+    const w = ms => new Promise(r => setTimeout(r, ms));
+    document.querySelector('#tabbar .tabbar-btn[data-group="ggear"]').click(); await w(150);
+    const first = App.active, pills = [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent + (b.classList.contains('active') ? '*' : '')).join('|');
+    const seen = [];
+    for (const b of [...document.querySelectorAll('#subnav .subtab')].map(x => x.getAttribute('data-page'))) {
+      document.querySelector('#subnav .subtab[data-page="' + b + '"]').click(); await w(150);
+      const el = document.getElementById('panel-' + b);
+      seen.push([b, App.active === b, el.classList.contains('active') && el.innerHTML.length > 500, !el.querySelector('.error'), document.querySelector('#tabbar .tabbar-btn.active').textContent]);
+    }
+    App.switchTo('helix'); await w(100);
+    return { first, pills, seen, helix: App.active, go: document.getElementById('cx-go').children.length, led: !!document.getElementById('cx-led') && !document.getElementById('cx-led').hidden, tab: App.store.get('app.tab') };
+  });
+  ok(g.first === 'deck' && g.pills === 'Synth*|Live sets|Helix|Beat Pad|MIDI', 'Gear opens on the Synth page; its pages: ' + g.pills);
+  ok(g.seen.length === 5 && g.seen.every(r => r[1] && r[2] && r[3] && r[4] === 'Gear'), 'every Gear page opens in this window, built, under the Gear tab: ' + J(g.seen));
+  ok(g.helix === 'helix' && g.tab === 'helix', 'App.switchTo("helix") goes to Helix, and it is the page to come back to: ' + J([g.helix, g.tab]));
+  ok(g.go > 0 && g.led, 'on a Gear page the key menu is the same one: "Use the key on" row and the LUMI Display switch: ' + J([g.go, g.led]));
+  await sl.reload(); await sl.waitForFunction(() => window.App && App.active); await sl.waitForTimeout(200);
+  ok(await sl.evaluate(() => App.active) === 'helix', 'a reload comes back on Helix');
 
-  console.log('# one key, one tempo, two windows');
+  console.log('# gear.html: an old link or shortcut');
+  await sl.evaluate(() => App.switchTo('piano'));
+  const gp = await ctx.newPage(); gp.on('pageerror', e => errs.push(e.message));
+  await gp.goto(env.GEAR_URL); await gp.waitForFunction(() => window.App && App.active); await gp.waitForTimeout(250);
+  const r1 = await gp.evaluate(() => ({ at: location.pathname.split('/').pop(), active: App.active, tabs: document.querySelectorAll('#tabbar .tabbar-btn').length }));
+  ok(r1.at === 'index.html' && r1.active === 'deck' && r1.tabs === 6, 'gear.html forwards to soundLAB, on the Synth page: ' + J(r1));
+  await gp.evaluate(() => localStorage.setItem('guitarlab.app.lastTab.gear', JSON.stringify('beatpad'))); // what a 2.8 Gear window left behind
+  await gp.goto(env.GEAR_URL); await gp.waitForFunction(() => window.App && App.active); await gp.waitForTimeout(250);
+  ok(await gp.evaluate(() => App.active) === 'beatpad', 'an old Gear window that was left on the Beat Pad opens there');
+  const gh = fs.readFileSync(path.join(env.ROOT, 'gear.html'), 'utf8');
+  ok(!/<script src=/.test(gh) && /location\.replace\('index\.html'/.test(gh), 'gear.html loads no app code of its own');
+
+  console.log('# one key, one tempo, two windows of soundLAB');
   await sl.evaluate(() => { App.ctx(true); const r = document.getElementById('cx-root'); r.value = '7'; r.dispatchEvent(new Event('change')); const s = document.getElementById('cx-scale'); s.value = 'dorian'; s.dispatchEvent(new Event('change'));
     const t = document.getElementById('cx-bpm'); t.value = '96'; t.dispatchEvent(new Event('change')); App.ctx(false); });
   await gp.waitForTimeout(300);
-  const k = await gp.evaluate(() => ({ root: document.getElementById('cx-root').value, scale: document.getElementById('cx-scale').value, bpm: document.getElementById('cx-bpm').value, chip: document.getElementById('ctx-btn').getAttribute('aria-label') }));
-  ok(k.root === '7' && k.scale === 'dorian' && k.bpm === '96', 'a key and tempo picked in soundLAB show in Gear at once: ' + J(k));
+  const k = await gp.evaluate(() => ({ root: document.getElementById('cx-root').value, scale: document.getElementById('cx-scale').value, bpm: document.getElementById('cx-bpm').value }));
+  ok(k.root === '7' && k.scale === 'dorian' && k.bpm === '96', 'a key and tempo picked in one window show in the other at once: ' + J(k));
   await gp.evaluate(() => App.emit('fb:set', { source: 'preset', root: 2, scale: 'major', mode: 1 })); // a Synth preset sets the app key
   await sl.waitForTimeout(300);
   const k2 = await sl.evaluate(() => ({ root: document.getElementById('cx-root').value, scale: document.getElementById('cx-scale').value, stored: App.store.get('fb.root') }));
-  ok(k2.root === '2' && k2.scale === 'major' && k2.stored === 2, 'a key a Synth preset sets in Gear is kept, and soundLAB follows: ' + J(k2));
+  ok(k2.root === '2' && k2.scale === 'major' && k2.stored === 2, 'a key a Synth preset sets is kept, and the other window follows: ' + J(k2));
 
-  console.log('# each app keeps its own last page');
-  await gp.evaluate(() => App.switchTo('helix')); await sl.evaluate(() => App.switchTo('piano'));
-  const st = await sl.evaluate(() => [App.store.get('app.tab'), App.store.get('app.lastTab.gear')]);
-  ok(st[0] === 'piano' && st[1] === 'helix', 'soundLAB remembers Piano, Gear remembers Helix: ' + J(st));
-  await gp.reload(); await gp.waitForFunction(() => window.App && App.active);
-  ok(await gp.evaluate(() => App.active) === 'helix', 'Gear opens again on Helix');
-  const sg = await gp.evaluate(async () => { App.switchTo('songs'); await new Promise(r => setTimeout(r, 100)); return [App.active, document.getElementById('app-toast').textContent]; });
-  ok(sg[0] === 'helix' && /Practice pages are in soundLAB/.test(sg[1]), 'a practice page asked for in Gear: Gear stays, the toast says where it is: ' + J(sg));
-
-  console.log('# 2.7.4: Follow Spotify and the key menu in Gear');
+  console.log('# Follow Spotify and the key menu, on a Gear page');
   const np = await gp.evaluate(() => ({ np: !!(App.nowPlaying && App.nowPlaying.setOn), sec: !!document.querySelector('#cx-np'), ac: !!App.activeChords, chip: !!document.getElementById('ac-chip'),
-    lumi: !!document.getElementById('cx-lumi') || !!document.querySelector('[id^="cx-"][id*="disp"]'), lock: !!document.getElementById('cx-lock'), bend: !!document.getElementById('cx-bend') }));
-  ok(np.np && np.sec && np.ac && np.chip && np.lock && np.bend, 'Gear\'s key menu has Follow Spotify, Active chords, Scale Lock and Key Bend: ' + J(np));
+    lock: !!document.getElementById('cx-lock'), bend: !!document.getElementById('cx-bend') }));
+  ok(np.np && np.sec && np.ac && np.chip && np.lock && np.bend, 'Follow Spotify, Active chords, Scale Lock and Key Bend: ' + J(np));
 
   console.log('# the phone bar');
   await gp.setViewportSize({ width: 390, height: 844 }); await gp.waitForTimeout(150);
-  const ph = await gp.evaluate(() => ({ n: document.querySelectorAll('#tabbar-m .tabbar-btn').length, tag: getComputedStyle(document.querySelector('.brand .tag-gear')).display, over: document.documentElement.scrollWidth > innerWidth }));
-  ok(ph.n === 3 && ph.tag !== 'none' && !ph.over, 'phone: three tabs along the bottom, the GEAR badge stays, no sideways scroll: ' + J(ph));
+  const ph = await gp.evaluate(() => { const bs = [...document.querySelectorAll('#tabbar-m .tabbar-btn')], ys = bs.map(b => Math.round(b.getBoundingClientRect().top));
+    return { n: bs.length, oneRow: ys.every(y => y === ys[0]), narrow: Math.round(Math.min.apply(null, bs.map(b => b.getBoundingClientRect().width))), over: document.documentElement.scrollWidth > innerWidth }; });
+  ok(ph.n === 6 && ph.oneRow && ph.narrow >= 44 && !ph.over, 'phone: six tabs in one row along the bottom, each wide enough for a thumb, no sideways scroll: ' + J(ph));
 
-  console.log('# 2.7.6: only soundLAB lights the LUMI; Gear sends it nothing');
+  console.log('# a LUMI: lit from every page, the Gear pages too');
   const lctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   await lctx.addInitScript(() => {
     ['help.seen', 'help.done', 'qz.landed'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
     localStorage.setItem('guitarlab.midi.wanted', 'true');
-    localStorage.setItem('guitarlab.midi.outId', JSON.stringify('lumi'));
     localStorage.setItem('guitarlab.lights.displayEnabled', 'true');
-    window.__lumi = [];
+    localStorage.setItem('guitarlab.lights.painter', 'false'); // note messages: a silent stand-in LUMI
+    window.__lumi = []; window.__asked = 0;
     const lumiIn = { id: 'li', name: 'LUMI Keys BLOCK', state: 'connected', onmidimessage: null };
     const lumiOut = { id: 'lumi', name: 'LUMI Keys BLOCK', state: 'connected', send: b => window.__lumi.push(Array.from(b)) };
     const access = { inputs: new Map([['li', lumiIn]]), outputs: new Map([['lumi', lumiOut]]), sysexEnabled: true, onstatechange: null };
-    navigator.requestMIDIAccess = () => Promise.resolve(access);
-    window.__fromLumi = b => lumiIn.onmidimessage && lumiIn.onmidimessage({ data: new Uint8Array(b) });
+    navigator.requestMIDIAccess = () => { window.__asked++; return Promise.resolve(access); };
   });
   const lerrs = [];
-  const lopen = async url => { const p = await lctx.newPage(); p.on('pageerror', e => lerrs.push(e.message)); await p.goto(url);
-    await p.waitForFunction(() => window.App && App.midi && App.active); await p.evaluate(() => App.midi.init && App.midi.init()); await p.waitForTimeout(600); return p; };
-  const lg = await lopen(env.GEAR_URL);
+  const lg = await lctx.newPage(); lg.on('pageerror', e => lerrs.push(e.message));
+  await lg.goto(env.GEAR_URL); await lg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.active === 'deck'); await lg.waitForTimeout(600);
   const lr = await lg.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
-    App.midi.guide && App.midi.guide([60, 64, 67], [72]); App.midi.reveal && App.midi.reveal([0, 4, 7], 500);
-    App.midi.setDisplayEnabled(false); App.midi.setDisplayEnabled(true);
-    App.emit('fb:set', { source: 'bar', root: 5, scale: 'major', mode: 1 });
-    __fromLumi([0x90, 60, 100]); await w(50); __fromLumi([0x80, 60, 0]); await w(400);
-    window.dispatchEvent(new Event('pagehide')); await w(50);
-    return { sent: __lumi.length, first: __lumi.slice(0, 3), heard: (App.midi.inputsHeard || []).map(p => p.name).join('|'),
-      chip: !!document.getElementById('cx-led') && !document.getElementById('cx-led').hidden, painter: App.midi.painter ? App.midi.painter.state : '' };
+    const n0 = __lumi.length;
+    App.midi.guide([60, 64, 67], [72]); await w(300);
+    const onDeck = __lumi.length - n0;
+    for (const p of ['liveset', 'midihub', 'helix', 'beatpad', 'piano']) { App.switchTo(p); await w(200); }
+    return { onDeck, asked: __asked, chip: !!document.getElementById('cx-led') && !document.getElementById('cx-led').hidden, state: App.midi.displayState && App.midi.displayState.connected };
   });
-  ok(lr.sent === 0, 'Gear sends the LUMI nothing (no light notes, no painter, no reset): ' + J(lr.first));
-  ok(/LUMI/.test(lr.heard), 'Gear still hears the LUMI\'s keys: ' + lr.heard);
-  ok(!lr.chip, 'Gear\'s key menu has no LUMI Display switch');
-  const ls = await lopen(env.URL);
-  const lm = await ls.evaluate(async () => { App.midi.guide && App.midi.guide([60, 64, 67], []); await new Promise(r => setTimeout(r, 600)); return __lumi.length; });
-  ok(lm > 0, 'soundLAB itself still lights the LUMI: ' + lm + ' messages');
+  ok(lr.onDeck > 0 && lr.chip, 'on the Synth page soundLAB lights the LUMI and the key menu has the LUMI Display switch: ' + J(lr));
+  ok(lr.asked === 1, 'ONE MIDI connection for every page (the browser was asked once): ' + lr.asked);
   ok(lerrs.length === 0, 'no page errors with a LUMI' + (lerrs.length ? ': ' + lerrs.join(' | ') : ''));
   await lctx.close();
 

@@ -103,7 +103,7 @@
         if (/\blevel\s*\d|\bbpm\b/i.test(source.replace(/help\s*(?:level\s*)?[0-4]/ig, ''))) gap(source, 'Exact lesson speed/level needs selection in Keys; no public setup hook exists.');
         return;
       }
-      var setup = rule.page === 'vocal' ? 'Opens Train > Voice in the shared key and tempo. Record a take; your singing time counts.' : rule.page === 'shed' ? 'Choose or import the assigned piece/exercise in Woodshed, then start a run.' : rule.page === 'quiz' ? 'Choose the matching topic or ear mode in Exercises; answer time is measured.' : rule.page === 'tuner' ? 'Press Start in Tuner when ready. Tuner accuracy is not recorded.' : 'Shared key and tempo are applied. Choose the requested voicing or pattern here.';
+      var setup = rule.page === 'vocal' ? 'Opens Voice in the shared key and tempo. Record a take; your singing time counts.' : rule.page === 'shed' ? 'Choose or import the assigned piece/exercise in Woodshed, then start a run.' : rule.page === 'quiz' ? 'Choose the matching topic or ear mode in Exercises; answer time is measured.' : rule.page === 'tuner' ? 'Press Start in Tuner when ready. Tuner accuracy is not recorded.' : 'Shared key and tempo are applied. Choose the requested voicing or pattern here.';
       if (rule.page === 'fretboard' && selected !== 'guitar') { gap(source, 'This warm-up hook opens the six-string guitar fretboard; choose a matching instrument-specific exercise instead.'); return; }
       add(source, rule, c, { setup: setup });
       if (rule.page === 'shed') gap(source, 'Direct selection/import of this score needs a Woodshed setup hook.');

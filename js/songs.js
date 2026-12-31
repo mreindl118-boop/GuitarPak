@@ -560,7 +560,7 @@
           '<button type="button" class="btn sm" id="sg-scanstop" hidden>Stop</button>' +
         '</div>' +
         '<div class="row tight sg-opendest" id="sg-opendest" hidden>' +
-          '<button type="button" class="btn sm primary" id="sg-opensynth" title="Play it on your synth in the MIDI Hub Player of soundLAB Gear (tempo, key shifter, loop); opens Gear if it is closed">Play on synth</button>' +
+          '<button type="button" class="btn sm primary" id="sg-opensynth" title="Play it on your synth with the MIDI player under Gear (tempo, key shifter, loop)">Play on synth</button>' +
           '<button type="button" class="btn sm" id="sg-openpractice" title="Practice it in the Woodshed (Wait for me / Play at tempo)">Practice</button>' +
           '<button type="button" class="btn sm" id="sg-opentab" title="Show it as guitar tab on this page">Open as tab</button>' +
           '<button type="button" class="btn sm" id="sg-openkeep" title="Keep it in My library (below), to open again any time">Keep in my library</button>' +
@@ -800,7 +800,7 @@
         renderLib();
       }).catch(function (e) { openSay(e && e.message ? e.message : 'Could not keep that file.'); });
     });
-    // a tab becomes a score at the shared tempo (for the Hub Player in soundLAB Gear)
+    // a tab becomes a score at the shared tempo (for the MIDI player on Gear > MIDI)
     function tabScore() {
       var song = parseAsciiTab(opened.text); if (!song) throw new Error('No six-line tab found in that file');
       var bpm = parseInt(App.store.get('met.bpm', 100), 10) || 100, notes = [];
@@ -815,27 +815,20 @@
       }
       return Promise.resolve(null);
     }
-    // PLAY ON SYNTH (2.7.0): the MIDI Hub Player is in soundLAB Gear. The file
-    // goes there over a BroadcastChannel (same site, another document: Gear as
-    // this window's side panel since 2.8.0, or Gear in its own window): an open
-    // Gear answers at once; else Gear opens (App.openApp: the panel) and asks for it.
+    // PLAY ON SYNTH: the file opens in the MIDI player on Gear > MIDI (js/midihub.js
+    // SLMidiHub.player), in this same window (3.0: it was a message to another document)
     document.getElementById('sg-opensynth').addEventListener('click', function () {
       if (!opened) return;
-      var msg = { type: 'file', name: opened.name };
-      try { if (opened.kind === 'tab') msg.score = tabScore(); else msg.buf = opened.buf.slice(0); } catch (e) { openSay(e.message); return; }
-      if (typeof BroadcastChannel === 'undefined') { openSay('This browser cannot hand files to soundLAB Gear.'); return; }
-      var ch = new BroadcastChannel('soundlab-gear'), id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sent = false, opening = false;
-      msg.id = id;
-      var stop = setTimeout(function () { ch.close(); if (!sent) openSay(App.gearDock && App.gearDock.can() ? 'soundLAB Gear did not answer. Press Gear in the tab bar and try again.' : 'soundLAB Gear did not answer. Open it from its desktop shortcut and try again.'); }, 20000);
-      ch.onmessage = function (e) {
-        var d = e.data || {};
-        if ((d.type === 'here' && d.id === id) || d.type === 'ready') { if (!sent) { sent = true; ch.postMessage(msg); } return; }
-        if (d.id !== id) return;
-        if (d.type === 'got') { clearTimeout(stop); ch.close(); var here = !!(App.gearDock && App.gearDock.state().open); openSay('Playing on the synth in soundLAB Gear: ' + (d.title || opened.name) + (here ? ' (the Gear panel)' : opening ? '' : ' (switch to its window)')); }
-        else if (d.type === 'error') { clearTimeout(stop); ch.close(); openSay(d.message || 'soundLAB Gear could not open that file.'); }
-      };
-      ch.postMessage({ type: 'hello', id: id });
-      setTimeout(function () { if (!sent) { opening = true; openSay('Opening soundLAB Gear…'); App.openApp('gear', 'midihub'); } }, 400);
+      var pl = window.SLMidiHub && SLMidiHub.player;
+      if (!pl) { openSay('The MIDI player is not available in this build.'); return; }
+      var name = opened.name, p;
+      try { p = opened.kind === 'tab' ? Promise.resolve(pl.loadScore(tabScore())) : pl.loadFile(name, opened.buf.slice(0)); } catch (e) { p = Promise.reject(e); }
+      p.then(function (sum) {
+        var title = (sum && sum.title) || name;
+        openSay('Ready on the synth: ' + title);
+        pl.show();
+        App.toast('From Songs: ' + title + '. Press Play.', 6000);
+      }).catch(function (e) { openSay((e && e.message) || 'Could not open that file.'); });
     });
     document.getElementById('sg-openpractice').addEventListener('click', function () {
       if (!opened) return;

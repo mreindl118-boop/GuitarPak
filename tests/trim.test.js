@@ -60,15 +60,15 @@ const J = JSON.stringify;
 
 // ---- what this app is (A2 and A3b edit these lists) ----
 // the page list of js/app.js (PAGES), in its order; Settings is an overlay page
-// (2.7.0: deck, liveset, midihub and helix are soundLAB Gear's, gear.html: tests/nav + tests/gear)
-const PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'chords', 'piano', 'chart', 'pads',
-  'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+// (3.0: the gear pages deck, liveset, midihub, helix and beatpad are pages of this app again: tests/nav + tests/gear)
+const PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads',
+  'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
 // pages that left the app: App.switchTo(id) goes where MOVED in js/app.js says (home when it names no page) and says why
 const STUDIO = { say: /Studio is no longer part of soundLAB\./, to: 'quiz' };
 const MOVED = { arrange: STUDIO, tracks: STUDIO, song: STUDIO, ideas: STUDIO,
-  trainer: { say: /Trainer page is gone\. Under Learn: chord changes are on Chords, random prompts on Plan, ear tests in Exercises\./, to: 'chords' },
+  trainer: { say: /Trainer page is gone\. Chord changes are on Guitar › Chords, random prompts on Practice › Plan, ear tests in Exercises\./, to: 'chords' },
   synth: { say: /Synth page is gone\..*pick a synth under Keyboard sound/, to: 'piano' },
-  lumipractice: { say: /LUMI practice page is gone\..*drills are in Learn › Exercises\..*Key lights work on every page/, to: 'piano' } };
+  lumipractice: { say: /LUMI practice page is gone\..*drills are in Practice › Exercises\..*Key lights work on every page/, to: 'piano' } };
 // a tab or pill with one of these names would be a way into a removed page ("Songs" is not "Song")
 const GONE_LABELS = /^(studio|sketch|timeline|editor|song|ideas|trainer|lumi)$/i;
 // controls that went with the Studio, the capture, the sequencer and the plug-in API, (2.5.1) the Trainer's four cards and (2.5.3) the LUMI practice page
@@ -171,8 +171,8 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
       tours: tours.filter(id => window.Help && Help.TOURS && Help.TOURS[id]),
       gone: { SoundLab: typeof window.SoundLab, 'DAW.engine': typeof D.engine, 'DAW.createSampler': typeof D.createSampler, 'DAW.samples': typeof D.samples,
         'DAW.buildFx': typeof D.buildFx, 'DAW.fxPlugins': typeof D.fxPlugins },
-      // 2.7.0: Gear is its own app (gear.html); a Studio space never comes back
-      space: App.space, studio: (App.setSpace('studio'), App.space),
+      // 3.0: one app, no spaces at all (2.6.2 had a Gear space, 2.7.0 a Gear app); a Studio space never comes back
+      space: typeof App.space, studio: typeof App.setSpace,
       kept: { 'DAW.createSynth': typeof D.createSynth, 'DAW.guardPitched': typeof D.guardPitched, 'DAW.createDrums': typeof D.createDrums,
         'DAW.SYNTH_PRESETS': Array.isArray(D.SYNTH_PRESETS) && D.SYNTH_PRESETS.length > 0 ? 'list' : typeof D.SYNTH_PRESETS,
         'DAW.DRUM_LANES': Array.isArray(D.DRUM_LANES) && D.DRUM_LANES.length === 8 ? 'list' : typeof D.DRUM_LANES, 'App.addPage': typeof App.addPage },
@@ -181,7 +181,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   }, GONE_TOURS);
   const stillThere = Object.keys(win.gone).filter(k => win.gone[k] !== 'undefined');
   ok(stillThere.length === 0, 'gone from the window: ' + Object.keys(win.gone).join(', ') + (stillThere.length ? '\n    still there: ' + stillThere.join(', ') : ''));
-  ok(win.space === 'practice' && win.studio === 'practice', 'no Studio workspace: a stored app.space = studio boots in Practice, and setSpace("studio") goes nowhere: ' + J([win.space, win.studio]));
+  ok(win.space === 'undefined' && win.studio === 'undefined', 'no workspaces: a stored app.space = studio is not read, and there is no App.space or App.setSpace: ' + J([win.space, win.studio]));
   ok(win.tours.length === 0, 'no help tour is left for a removed page (' + GONE_TOURS.join(', ') + ')' + lines(win.tours));
   const keptWant = { 'DAW.createSynth': 'function', 'DAW.guardPitched': 'function', 'DAW.createDrums': 'function', 'DAW.SYNTH_PRESETS': 'list', 'DAW.DRUM_LANES': 'list', 'App.addPage': 'function' };
   const lostKept = Object.keys(keptWant).filter(k => win.kept[k] !== keptWant[k]);
@@ -209,7 +209,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   const lost = tour.seen.filter(x => x.active !== x.id || x.shown !== x.id || !x.seen);
   ok(lost.length === 0, 'visited ' + tour.seen.length + ' pages, each one the active page with its own panel visible' + (lost.length ? '\n    not shown: ' + J(lost) : ''));
   const badLabels = tour.labels.filter(t => GONE_LABELS.test(t));
-  ok(tour.labels.includes('Learn') && badLabels.length === 0, 'no tab or pill reads Studio, Sketch, Timeline, Editor, Song, Ideas, Trainer or LUMI (' + tour.labels.length + ' labels seen)' +
+  ok(tour.labels.includes('Practice') && badLabels.length === 0, 'no tab or pill reads Studio, Sketch, Timeline, Editor, Song, Ideas, Trainer or LUMI (' + tour.labels.length + ' labels seen)' +
     (badLabels.length ? '\n    found: ' + badLabels.join(', ') : ''));
   const gone = await page.evaluate((ids) => ({
     found: ids.filter(id => document.getElementById(id)),
@@ -236,7 +236,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     App.switchTo('quiz'); await __wait(150);
     return o;
   });
-  ok(a2.pills === 'Woodshed|Voice|Tuner' && !a2.script, 'Train is Woodshed | Voice | Tuner and js/trainer.js is not loaded: ' + J([a2.pills, a2.script]));
+  ok(a2.pills === 'Exercises|Plan|Woodshed|Circle' && !a2.script, 'the Woodshed\'s section is Exercises | Plan | Woodshed | Circle (no Trainer) and js/trainer.js is not loaded: ' + J([a2.pills, a2.script]));
   ok(a2.cards.join('|') === 'Chord explorer|Progression player|One-minute chord changes', 'Chords has three cards, the third is One-minute chord changes: ' + J(a2.cards));
   ok(a2.pair.join() === 'Am,F' && a2.best === 'Best: 31', 'the card opens on the pair the Trainer saved (Am, F) with its best score: ' + J([a2.pair, a2.best]));
   ok(a2.rest[0] === '60' && a2.rest[1] === true && a2.rest[2] === true, 'at rest: 60 on the clock, the +1 button locked, Start open: ' + J(a2.rest));
@@ -342,7 +342,7 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
     return o;
   });
   ok(a2b.pills === 'Piano|Charts|Pads' && !a2b.panel, 'Keys is Piano | Charts | Pads and there is no Synth panel: ' + J([a2b.pills, a2b.panel]));
-  ok(a2b.tabs === 'Learn|Guitar|Keys|Play|Train', 'the Synth tab (Deck, Live, Hub) is not a tab of soundLAB: it is soundLAB Gear\'s, its own app since 2.7.0: ' + J(a2b.tabs));
+  ok(a2b.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear', 'no Synth tab among the sections (the synth controls are Gear > Synth, another thing): ' + J(a2b.tabs));
   ok(a2b.label === 'Keyboard sound' && a2b.options.join('|') === 'Grand piano|Warm pad|Soft keys|Round bass',
     'the picker on Piano is called Keyboard sound and lists the grand piano and the three synth sounds: ' + J([a2b.label, a2b.options]));
   ok(a2b.sounds === 1, 'it is the only control on the page labelled with that name (the runner keeps its own Sound checkbox): ' + a2b.sounds);
@@ -467,19 +467,20 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale last page)' + lines(errs.concat(logs)));
   await ctx.close();
 
-  console.log('# A2a a stored last page or a remembered Train member that was the Trainer');
-  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'app.tab': 'trainer', 'app.gtab.gprac': 'trainer' }));
+  console.log('# A2a a stored last page or a remembered section member that was the Trainer');
+  // (3.0: the Train tab is gone; its Woodshed is under Practice, group gtheory)
+  ({ ctx, page, errs, logs } = await newPage(browser, {}, { 'app.tab': 'trainer', 'app.gtab.gtheory': 'trainer' }));
   const stale2 = await page.evaluate(async () => {
     const read = k => { try { return JSON.parse(localStorage.getItem('guitarlab.' + k)); } catch (e) { return 'unreadable'; } };
     const o = { boot: [App.active, __shown(), __seen('chords')], bootToast: __toast(), bootTab: read('app.tab') };
     const t = document.getElementById('app-toast'); if (t) { t.hidden = true; t.textContent = ''; }
-    const train = document.querySelector('#tabbar .tabbar-btn[data-group="gprac"]');
+    const train = document.querySelector('#tabbar .tabbar-btn[data-group="gtheory"]');
     if (train) train.click();
     await __wait(200);
-    o.train = [App.active, __shown(), __seen('shed')]; o.trainToast = __toast(); o.member = read('app.gtab.gprac');
+    o.train = [App.active, __shown(), __seen('quiz')]; o.trainToast = __toast(); o.member = read('app.gtab.gtheory');
     if (t) { t.hidden = true; t.textContent = ''; }
-    App.switchTo('quiz'); await __wait(150);
-    const again = document.querySelector('#tabbar .tabbar-btn[data-group="gprac"]');
+    App.switchTo('piano'); await __wait(150);
+    const again = document.querySelector('#tabbar .tabbar-btn[data-group="gtheory"]');
     if (again) again.click();
     await __wait(200);
     o.again = [App.active, __toast()];
@@ -487,9 +488,9 @@ const lines = a => a.length ? '\n    ' + a.join('\n    ') : '';
   });
   ok(stale2.boot.join() === 'chords,chords,true' && MOVED.trainer.say.test(stale2.bootToast) && stale2.bootTab === 'chords',
     'app.tab = trainer boots to Chords, says where the Trainer went, and stores a real page: ' + J([stale2.boot, stale2.bootToast, stale2.bootTab]));
-  ok(stale2.train.join() === 'shed,shed,true' && MOVED.trainer.say.test(stale2.trainToast) && stale2.member === 'shed',
-    'the Train tab remembered the Trainer: it opens the Woodshed, says it once, and remembers the Woodshed: ' + J([stale2.train, stale2.trainToast, stale2.member]));
-  ok(stale2.again[0] === 'shed' && stale2.again[1] === '', 'the next tap on Train says nothing: ' + J(stale2.again));
+  ok(stale2.train.join() === 'quiz,quiz,true' && MOVED.trainer.say.test(stale2.trainToast) && stale2.member === 'quiz',
+    'the Practice tab remembered the Trainer: it opens Exercises, says it once, and remembers Exercises: ' + J([stale2.train, stale2.trainToast, stale2.member]));
+  ok(stale2.again[0] === 'quiz' && stale2.again[1] === '', 'the next tap on Practice says nothing: ' + J(stale2.again));
   ok(errs.length === 0 && logs.length === 0, 'no page or console error (stale Trainer ids)' + lines(errs.concat(logs)));
   await ctx.close();
 

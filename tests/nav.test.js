@@ -31,22 +31,25 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
     active: (document.querySelector('#tabbar .tabbar-btn.active') || {}).textContent,
     noSelect: !document.getElementById('nav-select'),
     metTab: [...document.querySelectorAll('.tabbar-btn, .subtab')].some(x => /metronome/i.test(x.textContent)),
-    gear: [...document.querySelectorAll('#tabbar > *')].slice(-2).map(x => x.className.split(' ')[0] + (x.textContent ? ':' + x.textContent : '')).join('|')
+    kinds: [...document.querySelectorAll('#tabbar > *')].map(x => x.className.split(' ')[0]).filter((x, i, a) => a.indexOf(x) === i).join('|')
   }));
-  ok(d1.tabs.join('|') === 'Learn|Guitar|Keys|Play|Train' && d1.active === 'Learn', 'five sections; the Synth tab and Helix are no tabs here (2.7.0: they are soundLAB Gear): ' + d1.tabs.join('|') + ' (active ' + d1.active + ')');
-  ok(d1.gear === 'tabbar-sep|tabbar-gear:Gear', 'after them, apart, the Gear button (2.8.0: it opens soundLAB Gear as this window’s panel; tests/geardock): ' + d1.gear);
+  ok(d1.tabs.join('|') === 'Practice|Guitar|Keys|Voice|Songs|Gear' && d1.active === 'Practice', 'six sections (3.0): ' + d1.tabs.join('|') + ' (active ' + d1.active + ')');
+  ok(d1.kinds === 'tabbar-btn', 'Gear is a section like the others (3.0: no panel button apart from them; tests/gear): ' + d1.kinds);
   ok(d1.topShown && !d1.botShown && d1.noSelect && !d1.metTab, 'top tab bar on desktop, no drop-down, no metronome tab: ' + JSON.stringify(d1));
   const clickTab = async (label, sel) => { await page.click((sel || '#tabbar') + ' .tabbar-btn:has-text("' + label + '")'); await page.waitForTimeout(120); return page.evaluate(() => App.active); };
   ok(await clickTab('Keys') === 'piano', 'Keys tab opens the piano');
   ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Piano|Charts|Pads', 'Keys pills: Piano, Charts (2.0), Pads (2.5.2: no Synth page, it is the Keyboard sound picker on Piano; 2.5.3: no LUMI practice page; the MIDI Hub moved to the Synth tab)');
   await page.click('#subnav .subtab:has-text("Charts")'); await page.waitForTimeout(150);
   ok(await clickTab('Guitar') === 'fretboard', 'Guitar tab opens the neck');
-  ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Neck|Tab|Notation', 'Guitar pills: Neck | Tab | Notation (2.6.2: Helix is in Gear)');
+  ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Neck|Chords|Tab|Notation|Tuner', 'Guitar pages: Neck | Chords | Tab | Notation | Tuner (3.0: Chords and the Tuner are guitar tools; Helix is under Gear)');
   ok(await clickTab('Keys') === 'chart', 'Keys remembers the last page (Charts)');
-  ok(await clickTab('Train') === 'shed', 'Train opens the Woodshed');
-  ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Woodshed|Voice|Tuner', 'Train pills: Woodshed | Voice | Tuner');
+  await page.click('#tabbar .tabbar-btn:has-text("Guitar")'); await page.waitForTimeout(120);
   await page.click('#subnav .subtab:has-text("Tuner")'); await page.waitForTimeout(200);
-  ok(await page.evaluate(() => App.active) === 'tuner', 'Tuner is a page under Train');
+  ok(await page.evaluate(() => App.active) === 'tuner', 'the Tuner is a page under Guitar');
+  ok(await clickTab('Practice') === 'quiz', 'Practice opens Exercises');
+  ok((await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Exercises|Plan|Woodshed|Circle', 'Practice pages: Exercises | Plan | Woodshed | Circle');
+  ok(await clickTab('Voice') === 'vocal' && await page.evaluate(() => document.getElementById('subnav').hidden), 'Voice is one page, with no row of page buttons');
+  ok(await clickTab('Songs') === 'songs' && (await page.evaluate(() => [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'))) === 'Songs|Jam', 'Songs pages: Songs | Jam');
   await clickTab('Keys'); await page.evaluate(() => window.scrollTo(0, 600)); await page.waitForTimeout(150);
   await clickTab('Keys'); await page.waitForTimeout(700);
   ok(await page.evaluate(() => window.pageYOffset) < 5, 'tapping the open tab scrolls back to the top');
@@ -132,7 +135,7 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
       barBottom: Math.round(bar.bottom), vh: window.innerHeight, n: document.querySelectorAll('#tabbar-m .tabbar-btn').length,
       oneRow: Math.abs(met.top - brand.top) < 24, metRight: Math.round(window.innerWidth - met.right) };
   });
-  ok(m1.botShown && !m1.topShown && m1.barBottom === m1.vh && m1.n === 5 && m1.oneRow, 'phone: five tabs fixed along the bottom in one row: ' + JSON.stringify(m1));
+  ok(m1.botShown && !m1.topShown && m1.barBottom === m1.vh && m1.n === 6 && m1.oneRow, 'phone: six tabs fixed along the bottom in one row: ' + JSON.stringify(m1));
   ok(m1.oneRow && m1.metRight < 20, 'phone: logo and corner icons share one row, metronome in the corner: ' + JSON.stringify(m1));
   await page.evaluate(() => App.switchTo('fretboard')); await page.waitForTimeout(150);
   await page.tap('#ctx-btn'); await page.waitForTimeout(200);
@@ -141,7 +144,7 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
   m3.back = await page.evaluate(() => App.ctx());
   ok(m3.open && m3.l === 12 && m3.r === 12 && !m3.over && !m3.back, 'phone: the clef dropdown spans the screen; Back tucks it away: ' + JSON.stringify(m3));
   await page.evaluate(() => App.switchTo('quiz')); await page.waitForTimeout(150);
-  await page.tap('#tabbar-m .tabbar-btn:has-text("Play")'); await page.waitForTimeout(200);
+  await page.tap('#tabbar-m .tabbar-btn:has-text("Songs")'); await page.waitForTimeout(200);
   ok(await page.evaluate(() => App.active) === 'songs', 'phone: bottom tab navigates');
   await page.tap('#met-btn'); await page.waitForTimeout(300);
   const m2 = await page.evaluate(() => { const c = document.querySelector('#sheet-metronome .sheet-card').getBoundingClientRect(); return { bottom: Math.round(c.bottom), vh: window.innerHeight, w: Math.round(c.width) }; });
@@ -151,16 +154,19 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
   ok(errs.length === 0, 'no page errors (phone)' + (errs.length ? '\n    ' + errs.join('\n    ') : ''));
   await ctx.close();
 
-  console.log('# soundLAB Gear (gear.html, 2.7.0)');
+  console.log('# the Gear section (3.0: pages of this app; gear.html forwards here)');
   ({ ctx, page, errs } = await open(b, { width: 1280, height: 800 }, { 'app.lastTab.gear': 'piano' }, false, env.GEAR_URL));
-  const g1 = await page.evaluate(() => ({ active: App.active, app: App.appId, tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'),
+  const g1 = await page.evaluate(() => ({ active: App.active, at: location.pathname.split('/').pop(), tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'),
+    on: (document.querySelector('#tabbar .tabbar-btn.active') || {}).textContent,
     pills: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'), tag: (document.querySelector('.brand .tag') || {}).textContent,
     title: document.title, manifest: document.querySelector('link[rel=manifest]').getAttribute('href'),
-    panels: [...document.querySelectorAll('main > .panel')].map(p => p.id.slice(6)).join('|') }));
-  ok(g1.active === 'deck' && g1.app === 'gear' && g1.tabs === 'Synth|Helix|Beat Pad' && g1.pills === 'Deck|Live|Hub', 'Gear opens on the Synth Deck with three tabs, Synth, Helix and Beat Pad (a stored practice page lands on the Deck): ' + JSON.stringify(g1));
-  ok(g1.tag === 'Gear' && g1.title === 'soundLAB Gear' && g1.manifest === 'gear.webmanifest' && g1.panels === 'deck|liveset|midihub|helix|beatpad|settings', 'its own name, manifest and only its own pages: ' + JSON.stringify(g1));
-  ok(await clickTab('Helix') === 'helix' && await clickTab('Beat Pad') === 'beatpad' && await clickTab('Synth') === 'deck', 'Helix, Beat Pad and back to Synth');
-  ok(await page.evaluate(async () => { App.switchTo('songs'); await new Promise(r => setTimeout(r, 120)); return App.active === 'deck' && /Practice pages are in soundLAB/.test(document.getElementById('app-toast').textContent); }), 'a practice page asked for in Gear stays in Gear and says where it is');
+    panels: [...document.querySelectorAll('main > .panel')].map(p => p.id.slice(6)).sort().join('|') }));
+  ok(g1.active === 'deck' && g1.at === 'index.html' && g1.on === 'Gear' && g1.pills === 'Synth|Live sets|Helix|Beat Pad|MIDI', 'an old Gear link opens soundLAB on Gear > Synth (a stored page that is no Gear page is not used): ' + JSON.stringify(g1));
+  ok(g1.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear' && g1.tag === 'alpha' && /^soundLAB/.test(g1.title) && g1.manifest === 'manifest.webmanifest', 'it is soundLAB: its tabs, name and manifest: ' + JSON.stringify(g1));
+  ok(g1.panels === 'beatpad|chart|chords|deck|fretboard|helix|jam|liveset|midihub|notation|pads|piano|practiceplan|quiz|settings|shed|songs|tab|theory|tuner|vocal', 'one panel per page of the app, plus Settings (21): ' + g1.panels);
+  const sub = async label => { await page.click('#subnav .subtab:has-text("' + label + '")'); await page.waitForTimeout(150); return page.evaluate(() => App.active); };
+  ok(await sub('Helix') === 'helix' && await sub('Beat Pad') === 'beatpad' && await sub('MIDI') === 'midihub' && await sub('Live sets') === 'liveset' && await sub('Synth') === 'deck', 'Helix, Beat Pad, MIDI, Live sets and back to Synth');
+  ok(await page.evaluate(async () => { App.switchTo('songs'); await new Promise(r => setTimeout(r, 120)); return App.active === 'songs' && (document.querySelector('#tabbar .tabbar-btn.active') || {}).textContent === 'Songs'; }), 'a practice page asked for from a Gear page opens: one app');
   ok(errs.length === 0, 'no page errors (Gear)' + (errs.length ? '\n    ' + errs.join('\n    ') : ''));
   await ctx.close();
   await b.close();
