@@ -975,6 +975,21 @@
     if (access) access.outputs.forEach(function (p) { if (String(p.id) === String(id) && p.state !== 'disconnected') port = p; });
     return !!port && writeOutput({ port: port, id: port.id, name: port.name || '', native: false }, bytes, 'music');
   }
+  // soundLAB's CLOCK (3.0, js/clock.js is its one caller): ONE MIDI timing byte (F8 clock,
+  // FA start, FB continue, FC stop) to one chosen port, at the time `at` (performance
+  // time in ms: Web MIDI keeps it; 0 = now). Never to a LUMI. It is not a 'midi:out' (24
+  // a beat would bury the MIDI page's Monitor): the clock tells its own 'clock:out'.
+  function sendClock(id, bytes, at) {
+    var b = bytes && bytes.length === 1 ? bytes[0] : -1;
+    if (b !== 0xF8 && b !== 0xFA && b !== 0xFB && b !== 0xFC) return false;
+    if (native) {
+      var r = selectedOutputRoute();
+      return !!(r && !knownLumi(r.name) && post({ cmd: 'send', data: [b] }));
+    }
+    var port = id == null || id === '' ? null : webPort('outputs', String(id));
+    if (!port || knownLumi(port.name)) return false;
+    try { if (at > 0) port.send([b], at); else port.send([b]); return true; } catch (e) { return false; }
+  }
 
   // live true = this sender passes a real keyboard's keys on (see LIVE notes above)
   function bindMusicalOutput(id, live) {
@@ -1606,6 +1621,7 @@
     // bytes | null that runs before dispatch (null drops the message)
     send: function (bytes) { return sendBytes(bytes); },
     sendTo: sendTo, // (portId, bytes): one chosen output, not the light output
+    sendClock: sendClock, // (portId, [F8|FA|FB|FC], at): js/clock.js only
     inputFingerprint: inputFingerprint,
     get displayEnabled() { return displayEnabled(); },
     get displayState() { return displayState(); },

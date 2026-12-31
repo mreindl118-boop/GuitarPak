@@ -96,7 +96,7 @@
     if (inp && inp !== midi.inp) inp.addEventListener('midimessage', onMidiEvent);
     midi.inp = inp; midi.out = out;
     midi.mode = out || inp ? 'web' : appOk() ? 'app' : 'none';
-    if (was !== midi.mode + '|' + (inp && inp.id) + '|' + (out && out.id)) { disarm('MIDI destination changed. Check it, then arm again.'); clearObs(); }
+    if (was !== midi.mode + '|' + (inp && inp.id) + '|' + (out && out.id)) { disarm('MIDI destination changed. Check it, then arm again.'); clearObs(); A.emit('helix:midi', { mode: midi.mode }); }
     paintStatus();
   }
   function midiConnect(quiet) {
@@ -149,6 +149,31 @@
   function cc(n, v, ch, quiet) { return tx([0xB0 | ((ch || chGlobal()) - 1), n & 127, clamp(Math.round(v), 0, 127)], quiet); }
   function pc(n, ch) { return tx([0xC0 | ((ch || chGlobal()) - 1), clamp(Math.round(n), 0, 127)]); }
   function blink(led) { if (!led) return; led.classList.add('lit'); clearTimeout(led._t); led._t = setTimeout(function () { led.classList.remove('lit'); }, 90); }
+
+  // ---- soundLAB's CLOCK (3.0, js/clock.js): the Helix's tempo ---------------------------
+  // The My gear switch "Send soundLAB's tempo to: Helix" is its own yes, for the tempo
+  // only: MIDI timing ticks (F8) go to the Helix's own MIDI port WITHOUT the Arm gate (a
+  // tick changes no sound, no preset and no switch; the Helix follows it only while its
+  // Receive MIDI Clock is not Off). Nothing but a single F8 passes here. The port is found
+  // by the same allow-list (isHelix): the page's own port, or, before this page was ever
+  // opened, the Helix-named output in the app's list (no access of its own is asked for,
+  // no input is listened to), and it is checked again before every tick.
+  // Where soundLAB reaches the Helix only through its ONE shared output (the phone and
+  // tablet apps: no timestamps there, and a clock that wobbles makes a Helix's delays
+  // wobble), no tick is sent: four taps of Tap after a tempo change, THROUGH the gate.
+  function clockPort() {
+    if (midi.mode === 'web' && midi.out && midi.out.state !== 'disconnected' && isHelix(midi.out)) return { id: midi.out.id, name: midi.out.name || 'Helix' };
+    if (midi.access || !A.midi || !A.midi.ready || A.midi.platform !== 'web') return null;
+    var list = A.midi.outputs || [], i;
+    for (i = 0; i < list.length; i++) if (isHelix(list[i])) return { id: list[i].id, name: list[i].name || 'Helix' };
+    return null;
+  }
+  function clockMode() { return clockPort() ? 'midi' : hasMidiOut() ? 'taps' : 'none'; }
+  function clockTx(b, at) {
+    if (!b || b.length !== 1 || b[0] !== 0xF8) return false;
+    var p = clockPort();
+    return !!(p && A.midi && A.midi.sendClock && A.midi.sendClock(p.id, b, at));
+  }
 
   // ---- SAFETY (null's model): output starts DISARMED. Arm opens a 90-second
   // window that every command renews. Leaving the page, hiding the app,
@@ -638,14 +663,16 @@
   }
 
   // ---- tempo helpers --------------------------------------------------------------------
+  function paintFollow() { var c = root && root.querySelector('#hx-follow input'); if (c) c.checked = !!(A.clock && A.clock.want('helix')); }
   var tapT = [];
   function sendTaps(bpm, quiet) {
     tapT.forEach(clearTimeout); tapT = [];
     var ms = 60000 / clamp(bpm || 120, 30, 280);
     for (var i = 0; i < 4; i++) tapT.push(setTimeout(function () { cc(CC.TAP, 127, null, quiet); }, Math.round(i * ms)));
   }
-  var tempoT = 0; // follow-tempo taps stay quiet when disarmed (the page may be hidden)
-  A.on('tempo', function (d) { if (g('followTempo', false) && d && d.bpm) { clearTimeout(tempoT); tempoT = setTimeout(function () { sendTaps(d.bpm, true); }, 600); } });
+  // (until 3.0 a 'tempo' listener of this page sent the taps when hx.followTempo was set.
+  // The ONE clock, js/clock.js, asks for them now: SLHelix.clock.taps, quiet when disarmed.
+  // "follow tempo changes" below is the My gear switch; hx.followTempo has no reader.)
 
   // ---- knobs (SVG dial, drag / wheel when focused / arrows / double-tap resets) ------
   var ARC0 = -135, ARC1 = 135, dragging = false;
@@ -1291,7 +1318,7 @@
     els.tunerNote = els.tnote; els.tunerBar = els.tbar; els.tunerCents = els.tcents;
     $('#hx-ctlch').textContent = chCtl();
     $('#hx-monmidi').checked = g('monMidi', true); $('#hx-monnet').checked = g('monNet', true); $('#hx-monhex').checked = g('monHex', false);
-    $('#hx-follow input').checked = !!g('followTempo', false); $('#hx-nettuner input').checked = !!g('netTuner', false);
+    paintFollow(); $('#hx-nettuner input').checked = !!g('netTuner', false);
 
     // header
     $('#hx-midibtn').addEventListener('click', function () { midiConnect(false); });
@@ -1353,7 +1380,8 @@
     // tempo / tuner
     $('#hx-tap').addEventListener('click', function () { cc(CC.TAP, 127); });
     $('#hx-taps').addEventListener('click', function () { sendTaps(parseInt(A.store.get('met.bpm', 120), 10) || 120); toast('Tapping at ' + (A.store.get('met.bpm', 120)) + ' bpm'); });
-    $('#hx-follow input').addEventListener('change', function (e) { set('followTempo', e.target.checked); });
+    $('#hx-follow input').addEventListener('change', function (e) { if (A.clock) A.clock.set('helix', e.target.checked); paintFollow(); });
+    A.on('clock', paintFollow);
     $('#hx-tunerbtn').addEventListener('click', function () { cc(CC.BTN, 34); });
     $('#hx-nettuner input').addEventListener('change', function (e) { set('netTuner', e.target.checked); brTele(e.target.checked ? 'tuner' : 'off'); dev.tuner = null; paintTuner(); });
     // footswitch mode / buttons
@@ -1561,5 +1589,7 @@
 
   window.SLHelix = { CC: CC, MIX: MIX, cc: cc, pc: pc, rpc: rpc, get dev() { return dev; }, get st() { return st; }, get midi() { return midi; }, get bridge() { return br; }, useEditBuffer: useEditBuffer, slotLabel: slotLabel, onMidiIn: onMidiIn, showView: showView,
     undo: undoLast, get undoStack() { return undo; }, mainParams: mainParams, deckStep: deckStep, paintDeck: paintDeck,
-    get armed() { return armed(); }, arm: function (on) { setArmed(on !== false); }, favs: favs, recallBytes: recallBytes, addrOf: addrOf, isHelix: isHelix, shortName: shortName, get obs() { return obs; }, get rx() { return rx; } };
+    get armed() { return armed(); }, arm: function (on) { setArmed(on !== false); }, favs: favs, recallBytes: recallBytes, addrOf: addrOf, isHelix: isHelix, shortName: shortName, get obs() { return obs; }, get rx() { return rx; },
+    // soundLAB's clock (js/clock.js): mode() 'midi' | 'taps' | 'none', send([0xF8], at), taps(bpm), stop() (taps not yet sent), name(), armed()
+    clock: { mode: clockMode, send: clockTx, taps: function (bpm) { if (clockMode() !== 'taps') return false; sendTaps(bpm, true); return true; }, stop: function () { tapT.forEach(clearTimeout); tapT = []; }, name: function () { var p = clockPort(); return p ? p.name : hasMidiOut() && A.midi ? A.midi.outputName || 'Helix' : ''; }, armed: armed } };
 })();
