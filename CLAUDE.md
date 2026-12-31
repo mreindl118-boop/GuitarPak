@@ -218,7 +218,20 @@ MIDI Sync = MIDI, Knob Flash, Clock Out; Helix Global Settings > Tempo/Click > R
 its TAP LED flashes blue when synced. NOT verified: the MODX+ screens, and that the Super Knob's flash follows
 an external clock (forum posts only); nothing was tried on the real gear. On the owner's MIDI box IN 3 (the
 Helix's MIDI OUT) goes on to OUT 3 (the MODX): a Helix that sends its own clock or has MIDI THRU on would give
-the MODX every tick twice. tests/env.js: a stand-in output swallows timed clock bytes unless
+the MODX every tick twice. SO THE SYNTH'S CLOCK STEPS BACK: a clock that is not soundLAB's, on a PLAIN input
+(plainIn: not a LUMI, not a Helix's own port, not the input the synth answers on, not the synth's own port
+name), puts the SYNTH's clock ON HOLD: targets() leaves the synth out while held() (hold {name, last};
+RELEASE 3000 ms after that clock's last tick), then soundLAB's takes over by itself. Two ways in (holdFor):
+two such ticks within 300 ms while nothing of ours goes to the synth (that clock ran first: the synth never
+gets a tick of ours; one stray tick is no clock), or the look that finds a second clock while soundLAB sends
+(watch(): a Stop first when the synth was started, no second Stop later). NOT held for: soundLAB's own ticks
+coming back (back()), the synth's own input ("keeps its own" row), a LUMI. The Helix's clock is never held.
+While held: status().held / App.clock.held() = that input's name, the synth's row "On hold: <input> sends a
+clock of its own." (the switch stays on), My gear's first line (.rig-clash) says why and where to switch it
+off, #rig-btn.rig-warn "My gear: soundLAB's tempo waits (...)", #mh-clock "Clock out: on hold · another clock
+runs", why('synth') says it. LIMIT: soundLAB cannot see the cables: a keyboard whose clock never reaches the
+synth holds the synth's clock too (its row names that input: switch that clock off there). NEVER send the
+synth soundLAB's clock on top of one that already runs. tests/env.js: a stand-in output swallows timed clock bytes unless
 window.__rawClock. Never a second clock ticker; never clock bytes through App.midi.send. Suite clock.
 STAGE 4, PRACTICE > TODAY (the owner, 12-31: "streamline learning tools ... skills and specifics as separate
 things ... technique and song are separate"). Page 'practiceplan' is labelled Today and is the FIRST page of

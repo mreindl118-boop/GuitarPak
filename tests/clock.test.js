@@ -11,7 +11,10 @@
 // MIDI is connected; the MIDI page's Clock out button is the same switch; the Helix gets
 // ticks on its own port without the Arm gate and nothing else, or taps through the gate
 // where there is only the one shared output (the phone app's bridge); the My gear rows, the
-// hints, the "keeps its own tempo" line and the two-clocks warning.
+// hints, the "keeps its own tempo" line; and THE SYNTH'S CLOCK STEPS BACK: another
+// device's clock on a plain input puts it on hold (found while sending, or there already
+// when the switch goes on), My gear says whose clock it is, and soundLAB's takes over by
+// itself three seconds after that clock stops.
 const { chromium } = require('playwright');
 const env = require('./env');
 let fails = 0, checks = 0;
@@ -372,7 +375,7 @@ async function open(browser, opts) {
   ok(r.back.sw === 'true' && /120/.test(r.back.say), 'and on again');
   ok(r.t96 === 'Gets soundLAB’s tempo: 96', 'the row follows the tempo: ' + r.t96);
 
-  console.log('# a second clock on the cables: the warning');
+  console.log('# a second clock on the cables: the synth’s clock steps back for it');
   r = await page.evaluate(async () => {
     const o = {}, p = 60000 / 120 / 24;
     const chip = () => __q('#rig-btn').className.replace(/.*(rig-\w+).*/, '$1');
@@ -397,11 +400,13 @@ async function open(browser, opts) {
     o.back = { names: App.clock.status().back, hint: App.clock.status().hints.filter(h => /comes back/.test(h)), shown: [...document.querySelectorAll('#panel-rig .rig-tempo .rig-hint')].some(x => /comes back in on MIDIIN3/.test(x.textContent)) };
     await (async () => { __T += 3000; App.clock.step(__T); })();
     __clear(); feedRun(7000, 'i3', 60000 / 100 / 24); await __wait(50);              // a Helix at 100
-    o.other = { foreign: App.clock.foreign(), clash: clashes(), chip: chip(), title: __q('#rig-btn').title, rows: __rows().map(x => x.say) };
+    o.other = { foreign: App.clock.foreign(), held: App.clock.held(), clash: clashes(), chip: chip(), title: __q('#rig-btn').title, rows: __rows().map(x => x.say),
+      late: __f8('o3').filter(t => t > __T - 1500).length, helix: __f8('hx').filter(t => t > __T - 1500).length, tr: __tr('o3') };
     __T += 2500; App.clock.step(__T); __run(1200); await __wait(50);                   // it stops
-    o.gone = { foreign: App.clock.foreign(), clash: clashes().length, chip: chip() };
+    o.gone = { foreign: App.clock.foreign(), held: App.clock.held(), clash: clashes().length, chip: chip(), rows: __rows().map(x => x.say) };
+    __clear(); __run(1000); o.gone.ticks = __f8('o3').length;
     __clear(); feedRun(16000, 'i3', p * 1.002); await __wait(50);                      // the same tempo on its own crystal: it drifts
-    o.drift = { foreign: App.clock.foreign() };
+    o.drift = { foreign: App.clock.foreign(), held: App.clock.held() };
     __T += 3000; App.clock.step(__T); __run(1200); await __wait(50);
     // the synth's OWN input brings a clock of another pace: it is not following
     __clear(); feedRun(7000, 'i2', 60000 / 87 / 24); await __wait(50);
@@ -422,16 +427,83 @@ async function open(browser, opts) {
   ok(r.echo.foreign.length === 0 && r.echo.clash === 0 && r.echo.chip === r.chip0, 'soundLAB’s own ticks coming back are not a second clock: ' + J(r.echo));
   ok(J(r.back.names) === J(['MIDIIN3 (U6MIDI Pro)']) && r.back.hint.length === 1 && /double speed/.test(r.back.hint[0]) && r.back.shown, 'but My gear says in one line that the clock comes back there (a box that hands it on to the synth doubles it): ' + r.back.hint[0]);
   ok(r.backOwn.names.length === 0 && r.backOwn.foreign.length === 0 && !r.backOwn.keeps && r.backGone.length === 0, 'coming back on the synth’s own input (its MIDI Thru) is nothing to say: ' + J(r.backOwn));
-  ok(J(r.other.foreign) === J(['MIDIIN3 (U6MIDI Pro)']), 'a clock at another tempo is found: ' + J(r.other.foreign));
-  ok(r.other.clash[0] === 'MIDIIN3 (U6MIDI Pro) sends its own clock too. Two clocks make the tempo jump: switch one off.', 'the warning line: ' + r.other.clash[0]);
+  ok(J(r.other.foreign) === J(['MIDIIN3 (U6MIDI Pro)']) && r.other.held === 'MIDIIN3 (U6MIDI Pro)', 'a clock at another tempo is found, and the synth’s clock steps back for it: ' + J(r.other.held));
+  ok(r.other.late === 0 && r.other.helix >= 60 && r.other.tr.length === 0, 'from then on the synth gets no tick of ours (no Stop either: it was not started); the Helix keeps its ticks: ' + J([r.other.late, r.other.helix, r.other.tr]));
+  ok(r.other.clash[0] === 'MIDIIN3 (U6MIDI Pro) sends its own clock. soundLAB’s tempo for the synth waits, so the two do not fight. Switch that clock off and soundLAB’s takes over by itself.', 'My gear says it in one line: ' + r.other.clash[0]);
   ok(/Send MIDI Clock/.test(r.other.clash[1] || '') && /Clock Out/.test(r.other.clash[1] || ''), 'with where to switch it off: ' + r.other.clash[1]);
-  ok(r.other.chip === 'rig-warn' && /two clocks/.test(r.other.title) && r.other.rows[0] === 'Gets soundLAB’s tempo: 120', 'the gear chip turns amber; the synth’s own row stays as it is');
-  ok(r.gone.foreign.length === 0 && r.gone.clash === 0 && r.gone.chip !== 'rig-warn', 'two seconds after that clock stops the warning is gone');
-  ok(J(r.drift.foreign) === J(['MIDIIN3 (U6MIDI Pro)']), 'a clock at the same tempo that slowly drifts is found too');
+  ok(r.other.chip === 'rig-warn' && /tempo waits/.test(r.other.title) && r.other.rows[0] === 'On hold: MIDIIN3 (U6MIDI Pro) sends a clock of its own.' && r.other.rows[1] === 'Gets soundLAB’s tempo: 120', 'the gear chip turns amber; the synth’s row says On hold, the Helix’s row stays as it is: ' + J(r.other.rows));
+  ok(r.gone.foreign.length === 0 && r.gone.held === '' && r.gone.clash === 0 && r.gone.chip !== 'rig-warn' && r.gone.rows[0] === 'Gets soundLAB’s tempo: 120' && r.gone.ticks >= 46 && r.gone.ticks <= 50, 'three seconds after that clock stops soundLAB’s takes over by itself: ' + J(r.gone));
+  ok(J(r.drift.foreign) === J(['MIDIIN3 (U6MIDI Pro)']) && r.drift.held === 'MIDIIN3 (U6MIDI Pro)', 'a clock at the same tempo that slowly drifts is found too, and held for');
   ok(r.own.foreign.length === 0 && r.own.clash === 0 && r.own.keeps === true && r.own.rows[0].say === 'Gets soundLAB’s tempo (120), but keeps its own.' && r.own.chip !== 'rig-warn', 'a clock of its own from the synth’s input: its row says it keeps its own tempo (no two-clocks warning): ' + J(r.own.rows[0]));
   ok(r.end.rows[0] === 'Gets soundLAB’s tempo: 120', 'and that goes when it stops');
   ok(r.lumi.length === 0, 'a LUMI is never taken for a clock');
   ok(a.errs.length === 0, 'no page errors: ' + J(a.errs));
+
+  console.log('# a clock that is on the cables already: the synth never gets a second one (the owner’s set-up today: a Helix on the box’s IN 3, no MIDI port of its own)');
+  {
+    const h = await open(browser, { helix: false });
+    r = await h.page.evaluate(async () => {
+      const o = {}, p100 = 60000 / 100 / 24;
+      const chip = () => __q('#rig-btn').className.replace(/.*(rig-\w+).*/, '$1');
+      const clashes = () => [...document.querySelectorAll('#panel-rig .rig-clash p')].map(x => x.textContent);
+      const feed = (ms, port, period) => { const end = __T + ms; let next = __T; while (__T < end) { __T += 5; App.clock.step(__T); while (next <= __T) { const keep = __T; __T = next; __in(port, [0xF8]); __T = keep; next += period; } } };
+      App.switchTo('rig'); await __wait(450);
+      __sim(70000); __run(1000); await __wait(50);
+      o.first = { rows: __rows(), ticks: __f8('o3').length };
+      // one stray tick is not a clock
+      App.clock.set('synth', false); await __wait(30); __run(100);
+      __in('i3', [0xF8]); __run(1000);
+      App.clock.set('synth', true); await __wait(30); __clear(); __run(1000);
+      o.stray = { held: App.clock.held(), ticks: __f8('o3').length };
+      // the synth's clock is off, the Helix runs its own clock, then the switch goes on
+      App.clock.set('synth', false); await __wait(30); __run(100);
+      feed(1500, 'i3', p100);
+      App.clock.set('synth', true); await __wait(30);
+      __clear(); feed(4000, 'i3', p100); await __wait(60);
+      o.held = { name: App.clock.held(), on: App.clock.on, got: (__by.o3 || []).length, rows: __rows(), clash: clashes(), chip: chip(), title: __q('#rig-btn').title,
+        why: App.clock.why('synth'), hints: App.clock.status().hints, btn: __q('#mh-clock') ? __q('#mh-clock').textContent : null };
+      // Play and Stop in the top bar while it is on hold: nothing reaches the synth
+      __clear(); App.emit('transport:master', { playing: true, action: 'play' }); feed(800, 'i3', p100);
+      App.emit('transport:master', { playing: false, action: 'stop' }); feed(400, 'i3', p100);
+      o.play = (__by.o3 || []).length;
+      // that clock stops: still nothing for three seconds, then soundLAB's takes over by itself
+      __clear(); __run(2900);
+      o.wait = { held: App.clock.held(), got: (__by.o3 || []).length };
+      __run(400); await __wait(60);
+      o.over = { held: App.clock.held(), on: App.clock.on, rows: __rows(), clash: clashes().length, chip: chip(), btn: __q('#mh-clock') ? __q('#mh-clock').textContent : null };
+      __clear(); __run(1000); o.over.ticks = __f8('o3').length; o.over.tr = __tr('o3');
+      // found while soundLAB sends and the synth was started: a Stop first, then no tick
+      App.emit('transport:master', { playing: true, action: 'play' }); __run(500);
+      o.started = __tr('o3');
+      __clear(); feed(7000, 'i3', p100); await __wait(60);
+      o.found = { held: App.clock.held(), on: App.clock.on, tr: __tr('o3'), late: __f8('o3').filter(t => t > __T - 1500).length, rows: __rows().map(x => x.say) };
+      App.emit('transport:master', { playing: false, action: 'stop' }); feed(300, 'i3', p100);
+      o.found.again = __tr('o3');
+      __run(3400); await __wait(30);
+      // never: a LUMI's ticks, or the synth's own input
+      App.clock.set('synth', false); await __wait(30); __run(100);
+      feed(1500, 'il', p100); feed(1500, 'i2', p100);
+      App.clock.set('synth', true); await __wait(30); __clear(); __run(1000);
+      o.never = { held: App.clock.held(), ticks: __f8('o3').length, lumi: (__by.ol || []).length };
+      return o;
+    });
+    ok(J(r.first.rows) === J([{ name: 'MODX8+', say: 'Gets soundLAB’s tempo: 120', sw: 'true' }]) && r.first.ticks >= 46, 'with nothing else on the cables the synth gets soundLAB’s clock: ' + J(r.first));
+    ok(r.stray.held === '' && r.stray.ticks >= 46 && r.stray.ticks <= 50, 'one stray tick is not a clock: ' + J(r.stray));
+    ok(r.held.name === 'MIDIIN3 (U6MIDI Pro)' && r.held.got === 0 && r.held.on === false, 'switched on while another clock runs: the synth gets not one byte: ' + J([r.held.name, r.held.got, r.held.on]));
+    ok(J(r.held.rows) === J([{ name: 'MODX8+', say: 'On hold: MIDIIN3 (U6MIDI Pro) sends a clock of its own.', sw: 'true' }]), 'its row says On hold and whose clock it is; the switch stays on: ' + J(r.held.rows));
+    ok(/^MIDIIN3 \(U6MIDI Pro\) sends its own clock\. soundLAB’s tempo for the synth waits/.test(r.held.clash[0] || '') && /Send MIDI Clock/.test(r.held.clash[1] || ''), 'the sheet’s first line says why and where to switch that clock off: ' + J(r.held.clash));
+    ok(r.held.chip === 'rig-warn' && /tempo waits/.test(r.held.title) && r.held.hints.length === 0, 'the gear chip is amber and names it; no "make the MODX follow" hint while on hold: ' + r.held.title);
+    ok(/MIDIIN3 \(U6MIDI Pro\) sends a clock of its own/.test(r.held.why) && r.held.btn === 'Clock out: on hold · another clock runs', 'the MIDI page’s button and the plain reason say the same: ' + J([r.held.btn, r.held.why]));
+    ok(r.play === 0, 'Play and Stop in the top bar reach the synth with nothing while it is on hold: ' + r.play);
+    ok(r.wait.held === 'MIDIIN3 (U6MIDI Pro)' && r.wait.got === 0, 'that clock stops: still nothing for the first three seconds: ' + J(r.wait));
+    ok(r.over.held === '' && r.over.on === true && r.over.rows[0].say === 'Gets soundLAB’s tempo: 120' && r.over.clash === 0 && r.over.chip !== 'rig-warn' && /^Clock out: on · 120 BPM/.test(r.over.btn || ''), 'then soundLAB’s clock takes over by itself: ' + J([r.over.rows[0].say, r.over.btn]));
+    ok(r.over.ticks >= 46 && r.over.ticks <= 50 && r.over.tr.length === 0, '24 ticks a beat again, no Start by itself: ' + J([r.over.ticks, r.over.tr]));
+    ok(J(r.started) === J([0xFA]) && r.found.held === 'MIDIIN3 (U6MIDI Pro)' && J(r.found.tr) === J([0xFC]) && r.found.late === 0, 'found while soundLAB sends and the synth was started: one Stop, then no tick: ' + J(r.found));
+    ok(J(r.found.again) === J([0xFC]) && r.found.rows[0] === 'On hold: MIDIIN3 (U6MIDI Pro) sends a clock of its own.', 'Stop in the top bar sends no second Stop');
+    ok(r.never.held === '' && r.never.ticks >= 46 && r.never.lumi === 0, 'a LUMI’s ticks and the synth’s own input hold nothing: ' + J(r.never));
+    ok(h.errs.length === 0, 'no page errors: ' + J(h.errs));
+    await h.ctx.close();
+  }
 
   console.log('# one window drives the gear: the other sends no clock');
   {

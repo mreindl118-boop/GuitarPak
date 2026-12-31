@@ -996,7 +996,8 @@
   function paintClock() {
     if (!els.clockBtn) return;
     var c = App.clock, want = !!(c && c.want && c.want('synth')), on = clockOn();
-    els.clockBtn.textContent = on ? 'Clock out: on · ' + Math.round(bpm()) + ' BPM' : want ? 'Clock out: on · waiting for the synth' : 'Clock out: off';
+    var waits = want && !on && c.held ? c.held() : '';   // another device's clock runs: ours stepped back (js/clock.js)
+    els.clockBtn.textContent = on ? 'Clock out: on · ' + Math.round(bpm()) + ' BPM' : waits ? 'Clock out: on hold · another clock runs' : want ? 'Clock out: on · waiting for the synth' : 'Clock out: off';
     els.clockBtn.classList.toggle('active', on);
     els.clockBtn.setAttribute('aria-pressed', want ? 'true' : 'false');
   }

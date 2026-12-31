@@ -16,7 +16,7 @@
  *                                              the browser received it, 0 = not known)
  *                                              (except one the controller remote claims:
  *   'midi:remote'   {bytes, portId, port}       then only this — js/remote.js)
- *   'midi:out'      {bytes, portId, kind}      successful music, LED or cleanup writes
+ *   'midi:out'      {bytes, portId, kind}      successful music, LED or cleanup writes, and 'ask' (js/rig.js)
  *
  * MPE-style per-note expression works out of the box because bend/pressure
  * are reported per channel and consumers apply them to the notes held on
@@ -938,7 +938,7 @@
       if (!offOnly.length) return false;
       if (offOnly.length !== offPacket.length) bytes = [].concat.apply([], offOnly);
     }
-    var effectiveKind = display ? 'led' : 'music';
+    var effectiveKind = display ? 'led' : kind === 'ask' ? 'ask' : 'music';
     var prepared = display ? { bytes: Array.prototype.slice.call(bytes || []), messages: [] } : prepareMusical(bytes);
     if (!prepared || !prepared.bytes.length || !rawOutput(route, prepared.bytes, effectiveKind)) return false;
     if (!display) rememberMusical(route, prepared.messages, live === true);
@@ -973,12 +973,14 @@
   }
   function sendBytes(bytes, kind) { return writeOutput(kind === 'led' ? lightOutputRoute() : selectedOutputRoute(), bytes, kind || 'music'); }
   // The Hub's own output: one chosen port by id; no id (or the native bridge) =
-  // the selected output.
-  function sendTo(id, bytes) {
-    if (id == null || id === '' || native) return sendBytes(bytes);
+  // the selected output. kind 'ask' = soundLAB's own "who are you?" (js/rig.js): 'midi:out'
+  // says so, and what counts or draws the MUSIC sent to the synth (the Scope) leaves it out.
+  function sendTo(id, bytes, kind) {
+    kind = kind === 'ask' ? 'ask' : 'music';
+    if (id == null || id === '' || native) return sendBytes(bytes, kind);
     var port = null;
     if (access) access.outputs.forEach(function (p) { if (String(p.id) === String(id) && p.state !== 'disconnected') port = p; });
-    return !!port && writeOutput({ port: port, id: port.id, name: port.name || '', native: false }, bytes, 'music');
+    return !!port && writeOutput({ port: port, id: port.id, name: port.name || '', native: false }, bytes, kind);
   }
   // soundLAB's CLOCK (3.0, js/clock.js is its one caller): ONE MIDI timing byte (F8 clock,
   // FA start, FB continue, FC stop) to one chosen port, at the time `at` (performance

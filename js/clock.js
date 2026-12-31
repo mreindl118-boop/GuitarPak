@@ -56,6 +56,20 @@
  *   status().back): a device there passes them on (its MIDI Thru). Harmless here, but a
  *   MIDI box that hands that input on to the synth gives the synth every tick twice:
  *   My gear says so in one line. Arrival times are the browser's ('midi:raw' at).
+ * THE SYNTH'S CLOCK STEPS BACK  soundLAB cannot see the cables. On the owner's rig
+ *   the Helix's MIDI OUT goes into the same MIDI box that carries soundLAB's clock to the
+ *   synth, and the box hands it on: a Helix that sends its own clock would give the synth
+ *   two clocks, and two clocks make a tempo jump. So a clock that is not ours, on an input
+ *   that is neither the synth's own, nor a LUMI's, nor a Helix's own port, puts the
+ *   SYNTH's clock ON HOLD (held()): nothing goes to the synth while that clock runs and
+ *   for RELEASE ms after its last tick; then soundLAB's takes over by itself. Two ways in:
+ *   two such ticks within 300 ms arrive while nothing goes to the synth (the usual one:
+ *   that clock ran before the synth was found, so the synth never gets a tick of ours;
+ *   one stray tick is not a clock), or the look above finds a second clock while soundLAB
+ *   sends (a Stop first, for a device that was started). Our own ticks coming back
+ *   (back()) hold nothing. The Helix's clock is never held: nothing else reaches a
+ *   Helix's tempo. status().held = that input's name; the synth's row in My gear says
+ *   "On hold", the sheet's first line says why, the gear chip turns amber.
  *
  * Bus: 'clock' (status()) when what is sent, to whom, or a warning changes;
  * 'clock:out' {bytes, at, portId, port, kind} for every byte sent (the MIDI page's
@@ -71,6 +85,7 @@
   var LOOP = 15;       // ms between two looks
   var SETTLE = 600;    // ms a tempo must stand before the Helix gets its taps
   var GRID_WAIT = 300; // ms a Start waits for the click's first beat to be known
+  var RELEASE = 3000;  // ms after another clock's last tick before the synth gets ours again
   function M() { return App.midi; }
   function R() { return App.rig || null; }
   function H() { return window.SLMidiHub && SLMidiHub.api ? SLMidiHub.api : null; }
@@ -155,14 +170,23 @@
   function owns() { var r = R(), m = M(); return !!(m && m.ready && r && r.owner === true && !window.SL_ARTIFACT); }
   // the ports that get ticks right now (looked up again every 250 ms and after every change)
   var cache = null, cacheAt = 0;
+  // ANOTHER CLOCK ON THE CABLES (the header's "steps back"): its input, and when its last tick came
+  var hold = { name: '', last: -1e12 };
+  var cand = { name: '', t: -1e12 };   // the last tick on a plain input while nothing went to the synth
+  var synName = '', ownIn = '';   // the synth's output and the input it answers on, as of the last look
+  function held(t) { t = t == null ? now() : t; return t - hold.last <= RELEASE && t >= hold.last - 50; }
   function targets() {
     if (cache) return cache;
-    var list = [], s = sw(), t;
+    var list = [], s = sw(), t, r = R(), st, tn = now();
+    t = synthTarget();
+    synName = t ? t.name : '';
+    st = r && r.status ? r.status() : null;
+    ownIn = (st && st.synth && st.synth['in']) || '';
     if (owns()) {
-      if (s.synth && (t = synthTarget())) list.push(t);
+      if (s.synth && t && !held(tn)) list.push(t);
       if (s.helix && (t = helixTarget()) && t.mode !== 'taps') list.push(t);
     }
-    cache = list; cacheAt = now();
+    cache = list; cacheAt = tn;
     return list;
   }
   function has(kind) { return targets().some(function (t) { return t.kind === kind; }); }
@@ -178,6 +202,7 @@
     if (isLumi(o.name)) return 'A LUMI gets its lights only, never a clock.';
     if (o.shared && !bridged()) return 'Synth out is the key lights’ port. Pick the synth’s own port for the clock.';
     if (!o.trusted) return 'Nothing answered on ' + o.name + '. Pick the synth’s port by hand to send it the clock anyway.';
+    if (held()) return hold.name + ' sends a clock of its own. soundLAB’s waits until that one stops.';
     return '';
   }
 
@@ -241,6 +266,7 @@
     if (!list.length) {
       if (run.on) { run.on = false; run.began = false; run.pend = null; run.go = false; sentAt.length = 0; emit(); }
       if (!nowFn) stopLoop();   // (refresh() starts it again: every change that brings a target comes as an event)
+      said(t);
       return 0;
     }
     var p = 60000 / bpm() / PPQ, look = bridged() ? 0 : LOOK, sent = 0, grid, at;
@@ -272,8 +298,12 @@
       run.n = (run.n + 1) % PPQ; run.next += p; sent++;
     }
     if (t - run.chk > 1000 || t < run.chk) { run.chk = t; watch(t); }
+    said(t);
     return sent;
   }
+  // the hold started or ended: My gear's row changes its words
+  var heldSaid = false;
+  function said(t) { var h = held(t); if (h !== heldSaid) { heldSaid = h; cache = null; emit(); } }
   function startLoop() {
     if (stop || nowFn) return;
     var ms = bridged() ? 5 : LOOP, w = null, url = null;
@@ -349,11 +379,29 @@
   // ---------------------------------------------------------------- a clock that is not ours
   var ext = Object.create(null), lastHeard = '';
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  // an input whose clock can be another device's tempo on its way to the synth
+  function plainIn(name) { return !!name && !isLumi(name) && !isHelix(name) && name !== ownIn && name !== synName; }
+  // the synth's clock goes on hold (or stays there): `name` delivers a clock that is not ours
+  function holdFor(name, t) {
+    var was = held(t);
+    if (!was && run.began && has('synth')) { transport(0xFC, t); run.began = false; }   // a device that was started is told to stop first
+    hold.name = name; hold.last = t;
+    if (!was) { cache = null; if (nowFn) emit(); else setTimeout(refresh, 0); }
+  }
   App.on('midi:raw', function (d) {
     var b = d && d.bytes;
-    if (!b || b[0] !== 0xF8 || !run.on) return;
+    if (!b || b[0] !== 0xF8) return;
     var name = d.port || '';
     if (!name || isLumi(name)) return;
+    // while nothing of ours goes to the synth, a tick on a plain input is another clock for sure,
+    // unless it is our own clock for the Helix coming back (the look below knows after two rounds)
+    // (one tick is not a clock: a second one from the same input within 300 ms makes it one)
+    if (plainIn(name) && !(run.on && has('synth')) && !(run.on && ext[name] && ext[name].echo)) {
+      var tn = now();
+      if (held(tn) || (cand.name === name && tn - cand.t <= 300 && tn >= cand.t)) holdFor(name, tn);
+      cand.name = name; cand.t = tn;
+    }
+    if (!run.on) return;
     var t = now(), p = 60000 / bpm() / PPQ, e = ext[name];
     // (when the browser received it, where it says so: a busy page hands messages on late and in bunches)
     if (!nowFn && d.at > 0 && d.at <= t + 5 && d.at > t - 1000) t = d.at;
@@ -399,6 +447,8 @@
     return list.sort();
   }
   function watch(t) {
+    // a second clock found while soundLAB sends to the synth: step back (the header's rule)
+    if (run.on && has('synth')) { var got = heard(t).filter(plainIn); if (got.length) holdFor(got[0], t == null ? now() : t); }
     var f = heard(t).join('|') + '#' + back(t).join('|');
     if (f !== lastHeard) { lastHeard = f; emit(); }
   }
@@ -415,10 +465,13 @@
     var rows = [], m = M(), ready = !!(m && m.ready), syn = ready ? synthTarget() : null, hx = helixTarget(), x = X();
     var got = heard(), keeps = { synth: false, helix: false }, others = [];
     got.forEach(function (n) { var w = whose(n, st, syn); if (w && s[w]) keeps[w] = true; else others.push(n); });
+    var waits = false;
     if (syn) {
       var label = (st && st.synth && st.synth.label) || 'Synth', on = s.synth && own && run.on && has('synth');
-      rows.push({ kind: 'synth', label: label, on: s.synth, sending: on, keeps: on && keeps.synth,
+      waits = s.synth && own && !on && held();   // another clock is on the cables: ours is on hold
+      rows.push({ kind: 'synth', label: label, on: s.synth, sending: on, keeps: on && keeps.synth, held: waits,
         say: !s.synth ? 'Off' : !own ? 'The other soundLAB window sends it.'
+          : waits ? 'On hold: ' + hold.name + ' sends a clock of its own.'
           : on && keeps.synth ? 'Gets soundLAB’s tempo (' + b + '), but keeps its own.' : 'Gets soundLAB’s tempo: ' + b });
     }
     // a Helix without a MIDI port of its own: the port its MIDI IN is plugged into can be named
@@ -441,7 +494,7 @@
     }
     var hints = [];
     rows.forEach(function (row) {
-      if (!row.on || row.fixed) return;
+      if (!row.on || row.fixed || row.held) return;
       if (row.kind === 'synth' && /modx|montage/i.test(row.label + ' ' + ((syn && syn.name) || ''))) hints.push('To make the MODX follow: UTILITY > Tempo Settings > MIDI Sync = MIDI. Knob Flash on the same screen switches the Super Knob’s light on or off.');
       else if (row.kind === 'synth' && row.keeps) hints.push('To make it follow, set its tempo sync to external MIDI clock on the device.');
       if (row.kind === 'helix' && (row.mode === 'midi' || row.mode === 'cable')) hints.push('The Helix follows by itself unless Receive MIDI Clock is Off (Global Settings > Tempo/Click). Its TAP light flashes blue while it follows.');
@@ -451,8 +504,8 @@
     var echo = rows.some(function (row) { return row.sending; }) ? back().filter(function (n) { return whose(n, st, syn) !== 'synth'; }) : [];
     if (echo.length) hints.push('soundLAB’s clock comes back in on ' + echo.join(' and ') + ': the device plugged in there passes it on. If your synth runs at double speed, switch MIDI Thru and clock sending off on that device.');
     return { on: run.on, bpm: b, owner: own, playing: master || click, rows: rows, hints: hints,
-      foreign: others, back: echo,
-      fix: others.length ? 'On a Helix that is Send MIDI Clock (Global Settings > Tempo/Click). On a MODX it is Clock Out (UTILITY > Tempo Settings).' : '' };
+      held: waits ? hold.name : '', foreign: others, back: echo,
+      fix: others.length || waits ? 'On a Helix that is Send MIDI Clock (Global Settings > Tempo/Click). On a MODX it is Clock Out (UTILITY > Tempo Settings).' : '' };
   }
   var lastSaid = '';
   function emit() {
@@ -470,7 +523,8 @@
   // every condition true, no tick until the next event). The slow look costs a few property
   // reads and also catches any change that comes without an event.
   setTimeout(refresh, 0);
-  setInterval(function () { if (nowFn || run.on) return; cache = null; if (targets().length) refresh(); }, 2000);
+  // (it is also what ends a hold when nothing else is sent: the loop is stopped then)
+  setInterval(function () { if (nowFn || run.on) return; cache = null; if (targets().length) refresh(); else said(); }, 2000);
   // a tab that goes away with a device still running stops it
   window.addEventListener('pagehide', function () { if (run.began) { transport(0xFC, now()); run.began = false; } stopLoop(); });
   window.addEventListener('pageshow', function (e) { if (e && e.persisted) refresh(); });
@@ -491,6 +545,8 @@
     targets: function () { cache = null; return targets().map(function (t) { return { kind: t.kind, name: t.name, mode: t.mode || 'midi' }; }); },
     // the inputs that bring a second clock onto the cables (not a clocked device's own input)
     foreign: function () { return status().foreign; },
+    // the input whose clock keeps the synth's clock on hold right now ('' = none)
+    held: function () { return status().held; },
     refresh: refresh,
     // test hooks: one look at time t (ms); test({now: fn | null, look: ms}); log(true) keeps a record
     step: step,
@@ -500,10 +556,11 @@
         stopLoop();
         nowFn = typeof o.now === 'function' ? o.now : null;
         run.on = false; run.began = false; run.pend = null; run.go = false; sentAt.length = 0; sentN = 0; ext = Object.create(null); lastHeard = ''; cache = null;
+        hold.name = ''; hold.last = -1e12; heldSaid = false; cand.name = ''; cand.t = -1e12;
         if (!nowFn) refresh();
       }
       if (o.look != null) LOOK = o.look;
-      return { look: LOOK, loop: LOOP, ppq: PPQ };
+      return { look: LOOK, loop: LOOP, ppq: PPQ, release: RELEASE };
     },
     log: function (on) { sentLog = on ? [] : null; return sentLog; },
     get sent() { return sentLog; }

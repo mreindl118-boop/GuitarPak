@@ -145,14 +145,18 @@ const J = JSON.stringify;
     const before = __sc.state().notes.length;
     App.emit('midi:out', { bytes: [0x90, 67, 100], kind: 'led', portId: 'out1', port: 'MODX-1' });
     App.emit('midi:out', { bytes: [0x90, 67, 100], kind: 'music', portId: 'lumi', port: 'LUMI Keys BLOCK' });
+    // soundLAB's own "who are you?" (js/rig.js asks by itself, half a second after MIDI is there:
+    // on a slow computer that was in the middle of this block and counted as a message sent)
+    const asked = App.midi.sendTo('out1', [0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7], 'ask'), askOut = __sc.state().counts.out;
     const mid = __sc.state().notes.length;
     SLMidiHub.api.send([0x90, 67, 100]); SLMidiHub.api.send([0x80, 67, 0]); SLMidiHub.api.send([0xB0, 74, 50]);
     __sc.frame();
     const s = __sc.state(), last = s.notes[s.notes.length - 1];
-    return { hubOut: SLMidiHub.outId, before, mid, after: s.notes.length, last, lane74: s.lanes['74'], outCount: s.counts.out, toOut1: __by.out1.map(b => b.join(' ')) };
+    return { hubOut: SLMidiHub.outId, before, mid, asked, askOut, after: s.notes.length, last, lane74: s.lanes['74'], outCount: s.counts.out, toOut1: __by.out1.map(b => b.join(' ')) };
   });
   ok(of.hubOut === 'out1' && of.toOut1.join('|') === '144 67 100|128 67 0|176 74 50', 'the Hub sends to MODX-1 (the LUMI stays the key-light output): ' + of.toOut1.join('|'));
   ok(of.mid === of.before, 'led-kind writes and music to another port are ignored');
+  ok(of.asked === true && of.askOut === 0, 'so is soundLAB’s own question to the synth, whenever it goes out: ' + of.askOut);
   ok(of.after === of.before + 1 && of.last && of.last.dir === 'out' && of.last.n === 67 && of.last.ch === 0 && of.last.t1 !== null, 'what the Hub sends the synth is drawn as dir out (and closed by its note-off): ' + J(of.last));
   ok(of.lane74 && of.lane74.last === 50 && of.outCount === 3, 'an outgoing CC lands in its lane: ' + J(of.lane74) + ' out=' + of.outCount);
 

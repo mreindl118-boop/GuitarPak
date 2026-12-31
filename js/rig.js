@@ -288,7 +288,7 @@
     run.cur = { name: p.name, id: p.id };
     var s = lv(p.name), sent = false;
     s.ask = now(); s.open = true;
-    try { sent = !!M().sendTo(p.id, REQ); } catch (e) { sent = false; }
+    try { sent = !!M().sendTo(p.id, REQ, 'ask'); } catch (e) { sent = false; }
     // no answer in time (or the port refused the question): one miss
     run.timer = setTimeout(function () {
       var was = alive(p.name);
@@ -397,13 +397,15 @@
     var st = status();
     var wants = st.keys !== 'app' && !!st.lumi.name && !st.synth.none && !st.toSynth;   // the LUMI is set to play a synth that does not answer
     var clash = st.ready && App.clock && App.clock.foreign ? App.clock.foreign() : [];   // a second clock on the cables (js/clock.js)
-    var cls = !st.ready ? 'rig-off' : (!st.owner || st.synth.off || wants || clash.length) ? 'rig-warn' : (st.lumi.name || !st.synth.none) ? 'rig-ok' : 'rig-off';
+    var waits = st.ready && App.clock && App.clock.held ? App.clock.held() : '';         // ... that the synth's clock stepped back for
+    var cls = !st.ready ? 'rig-off' : (!st.owner || st.synth.off || wants || clash.length || waits) ? 'rig-warn' : (st.lumi.name || !st.synth.none) ? 'rig-ok' : 'rig-off';
     b.classList.remove('rig-off', 'rig-warn', 'rig-ok');
     b.classList.add(cls);
     var say = !st.supported ? 'My gear: this browser cannot reach MIDI gear'
       : !st.ready ? 'My gear: not connected'
       : !st.owner ? 'My gear: another soundLAB window is driving it'
       : st.synth.off ? 'My gear: ' + (st.synth.label || 'the synth') + ' is not answering'
+      : waits ? 'My gear: soundLAB’s tempo waits (' + waits + ' sends its own clock)'
       : clash.length ? 'My gear: two clocks at once (' + clash[0] + ' sends its own)'
       : 'My gear: ' + ([st.lumi.name ? 'LUMI' : '', st.synth.none ? '' : (st.synth.label || 'synth')].filter(Boolean).join(' + ') || 'nothing found yet');
     b.title = say; b.setAttribute('aria-label', say);
@@ -468,7 +470,11 @@
     }
     // a second clock on the cables (js/clock.js hears it): said first, it makes every tempo jump
     var tp = App.clock && App.clock.status ? App.clock.status() : null;
-    if (tp && tp.foreign.length) {
+    if (tp && tp.held) {
+      // (the synth's clock stepped back for it: js/clock.js "steps back")
+      h += '<div class="rig-clash" role="status"><p><b>' + esc(tp.held) + ' sends its own clock.</b> soundLAB’s tempo for the synth waits, so the two do not fight. Switch that clock off and soundLAB’s takes over by itself.</p>' +
+        (tp.fix ? '<p>' + esc(tp.fix) + '</p>' : '') + '</div>';
+    } else if (tp && tp.foreign.length) {
       h += '<div class="rig-clash" role="status">' + tp.foreign.map(function (n) {
         return '<p><b>' + esc(n) + ' sends its own clock too.</b> Two clocks make the tempo jump: switch one off.</p>';
       }).join('') + (tp.fix ? '<p>' + esc(tp.fix) + '</p>' : '') + '</div>';
