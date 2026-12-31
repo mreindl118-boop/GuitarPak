@@ -1247,6 +1247,7 @@ const centre = async (page, sel) => { const b = await page.locator(sel).bounding
     await page.waitForFunction(() => App.midi && App.midi.ready);
     await openTab(page); await wake(page);
     await page.waitForTimeout(400);                                        // whatever the app itself tells its ports at the start
+    await page.evaluate(() => App.rig.settled());                         // (the synth has answered "who are you?": the MIDI page takes its profile then, and that ends its notes)
     const lu = await page.evaluate(async () => {
       const E = SLBeatEngine, o = {}, g = id => document.getElementById(id), last = () => E.log[E.log.length - 1], lumi = () => window.__sent['out-lumi'].length, synth = () => window.__sent['out-synth'];
       window.__link(true, 'usb'); await __bp.sleep(60);

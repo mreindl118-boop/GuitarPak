@@ -68,7 +68,8 @@ const SEED = {
     parsed.songs.push({ name: 'Fleetwood Mac: Dreams', red: false, notes: [{ text: 'Keep the groove light', chords: [] }] });
     App.store.set('pp.notes', { parsed });
   }, F.clipboard());
-  const snap = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])));
+  // (js/diag.js notes every 20 s that this window is alive: that is not the song list's doing)
+  const snap = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => k.indexOf('guitarlab.diag.') !== 0).sort().map(k => [k, localStorage.getItem(k)])));
   const before = await snap();
   const all = await page.evaluate(() => App.songList.all());
   const by = id => all.filter(e => e.id === id)[0] || {};

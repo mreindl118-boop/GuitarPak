@@ -146,7 +146,8 @@ async function open(browser, viewport) {
 
   console.log('# a prompt is never saved');
   const saved = await page.evaluate(async () => {
-    const snap = () => J(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)]));
+    // (js/diag.js notes every 20 s that this window is alive: that is not the prompts' doing)
+    const snap = () => J(Object.keys(localStorage).filter(k => k.indexOf('guitarlab.diag.') !== 0).sort().map(k => [k, localStorage.getItem(k)]));
     function J(x) { return JSON.stringify(x); }
     App.switchTo('practiceplan'); await __wait(200);
     const a = snap();
