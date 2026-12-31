@@ -525,14 +525,22 @@ window.Theory = (function () {
   // plays once, then the mirrored pattern walks back down).
   // pattern tokens: 'scale' | 'gN' (groups 3-7) | 'iN' / 'iNmM' (intervals
   // 2nd-16th; M = enabled-strings bitmask, applied in exercisePath) |
-  // 'ssK' (single-string, K handled by exercisePath - plain run here)
+  // 'ssK' (single-string, K handled by exercisePath - plain run here) |
+  // 'f5' (the five-finger exercise: five notes next to each other, up and
+  // back, 1-2-3-4-5-4-3-2-1, then the same from the next note of the path:
+  // one HAND POSITION per unit of 9, one position per path note that has
+  // four notes above it)
+  var FIVE_SHAPE = [0, 1, 2, 3, 4, 3, 2, 1, 0];
   function exerciseSeq(path, pattern, dir) {
     var n = path.length;
     var up = [], i, j, k;
     if (!n) return up;
     var g = /^g([3-7])$/.exec(pattern);
     var iv = /^i([0-9]+)(?:m[0-9]+)?$/.exec(pattern); // mask handled by exercisePath
-    if (g) {
+    var five = pattern === 'f5' && n >= 5;
+    if (five) {
+      for (i = 0; i + 5 <= n; i++) for (j = 0; j < FIVE_SHAPE.length; j++) up.push(i + FIVE_SHAPE[j]);
+    } else if (g) {
       k = parseInt(g[1], 10);
       if (n < k) { for (i = 0; i < n; i++) up.push(i); }
       else { for (i = 0; i + k <= n; i++) for (j = 0; j < k; j++) up.push(i + j); }
@@ -552,7 +560,8 @@ window.Theory = (function () {
       // down starts on a complete group/pair (dropping single notes cut the
       // first group short: "... C D E | D C | D C B ...")
       var unit = 1;
-      if (g && n >= k) unit = k;
+      if (five) unit = FIVE_SHAPE.length; // a whole hand position (it reads the same both ways)
+      else if (g && n >= k) unit = k;
       else if (iv && n > k) unit = 2;
       var down = up.slice().reverse();
       return up.concat(down.length > 2 * unit ? down.slice(unit, down.length - unit) : []);
