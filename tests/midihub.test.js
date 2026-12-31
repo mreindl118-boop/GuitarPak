@@ -241,6 +241,46 @@ const J = JSON.stringify;
   ok(errs.length === 0, 'no page errors (one synth port)' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await ctx.close();
 
+  console.log('# the Device profile picked for you says nothing; one picked by hand does (3.0)');
+  const ap = await (async () => {
+    const c3 = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    await c3.addInitScript(() => {
+      ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+      const mk = (id, name) => ({ id, name, state: 'connected', send: () => {} });
+      const access = { inputs: new Map([['mi', { id: 'mi', name: 'MODX-1', state: 'connected', onmidimessage: null }]]), outputs: new Map([['modx1', mk('modx1', 'MODX-1')]]), sysexEnabled: true, onstatechange: null };
+      navigator.requestMIDIAccess = () => Promise.resolve(access);
+      // every toast the app shows from the first moment on (the Hub's own and the app-wide one)
+      window.__toasts = [];
+      const watch = () => ['mh-toast', 'app-toast'].forEach(id => { const el = document.getElementById(id); if (el && !el.__w) { el.__w = 1; new MutationObserver(() => { if (!el.hidden && el.textContent) window.__toasts.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true, attributes: true }); } });
+      new MutationObserver(watch).observe(document, { childList: true, subtree: true });
+    });
+    const pg = await c3.newPage(), er = [];
+    pg.on('pageerror', e => er.push(e.message));
+    await pg.goto(env.GEAR_URL);
+    await pg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
+    const o = await pg.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      App.switchTo('midihub');
+      const sel = document.getElementById('mh-profile');
+      for (let i = 0; i < 100 && sel.value !== 'yamaha'; i++) await wait(50);   // (after the outputs were asked who is there)
+      await wait(150);
+      const r = { auto: sel.value, stored: App.store.get('midihub.profile'), hero: (document.querySelector('#mh-hero .mh-kn') || {}).textContent, quiet: __toasts.filter(t => /Profile/.test(t)) };
+      sel.value = 'generic'; sel.dispatchEvent(new Event('change')); await wait(80);
+      r.hand = __toasts.filter(t => /Profile/.test(t)); r.handShown = !document.getElementById('mh-toast').hidden;
+      // a choice made by hand stays: nothing picks the MODX profile again
+      App.emit('rig', {}); await wait(120);
+      r.stays = sel.value;
+      return r;
+    });
+    o.errs = er;
+    await c3.close();
+    return o;
+  })();
+  ok(ap.auto === 'yamaha' && ap.stored === 'yamaha' && /Super Knob/.test(ap.hero || ''), 'a MODX on the cable and no Device ever chosen: soundLAB picks the Yamaha profile (Super Knob and all): ' + J([ap.auto, ap.hero]));
+  ok(ap.quiet.length === 0, 'and says nothing about it: no “Profile: …” toast for a choice nobody made' + (ap.quiet.length ? ': ' + J(ap.quiet) : ''));
+  ok(ap.hand.length === 1 && /Profile: Generic/.test(ap.hand[0]) && ap.handShown && ap.stays === 'generic', 'a Device picked by hand says so once, and stays: ' + J([ap.hand, ap.stays]));
+  ok(ap.errs.length === 0, 'no page errors: ' + ap.errs.join(' | '));
+
   console.log('# synth control: a MODX + a LUMI + Windows\u2019 wavetable');
   ({ ctx, page, errs } = await (async () => {
     const c2 = await browser.newContext({ viewport: { width: 1200, height: 900 } });

@@ -256,6 +256,52 @@ async function open(browser, opts) {
   ok(w4.errs.length === 0, 'no page errors: ' + w4.errs.join(' | '));
   await wctx.close();
 
+  console.log('# the ways in: Settings\u2019 button, the sheet\u2019s own help tour, the welcome tour');
+  const ways = await page.evaluate(async () => {
+    const o = {};
+    App.switchTo('settings'); await __wait(120);
+    const sb = __q('#set-open-rig'); o.btn = sb ? sb.textContent : null; o.card = sb ? (sb.closest('.card').querySelector('h2') || {}).textContent : null;
+    sb.click(); await __wait(150);
+    o.sheet = App.sheet;
+    // the ? in the sheet's head starts the My gear tour; every step points at something that is on the sheet
+    __q('#sheet-rig [data-sheet-help]').click(); await __wait(150);
+    o.tour = Help.isOpen(); o.title = (__q('#hp-ov .hp-t') || {}).textContent; o.count = (__q('#hp-ov .muted.small') || {}).textContent;
+    o.steps = Help.TOURS.rig.length; o.missing = Help.TOURS.rig.filter(st => st.sel && !__q('#sheet-rig ' + st.sel)).map(st => st.sel);
+    o.titles = [];
+    for (let i = 0; i < 8 && Help.isOpen(); i++) { o.titles.push(__q('#hp-ov .hp-t').textContent); __q('#hp-next').click(); await __wait(60); }
+    o.closed = !Help.isOpen();
+    App.closeSheet(); App.switchTo('quiz'); await __wait(60);
+    return o;
+  });
+  ok(ways.btn === 'Open My gear' && /MIDI keyboard/.test(ways.card || '') && ways.sheet === 'rig', 'Settings \u203a MIDI keyboard has “Open My gear”, and it opens the sheet: ' + J([ways.btn, ways.card, ways.sheet]));
+  ok(ways.tour && ways.title === 'My gear' && /^1 of 4$/.test(ways.count || '') && ways.steps === 4 && ways.missing.length === 0, 'the ? on the sheet starts the My gear tour; each step points at a part of the sheet: ' + J([ways.title, ways.count, ways.missing]));
+  ok(J(ways.titles) === J(['My gear', 'Where the LUMI plays', 'Synth plays through', 'Find my gear']) && ways.closed, 'four steps in plain words, Done closes it: ' + J(ways.titles));
+  // a first start (nothing stored): the welcome tour introduces the cable button
+  const fctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await fctx.addInitScript(() => { window.__rawIdentity = true; localStorage.setItem('guitarlab.qz.landed', 'true'); });
+  const fpage = await fctx.newPage(), ferrs = [];
+  fpage.on('pageerror', e => ferrs.push(e.message));
+  await fpage.goto(env.URL);
+  await fpage.waitForFunction(() => window.Help && Help.isOpen(), null, { timeout: 8000 });
+  const wel = await fpage.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), o = { titles: [] };
+    for (let i = 0; i < 10 && Help.isOpen(); i++) {
+      const t = document.querySelector('#hp-ov .hp-t').textContent; o.titles.push(t);
+      if (t === 'My gear') {
+        const ring = document.querySelector('#hp-ov .hp-ring').getBoundingClientRect(), b = document.getElementById('rig-btn').getBoundingClientRect();
+        o.onButton = ring.width > 0 && ring.left <= b.left + 1 && ring.right >= b.right - 1 && ring.top <= b.top + 1 && ring.bottom >= b.bottom - 1;
+        o.words = document.querySelector('#hp-ov .hp-x').textContent;
+      }
+      document.getElementById('hp-next').click(); await wait(80);
+    }
+    o.seen = App.store.get('help.seen'); o.asked = !!App.midi.ready;
+    return o;
+  });
+  ok(wel.titles[0] === 'Welcome to soundLAB' && wel.titles.includes('My gear') && wel.titles.indexOf('My gear') < wel.titles.indexOf('The metronome'), 'a first start: the welcome tour has a My gear step, before the metronome: ' + J(wel.titles));
+  ok(wel.onButton && /connects your keyboards, synth and Helix once/.test(wel.words || '') && /where your LUMI plays/.test(wel.words || ''), 'it rings the cable button and says what it is for');
+  ok(wel.seen === true && !wel.asked && ferrs.length === 0, 'the tour shows once, and connects nothing by itself' + (ferrs.length ? ': ' + ferrs.join(' | ') : ''));
+  await fctx.close();
+
   console.log('# the MODX\u2019s own keys: not doubled by soundLAB, not sent back by Thru');
   const d = await page.evaluate(async () => {
     const o = {}, mutes = []; App.on('midi:note', e => { if (e.on && /MIDIIN2/.test(e.port || '')) mutes.push(!!e.mute); });
