@@ -914,6 +914,7 @@
     els.finish.disabled = !playing;
     els.finish.textContent = finishing ? 'Ending…' : 'Finish';
     els.resume.style.display = override ? '' : 'none';
+    App.emit('transport:changed', { page: 'jam' }); // the master transport (js/transport.js) mirrors it
   }
 
   function renderForm() {
@@ -1454,6 +1455,13 @@
 
   App.register('jam', {
     init: init,
+    // THE MASTER TRANSPORT (js/transport.js): the band, as the Play / Stop button drives it (no pause)
+    transport: {
+      label: 'Jam band',
+      state: function () { return { playing: !!playing, paused: false, recording: false }; },
+      play: function () { play(); },
+      stop: function () { if (playing) stop(); }
+    },
     onShow: function () {
       if (playing && lightNow) lightChord(lightNow);   // back while the band plays: its chord on the keys again
       // warm the sample bank so the FIRST Play already sounds like the band

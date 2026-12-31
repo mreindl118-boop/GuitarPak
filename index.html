@@ -37,6 +37,11 @@
   </div>
   <nav class="tabbar tabbar-top" id="tabbar" aria-label="Sections"></nav>
   <div class="tb-tools" id="tabs">
+    <div class="tp" id="tp" role="group" aria-label="Play, stop and record">
+      <button type="button" class="tp-btn" id="tp-play" aria-label="Play" title="Play"></button>
+      <button type="button" class="tp-btn" id="tp-stop" aria-label="Stop everything" title="Stop everything"></button>
+      <button type="button" class="tp-btn" id="tp-rec" aria-label="Record" title="Record" aria-pressed="false" hidden></button>
+    </div>
     <button type="button" class="btn sm icon-btn ctx-chip" id="ctx-btn" aria-label="Key, scale and tempo" title="Key, scale &amp; tempo" aria-expanded="false" aria-controls="ctxbar"></button>
     <button type="button" class="btn sm icon-btn rig-off" id="rig-btn" aria-label="My gear" title="My gear" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-rig"></button>
     <button type="button" class="btn sm icon-btn" id="met-btn" aria-label="Metronome" title="Metronome" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-metronome"></button>
@@ -136,6 +141,7 @@
 <script src="js/audioin.js"></script>
 <script src="js/practice-input.js"></script>
 <script src="js/metronome.js"></script>
+<script src="js/transport.js"></script>
 <script src="js/fretboard.js"></script>
 <script src="js/chords.js"></script>
 <script src="js/piano.js"></script>

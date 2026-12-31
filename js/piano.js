@@ -1030,6 +1030,7 @@
     }
     var m = document.getElementById('pn-playmax'); // full-screen twin
     if (m) { m.innerHTML = App.icon(running ? 'pause' : 'play', 17); m.classList.toggle('on', !!running); }
+    App.emit('transport:changed', { page: 'piano' }); // the master transport (js/transport.js) mirrors it
   }
 
   // ---- FULL SCREEN (2.3, like the neck's): the keyboard alone, with the
@@ -1196,6 +1197,7 @@
     var fing = document.getElementById('pn-finger');
     if (fing) fing.style.display = 'none';
     ppStatus('');
+    App.emit('transport:changed', { page: 'piano' }); // paused -> back at the first note
   }
 
   function ppToggle() { if (pp.running || pp.guiding) ppPause(); else ppStart(); }
@@ -1239,8 +1241,10 @@
   }
 
   function ppRebuild() {
+    var held = !pp.running && !pp.guiding && pp.idx > 0; // a paused run starts over: the master transport hears it
     pp.idx = 0;
     pp.pausedAtIdx = -1;
+    if (held) App.emit('transport:changed', { page: 'piano' });
     if (pp.running) {
       pp.path = practicePath(); pp.seq = ppSeq(pp.path, pp.pattern, pp.dir);
       pp.vis.length = 0; // no queued instruction from the previous key/pattern
@@ -2091,11 +2095,29 @@
     ready: function () { var b = pianoBank().bank; for (var k in b) return true; return false; }
   };
 
+  // THE MASTER TRANSPORT (js/transport.js) on this page: a scale lesson run while one goes
+  // (it cannot pause; Stop = the lesson card's own Stop / End run), else the practice runner
+  // as the Play / Pause and reset buttons drive it.
+  function klRun() { var kl = App.keysLessons; return !!(kl && kl.run); }
+  var ppTransport = {
+    label: function () { return klRun() ? 'Scale lesson' : 'Scale run'; },
+    state: function () {
+      if (klRun()) return { playing: true, paused: false, recording: false };
+      var live = !!(pp.running || pp.guiding);
+      return { playing: live, paused: !live && pp.idx > 0, recording: false };
+    },
+    canPause: function () { return !klRun(); },
+    play: function () { if (!klRun() && !pp.running && !pp.guiding) ppStart(); },
+    pause: function () { if (klRun()) App.keysLessons.endRun(); else ppPause(); },
+    stop: function () { if (klRun()) App.keysLessons.endRun(); else ppStop(); }
+  };
+
   App.register('piano', {
     init: init,
     onShow: onShow,
     onHide: onHide,
-    onRemote: onRemote // no remoteKey: the lessons keep their own lowest-key double-tap
+    onRemote: onRemote, // no remoteKey: the lessons keep their own lowest-key double-tap
+    transport: ppTransport
   });
 
   // the sampled piano voice, shared with other modules (chords' piano

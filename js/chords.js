@@ -905,6 +905,7 @@
     b.textContent = play.on ? 'Stop' : 'Play';
     b.classList.toggle('primary', !play.on);
     b.classList.toggle('danger', play.on);
+    App.emit('transport:changed', { page: 'chords' }); // the master transport (js/transport.js) mirrors it
   }
 
   // ---------------- one-minute chord changes ----------------
@@ -1490,5 +1491,15 @@
     exRender(); // key or degree palette may have changed while away
   }
 
-  App.register('chords', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onRemote: onRemote });
+  // THE MASTER TRANSPORT (js/transport.js): the progression player, as the Play / Stop button
+  // drives it (no pause). With no chords in the progression there is nothing to play here.
+  var chTransport = {
+    label: 'Chord progression',
+    state: function () { return { playing: !!play.on, paused: false, recording: false }; },
+    canPlay: function () { return play.on || st.track.length > 0; },
+    play: function () { if (!play.on) startPlayback(); },
+    stop: function () { if (play.on) stopPlayback(); }
+  };
+
+  App.register('chords', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onRemote: onRemote, transport: chTransport });
 })();
