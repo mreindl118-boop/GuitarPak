@@ -8,6 +8,7 @@
  *   wave, note        the big pictures; dot = a handle's circle, with its arc from the middle to where it is now
  *   knob, scene, keys the Super Knob, the little body of a Scene, the 88 keys
  *   made, flow, space the three pictures of Inside
+ *   mini              the little line over a group of faders (an SVG path, not a canvas)
  *   COLOURS: every control has one (TINT), every Part has one (PARTS), the whole sound is teal (WHOLE).
  */
 (function () {
@@ -127,7 +128,7 @@
     g.clearRect(0, 0, w, h); g.lineJoin = 'round';
     if (!k) { g.strokeStyle = css(c, 0.26); g.lineWidth = 1.5; g.setLineDash([1.5, 3]); g.beginPath(); g.moveTo(4, cy); g.lineTo(w - 4, cy); g.stroke(); g.setLineDash([]); return; }
     K.line(T.shape(k), 30, 10, spare); g.beginPath();
-    for (i = 0; i <= n; i++) { u = i / n; x = 4 + u * (w - 8); y = cy - spare[i % 30] * K.noteEnv(u * 0.8, k) * amp * (here ? 0.85 + 0.15 * T.level : 1); g.lineTo(x, clamp(y, 1, h - 1)); }
+    for (i = 0; i <= n; i++) { u = i / n; x = 18 + u * (w - 22); y = cy - spare[i % 30] * K.noteEnv(u * 0.8, k) * amp * (here ? 0.85 + 0.15 * T.level : 1); g.lineTo(x, clamp(y, 1, h - 1)); }
     g.strokeStyle = css(c, here ? 0.27 : 0.13); g.lineWidth = 5; g.stroke(); g.strokeStyle = css(c, here ? 1 : 0.67); g.lineWidth = 1.5; g.stroke();
   }
 
@@ -193,9 +194,29 @@
     g.stroke();
   }
 
+  // THE LITTLE PICTURE OVER A GROUP OF FADERS (3.2): what an EQ, a filter and an envelope do, in a box of 120 x 28. v = the
+  // settings as -1..1. Like the note they show more or less, not Hertz or seconds. The answer: [the line, the area under it]
+  var MW = 120, MH = 28;
+  function xy(x, y) { return (x * MW).toFixed(1) + ' ' + ((1 - y) * (MH - 4) + 2).toFixed(1); }
+  function mini(kind, v) {
+    var i, x, y, a, d = '', n = v.length, by = function (k) { return (v[n - 5 + k] + 1) / 2; }, up, down, hold, end, top;
+    if (kind === 'eq') {
+      for (i = 0; i <= 40; i++) { x = clamp(i / 40 * n - 0.5, 0, n - 1); a = Math.min(n - 2, Math.floor(x)); y = v[a] + (v[a + 1] - v[a]) * (1 - Math.cos((x - a) * Math.PI)) / 2; d += (i ? 'L' : 'M') + xy(i / 40, 0.5 + 0.48 * y); }
+      return [d, d + 'L' + xy(1, 0.5) + 'L' + xy(0, 0.5) + 'Z'];
+    }
+    if (kind === 'filter') {     // cutoff, resonance
+      for (i = 0; i <= 48; i++) { x = i / 48 * 7 - 3.6 - v[0] * 2.9; y = 1 / Math.sqrt(1 + Math.pow(4, 2 * x)); y *= 1 + (v[1] > 0 ? 1.3 : 0.4) * v[1] * Math.exp(-x * x / 0.3); d += (i ? 'L' : 'M') + xy(i / 48, 0.62 * y); }
+      return [d, d + 'L' + xy(1, 0) + 'L' + xy(0, 0) + 'Z'];
+    }
+    // attack, decay, sustain, release; in front of them how much of it there is (the filter's depth)
+    top = n > 4 ? 0.34 + 0.66 * (v[0] + 1) / 2 : 1; up = 0.02 + 0.24 * by(1); down = up + 0.03 + 0.25 * by(2); hold = top * (0.1 + 0.8 * by(3)); end = 0.68 + 0.03 + 0.28 * by(4);
+    d = 'M' + xy(0, 0) + 'L' + xy(up, top) + 'Q' + xy(up + (down - up) * 0.3, hold) + ' ' + xy(down, hold) + 'L' + xy(0.68, hold) + 'Q' + xy(0.68 + (end - 0.68) * 0.3, 0) + ' ' + xy(end, 0) + 'L' + xy(1, 0);
+    return [d, d + 'Z'];
+  }
+
   window.SLModxPaint = {
     WHOLE: WHOLE, PARTS: PARTS, TINT: TINT, DIM: DIM, WHITE: WHITE, LO: LO, HI: HI,
     mix: mix, css: css, hex: hex, part: part, warm: warm, waveAt: waveAt, noteAt: noteAt, onWave: onWave, onNote: onNote,
-    wave: wave, note: note, dot: dot, knob: knob, scene: scene, keys: keys, keyL: keyL, keyR: keyR, keyAt: keyAt, black: black, made: made, flow: flow, space: space
+    wave: wave, note: note, dot: dot, knob: knob, scene: scene, keys: keys, keyL: keyL, keyR: keyR, keyAt: keyAt, black: black, made: made, flow: flow, space: space, mini: mini
   };
 })();
