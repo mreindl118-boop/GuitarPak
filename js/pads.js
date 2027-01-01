@@ -298,6 +298,7 @@
 
   App.register('pads', {
     init: init,
+    ownsKeys: true,
     // the pads own the keybed while open (the scale layout steps aside)
     onShow: function () { render(); paintControls(); if (App.midi && App.midi.claim) App.midi.claim('pads'); lightBase(); },
     onHide: function () { darkBase(); paintControls(); if (App.midi && App.midi.release) App.midi.release('pads'); },

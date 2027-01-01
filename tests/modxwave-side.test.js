@@ -79,6 +79,7 @@ run(async b => {
   await covers({ off: true }, 'does not answer|No MODX found', async q => { await q.evaluate(() => { __modx.off = false; }); await q.click('#mw-cover .mw-btn.on'); ok(await ready(q) > 0, 'switched on later: the button finds it'); });
   await covers({ rig: { without: ['U6MIDI', 'MODX'] } }, 'No MODX found');
   await covers({ seed: { 'midihub.outName': 'none' }, rig: { refuse: true } }, 'MIDI is blocked|Connect your MODX');
+  await covers({ fresh: true, perm: 'denied', late: 400 }, 'MIDI is blocked for this page');   // said without a press, as soon as the browser has answered
 
   console.log('# phone and tablet');
   for (const [n, w, h] of [['phone', 390, 844], ['small phone', 360, 640], ['iPad upright', 820, 1180], ['iPad', 1180, 820]]) {

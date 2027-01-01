@@ -362,7 +362,7 @@
     var lines = TIPS.slice();
     (S.opts.notes || []).forEach(function (n) { n = String(n || '').trim(); if (!n) return; if (!/^check on the synth:/i.test(n)) n = 'Check on the synth: ' + n; if (lines.indexOf(n) < 0) lines.push(n); });
     return '<details class="tips" id="sdk-stips"><summary>What the Scope can see</summary>' +
-      '<p>The Scope draws only what reaches soundLAB: the MIDI the synth transmits (notes, controller moves, clock) and, with “Show what I send” on, what the Hub sends to it. The right edge is now; tap the picture to freeze it. Nothing here sends MIDI.</p>' +
+      '<p>The Scope draws only what reaches soundLAB: the MIDI the synth transmits (notes, controller moves, clock) and, with “Show what I send” on, what soundLAB sends to it. The right edge is now; tap the picture to freeze it. Nothing here sends MIDI.</p>' +
       '<ul>' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></details>';
   }
   function winHTML() {

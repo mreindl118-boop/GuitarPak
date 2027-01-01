@@ -14,7 +14,9 @@
  *                     //   to do here, true = done (the HUD says Next / Back / Stop),
  *                     //   or a short string = done, the HUD says that ('Next level')
  *     remoteKey       // optional — true / fn(): the reserved double-tap key may be
- *   });               //   claimed on this page (losing one key costs nothing here)
+ *                     //   claimed on this page (losing one key costs nothing here)
+ *     ownsKeys        // optional — true / fn(port name): this page plays a MIDI
+ *   });               //   keyboard's keys itself (drum pads): no piano, no synth
  *
  * Shared services:
  *   App.getAudio()                    lazily-created shared AudioContext (resumed)
@@ -97,7 +99,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '3.1.0';
+  var APP_VERSION = '3.1.1';
   if (window.SLDiag) { SLDiag.version(APP_VERSION); SLDiag.page(function () { return window.App && App.active; }); } // js/diag.js: the quiet crash record
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 

@@ -111,7 +111,7 @@
     name: 'Yamaha MODX / MONTAGE',
     short: 'MODX',
     sections: [
-      { id: 'hub', name: 'Hub knobs' }, { id: 'scenes', name: 'Scenes' }, { id: 'arp', name: 'Arpeggiator' }, { id: 'motion', name: 'Motion sequencer' },
+      { id: 'hub', name: 'Main knobs' }, { id: 'scenes', name: 'Scenes' }, { id: 'arp', name: 'Arpeggiator' }, { id: 'motion', name: 'Motion sequencer' },
       { id: 'part', name: 'This Part' }, { id: 'switches', name: 'Switches' }, { id: 'triggers', name: 'Triggers' },
       { id: 'expression', name: 'Expression' }, { id: 'master', name: 'Master' }, { id: 'custom', name: 'Yours' }
     ],

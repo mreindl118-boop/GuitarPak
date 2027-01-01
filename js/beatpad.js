@@ -143,7 +143,9 @@
     for (p = 1; p <= 12; p++) h += padHtml(p);
     h += '</div><div class="bp-count" id="bp-count" aria-hidden="true"></div>' +
       '<div class="bp-dropnote" id="bp-dropnote" aria-hidden="true">' + ic('upload', 22) + '<span>Drop it on a pad</span></div></div>';
-    h += '<div class="bp-zones" id="bp-zones" hidden><span class="bp-eyebrow">LUMI keys</span><div class="bp-zonerow" id="bp-zonerow"></div></div>';
+    h += '<div class="bp-zones" id="bp-zones" hidden><div class="bp-zones-head"><span class="bp-eyebrow">LUMI keys</span>' +
+      '<div class="bp-chips" id="bp-lumiseg" role="group" aria-label="What the LUMI keys play here" hidden><button type="button" class="bp-chip" data-lumi="pads">Pads</button><button type="button" class="bp-chip" data-lumi="synth">Synth</button></div></div>' +
+      '<div class="bp-zonerow" id="bp-zonerow"></div></div>';
     h += '<div class="bp-loop" id="bp-loop"><div class="bp-loop-head"><span class="bp-eyebrow">Loop</span>' +
       '<div class="bp-chips" id="bp-patbars" role="group" aria-label="Loop length">' +
         [1, 2, 4].map(function (n) { return '<button type="button" class="bp-chip" data-patbars="' + n + '">' + n + (n === 1 ? ' bar' : ' bars') + '</button>'; }).join('') + '</div>' +
@@ -219,7 +221,7 @@
     root.innerHTML = h;
 
     ['root', 'eyebrow', 'key', 'tap', 'bpm', 'play', 'rec', 'rep', 'rep-rate', 'undo', 'setup', 'locked', 'stage', 'bankhint', 'gridwrap', 'grid', 'count', 'dropnote',
-      'zones', 'zonerow', 'loop', 'patbars', 'snap', 'clear', 'roll', 'ruler', 'lanes', 'playhead', 'rollhint', 'tipline', 'side', 'connect', 'connect-text', 'connect-btn', 'connect-hint', 'ctl', 'ctl-conn', 'dials',
+      'zones', 'lumiseg', 'zonerow', 'loop', 'patbars', 'snap', 'clear', 'roll', 'ruler', 'lanes', 'playhead', 'rollhint', 'tipline', 'side', 'connect', 'connect-text', 'connect-btn', 'connect-hint', 'ctl', 'ctl-conn', 'dials',
       'ed', 'ed-where', 'ed-title', 'ed-play', 'wave', 'wave-c', 'm-start', 'm-end', 'ed-auto', 'ed-zout', 'ed-zin', 'ed-info', 'ed-sync', 'ed-barsrow', 'ed-barsnote', 'ed-bars',
       'ed-vol', 'ed-volnote', 'ed-pitch', 'ed-pitchnote', 'ed-replace', 'ed-remove', 'setupsheet', 'su-rows', 'file', 'ghost'
     ].forEach(function (id) { $[id] = document.getElementById('bp-' + id); });
@@ -257,12 +259,25 @@
     if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
     if (i.state === 'playing') el.style.setProperty('--bp-pos', (i.pos * 100).toFixed(1) + '%');
   }
-  function zoneCount() { return hasLumi ? E.model.set.zones : 0; }
+  // ONE KEY, ONE SOUND: on this page the LUMI's keys are pads, not the synth's too (js/rig.js taken()). The switch beside
+  // "LUMI keys" gives them back to the synth; it is there only while the LUMI plays the synth on the other pages. While
+  // soundLAB is out of sight the pads do not listen (live()), so the keys play the synth then: never a silent LUMI.
+  function synthKeys() { return App.rig.keysToSynth(); }
+  function lumiPads() { return E.model.set.lumi !== 'synth' || !synthKeys(); }
+  function setLumi(v) {
+    Object.keys(lumiDown).forEach(function (n) { var p = lumiDown[n]; delete lumiDown[n]; if ($.pads[p]) $.pads[p].classList.remove('down'); E.release(p); });
+    E.setSetting('lumi', v); mark('pads'); kick();
+  }
+  function zoneCount() { return hasLumi && lumiPads() ? E.model.set.zones : 0; }
   function paintPads() {
     var p, n = zoneCount();
     for (p = 1; p <= 12; p++) paintPad($.pads[p], p);
     // the LUMI zones: there only with a LUMI
-    if ($.zones.hidden !== !n) $.zones.hidden = !n;
+    var choice = hasLumi && synthKeys();
+    if ($.zones.hidden !== !hasLumi) $.zones.hidden = !hasLumi;
+    if ($.zonerow.hidden !== !n) $.zonerow.hidden = !n;
+    if ($.lumiseg.hidden !== !choice) $.lumiseg.hidden = !choice;
+    Array.prototype.forEach.call($.lumiseg.children, function (b) { var on = b.dataset.lumi === E.model.set.lumi; tog(b, 'on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     if (n) {
       if ($.zonerow.children.length !== n) {
         var h = '';
@@ -1085,6 +1100,7 @@
     }
     if (!live()) return;
     if (!hasLumi) { hasLumi = true; mark('pads'); kick(); }
+    if (!lumiPads()) return;
     var z = zoneOf(d.midi);
     if (z < 0) return;
     var pad = 13 + z;
@@ -1093,6 +1109,7 @@
     if ($.pads[pad]) $.pads[pad].classList.add('down');
   }, true);
   App.on('midi:state', function () { if (visible) { mark('side'); mark('pads'); kick(); if (sheet === 'setup') paintSetup(); } });
+  App.on('rig', function () { if (visible) { mark('pads'); kick(); } });
 
   // ======================================================================
   // ENGINE EVENTS -> the screen
@@ -1271,6 +1288,7 @@
     }
     $.lanes.addEventListener('pointerup', function (e) { rollEnd(e, false); });
     $.lanes.addEventListener('pointercancel', function (e) { rollEnd(e, true); });
+    $.lumiseg.addEventListener('click', function (e) { var b = e.target.closest('[data-lumi]'); if (b) { setLumi(b.dataset.lumi); b.blur(); } });
     $.patbars.addEventListener('click', function (e) { var b = e.target.closest('[data-patbars]'); if (b) { E.setPatBars(+b.dataset.patbars); b.blur(); } });
     $['connect-btn'].addEventListener('click', function () { connect(true); });
     $.locked.addEventListener('pointerdown', function () { $.locked.hidden = true; });
@@ -1429,7 +1447,7 @@
     App.emit('transport:changed', { page: 'beatpad' });
   });
 
-  App.register('beatpad', { init: init, onShow: onShow, onHide: onHide, onKey: onKey, onBack: onBack, onRemote: onRemote, transport: transport });
+  App.register('beatpad', { init: init, ownsKeys: function (port) { return live() && isLumi(port) && lumiPads(); }, onShow: onShow, onHide: onHide, onKey: onKey, onBack: onBack, onRemote: onRemote, transport: transport });
 
   window.SLBeatPad = {
     engine: E,

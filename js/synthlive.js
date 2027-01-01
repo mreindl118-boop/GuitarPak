@@ -183,7 +183,7 @@
     root.classList.toggle('st-islive', live);
     if (!s) {
       root.innerHTML = '<div class="card st-conn" id="st-lvconn" role="status" aria-live="polite" hidden></div><div class="st-lvprof muted small"><span>Profile</span><select id="st-lvprofile" aria-label="Profile">' + (profiles().length ? profiles().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === profileId() ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') : '<option value="">(no profile — your current setup)</option>') + '</select><button type="button" class="btn sm" id="st-lvpnew">+ New</button><button type="button" class="btn sm" id="st-lvpdup">Duplicate</button>' + (profiles().length ? '<button type="button" class="btn sm" id="st-lvprename">Rename</button><button type="button" class="btn sm" id="st-lvpdel">Delete</button>' : '') + '<button type="button" class="btn sm" id="st-lvpexport">Export</button><label class="btn sm">Import<input type="file" id="st-lvpimport" accept=".json,application/json" hidden></label></div>' +
-        '<div class="card st-lvempty"><h2>Live sets</h2><p class="muted">Pages of 16 presets, like the synth’s own Live Sets. Save presets on the Deck, then put them on slots here; step through them with a foot switch on stage.</p><button type="button" class="btn primary st-big" id="st-lvnew">New set</button></div>';
+        '<div class="card st-lvempty"><h2>Live sets</h2><p class="muted">Pages of 16 presets, like the synth’s own Live Sets. Save presets on the Synth page, then put them on slots here; step through them with a foot switch on stage.</p><button type="button" class="btn primary st-big" id="st-lvnew">New set</button></div>';
       return;
     }
     var fs = g('fsCC', null);
@@ -238,7 +238,7 @@
     var items = p.presets().slice().sort(function (a, b) { return (b.used || 0) - (a.used || 0); });
     els.lvpick.innerHTML = '<div class="card st-lvpickcard"><div class="st-lvpickhead"><b>Slot ' + (idx + 1) + '</b><button type="button" class="btn sm" data-pick="close">Close</button></div>' +
       '<div class="st-lvpicklist">' + items.map(function (it) { return '<button type="button" class="st-lvpickitem" data-pick="preset" data-id="' + esc(it.id) + '"><b>' + esc(it.name) + '</b><span class="muted small">' + esc(it.prog ? it.prog.msb + '/' + it.prog.lsb + '/' + it.prog.pc : '') + (it.tags && it.tags.length ? ' · ' + esc(it.tags.join(', ')) : '') + '</span></button>'; }).join('') +
-        (items.length ? '' : '<p class="muted small">No presets yet — save one on the Deck.</p>') + '</div>' +
+        (items.length ? '' : '<p class="muted small">No presets yet — save one on the Synth page.</p>') + '</div>' +
       '<div class="st-lvpickmodx"><b>MODX Live Set slot</b> <label class="field">page<input type="number" id="st-lvmpage" min="1" max="16" value="1"></label><label class="field">slot<input type="number" id="st-lvmslot" min="1" max="16" value="' + (idx + 1) + '"></label><button type="button" class="btn sm" data-pick="modx">Use</button></div>' +
       '<div class="row tight"><button type="button" class="btn sm" data-pick="clear">Clear slot</button></div></div>';
     els.lvpick.hidden = false;

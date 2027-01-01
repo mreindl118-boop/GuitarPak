@@ -141,6 +141,13 @@ keys do nothing. They show as a row under the pads. The Beat Pad **never sends t
 no lights, no notes, and it is not offered as a MIDI output (`lumiName()` in the engine). The app's
 own key lights are a separate thing and are not touched.
 
+**One key, one sound (3.1.1).** The LUMI's keys are pads here and nothing else: no piano, and not the
+synth too (`ownsKeys` in `App.register`, asked by `App.rig.taken`, `docs/RIG.md`). Where the LUMI
+plays the synth on the other pages (My gear: Synth or Both, and the synth is there), a small switch
+beside "LUMI keys" chooses: **Pads** (the start) or **Synth** (the keys play the synth as on every
+page, and the extra pads are away). Store `bp.set.lumi` `'pads'` | `'synth'`. While soundLAB is out of
+sight the pads do not listen, so the LUMI plays the synth then.
+
 ## MIDI out (optional)
 
 Setup lists the MIDI outputs once MIDI is connected. Off until one is picked. Then notes and chords go
@@ -197,10 +204,8 @@ one played.
   linked. It only shows it; connecting stays on this page.
 - The LUMI is still read only here: this page never sends it anything. Key lights come from the
   app's one lighting engine, as on every page.
-- **A LUMI key can do two things on this page.** Its white keys are the zone pads, as before. And
-  since 3.0 the LUMI plays the synth on every page when My gear's **The LUMI plays** is on Synth
-  or Both and a synth is there (`docs/RIG.md`). So one white key then hits its zone pad and plays
-  the synth. Set **The LUMI plays** to soundLAB to keep the LUMI for the pads alone.
+- In 3.0.0 to 3.1.0 a white LUMI key hit its zone pad and played the synth at once. Since 3.1.1 it
+  is one or the other: see "One key, one sound" above.
 - `App.bind.busy('beatpad', ...)` is gone with the Gear panel: nothing moves or closes a page.
 - The suite still starts from `gear.html` (`env.GEAR_URL`), which forwards into the app.
 

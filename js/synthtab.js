@@ -218,7 +218,7 @@
     ['knobs', 'Knobs', function () { return 'Super Knob, the strips, Assign 1-8 on this Part'; }],
     ['btns', 'Buttons & Scene', function (p) { var s = p.ctl('scene1'); var on = []; ['arpMaster', 'msMaster', 'asw1', 'asw2', 'sus'].forEach(function (id) { var c = p.ctl(id); if (c && c.on) on.push(c.name); }); return (on.length ? on.join(', ') : 'all off') + sceneNow(p); }],
     ['app', 'Key & scale', function () { var r = App.store.get('fb.root', 9), s = App.store.get('fb.scale', 'minorPent'); return NOTE[((typeof r === 'number' ? r : 9) % 12 + 12) % 12] + ' ' + s + ' · LUMI layout'; }],
-    ['split', 'Split', function () { return hubSplit() ? hubSplit().text() : 'the Hub is not open'; }]];
+    ['split', 'Split', function () { return hubSplit() ? hubSplit().text() : 'not set'; }]];
   function hubSplit() { return window.SLMidiHub && SLMidiHub.split ? SLMidiHub.split : null; }
   function sceneNow(p) { for (var i = 1; i <= 8; i++) { var c = p.ctl('scene' + i); if (c && c.on) return ' · Scene ' + i; } return ''; }
   function openSheet(id) {
@@ -242,7 +242,7 @@
       var on = !!sheet.inc[r[0]], sub = ''; try { sub = r[2](p); } catch (e) { sub = ''; }
       return '<button type="button" class="st-inc' + (on ? ' active' : '') + '" data-inc="' + r[0] + '" aria-pressed="' + on + '"><span class="st-incname">' + (on ? '✓' : '○') + ' ' + r[1] + '</span><span class="st-incsub">' + esc(sub) + '</span></button>';
     }).join('');
-    els.pnote.textContent = 'Capture re-reads the synth and the app. Save keeps it in your Sounds' + (sheet.id ? '.' : ' and pins it to the Deck.');
+    els.pnote.textContent = 'Capture re-reads the synth and the app. Save keeps it in your Sounds' + (sheet.id ? '.' : ' and pins it to the Synth page.');
     paintSplitBox();
   }
   // the split box edits the Hub's split directly (it is the live routing); the preset remembers it when Split is included
@@ -338,14 +338,16 @@
     return m.enable().then(function () { conn.busy = false; repaintConn(); return true; },
       function () { conn.busy = false; conn.denied = true; repaintConn(); return false; });
   }
-  // on show: reconnect without a prompt when the browser already allows MIDI for this site
+  // on show: reconnect without a prompt when the browser already allows MIDI for this site (done = the browser has answered)
   function autoConnect() {
-    var m = midi(); if (!m || !m.supported || m.ready || conn.busy) return;
-    if (App.store.get('midi.wanted', false) || m.native) { connect(); return; }
-    if (!navigator.permissions || !navigator.permissions.query) return;
-    navigator.permissions.query({ name: 'midi', sysex: true }).then(function (s) {
-      if (s.state === 'granted') connect(); else if (s.state === 'denied') { conn.denied = true; repaintConn(); }
-    }).catch(function () { /* the query is optional */ });
+    var m = midi(), none = Promise.resolve(false); if (!m || !m.supported || m.ready || conn.busy) return none;
+    if (App.store.get('midi.wanted', false) || m.native) return connect();
+    if (!navigator.permissions || !navigator.permissions.query) return none;
+    return navigator.permissions.query({ name: 'midi', sysex: true }).then(function (s) {
+      if (s.state === 'granted') return connect();
+      if (s.state === 'denied') { conn.denied = true; repaintConn(); }
+      return false;
+    }).catch(function () { return false; /* the query is optional */ });
   }
   function outOptions(cur) {
     var outs = (midi() && midi().outputs) || [];
@@ -362,7 +364,7 @@
     denied: function () { return ['MIDI is blocked for this site', 'Open the site settings from the icon left of the address, allow MIDI devices, then try again.', '<button type="button" class="btn primary st-big" data-conn="go">Try again</button>']; },
     noout: function () {
       var outs = (midi() && midi().outputs) || [];
-      return ['No synth output', outs.length ? 'MIDI is on. Choose where the Synth tab sends:' : 'MIDI is on, but no output is listed. Plug the synth in by USB and switch it on; it appears here by itself.',
+      return ['No synth output', outs.length ? 'MIDI is on. Choose your synth’s output:' : 'MIDI is on, but no output is listed. Plug the synth in by USB and switch it on; it appears here by itself.',
         outs.length ? '<select class="st-connout" data-conn="out" aria-label="Synth output"><option value="">Choose…</option>' + outOptions('') + '</select>' : ''];
     },
     lumi: function (s) { var nat = midi() && midi().platform !== 'web'; return ['Sending to the LUMI', 'The synth output is the LUMI key lights, which never get synth messages.' + (nat ? ' This device sends MIDI to one place at a time: the key lights stop while the synth has it (Settings › MIDI switches back).' : '') + ' Choose your synth:', '<select class="st-connout" data-conn="out" aria-label="Synth output">' + outOptions(s.out) + '</select>']; }
@@ -572,6 +574,7 @@
         var t = s & 0xF0; if (t === 0xB0 || t === 0xC0 || s === 0xF0) schedulePaint();
       });
       App.on('midi:state', function () { if (App.active === 'deck') schedulePaint(); repaintConn(); });
+      App.on('rig', function () { if (App.active === 'deck') schedulePaint(); repaintConn(); });   // the synth answered (or went off): "No synth output" here and on Live sets goes (or comes)
       // a refused send (the deck's funnel, a remote press): repaint and nudge the connect panel
       App.on('synth:conn', function (d) { if (App.active !== 'deck') return; paint(); if (d && d.refused) nudgeConn(); });
       App.on('deck:assignnames', function () { if (App.active === 'deck') render(); }); // the strips take the Performance's knob names

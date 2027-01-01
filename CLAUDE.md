@@ -16,6 +16,18 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+3.1.1 (BETA ONLY, 2026-12-31; sw CACHE v68; numbers by merge order): ONE KEY, ONE SOUND (the owner: "iron out all
+the double tap overload midi mess mixed wires"). A LUMI key on the Beat Pad hit its pad AND played the synth (or
+soundLAB's piano). `ownsKeys` in App.register (true | fn(port name)) = the page on screen plays that keyboard's keys
+itself; App.rig.taken(port) asks it: no piano (js/piano.js), a LUMI's keys do not go on to the synth (js/midihub.js;
+a key still down there is let go). Pads = every keyboard; Beat Pad = the LUMI, while in sight and its switch #bp-lumiseg
+"LUMI keys: Pads | Synth" (bp.set.lumi, shown only while App.rig.keysToSynth()) is on Pads. A new page of pads sets
+ownsKeys; never a second way. WHAT THE SYNTH'S ANSWER CHANGES IS SAID EVERYWHERE: the answer comes half a second after
+MIDI, so a page that names the output, or says there is none, repaints on 'rig' too, not only on 'midi:state' (Live
+sets kept "No synth output", the MIDI page "-> MODX-1"); js/midihub.js init() takes in a MODX that answered before the
+page was built. SLSynthTab.conn.autoConnect() returns a promise (done = the browser has answered): the MODX Wave page says
+"MIDI is blocked" at once. ON-SCREEN TEXTS SAY TODAY'S NAMES: never "the Hub", "the Deck" (the MIDI page's first view
+is "Controls"). Suites rig, modxreal (block says), midihub, modxwave-side.
 3.1.0 (BETA ONLY, 2026-12-31; sw CACHE v67; numbers by merge order): THE MODX WAVE PAGE (the owner, about his own
 Windows program MODX Wave: "fix soundlab so that this is the gold standard"). Read docs/MODX-WAVE.md before touching
 js/modx-wire.js, js/modx.js, js/modx-look.js, js/modx-paint.js, js/modxwave.js or css/modxwave.css. Page 'modxwave' =
