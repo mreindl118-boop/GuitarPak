@@ -123,8 +123,8 @@ async function finger(b) {
 async function roomy(b) {
   const PARTS = [['CFX + FM EP', 125, 0, 91], ['PIANO', 102, 0, 91], ['PIANO', 122, 92, 127], ['PIANO', 100, 92, 127], ['KEYBOARD', 96, 0, 127]].map(q => ({ name: q[0], vol: q[1], pan: 64, rev: 12, lo: q[2], hi: q[3] }));
   console.log('# a crowded sound');
-  await Promise.all([['PC', 1380, 900, false], ['a narrow window', 960, 900, false], ['iPad', 1180, 820, true], ['iPad upright', 820, 1180, true], ['phone', 390, 844, true]].map(async q => {
-    const p = await open(b, { context: { viewport: { width: q[1], height: q[2] }, hasTouch: q[3], isMobile: q[3], reducedMotion: 'reduce' }, modx: { name: 'Crowded', parts: PARTS } }); await ready(p); await p.waitForFunction(() => document.querySelectorAll('.mw-raw').length > 9, null, { timeout: 9000 }).catch(() => { }); await frame(p);
+  const size = async q => {
+    const p = await open(b, { context: { viewport: { width: q[1], height: q[2] }, hasTouch: q[3], isMobile: q[3], reducedMotion: 'reduce' }, modx: { name: 'Crowded', parts: PARTS } }); await ready(p); await p.waitForFunction(() => document.querySelectorAll('.mw-raw').length > 9, null, { timeout: 30000 }).catch(() => { }); await frame(p);
     const look = () => p.evaluate(() => {
       const R = e => e.getBoundingClientRect(), bad = [], room = R(document.getElementById('mw-room')), balls = [...document.querySelectorAll('.mw-orb')].map(e => { const r = R(e); return { n: e.textContent, x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; }), names = [...document.querySelectorAll('.mw-oname')].map(e => { const r = R(e); return { n: e.textContent, l: r.left, r: r.right, t: r.top + 3, b: r.bottom - 3 }; });
       balls.forEach((a, i) => balls.slice(i + 1).forEach(c => { if (Math.hypot(a.x - c.x, a.y - c.y) < a.r + c.r) bad.push('ball ' + a.n + ' on ' + c.n); }));
@@ -133,14 +133,18 @@ async function roomy(b) {
       document.querySelectorAll('.mw-fader').forEach(e => { if (!e.offsetParent) return; [e.firstChild, e.lastChild].forEach(n => { const g = document.createRange(); g.selectNodeContents(n); const t = g.getBoundingClientRect(), r = R(e.closest('.mw-fgroup')); if (t.left < r.left || t.right > r.right || t.height > 22) bad.push('“' + n.textContent + '” does not fit'); }); });
       document.querySelectorAll('.mw-frow').forEach(w => { const l = [...w.children].filter(e => e.offsetParent).map(e => { const g = document.createRange(); g.selectNodeContents(e.lastChild); return g.getBoundingClientRect(); }); l.slice(1).forEach((c, i) => { if (c.left < l[i].right + 2) bad.push('two names of faders touch'); }); });
       const bars = [...document.querySelectorAll('.mw-barname')].map(e => ({ t: e.textContent, cut: e.scrollWidth > e.clientWidth, a: e.getAttribute('aria-label') }));
+      // an empty page has nothing that lies on anything: all of it has to be there
+      const has = balls.length + ' balls, ' + bars.length + ' bars, ' + document.querySelectorAll('.mw-fader').length + ' faders, ' + Math.min(10, document.querySelectorAll('.mw-raw').length) + ' waves'; if (has !== '5 balls, 5 bars, 20 faders, 10 waves') bad.push('not all there: ' + has);
       return { bad, bars, over: document.documentElement.scrollWidth - innerWidth };
     });
     let t = await look(); const all = t.bad.slice();
     for (const s of ['[127,127,127,127,127],[0,0,0,0,0]', '[90,90,90,90,90],[-63,-63,63,63,63]', '[127,110,90,70,50],[5,0,-5,0,5]', '[0,0,0,0,0],[0,0,0,0,0]']) { await p.evaluate(a => { a[0].forEach((v, i) => { App.modx.put('volume', i + 1, v); App.modx.put('pan', i + 1, a[1][i]); }); }, JSON.parse('[' + s + ']')); await frame(p); (await look()).bad.forEach(x => all.push(x + ' (' + s + ')')); }
     ok(!all.length && t.over <= 0, q[0] + ': every ball and every word stands free, also when they are all equally loud' + (all.length ? ': ' + all.slice(0, 4).join('; ') : ''));
-    const short = t.bars[2]; ok(t.bars.every(x => !x.cut || x.t.length > 6) && short.a === 'Part 3, PIANO' && (q[1] < 700 ? short.t === '3' : /^3\s+PIANO$/.test(short.t)), '   the bars over the keys: a name that fits, or only the number (' + t.bars.map(x => x.t.replace(/\s+/, ' ')).join(' | ') + ')');
+    const short = t.bars[2] || { t: '' }; ok(t.bars.length === 5 && t.bars.every(x => !x.cut || x.t.length > 6) && short.a === 'Part 3, PIANO' && (q[1] < 700 ? short.t === '3' : /^3\s+PIANO$/.test(short.t)), '   the bars over the keys: a name that fits, or only the number (' + t.bars.map(x => x.t.replace(/\s+/, ' ')).join(' | ') + ')');
     ok(p.errs.length === 0, '   without an error' + (p.errs[0] ? ': ' + p.errs[0] : '')); await p.context().close();
-  }));
+  };
+  // not all five at once: a slow machine would still be reading the sound when it is asked
+  await Promise.all([['PC', 1380, 900, false], ['a narrow window', 960, 900, false], ['iPad', 1180, 820, true]].map(size)); await Promise.all([['iPad upright', 820, 1180, true], ['phone', 390, 844, true]].map(size));
 }
 
 // ---------------------------------------------------------------- through the MODX Wave app
