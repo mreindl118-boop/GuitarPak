@@ -126,7 +126,7 @@ async function open(browser, opts) {
     for (let i = 0; i < 80 && !(SLDeckModx.state().perf && !SLDeckModx.state().reading); i++) await __wait(100);
     o.read = !!SLDeckModx.state().perf; o.parts = SLDeckModx.keyParts(); o.name = SLDeckModx.state().perf && SLDeckModx.state().perf.name;
     o.pages = {};
-    for (const p of ['quiz', 'piano', 'fretboard', 'songs', 'vocal', 'helix', 'beatpad', 'modxwave', 'deck', 'liveset', 'midihub']) { App.switchTo(p); await __wait(120); o.pages[p] = await __key(62); o.pages[p].at = App.active; }
+    for (const p of ['quiz', 'piano', 'fretboard', 'songs', 'vocal', 'helix', 'modxwave', 'deck', 'liveset', 'midihub']) { App.switchTo(p); await __wait(120); o.pages[p] = await __key(62); o.pages[p].at = App.active; }
     App.switchTo('quiz'); await __wait(100);
     return o;
   });
@@ -135,7 +135,41 @@ async function open(browser, opts) {
   ok(b.read && Array.isArray(b.parts) && b.parts.length > 0, 'that key started the MODX read from a practice page (through the box): “' + b.name + '”, keyboard Parts ' + J(b.parts));
   const want = b.read ? J(fanOf(b.parts, 62)) : '';
   const bad = Object.keys(b.pages).filter(p => b.pages[p].at !== p || J(b.pages[p].o3) !== want || b.pages[p].quiet !== 'true' || b.pages[p].om.length || b.pages[p].o1.length || b.pages[p].o2.length);
-  ok(bad.length === 0, 'the same on every page (Exercises, Piano, Neck, Songs, Voice, Helix, Beat Pad, MODX Wave, Synth, Live sets, MIDI): once per keyboard Part, to MIDIOUT3 only, soundLAB quiet' + (bad.length ? ' — NOT on ' + J(bad.map(p => [p, b.pages[p]])) : ''));
+  ok(bad.length === 0, 'the same on every page (Exercises, Piano, Neck, Songs, Voice, Helix, MODX Wave, Synth, Live sets, MIDI): once per keyboard Part, to MIDIOUT3 only, soundLAB quiet' + (bad.length ? ' — NOT on ' + J(bad.map(p => [p, b.pages[p]])) : ''));
+
+  console.log('# one key, one sound: on the two drum pages the keys are pads');
+  const drums = await page.evaluate(async () => {
+    const o = {}, hits = []; let starts = 0;
+    // everything soundLAB itself starts to sound: a sample or an oscillator
+    [AudioBufferSourceNode, OscillatorNode].forEach(C => { const was = C.prototype.start; C.prototype.start = function () { starts++; return was.apply(this, arguments); }; });
+    App.on('bp:hit', d => { if (d.src === 'live') hits.push(d.pad); });
+    const key = async n => { hits.length = 0; starts = 0; const k = await __key(n); await __wait(40); return { synth: k.o3.length, pads: hits.length, own: starts }; };
+    const seg = () => { const e = __q('#bp-lumiseg'); return !e || !e.getClientRects().length ? null : [...e.querySelectorAll('button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(' '); };
+    const row = () => !!(__q('#bp-zonerow') && __q('#bp-zonerow').getClientRects().length);
+    App.switchTo('beatpad'); for (let i = 0; i < 60 && !(await key(60)).pads; i++) await __wait(100);
+    o.white = await key(60); o.black = await key(61); o.seg = seg(); o.row = row();
+    // soundLAB out of sight (another program in front): the pads do not listen then, so the keys are the synth's
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); await __wait(40);
+    o.hidden = await key(60); delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); await __wait(80); o.again = await key(60);
+    const s = __q('#bp-lumiseg [data-lumi="synth"]'); if (s) { s.click(); await __wait(80); }
+    o.synth = await key(60); o.synthBlack = await key(61); o.segSynth = seg(); o.rowSynth = row(); o.kept = App.store.get('bp.set', {}).lumi;
+    // the synth is gone for the LUMI (My gear: soundLAB): there is nothing to choose, its keys are pads
+    App.rig.keys('app'); await __wait(80); o.app = await key(60); o.appBlack = await key(61); o.segApp = seg(); o.rowApp = row();
+    App.rig.keys('synth'); await __wait(80);
+    const p = __q('#bp-lumiseg [data-lumi="pads"]'); if (p) { p.click(); await __wait(80); } o.back = await key(60);
+    // the drum pads under Keys
+    App.switchTo('pads'); await __wait(150); o.drum = await key(48); App.switchTo('quiz'); await __wait(100); o.quiz = await key(60);
+    // a key that is down on the synth when the page changes is let go there
+    __clear(); await __play([0x90, 64, 90]); App.switchTo('beatpad'); await __wait(150); await __play([0x80, 64, 0]); o.held = [__got('o3').filter(b => /^14[4-9]|^15/.test(b)).length, __got('o3').filter(b => /^1(2[89]|3\d|4[0-3]) 64/.test(b)).length];
+    App.switchTo('quiz'); await __wait(100); return o;
+  });
+  const P2 = 2 * b.parts.length;
+  ok(J(drums.white) === J({ synth: 0, pads: 1, own: 1 }) && J(drums.black) === J({ synth: 0, pads: 0, own: 0 }) && drums.row, 'Beat Pad: a white LUMI key is its pad and nothing else, a black one is silent: no piano, no synth: ' + J([drums.white, drums.black]));
+  ok(J(drums.hidden) === J({ synth: P2, pads: 0, own: 0 }) && J(drums.again) === J({ synth: 0, pads: 1, own: 1 }), 'with another program in front the pads do not listen: the LUMI plays the synth then, never nothing: ' + J([drums.hidden, drums.again]));
+  ok(drums.seg === 'Pads* Synth' && drums.segSynth === 'Pads Synth*' && !drums.rowSynth && drums.kept === 'synth' && J(drums.synth) === J({ synth: P2, pads: 0, own: 0 }) && drums.synthBlack.synth === P2, 'the switch beside “LUMI keys”: on Synth they play the synth as on every page, and the extra pads are away: ' + J([drums.seg, drums.segSynth, drums.synth]));
+  ok(drums.segApp === null && drums.rowApp && J(drums.app) === J({ synth: 0, pads: 1, own: 1 }) && drums.appBlack.own === 0, 'where the LUMI plays soundLAB there is nothing to choose: its keys are pads, still without the piano: ' + J([drums.app, drums.appBlack]));
+  ok(drums.back.synth === 0 && drums.back.pads === 1 && drums.drum.synth === 0 && drums.drum.own >= 1, 'back on Pads; the drum pads under Keys: a key is its pad, not the synth too: ' + J([drums.back, drums.drum]));
+  ok(drums.quiz.synth === P2 && drums.held[0] === b.parts.length && drums.held[1] === b.parts.length, 'every other page plays the synth again, and a key held while the page changes is let go on the synth: ' + J([drums.quiz.synth, drums.held]));
 
   console.log('# the one switch: soundLAB | Synth | Both');
   const c = await page.evaluate(async () => {

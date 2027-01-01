@@ -318,7 +318,7 @@
   // MODEL
   // ======================================================================
 
-  var DEF_SET = { quant: '16', rep: '16', repOn: false, launch: 'bar', click: true, bend: 2, zones: 4, voice: 'keys', rumble: true };
+  var DEF_SET = { quant: '16', rep: '16', repOn: false, launch: 'bar', click: true, bend: 2, zones: 4, lumi: 'pads', voice: 'keys', rumble: true };
   var DEF_MIDI = { out: '', name: '', notes: true, drums: false, both: false };
   var M = { mode: 'drums', bank: 0, reg: { notes: 1, chords: 1 }, slots: {}, pat: { bars: 2, events: [] }, set: clone(DEF_SET), midi: clone(DEF_MIDI) };
   var loaded = false;
@@ -378,6 +378,7 @@
     M.set.click = set.click !== false;
     M.set.bend = set.bend === 12 ? 12 : 2;
     M.set.zones = [4, 5, 6].indexOf(+set.zones) !== -1 ? +set.zones : 4;
+    M.set.lumi = set.lumi === 'synth' ? 'synth' : 'pads';   // what the LUMI's keys are on this page
     M.set.voice = typeof set.voice === 'string' ? set.voice : 'keys';
     M.set.rumble = set.rumble !== false;
     var mi = S.get('bp.midi', null) || {};

@@ -173,7 +173,7 @@
     if (!el || ui) return;
     el.innerHTML =
       '<div class="ctl-label">Charts on GitHub</div>' +
-      '<div class="muted small">Song chords, your fingerings, Keys charts and My library (Play &gt; Songs) are saved in your private GitHub repo, so every device shows the same. Paste the key once on each device.</div>' +
+      '<div class="muted small">Song chords, your fingerings, Keys charts and My library (Songs) are saved in your private GitHub repo, so every device shows the same. Paste the key once on each device.</div>' +
       '<div class="row tight" style="margin-top:10px">' +
         '<input type="text" id="set-sync-repo" placeholder="you/soundlab-charts" autocomplete="off" spellcheck="false" style="min-width:200px" aria-label="Repo">' +
         '<input type="password" id="set-sync-key" placeholder="Paste the GitHub key" autocomplete="off" spellcheck="false" style="min-width:220px" aria-label="GitHub key">' +

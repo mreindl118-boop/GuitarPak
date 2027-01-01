@@ -75,12 +75,22 @@ Both), the MIDI page (`#mh-keys`, the same three choices) and the Synth page's k
 | `keys()` | The LUMI's key sounds | soundLAB's piano for it |
 |---|---|---|
 | `app` | in soundLAB | plays |
-| `synth` | on the synth, on every page | quiet |
+| `synth` | on the synth, on every page (the two drum pages: below) | quiet |
 | `both` | on the synth and in soundLAB | plays |
 
 `'synth'` and `'both'` reach the synth only while `App.rig.keysToSynth()` is true: this window
 drives, the MIDI page has an output, that output is trusted (below) and it is not a LUMI. If not,
 the LUMI plays soundLAB. **A LUMI is never silent.**
+
+**One key, one sound (3.1.1).** On a page of drum pads a key is a pad and nothing else. In 3.0 and
+3.1.0 a LUMI key on the Beat Pad hit its pad **and** played the synth (or soundLAB's piano). Now the
+page says so itself, with `ownsKeys` in the object it gives `App.register` (`true`, or a function of
+the port name), and `App.rig.taken(port)` asks the page on screen: taken = no piano
+(`js/piano.js`) and a LUMI's keys do not go on to the synth (`js/midihub.js`). A key that is still
+down on the synth when the page changes is let go there. Two pages own keys: Pads (every keyboard)
+and the Beat Pad (the LUMI only, while the page is in sight and its switch "LUMI keys: Pads | Synth"
+is on Pads, `docs/BEAT-PAD.md`). `taken()` changes nothing for Thru: another keyboard with Thru on
+still goes where Thru sends it.
 
 How the keys go on is unchanged from 2.7: every keyboard Part's channel (2.7.0), the bend in each
 Part's own range (2.7.5), the band's octave shift (2.8.3). Since 3.0 a LUMI message never takes the

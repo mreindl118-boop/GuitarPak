@@ -262,8 +262,10 @@ const J = JSON.stringify;
   await ctx.close();
 
   console.log('# the Device profile picked for you says nothing; one picked by hand does (3.0)');
-  const ap = await (async () => {
+  const picked = async late => {
     const c3 = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    // a slow start: the browser waits for one of the app's files, and the MODX has answered before the pages are built
+    if (late) await c3.route('**/js/beatpad.js*', async r => { await new Promise(w => setTimeout(w, 1500)); await r.continue(); });
     await c3.addInitScript(() => {
       ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
       const mk = (id, name) => ({ id, name, state: 'connected', send: () => {} });
@@ -295,11 +297,14 @@ const J = JSON.stringify;
     o.errs = er;
     await c3.close();
     return o;
-  })();
+  };
+  const ap = await picked(false);
   ok(ap.auto === 'yamaha' && ap.stored === 'yamaha' && /Super Knob/.test(ap.hero || ''), 'a MODX on the cable and no Device ever chosen: soundLAB picks the Yamaha profile (Super Knob and all): ' + J([ap.auto, ap.hero]));
   ok(ap.quiet.length === 0, 'and says nothing about it: no “Profile: …” toast for a choice nobody made' + (ap.quiet.length ? ': ' + J(ap.quiet) : ''));
   ok(ap.hand.length === 1 && /Profile: Generic/.test(ap.hand[0]) && ap.handShown && ap.stays === 'generic', 'a Device picked by hand says so once, and stays: ' + J([ap.hand, ap.stays]));
-  ok(ap.errs.length === 0, 'no page errors: ' + ap.errs.join(' | '));
+  const lp = await picked(true);
+  ok(lp.auto === 'yamaha' && lp.stored === 'yamaha' && lp.quiet.length === 0 && lp.stays === 'generic', 'the same after a slow start, when the MODX has answered before the page was built: ' + J([lp.auto, lp.hero, lp.stays]));
+  ok(ap.errs.length + lp.errs.length === 0, 'no page errors: ' + ap.errs.concat(lp.errs).join(' | '));
 
   console.log('# synth control: a MODX + a LUMI + Windows\u2019 wavetable');
   ({ ctx, page, errs } = await (async () => {
