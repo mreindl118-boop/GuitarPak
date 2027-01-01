@@ -1990,14 +1990,14 @@
     // is held — same visual language as QWERTY input. ----
     App.on('midi:note', function (d) {
       if (!d) return;
-      var padsOwn = App.active === 'pads'; // the pads page owns the keys there
+      var padsOwn = App.rig.taken(d.port); // a page of drum pads plays the keys itself
       if (d.on) {
         if (!padsOwn && !d.silent && !d.mute) noteOn(d.midi, d.vel, d.chan);
         heldChan[d.midi] = d.chan;
         pressKeyHold(d.midi, true);
         guideCheck(d.midi, d.port);
       } else {
-        if (!padsOwn && !d.silent) noteOff(d.midi, d.chan); // releases survive mute/lock changes
+        if (!d.silent) noteOff(d.midi, d.chan); // releases survive mute/lock changes, and a page change
         delete heldChan[d.midi];
         pressKeyHold(d.midi, false);
       }

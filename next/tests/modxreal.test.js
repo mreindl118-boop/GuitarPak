@@ -36,7 +36,7 @@ function realRig({ syx, seed, opts }) {
   const msgs = []; let st = -1;
   for (let i = 0; i < syx.length; i++) { if (syx[i] === 0xF0) st = i; else if (syx[i] === 0xF7 && st >= 0) { msgs.push(syx.slice(st, i + 1)); st = -1; } }
   const inp = (id, name) => ({ id, name, state: 'connected', onmidimessage: null });
-  const ins = ['Steinberg UR24C-1', 'U6MIDI Pro', 'MIDIIN2 (U6MIDI Pro)', 'MIDIIN3 (U6MIDI Pro)', 'MODX-1', 'MODX-2', 'MODX-3', 'Helix Stadium MIDI', 'ROLI LUMI Keys BLOCK'].map((n, i) => inp('input-' + i, n));
+  const ins = ['Steinberg UR24C-1', 'U6MIDI Pro', 'MIDIIN2 (U6MIDI Pro)', 'MIDIIN3 (U6MIDI Pro)', 'MODX-1', 'MODX-2', 'MODX-3', 'Helix Stadium MIDI', 'ROLI LUMI Keys BLOCK'].filter(n => !opts.noUsb || !/^MODX/.test(n)).map((n, i) => inp('input-' + i, n));
   const I = {}; ins.forEach(p => { I[p.name] = p; });
   // the synth: on / off, and which of its two cables it uses
   const M = window.__modx = { on: opts.on !== false, usb: false, busyTill: 0, reads: [], asked: [], tempo: 0 };
@@ -63,7 +63,7 @@ function realRig({ syx, seed, opts }) {
   setInterval(() => say([0xF8]), 15);
   window.__by = {};
   const out = (id, name) => ({ id, name, state: 'connected', send: b => { const a = Array.from(b); (window.__by[name] = window.__by[name] || []).push(a); if (name === M.output()) M.hear(a); } });
-  const outs = ['Microsoft GS Wavetable Synth', 'Steinberg UR24C-1', 'U6MIDI Pro', 'MIDIOUT2 (U6MIDI Pro)', 'MIDIOUT3 (U6MIDI Pro)', 'MODX-1', 'MODX-2', 'MODX-3', 'Helix Stadium MIDI', 'ROLI LUMI Keys BLOCK'].map((n, i) => out('output-' + i, n));
+  const outs = ['Microsoft GS Wavetable Synth', 'Steinberg UR24C-1', 'U6MIDI Pro', 'MIDIOUT2 (U6MIDI Pro)', 'MIDIOUT3 (U6MIDI Pro)', 'MODX-1', 'MODX-2', 'MODX-3', 'Helix Stadium MIDI', 'ROLI LUMI Keys BLOCK'].filter(n => !opts.noUsb || !/^MODX/.test(n)).map((n, i) => out('output-' + i, n));
   const access = window.__access = { inputs: new Map(ins.map(p => [p.id, p])), outputs: new Map(outs.map(o => [o.id, o])), sysexEnabled: true, onstatechange: null };
   navigator.requestMIDIAccess = () => Promise.resolve(access);
   window.__in = (name, bytes) => { const p = I[name]; if (p && p.onmidimessage) p.onmidimessage({ data: new Uint8Array(bytes) }); };
@@ -226,6 +226,29 @@ const BLOCKS = {
     });
     ok(!a.before.key.modx.length && !a.before.key.else.length && a.before.key.quiet === 'false', 'the MODX is off: the LUMI plays soundLAB, nothing goes to a dead port: ' + J([a.before.key, a.before.info.name, a.before.info.trusted]));
     ok(a.took >= 0 && a.key.modx.length && a.key.quiet === 'true', 'switched on later: found by itself after ' + a.took + ' ms, and the LUMI plays it: ' + J(a.key));
+    ok(!errs.length, 'no page error' + (errs.length ? ': ' + errs.join(' | ') : ''));
+    await ctx.close();
+  },
+
+  // 6. what the pages say once it answered: until 3.1.1 they kept what they had painted half a second before
+  async says(browser) {
+    // the MODX only behind the MIDI box: no port is named like a synth until it answers
+    for (const tab of ['liveset', 'deck']) {
+      const { ctx, page, errs } = await open(browser, { seed: { 'app.tab': tab, 'app.gtab.ggear': tab }, opts: { noUsb: true } });
+      const a = await page.evaluate(async id => {
+        const el = document.getElementById(id), face = el.closest('.st-face') || el.parentElement, o = {};
+        await App.rig.settled(); await new Promise(r => setTimeout(r, 120));
+        o.out = SLMidiHub.api.outInfo().name; o.panel = el.getClientRects().length ? el.textContent.slice(0, 60) : ''; o.grey = face.classList.contains('st-offline');
+        return o;
+      }, tab === 'deck' ? 'st-conn' : 'st-lvconn');
+      ok(a.out === OUT3 && a.panel === '' && !a.grey, (tab === 'deck' ? 'the Synth page' : 'Live sets') + ', the MODX only behind the MIDI box: once it answered nothing says “No synth output” and nothing is greyed: ' + J(a));
+      ok(!errs.length, 'no page error' + (errs.length ? ': ' + errs.join(' | ') : ''));
+      await ctx.close();
+    }
+    // his dead USB port is listed too: the line under the sound names the port it really goes to
+    const { ctx, page, errs } = await open(browser, { seed: { 'app.tab': 'midihub', 'app.gtab.ggear': 'midihub' }, opts: {} });
+    const b = await page.evaluate(async () => { await App.rig.settled(); await new Promise(r => setTimeout(r, 120)); return [document.getElementById('sdk-nowsub').textContent, document.getElementById('mh-cvout').textContent]; });
+    ok(b.every(t => t.endsWith('→ ' + OUT3)), 'the MIDI page names the port the sound really goes to, not the dead USB port: ' + J(b));
     ok(!errs.length, 'no page error' + (errs.length ? ': ' + errs.join(' | ') : ''));
     await ctx.close();
   }

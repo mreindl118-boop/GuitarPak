@@ -701,7 +701,7 @@
 
   // ------------------------------------------------------------------ the page in the app
   function onShow() {
-    shown = true; X.watch(true); down = {}; if (window.SLSynthTab && SLSynthTab.conn && !X.yielding()) SLSynthTab.conn.autoConnect(); listen(false); hearNow(); resized(); mark('head');
+    shown = true; X.watch(true); down = {}; if (window.SLSynthTab && SLSynthTab.conn && !X.yielding()) SLSynthTab.conn.autoConnect().then(function () { if (shown) mark('head'); }); listen(false); hearNow(); resized(); mark('head');
     if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones();
   }
   function onHide() {

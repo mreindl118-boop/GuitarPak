@@ -92,8 +92,8 @@
         'On the synth: UTILITY → Settings → MIDI I/O → MIDI IN/OUT = USB. Install the Yamaha Steinberg USB Driver on the PC. Pick the port named MODX-1 (or MONTAGE-1): Port 1 is the tone generator.',
         'A Performance has up to 16 Parts. In MIDI I/O mode Multi, Part 1 = channel 1, Part 2 = channel 2 …; in Single mode everything is on one channel.',
         'Super Knob sends and receives CC 95 by default; the Assignable Knobs use CC 17–24 (both changeable under MIDI I/O → Control Number).',
-        'Playing the synth’s own keys into the Hub with Thru on and Local Control ON doubles notes — switch Local Control off (UTILITY → Settings → MIDI I/O) when routing through here.',
-        'MIDI Sync = MIDI makes the arpeggiator and motion sequencer follow the clock the Hub sends from the Controls view.'
+        'With Thru and “Its own keys too” on, the synth’s own keys come back to it and sound twice: switch its Local Control off then (UTILITY → Settings → MIDI I/O).',
+        'MIDI Sync = MIDI makes the arpeggiator and motion sequencer follow soundLAB’s tempo (switched on in My gear).'
       ]
     },
     roland: {
@@ -680,7 +680,8 @@
     var lb = lumiMsg(d, b);
     if (lb !== null) {
       if (lb && t === 0x90 && b[2] > 0 && rig() && rig().nudge) rig().nudge();
-      if (lb && free && (lumiPlays() || lumiHolds(lb, d.portId))) lumiForward(lb, d);
+      // (a page of drum pads plays the keys itself: js/rig.js taken(); what is still down on the synth is let go there)
+      if (lb && free && ((lumiPlays() && !(rig() && rig().taken && rig().taken(d.port))) || lumiHolds(lb, d.portId))) lumiForward(lb, d);
     }
     else if (!free || !g('thru', false) || (ownKeys(d) && (!g('loop', false) || b[0] >= 0xF0))) { /* not passed on */ }
     else if (t === 0xE0 && App.scaleLock && App.scaleLock.on) thruBend(b, d);
@@ -1081,11 +1082,11 @@
     var chOpts = ''; for (var c = 0; c < 16; c++) chOpts += '<option value="' + c + '"' + (c === ch() ? ' selected' : '') + '>' + (c + 1) + '</option>';
     root.innerHTML =
       '<div class="card mh-top">' +
-        '<h2>MIDI Hub <span class="muted small">read · write · reshape — any MIDI device</span></h2>' +
+        '<h2>MIDI <span class="muted small">read · write · reshape — any MIDI device</span></h2>' +
         '<div class="row tight" id="mh-connect"><button type="button" class="btn sm primary" id="mh-enable">Connect MIDI</button></div>' +
         '<div class="row tight" id="mh-ports">' +
           '<label class="field">In<select id="mh-in"></select></label>' +
-          '<label class="field" title="Where the Hub sends: your synth. The key lights keep their own output (Lights & help).">Synth out<select id="mh-out"></select></label>' +
+          '<label class="field" title="Where this page sends: your synth. The key lights keep their own output (Lights & help).">Synth out<select id="mh-out"></select></label>' +
           '<label class="field">Channel<select id="mh-ch">' + chOpts + '</select></label>' +
           '<label class="field">Device<select id="mh-profile">' + profOpts + '</select></label>' +
           '<label class="mh-chk" title="Pass everything from In to Out, through the Rules"><input type="checkbox" id="mh-thru"' + (g('thru', false) ? ' checked' : '') + '> Thru</label>' +
@@ -1097,8 +1098,8 @@
         '<div class="mh-warn small" id="mh-lightswarn" hidden>Key lights are ON and the output is not a LUMI — soundLAB will send note-ons to it as "lights" and a synth will play them. Turn lights off in Lights &amp; help.</div>' +
         '<div class="row tight small mh-act"><span><i class="mh-led in" id="mh-ledin"></i>In <span class="mh-mono" id="mh-lastin">—</span></span><span><i class="mh-led out" id="mh-ledout"></i>Out <span class="mh-mono" id="mh-lastout">—</span></span></div>' +
       '</div>' +
-      '<div class="seg mh-seg" id="mh-views" role="group" aria-label="Hub views">' +
-        '<button type="button" data-view="control">Deck</button><button type="button" data-view="player">Player</button><button type="button" data-view="play">Keys</button><button type="button" data-view="controls">CCs</button><button type="button" data-view="rules">Rules</button>' +
+      '<div class="seg mh-seg" id="mh-views" role="group" aria-label="Views of this page">' +
+        '<button type="button" data-view="control">Controls</button><button type="button" data-view="player">Player</button><button type="button" data-view="play">Keys</button><button type="button" data-view="controls">CCs</button><button type="button" data-view="rules">Rules</button>' +
         '<button type="button" data-view="sysex">SysEx</button><button type="button" data-view="monitor">Monitor</button><button type="button" data-view="learn">Learn</button>' +
       '</div>' +
 
@@ -1207,7 +1208,7 @@
           '<p class="muted small" style="margin:0 0 8px">Checked top to bottom. Each matching rule changes the message; <b>Block</b> drops it. <b>Learn</b> fills the match from the next thing you play or turn on the device.</p>' +
           '<div class="row tight" style="margin-bottom:8px">' +
             '<label class="mh-chk"><input type="checkbox" id="mh-rulesin"' + (g('rulesIn', false) ? ' checked' : '') + '> Apply to what soundLAB hears (every page)</label>' +
-            '<label class="mh-chk"><input type="checkbox" id="mh-rulesapp"' + (g('rulesApp', false) ? ' checked' : '') + '> Apply to the Hub’s own keys &amp; sliders</label>' +
+            '<label class="mh-chk"><input type="checkbox" id="mh-rulesapp"' + (g('rulesApp', false) ? ' checked' : '') + '> Apply to this page’s own keys &amp; sliders</label>' +
             '<span class="muted small">Thru (In → Out) always goes through the rules.</span>' +
           '</div>' +
           '<div class="row tight">' +
@@ -1261,7 +1262,7 @@
           '<li>Pick its port as <b>In</b> and <b>Out</b>. Many synths show one port per function; the one named after the device (often “-1” or “Port 1”) is the sound engine.</li>' +
           '<li>Open <b>Monitor</b>, play the device and turn its knobs: every message is decoded live. That is the fastest way to learn what anything sends.</li>' +
           '<li>Go to <b>Play</b> and send notes back. If nothing sounds, check the channel (the device listens on specific channels) and that Out is the right port.</li>' +
-          '<li>Hearing two sounds per note on other pages? Your synth plays itself AND soundLAB plays its piano. Here the app voice is muted unless you tick <b>App voice</b>; for every page, turn off \u201cPlay soundLAB\u2019s voice\u201d in Settings \u203a MIDI keyboard.</li>' +
+          '<li>Hearing two sounds per note? Your synth plays itself and soundLAB’s piano plays along. For the LUMI, set <b>The LUMI plays</b> to Synth in My gear (the cable button at the top). For another keyboard, set <b>soundLAB plays my keys</b> to Auto or Never in Settings \u203a MIDI keyboard.</li>' +
           '<li>Pick a <b>Device</b> profile for named knobs and ready-made SysEx builders; Generic works everywhere.</li>' +
         '</ol>' +
         '<h3>About this device</h3><ul id="mh-devnotes"></ul>' +
@@ -1291,8 +1292,8 @@
           '<li>Monitor first, then build a rule with Learn from whatever the pedal or knob actually sends.</li>' +
         '</ul>' +
         '<div class="row tight" style="margin-top:10px"><label class="field">Note names<select id="mh-naming"><option value="0"' + (g('naming', 0) ? '' : ' selected') + '>General (C4 = 60)</option><option value="1"' + (g('naming', 0) ? ' selected' : '') + '>Yamaha (C3 = 60)</option></select></label>' +
-          '<button type="button" class="btn sm" id="mh-export">Export Hub setup</button><button type="button" class="btn sm" id="mh-import">Import</button><input type="file" id="mh-importfile" accept="application/json" hidden>' +
-          '<button type="button" class="btn sm danger" id="mh-reset">Reset Hub</button></div>' +
+          '<button type="button" class="btn sm" id="mh-export">Export setup</button><button type="button" class="btn sm" id="mh-import">Import</button><input type="file" id="mh-importfile" accept="application/json" hidden>' +
+          '<button type="button" class="btn sm danger" id="mh-reset">Reset this page</button></div>' +
         '</div>' +
       '</div>' +
       '<div class="mh-toast" id="mh-toast" hidden></div>';
@@ -1450,14 +1451,14 @@
     els['import'].addEventListener('click', function () { els.importfile.click(); });
     els.importfile.addEventListener('change', function () {
       var f = this.files[0]; if (!f) return;
-      f.text().then(function (t) { var o = JSON.parse(t); for (var k in o) if (o[k] !== null) set(k, o[k]); render(); installFilter(); toast('Hub setup imported'); })
-        .catch(function () { toast('Not a Hub setup file'); });
+      f.text().then(function (t) { var o = JSON.parse(t); for (var k in o) if (o[k] !== null) set(k, o[k]); render(); installFilter(); toast('Setup imported'); })
+        .catch(function () { toast('That is not a setup file of the MIDI page'); });
     });
     els.reset.addEventListener('click', function () {
       // the sound library (decklib) and your program names survive a Hub
       // reset: the Deck's own two-step 'Delete all sounds' removes them
       ['ch', 'oct', 'vel', 'thru', 'rulesIn', 'rulesApp', 'profile', 'dev', 'model', 'ccs', 'rules', 'hex', 'naming', 'msb', 'lsb', 'prog', 'view', 'deck', 'deckvals'].forEach(function (k) { set(k, null); });
-      render(); installFilter(); toast('Hub reset');   // (the clock is a My gear switch since 3.0: a Hub reset leaves it)
+      render(); installFilter(); toast('The MIDI page is reset');   // (the clock is a My gear switch since 3.0: a Hub reset leaves it)
     });
 
     root.querySelector('#mh-views').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) view(b.dataset.view); });
@@ -1616,7 +1617,7 @@
     if (!App.songs) { toast('The Songs page is not available'); return false; }
     var song = App.songs.fromMidi(songToMidi(PL.song), PL.song.title);
     if (!song) { toast('Nothing in this file fits a guitar'); return false; }
-    song.from = 'from the MIDI Hub Player' + (plShift().on || plTrans() ? ', in the chosen key' : '');
+    song.from = 'from the MIDI page’s Player' + (plShift().on || plTrans() ? ', in the chosen key' : '');
     App.songs.load(song); App.switchTo('songs');
     return true;
   }
@@ -1938,6 +1939,10 @@
     window.addEventListener('blur', function () { releaseAll(); flushHub('Window lost focus', true); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) { releaseAll(); flushHub('App hidden', true); kvFlush(); } });
     window.addEventListener('pagehide', function () { plPause(); releaseAll(); flushHub('Page closed'); kvFlush(); });
+    // MIDI can be there, and the synth can have answered, before this page is built (a slow start): take both in now,
+    // no event comes again for them (the Device stayed on Generic, and the next port change cut what sounded)
+    syncOut(); autoProfile();
+    var was = outInfo(); outKey = was.none ? '' : String(was.id) + '|' + was.name;
   }
 
   // ---- the API the Synth Deck (js/synthdeck.js) drives; also SLMidiHub.api ----

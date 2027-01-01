@@ -439,7 +439,9 @@
 /* ---------- the LUMI's white keys as zones (only with a LUMI) ---------- */
 
 .bp-zones { display: flex; flex-direction: column; gap: 6px; }
-.bp-zones > .bp-eyebrow { color: var(--sl-ink-muted); font-size: var(--sl-text-xs); }
+.bp-zones-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sl-space-2); min-height: 36px; }
+.bp-zones-head .bp-eyebrow { color: var(--sl-ink-muted); font-size: var(--sl-text-xs); }
+.bp-zones .bp-chip { min-height: 36px; padding: 0 12px; }
 .bp-zonerow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; touch-action: none; }
 .bp-zone { min-height: 72px; border-radius: var(--sl-radius-md); }
 

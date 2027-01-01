@@ -519,6 +519,8 @@
     App.on('midi:raw', onRaw);
     App.on('midi:out', onOut);
     App.on('midi:state', function () { drainHeld('MIDI changed'); cancelLoad(); if (mounted) { paintNow(); paintNative(); paintLearnPorts(); } });
+    // the synth answered on another port than its name said: the line under the sound names the one it goes to now
+    App.on('rig', function () { if (!mounted) return; var t = nowText(); els.nowsub.textContent = t.sub; els.nowsub.classList.toggle('bad', t.bad); paintNative(); });
     App.on('midi:beforeoutput', function () { drainHeld('output changing'); cancelLoad(); });
     window.addEventListener('blur', function () { drainHeld('blur'); cancelLoad(); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) { drainHeld('hidden'); cancelLoad(); flushAll(); scopeSync(); } else scopeSync(); });
@@ -658,7 +660,7 @@
       var n = m.outputName || 'none';
       lines.push('On this device soundLAB has one MIDI output: ' + n + '. Pick the synth as the output in Settings › MIDI before using these controls.');
       if (/lumi/i.test(n)) warn = true;
-    } else if (m.ready && outIsLumi()) { lines.push('Synth out is the LUMI (key lights): the deck sends nothing to it. Pick the synth under Synth out.'); warn = true; }
+    } else if (m.ready && outIsLumi()) { lines.push('Synth out is the LUMI (key lights): soundLAB sends nothing to it. Pick the synth under Synth out.'); warn = true; }
     if (ro.deck || ro.decklib || ro.deckvals || ro.names) lines.push('Sound data from a newer soundLAB — update the app');
     els.native.textContent = lines.join(' ');
     els.native.classList.toggle('info', !warn);
@@ -832,7 +834,7 @@
         '<label class="field" data-for="sx" hidden>On / off (hex)<span class="row tight"><input type="text" name="on" class="mh-mono sdk-hex" value="01"><input type="text" name="off" class="mh-mono sdk-hex" value="00"></span></label>' +
         '<button type="submit" class="btn sm primary">Add</button><button type="button" class="btn sm" data-act="addcancel">Cancel</button></div></form>' +
       '<details class="tips" id="sdk-btips"><summary>Check on the synth</summary>' + m.notes.map(function (n) { return '<p>Check on the synth: ' + esc(n) + '</p>'; }).join('') +
-        '<p>Nothing is sent when the deck opens, when a Part or device changes or when a sound is saved — only when you tap, drag or load.</p></details>';
+        '<p>Nothing is sent when this page opens, when a Part or device changes or when a sound is saved — only when you tap, drag or load.</p></details>';
     els.buttons.innerHTML = html;
     var f = q('#sdk-addform', els.buttons);
     f.addEventListener('submit', function (e) { e.preventDefault(); submitAddForm(f); });
@@ -953,7 +955,7 @@
       '<div class="sdk-tscroll"><table class="mh-table sdk-mtable" id="sdk-mtable"><thead><tr><th>Control</th><th>Message</th><th>Channel</th><th>Number / address</th><th>Start</th><th title="verified · from documentation ? unverified ✓ learned">?</th><th></th></tr></thead>' +
         '<tbody>' + m.controls.map(mapRow).join('') + '</tbody></table></div>' +
       '<h3>Knob pages</h3><div id="sdk-mpages">' + m.pages.map(pageRow).join('') + '</div>' +
-      '<p class="muted small">? = from documentation, not checked on your synth — tap Learn and move the control on the synth to make it yours. The deck is stricter than the Hub’s own knobs: it never sends to a LUMI-named output, even when Synth out is “Same as key lights”.</p>';
+      '<p class="muted small">? = from documentation, not checked on your synth — tap Learn and move the control on the synth to make it yours. These controls never send to a LUMI, even when Synth out is “Same as key lights”.</p>';
   }
   function pageRow(p) {
     var m = map(), opts = m.controls.filter(function (c) { return c.ui === 'knob'; });

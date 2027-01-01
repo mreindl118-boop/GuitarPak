@@ -28,6 +28,10 @@
  *       (keysToSynth()), else the LUMI plays soundLAB: never a silent LUMI.
  *   WHICH KEYS soundLAB SOUNDS  quiet(portName): midi.js asks before it lets
  *       its own piano sound for a MIDI key.
+ *   ONE KEY, ONE SOUND  taken(portName): the page on screen plays this
+ *       keyboard's keys itself (the drum pads; the Beat Pad's LUMI keys):
+ *       no piano, and a LUMI's keys do not go on to the synth there. A page
+ *       says so with ownsKeys (js/app.js, module contract).
  *   WHICH PORT IS WHAT  the synth is asked for its name (a Universal Identity
  *       Request in both of its forms, F0 7E 00 06 01 F7 and F0 7E 7F 06 01 F7:
  *       a MODX answers the first one only, see REQS; to the Hub's output, and
@@ -149,6 +153,12 @@
     if (owner !== true || keys() === 'app') return false;
     var o = outInfo();
     return !o.none && !!o.trusted && !isLumi(o.name);
+  }
+  // the page on screen plays this keyboard's keys itself: they are no piano keys, and not the synth's (ONE KEY, ONE SOUND)
+  function taken(name) {
+    var m = App.moduleOf ? App.moduleOf(App.active) : null, own = m && m.ownsKeys;
+    if (typeof own !== 'function') return !!own;
+    try { return !!own(name || ''); } catch (e) { return false; }
   }
   // soundLAB's own sound stays quiet for a MIDI key from this port
   function quiet(name) {
@@ -588,7 +598,7 @@
         return '<button type="button" data-rigkeys="' + o[0] + '" class="' + (k === o[0] ? 'active' : '') + '" aria-pressed="' + (k === o[0]) + '">' + o[1] + '</button>';
       }).join('') + '</div></div>' +
       '<p class="rig-hint">' + (why || { app: 'Your LUMI plays soundLAB’s own sound. Nothing goes to the synth.',
-        synth: 'Your LUMI plays the synth on every page. soundLAB stays quiet for those keys.',
+        synth: 'Your LUMI plays the synth on every page, and soundLAB stays quiet for its keys. Only on the two drum pages, Pads and Beat Pad, they are pads.',
         both: 'Your LUMI plays the synth and soundLAB’s own sound together.' }[k]) + '</p>';
     // WHAT CAN KEEP A KEY SILENT, said where the gear is (a line only while it applies). Each of
     // them lives somewhere else (the key menu, Settings): a key that makes no sound looked like
@@ -681,6 +691,7 @@
     keys: function (v) { return v === undefined ? keys() : setKeys(v); },
     keysToSynth: keysToSynth,
     quiet: quiet,
+    taken: taken,
     found: found,
     synthIn: synthIn,
     synthOut: synthOut,
