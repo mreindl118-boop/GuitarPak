@@ -4,7 +4,8 @@
 // Checks: every fader moves its own setting and nothing else, one pull = one Undo; a click beside the knob goes there and
 // keeps the Parts apart; put back by right-click, a double tap and Delete; a wheel only after a press; one Part has an EQ of
 // its own; Portamento is off at the bottom and comes on above it; Compare; the dots on the wave and the faders belong
-// together; a finger takes only the knob; in the Room and over the keys nothing lies on anything.
+// together; what a fader does is said in sight, with a tick when the MODX has it; a finger takes only the knob; in the Room
+// and over the keys nothing lies on anything.
 const { run, ok, open, ready, val, vals, mid, frame, drag, text, log, at, J } = require('./modxwave-kit');
 const app = require('./fake-modxwave');
 const f = id => '.mw-fader[data-id="' + id + '"]', knob = id => f(id) + ' em', rail = id => f(id) + ' .mw-ftrack';
@@ -48,6 +49,15 @@ async function mouse(b) {
   await drag(p, knob('resonance'), 0, 500); v = await vals(p, 'resonance'); await drag(p, knob('resonance'), 0, -12); r = await vals(p, 'resonance'); ok(v[0] === 0 && r[0] > 5, 'past its end it stops, and turning round answers at once (' + (v[0] - 64) + ', then ' + (r[0] - 64) + ')');
   await p.keyboard.down('Shift'); await drag(p, knob('release'), 0, -50); await p.keyboard.up('Shift'); v = await vals(p, 'release'); ok(Math.abs(v[0] - 64 - 10 * 127 / h) <= 1, 'Shift = fine: a fifth of the way (+' + (v[0] - 64) + ')');
   await drag(p, knob('mainLow'), 0, -60); v = await val(p, 'mainLow', 0); ok(Math.abs(v - 64 - 60 * 24 / h) <= 1, 'the master EQ has steps of its own, 12 up and 12 down (+' + (v - 64) + ')');
+
+  console.log('# what is said, and where');
+  const said = () => p.evaluate(() => { const see = e => { const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && r.top >= 0 && r.bottom <= innerHeight; }, a = document.getElementById('mw-told'), b = document.getElementById('mw-status'); return { head: see(a), foot: see(b), same: a.textContent === b.textContent, s: b.textContent, sure: a.classList.contains('sure') && b.classList.contains('sure') && /✓/.test(getComputedStyle(a, '::after').content), bad: b.classList.contains('bad') }; });
+  await p.evaluate(() => App.modx.undoAll()); await p.waitForTimeout(300); held = await drag(p, knob('attack'), 0, -30, { held: said }); await p.waitForTimeout(500); t = await said();
+  ok(held.head && !held.foot && held.same && /^Attack \+\d+ · How slowly/.test(held.s), 'the foot is out of sight in this window, so it stands beside the sound’s name (' + held.s + ')');
+  ok(t.s === held.s && t.sure && !t.bad, 'the MODX has it: a tick comes behind it, and it can still be read');
+  await p.evaluate(() => scrollTo(0, 9999)); await p.waitForFunction(() => !document.getElementById('mw').classList.contains('low'), null, { timeout: 3000 }).catch(() => { }); held = await drag(p, knob('attack'), 0, -10, { held: said }); ok(held.foot && !held.head, 'scrolled down to the foot: there, and only there'); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200);
+  await p.evaluate(k => { __modx.opts.keeps = [k]; }, at('decay', 2)); await drag(p, knob('decay'), 0, -30, { rest: 600 }); t = await said(); ok(t.bad && !t.sure && t.s === 'The MODX kept its own value', 'when the MODX does not take it, that is said instead'); await p.evaluate(() => { __modx.opts.keeps = null; App.modx.undoAll(); }); await p.waitForTimeout(300);
+  const ring = () => p.evaluate(s => getComputedStyle(document.querySelector(s)).boxShadow !== 'none', f('decay')); await drag(p, knob('decay'), 0, -10); v = await ring(); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(60); ok(!v && await ring(), 'a frame around it only for who uses the keys'); await p.focus(f('cutoff')); await frame(p); ok(await p.evaluate(() => SLModxWave.hot) === 0, '   and its dot on the wave lights up then too');
 
   console.log('# a click beside the knob, and putting back');
   await p.evaluate(() => { App.modx.undoAll(); }); await p.waitForTimeout(300); await p.evaluate(() => App.modx.put('sustain', 2, 20)); await p.waitForTimeout(450);

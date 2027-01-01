@@ -16,6 +16,20 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+3.2.0 (BETA ONLY, 2027-01-01; sw CACHE v69; numbers by merge order): FADERS ON THE MODX WAVE PAGE (the owner: "eq faders
+add them to the app", "envelope portamento and filter faders"). js/modxwave.js FADERS = five groups, always in sight under
+the wave and the Room: EQ (the master's five bands; one Part picked = its own three), Filter, Filter envelope, Envelope,
+Portamento. THEY HAVE NO SETTINGS OF THEIR OWN: fader, dot on the wave and line in Details are one setting (X.value /
+X.grab) and light up together. Portamento = ONE fader for glide + glideTime (SLIDE: 0 = off, its time stays), both in one
+pull. A finger takes only the knob, beside it the page scrolls; a mouse takes a fader anywhere. Little pictures =
+SLModxPaint.mini. WHAT THE HAND DID = one sentence in the foot AND beside the sound's name while the foot is out of sight
+(#mw-told, class low), a tick (class sure) when the MODX has it; `byhand` = no focus frame for a mouse or finger.
+"Checked on the MODX" comes once, when EVERY change came through, never after "kept its own value", and a read-back goes
+before all other questions (js/modx-wire.js settled() / idle()). THE ROOM: spread() puts balls side by side instead of on
+each other (near = loudness always, left / right then only nearly Pan), names take the best of 14 places. The wave's height
+(--mw-tall) leaves room for the faders from 1120 px: a new row on this page comes out of that sum. Suite modxfaders.
+docs/MODX-WAVE.md "The faders". The real MODX was tried on 2027-01-01 (15 of 16, the 16th was another device): the old
+sound page can go next, with the owner's yes.
 3.1.1 (BETA ONLY, 2026-12-31; sw CACHE v68; numbers by merge order): ONE KEY, ONE SOUND (the owner: "iron out all
 the double tap overload midi mess mixed wires"). A LUMI key on the Beat Pad hit its pad AND played the synth (or
 soundLAB's piano). `ownsKeys` in App.register (true | fn(port name)) = the page on screen plays that keyboard's keys
@@ -1795,7 +1809,8 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
 js/modx-wire.js   THE MODX'S SOUND, LIVE (3.1; SLModxWire, pure): settings, allow-list, engine() / hands() / link().
 js/modx.js        App.modx: straight over MIDI or through the MODX Wave program, one face; bus 'modx'.
 js/modx-look.js   SLModxLook (pure): one wave out of a sound, its overtones, the picture that glides.
-js/modx-paint.js  SLModxPaint: only paint, and the colours of Parts and settings.
+js/modx-paint.js  SLModxPaint: only paint, and the colours of Parts and settings; mini() = the little picture over a group
+                  of faders (3.2).
 js/modxwave.js    THE MODX WAVE PAGE (Gear, prefix mw-; css/modxwave.css; hook SLModxWave). All five: 3.1.0 at the top
                   + docs/MODX-WAVE.md.
 js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.md,

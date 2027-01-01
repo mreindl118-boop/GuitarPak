@@ -233,7 +233,7 @@
   }
   // the MODX's own word. That it has a change only puts a tick behind what was said about it, which can still be read then
   function noted(t) {
-    if (!t.bad && /^Checked/.test(t.text) && el.status.textContent && !el.status.classList.contains('bad')) { el.status.classList.add('sure'); el.told.classList.add('sure'); return; }
+    if (!t.bad && /^Checked/.test(t.text) && el.status.textContent) { if (!el.status.classList.contains('bad')) [el.status, el.told].forEach(function (n) { n.classList.add('sure'); }); return; }
     status(t.text.replace(/^Glide( time)?\b/, 'Portamento'), t.bad);
   }
   function tell(id, p) { var c = X.ctl(id); if (c) status((p ? 'Part ' + p + ' · ' : '') + called(c) + ' ' + show(id, X.value(id, p === undefined ? sel : p)) + (TIPS[id] ? ' · ' + TIPS[id] : '')); }
@@ -791,7 +791,7 @@
   function wire() {
     root.addEventListener('pointerdown', onDown); root.addEventListener('pointermove', onMove); root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end); root.addEventListener('lostpointercapture', function (e) { if (drag && drag.id === e.pointerId) end(e); });
     root.addEventListener('pointerleave', function () { if (!drag && (hot >= 0 || over)) { hot = -1; over = null; go(); } }); root.addEventListener('click', onClick); root.addEventListener('keydown', onKeyDown); root.addEventListener('contextmenu', onMenu); root.addEventListener('wheel', onWheel, { passive: false });
-    root.addEventListener('focusin', function (e) { var n = e.target.closest('.mw-grip'); if (n && !drag && n.matches(':focus-visible')) { hot = +n.dataset.j; go(); } }); root.addEventListener('focusout', function (e) { if (e.target.closest('.mw-grip') && !drag) { hot = -1; go(); } });
+    root.addEventListener('focusin', function (e) { var n = e.target.closest('.mw-grip,.mw-fader'); if (n && !drag && n.matches(':focus-visible')) { hot = pullOf(n.dataset.id); go(); } }); root.addEventListener('focusout', function (e) { if (e.target.closest('.mw-grip,.mw-fader') && !drag) { hot = -1; go(); } });
     el.cover.addEventListener('click', onCover);
     root.addEventListener('input', function (e) { if (e.target.id === 'mw-find') { find = e.target.value.trim(); mark('side'); } });
     if (window.ResizeObserver) new ResizeObserver(resized).observe(el.mw); else window.addEventListener('resize', resized);

@@ -93,6 +93,7 @@
       { sel: '#mw-note', t: 'How a note starts and ends', x: 'Start fades a note in, ring-out lets it ring after you let go, and the last dot moves it away from you into the room.' },
       { sel: '#mw-scenes', t: 'Eight Scenes', x: 'Tap one to go there. Hold one down to keep the shape you have now in it.' },
       { sel: '.mw-tabs', t: 'Room, Build, Sounds, Inside', x: 'Room: every Part is a ball. Nearer to you is louder, its ring is the reverb, and a touch shapes that Part alone. Build: which keys play which Part, and adding or swapping one. Sounds: every factory sound by kind. Inside: what you hear, as pictures.' },
+      { sel: '#mw-faders', t: 'Faders', x: 'The sound as faders: EQ, the filter and its envelope, the envelope of a note, and Portamento, the slide from one note to the next (off when it is all the way down). They and the dots on the wave move the same settings. Pick a Part and they are that Part’s, with an EQ of its own. Tap a fader twice to put it back.' },
       { sel: '#mw-keys', t: 'Your keys', x: 'All 88 keys with the Parts over them. Pull the end of a bar to change which keys play it, tap a key to hear it. The bright frame is your LUMI: the arrows move it up and down the keyboard.' },
       { sel: '#mw-way', t: 'Straight, or through the app', x: 'With the MODX Wave app open on this PC, this page works through it and both show the same. Without it, soundLAB talks to the MODX itself.' },
       { sel: '#mw-details', t: 'Every setting', x: 'Details shows them all as sliders, for the whole sound or for one Part.' }
