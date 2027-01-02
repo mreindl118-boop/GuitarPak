@@ -1,11 +1,12 @@
-# The MODX Wave page (3.1)
+# The MODX Wave page (3.1, faders since 3.2)
 
 Gear > MODX Wave (page id `modxwave`, prefix `mw-`). It shows the sound a Yamaha MODX / MONTAGE has right now as one
 wave and one note, and shapes it by pulling them.
 
 **Why:** the owner built a Windows program, MODX Wave, that does this beside soundLAB. On 2026-12-31 he wrote: "fix
 soundlab so that this is the gold standard". So this page works and looks like that program, and it is meant to take the
-place of the sound part of the Synth page. The Synth page stays until this one was tried on the real MODX.
+place of the sound part of the Synth page. It was tried on the real MODX on 2027-01-01 (see the end). What the Synth page
+does beyond it moves over step by step, each step with the owner's yes.
 
 ## What is on it
 
@@ -16,8 +17,9 @@ place of the sound part of the Synth page. The Synth page stays until this one w
 | How a note starts and ends | start (Attack), ring-out (Release), distance (Reverb). With the MODX's audio in this computer: the last 4 seconds as they sounded |
 | Pitch, Super Knob | Pitch in octaves or half steps; every Part moves by the same amount, so the distance between them stays |
 | Synth waves | Ten plain waves for the Elements of a sampled Part, "Original" brings its own back, "Add" puts a synth sound into a free Part. Only straight over MIDI |
+| Faders | EQ, Filter, Filter envelope, Envelope, Portamento, each group with a little picture of what it does. See "The faders" |
 | Scenes | Eight, each with its own shape. Tap = go there. Hold = keep the present shape in it (only straight over MIDI) |
-| Room | Every Part is a ball: nearer to you = louder, left / right = Pan, its ring = Reverb. Double tap = asleep (muted) |
+| Room | Every Part is a ball: nearer to you = louder, left / right = Pan, its ring = Reverb. Double tap = asleep (muted). Balls that would lie on each other stand side by side: how near one is always says how loud it is, left / right is then only nearly its Pan, and many of them get smaller |
 | Build | Which keys play which Part, asleep / awake, add a sound, swap one, take one out |
 | Sounds | All 2,227 factory sounds by kind and by name, My sounds (the User banks), "Back to" the last one |
 | Inside | Three live pictures: made of, last 4 seconds, space. They need the MODX's audio |
@@ -26,6 +28,39 @@ place of the sound part of the Synth page. The Synth page stays until this one w
 
 One Part alone: touch its ball, its bar or its chip. The page then takes that Part's colour.
 Put back: right-click, a double tap, or Delete on a handle. Shift = fine. A mouse wheel turns only what was pressed before.
+
+What the hand just did is one sentence: in the foot, and beside the sound's name while the foot is out of sight (`low`). A
+green tick behind it = the MODX has it. "The MODX kept its own value" takes its place and is never followed by a tick.
+A frame around a handle shows only for who uses the keys (`byhand` = the last thing was a mouse or a finger).
+
+## The faders
+
+The owner, 2027-01-01: "eq faders add them to the app", "envelope portamento and filter faders". He asked for what stands on
+the front of a synthesizer, so they look and work like that, and they are always in sight: no extra page, no switch.
+
+| Group | The whole sound | One Part picked |
+|---|---|---|
+| EQ | Master EQ: Low, Low mid, Mid, High mid, High (12 dB up and down) | Part EQ: Low, Mid, High (its own, 32 steps up and down) |
+| Filter | Cutoff, Resonance of every Part that sounds | that Part's |
+| Filter envelope | Depth, Attack, Decay, Sustain, Release | that Part's |
+| Envelope | Attack, Decay, Sustain, Release | that Part's |
+| Portamento | its switch and its time, one fader for both | that Part's |
+
+- **No settings of their own.** A fader, the dot on the wave and the line in Details are the same setting (`X.value`,
+  `X.grab`). One moves, the others follow, and a fader and its dot light up together. `FADERS` in `js/modxwave.js` is the
+  list; the groups with a Part's and a whole sound's row have both in the page and show one.
+- **A pull is relative:** every Part moves by the same amount, so what is different between them stays. A click on the line
+  beside the knob goes there, in the same way. One pull or click = one Undo.
+- **Portamento:** all the way down = off (the switch `glide`; the time stays as it is), above that = on with that time
+  (`glideTime`, 1-127). Both go in one pull, so one Undo takes both back. In the MODX Wave program this is Glide.
+- **A finger takes a fader only by its knob** (a little bigger than it looks). Beside it the page scrolls: the faders are
+  high, and a page that cannot be scrolled there is a trap. A mouse takes it anywhere.
+- **The pictures** (`SLModxPaint.mini`) show more or less, not Hertz or seconds, like the note beside the wave.
+- **Where they stand:** from 1120 px one row under the wave and the Room, and the wave is as high as leaves room for them;
+  below that two rows, on a phone one group under the other. Below 900 px the Room is far away, so the faders have a line
+  of their own with whose they are and a button for every Part.
+- **Two switches of the MODX can make a fader silent**, and soundLAB neither reads nor changes them: the Performance's
+  Portamento switch (30 40 3A) and the Master EQ's (30 45 14). Both are on in a new sound.
 
 ## Files
 
@@ -48,8 +83,8 @@ screen and only in the window that drives the gear.
 - Reading: about 650 small questions, at most three on their way at once, so a LUMI key never waits longer than about
   10 ms behind them. Every few seconds it asks again whether it is still the same sound and Scene. A dump that another
   program asked for is left alone until it is over.
-- Writing: the newest value of a setting only, 4 ms apart. Every change is read back 0.26 s later: "Checked on the
-  MODX", or "The MODX kept its own value".
+- Writing: the newest value of a setting only, 4 ms apart. Every change is read back 0.26 s later, before any other
+  question that waits: "Checked on the MODX" once all of them came through, or "The MODX kept its own value".
 - Nothing can be moved while a sound is being read for the first time or while Compare shows "before".
 - It never sends STORE, a System setting or an address that is not in the list. It never asks for a permission by itself.
 
@@ -108,8 +143,9 @@ the page can still be scrolled.
 | `modxwave` | The stage with a real mouse and keys |
 | `modxwave-side` | Build, Sounds, Inside, Details, what is missing, phones and tablets with a real finger |
 | `modxlink` | Through the program, against `tests/fake-modxwave.js` |
+| `modxfaders` | The faders with a mouse, the keys, a finger and through the program; that no ball and no word lies on another, in five sizes of window. `node tests/modxfaders.test.js mouse` (or `finger`, `roomy`, `app`) runs one part |
 
-The last three share `tests/modxwave-kit.js`. `SL_SLOW=4 node tests/modxlink.test.js` runs one on a processor four times
+The last four share `tests/modxwave-kit.js`. `SL_SLOW=4 node tests/modxlink.test.js` runs one on a processor four times
 slower: what only works on a fast machine shows there.
 
 `tests/real-modx.js` is no suite: it is the check on the owner's studio PC, with his yes. It opens the published beta in a
@@ -118,8 +154,13 @@ and compares every value: through the program, then straight over MIDI, then rea
 loads no sound, picks no Scene, stores nothing. It is one file without anything to install (`node real-modx.js --out
 <folder> --pause <midi-pause.txt>`); `node tests/real-modx.js --fake` runs it against the stand-ins.
 
-## Still to try on the real MODX
+## Tried on the real MODX
 
-Nothing here was tried on the real one when 3.1.0 was written. First: open the page (the sound's name and Parts are
-right), one pull and Undo, a Scene, a sound from the list and "Back to", then the same with the MODX Wave program open.
-The program itself never had a real page linked to it either.
+2027-01-01, `tests/real-modx.js` on the owner's PC (3.1.1, MODX8+ behind the MIDI box), 15 of 16: the page finds the MODX
+Wave program in time, takes the sound from it and keeps the promise with MIDI connected (nothing sent in 5 seconds); alone
+it finds the MODX, reads the sound, and a pull at Cutoff, its check, Compare and Undo work, every value as before. The one
+that failed was not the page: another device on the same MIDI box switched the MODX to its first sound in the middle (a
+Helix sends Program Change 0 when it is switched on, and unsaved edits are lost with it: switch it on first).
+
+Not tried yet: a pull through the program, a pull with a switch in it (Portamento), and the two silent switches named under
+"The faders". Scenes, loading a sound and "Back to" are the owner's to try: they can overwrite what was not stored.
