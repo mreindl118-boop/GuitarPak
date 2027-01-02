@@ -12,7 +12,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
 async function newPage(browser, seed) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   await ctx.addInitScript((seed) => {
-    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true')); localStorage.setItem('guitarlab.app.lastTab.gear', JSON.stringify('midihub'));
     for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
     window.__sent = [];
     const inp = { id: 'in1', name: 'Synth Port 1', onmidimessage: null };
@@ -25,7 +25,7 @@ async function newPage(browser, seed) {
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.GEAR_URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'midihub');
   return { ctx, page, errs };
 }
 const J = JSON.stringify;
@@ -47,7 +47,7 @@ const J = JSON.stringify;
       tour: !!(window.Help && Help.TOURS.midihub && Help.TOURS.midihub.length)
     };
   });
-  ok(nav.active === 'midihub' && (nav.group || '').trim() === 'Gear' && nav.pills === 'MODX Wave|Synth|Live sets|Helix|Beat Pad|MIDI', 'the MIDI Hub is the MIDI page of the Gear section (3.0): ' + nav.group + ' / ' + nav.pills);
+  ok(nav.active === 'midihub' && (nav.group || '').trim() === 'Gear' && nav.pills === 'MODX Wave|Live sets|Helix|Beat Pad|MIDI', 'the MIDI Hub is the MIDI page of the Gear section (3.0): ' + nav.group + ' / ' + nav.pills);
   ok(nav.views === 'control,player,play,controls,rules,sysex,monitor,learn', 'eight views, Control first, then Player: ' + nav.views);
   // the shared service hears All keyboards by default (v0.79 multi-input)
   ok(nav.ports && nav.inSel === 'all' && nav.outSel === 'auto' && /In: All keyboards · Synth out: Synth Port 1/.test(nav.status), 'ports picked: All keyboards in; nothing chosen by hand = “Find it for me”, and it found the synth port: ' + nav.status);
@@ -267,7 +267,7 @@ const J = JSON.stringify;
     // a slow start: the browser waits for one of the app's files, and the MODX has answered before the pages are built
     if (late) await c3.route('**/js/beatpad.js*', async r => { await new Promise(w => setTimeout(w, 1500)); await r.continue(); });
     await c3.addInitScript(() => {
-      ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+      ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true')); localStorage.setItem('guitarlab.app.lastTab.gear', JSON.stringify('midihub'));
       const mk = (id, name) => ({ id, name, state: 'connected', send: () => {} });
       const access = { inputs: new Map([['mi', { id: 'mi', name: 'MODX-1', state: 'connected', onmidimessage: null }]]), outputs: new Map([['modx1', mk('modx1', 'MODX-1')]]), sysexEnabled: true, onstatechange: null };
       navigator.requestMIDIAccess = () => Promise.resolve(access);
@@ -279,7 +279,7 @@ const J = JSON.stringify;
     const pg = await c3.newPage(), er = [];
     pg.on('pageerror', e => er.push(e.message));
     await pg.goto(env.GEAR_URL);
-    await pg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
+    await pg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'midihub');
     const o = await pg.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
       App.switchTo('midihub');
@@ -310,7 +310,7 @@ const J = JSON.stringify;
   ({ ctx, page, errs } = await (async () => {
     const c2 = await browser.newContext({ viewport: { width: 1200, height: 900 } });
     await c2.addInitScript(() => {
-      ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+      ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true')); localStorage.setItem('guitarlab.app.lastTab.gear', JSON.stringify('midihub'));
       localStorage.setItem('guitarlab.midi.outputId', JSON.stringify('lumi'));
       localStorage.setItem('guitarlab.midihub.profile', JSON.stringify('yamaha'));
       window.__by = { lumi: [], gs: [], modx1: [], modx2: [] };
@@ -325,7 +325,7 @@ const J = JSON.stringify;
     const pg = await c2.newPage(), er = [];
     pg.on('pageerror', e => er.push(e.message));
     await pg.goto(env.GEAR_URL);
-    await pg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
+    await pg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'midihub');
     return { ctx: c2, page: pg, errs: er };
   })());
   const sc = await page.evaluate(async () => {

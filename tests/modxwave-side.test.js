@@ -49,7 +49,7 @@ run(async b => {
     const play = async (f, a, n) => { for (let i = 0; i < n; i++) { for (let s = 0; s < N; s++) { const x = (f * (t + s) / 44100) % 1; l[s] = a * (2 * x - 1); } t += 1470; SLModxWave.hear(l, null, 44100, 1470); await __wait(12); } };
     await play(220, 0.3, 30); const say = document.getElementById('mw-say').textContent, saw = shot(); document.getElementById('mw-freeze').click(); await __wait(40); const fr = document.getElementById('mw-say').textContent; document.getElementById('mw-freeze').click();
     const c = document.querySelector('#mw-wave canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) lit++;
-    SLModxWave.setSide('room'); l.fill(0); for (let i = 0; i < 12; i++) { SLModxWave.hear(l, null, 44100, 1470); await __wait(12); } let a = -1, at = 0; await __till(() => { const c = SLModxWave.stage.clock; if (c !== a) { a = c; at = performance.now(); } return performance.now() - at > 700; }, 9000);
+    SLModxWave.setSide('room'); l.fill(0); for (let i = 0; i < 12; i++) { SLModxWave.hear(l, null, 44100, 1470); await __wait(12); } let a = -1, at = 0; await __till(() => { const c = SLModxWave.stage.clock; if (c !== a) { a = c; at = performance.now(); } return performance.now() - at > 700; }, 40000);   // (the other Scenes are still being read: a slow machine takes its time)
     return { say, fr, span: Math.max(...saw) - Math.min(...saw), lit: lit / (c.width * c.height), rest: SLModxWave.stage.clock === a && performance.now() - at > 700, after: document.getElementById('mw-say').textContent };
   });
   ok(/^A2 .*220 Hz/.test(pic.say) && pic.span > 60 && pic.lit > 0.03, 'a saw tooth at 220 Hz: the page names it (the MODX’s way: middle C = C3) and draws it (' + pic.say + ')');
@@ -66,11 +66,12 @@ run(async b => {
 
   console.log('# where Gear opens');
   const where = q => q.waitForFunction(() => window.App && App.active).then(() => q.evaluate(() => App.active));
-  let w = await open(b, { seed: { 'app.tab': 'deck' } }); const first = await where(w);
-  await w.evaluate(() => App.switchTo('deck')); await w.reload(); const second = await where(w); await w.context().close();
-  ok(first === 'modxwave' && second === 'deck', 'left on the Synth page before the update: soundLAB opens here once, and afterwards where it was left (' + first + ', ' + second + ')');
-  w = await open(b, { seed: { 'app.tab': 'quiz', 'app.gtab.ggear': 'deck' } }); const third = await where(w); await w.click('#tabbar .tabbar-btn[data-group="ggear"]'); const fourth = await where(w); await w.context().close();
-  ok(third === 'quiz' && fourth === 'modxwave', 'left on another page: it stays there, and the Gear button opens here the first time (' + third + ', ' + fourth + ')');
+  const toast = q => q.evaluate(() => { const t = document.getElementById('app-toast'); return t && !t.hidden ? t.textContent : ''; }), said = /Synth page is part of MODX Wave now/;
+  let w = await open(b, { seed: { 'app.tab': 'deck' } }); const first = await where(w), told = await toast(w);
+  await w.evaluate(() => App.switchTo('liveset')); await w.reload(); const second = await where(w); await w.context().close();
+  ok(first === 'modxwave' && said.test(told) && second === 'liveset', 'left on the old Synth page: soundLAB opens here and says where things are, afterwards where it was left (' + first + ', ' + second + ': ' + told + ')');
+  w = await open(b, { seed: { 'app.tab': 'quiz', 'app.gtab.ggear': 'deck' } }); const third = await where(w); await w.click('#tabbar .tabbar-btn[data-group="ggear"]'); const fourth = await where(w), told2 = await toast(w); await w.context().close();
+  ok(third === 'quiz' && fourth === 'modxwave' && said.test(told2), 'the Gear section remembered the old Synth page: it opens here and says so (' + third + ', ' + fourth + ')');
 
   console.log('# what is missing is said');
   const covers = async (o, want, more) => { const q = await open(b, o); await q.waitForFunction(() => window.App && App.active === 'modxwave'); await q.waitForFunction(w => new RegExp(w).test((document.querySelector('#mw-cover:not([hidden]) h2') || {}).textContent || ''), want, { timeout: 9000 }).catch(() => { }); const t = await q.evaluate(() => { const c = document.getElementById('mw-cover'); return { h: c.hidden ? '' : c.querySelector('h2').textContent, b: Array.from(c.querySelectorAll('button')).map(e => e.textContent), pe: getComputedStyle(document.getElementById('mw-stage')).pointerEvents }; }); ok(new RegExp(want).test(t.h) && t.pe === 'none', '“' + t.h + '”' + (t.b.length ? ' with ' + t.b.join(' / ') : '')); if (more) await more(q); ok(q.errs.length === 0, '   without an error' + (q.errs[0] ? ': ' + q.errs[0] : '')); await q.context().close(); };

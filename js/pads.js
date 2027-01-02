@@ -274,7 +274,7 @@
 
     // MIDI plays the pads while the Pads page is open
     App.on('midi:note', function (d) {
-      if (!d || !d.on || d.silent) return; // tone-in notes never drum
+      if (!d || !d.on || d.silent || d.voice) return; // tone-in notes and sung ones never drum
       if (learn.on && App.active === 'pads') {
         if (learn.lane != null) {
           var cm = customMap();

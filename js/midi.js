@@ -66,19 +66,24 @@
   var nativePorts = { inputs: [], outputs: [] };
   var nativeInId = null, nativeOutId = null;
   var held = {};                        // midi -> vel (currently held notes)
-  // bend range = half steps a full-scale bend message reaches. A LUMI sends its
-  // bends at +/-48, so 48 = slide one key, bend one half step; the key menu's
-  // Bend strength slider multiplies that (x1..x12: 576 = one key, one octave).
-  // The old default of 2 made a LUMI's bend 1/24 as big (it sounded like nothing).
-  function bendClamp(r) { r = Math.round(+r); return r >= 1 && r <= 576 ? r : 48; }
+  // bend range = half steps a full-scale bend message of a keyboard reaches (Settings: Pitch
+  // bend). NOT for a LUMI (3.5): what its bend means is js/lumitouch.js's, where the finger
+  // is on its way through the owner's own line, times the half steps of a full turn.
+  // (The old default of 2 made a LUMI's bend 1/24 as big: it sends them at +/-48.)
+  // (up to 576 before 3.5 = the LUMI's Bend strength, now lumi.slide: what is stored stays as it is, here it reads as 48)
+  function bendClamp(r) { r = Math.round(+r); return r >= 1 && r <= 48 ? r : 48; }
   var bendRange = bendClamp(App.store.get('midi.bendRange', 48));
   if (!App.store.get('midi.bend48.v1', false)) {
     if (bendRange === 2) { bendRange = 48; App.store.set('midi.bendRange', 48); }
     App.store.set('midi.bend48.v1', true);
   }
   var chanBend = {};                    // channel -> semitones the last bend reached
-  // the half steps a bend message means, as played (Scale Lock: scaleBend below)
-  function bendSemis(d) { return ((((d[2] << 7) | d[1]) - 8192) / 8192) * bendRange; }
+  // the half steps a key is bent by, as played (Scale Lock: scaleBend below); id, name = the port it came from
+  function touchOf(name) { return App.lumiTouch && knownLumi(name) ? App.lumiTouch : null; }
+  function bendSemis(d, id, name) {
+    var t = touchOf(name);
+    return t ? t.turnOf(id, d[0] & 15) * t.half() : ((((d[2] << 7) | d[1]) - 8192) / 8192) * bendRange;
+  }
   // pitch bend is OFF unless switched on in Settings (midi.bendOn): a LUMI's
   // key-wiggle bends every note out of tune while you practice
   function bendOn() { return App.store.get('midi.bendOn', false) === true; }
@@ -91,7 +96,7 @@
   // the next scale note the same way (C major, from C: a half step up = D); glide()
   // slides the sound there (GLIDE_MS per half step) instead of jumping. Scale Lock off =
   // the bend as played. Used by soundLAB's own sound (midi:bend), the LUMI's bend colors
-  // and the MIDI Hub's synth (js/midihub.js: the LUMI on the Synth pages, Thru). The note
+  // and the MIDI Hub's synth (js/midihub.js: the LUMI on the synth, Thru). The note
   // a bend works on = the key held on that port + channel (heldNote: a LUMI gives each key
   // its own channel; on one channel, the key pressed last).
   var GLIDE_MS = 50, GLIDE_TICK = 10, glides = {}, rawHeld = {}, chanAim = {};
@@ -163,6 +168,7 @@
       chanBend[chan] = v; App.emit('midi:bend', { chan: chan, semis: v });
     });
   }
+  function inTune(chan) { glide('in' + chan, 0, null); delete chanAim[chan]; chanBend[chan] = 0; App.emit('midi:bend', { chan: chan, semis: 0 }); }
   // a sender whose bends scaleBend + glide placed (the MIDI Hub) sends them inside
   // onScale(fn): Scale Lock's output guard (prepareMusical) lets those bends out
   var placedBends = 0;
@@ -248,28 +254,28 @@
   function muted() { return voiceMode() === 'off'; }
   // 3.0: js/rig.js is the ONE rule for "who sounds this key" (a LUMI that plays the synth,
   // a keyboard Thru passes on, a window that is not driving the gear): rig.quiet(port).
-  // The per-page mutes (App.midi.mute / muteFrom: the Hub, the Synth pages, the Gear
-  // panel each held their own) are gone with it.
+  // No page mutes anything by itself (until 2.8 three of them did).
   function rigQuiet(name) { var r = rig(); return !!(r && r.quiet && r.quiet(name || '')); }
   function mutedFrom(name) { return muted() || (voiceMode() === 'auto' && selfSounding(name)) || rigQuiet(name); }
 
   // one complete channel message -> app events
   function dispatch(d) {
     if (!d || d.length < 2) return;
-    var st = d[0] & 0xf0, chan = d[0] & 0x0f, mute = mutedFrom(srcName);
+    var st = d[0] & 0xf0, chan = d[0] & 0x0f, mute = mutedFrom(srcName), touch = touchOf(srcName);
     if (st === 0x90 && d[2] > 0) {
-      var blocked = !!(App.scaleLock && App.scaleLock.on && !App.scaleLock.contains(d[1]));
-      held[d[1]] = d[2];
-      App.emit('midi:note', { on: true, midi: d[1], vel: d[2], chan: chan, port: srcName, portId: srcId, mute: mute || blocked, blocked: blocked });
+      var blocked = !!(App.scaleLock && App.scaleLock.on && !App.scaleLock.contains(d[1])), vel = touch ? touch.hit(d[2]) : d[2];
+      // a LUMI's new key starts in tune: a slid or pressed key may have come up without a word about its bend
+      if (touch && bendOn() && chanBend[chan]) { if (!touch.turnOf(srcId, chan)) inTune(chan); else if (touch.pressBends()) bendIn(chan, bendSemis(d, srcId, srcName)); }
+      held[d[1]] = vel;
+      App.emit('midi:note', { on: true, midi: d[1], vel: vel, chan: chan, port: srcName, portId: srcId, mute: mute || blocked, blocked: blocked });
     } else if (st === 0x80 || (st === 0x90 && d[2] === 0)) {
       delete held[d[1]];
       App.emit('midi:note', { on: false, midi: d[1], vel: 0, chan: chan, port: srcName, portId: srcId, mute: mute });
     } else if (st === 0xe0) {
-      if (bendOn()) bendIn(chan, bendSemis(d));
-    } else if (st === 0xd0) {
-      App.emit('midi:pressure', { chan: chan, val: d[1] });
-    } else if (st === 0xa0) { // poly aftertouch -> pressure for that channel
-      App.emit('midi:pressure', { chan: chan, val: d[2] });
+      if (bendOn()) bendIn(chan, bendSemis(d, srcId, srcName));
+    } else if (st === 0xd0 || st === 0xa0) { // (poly aftertouch -> pressure for that channel)
+      App.emit('midi:pressure', { chan: chan, val: st === 0xd0 ? d[1] : d[2] });
+      if (touch && bendOn() && touch.pressBends()) bendIn(chan, bendSemis(d, srcId, srcName));
     }
   }
 
@@ -341,7 +347,7 @@
   // INPUT CLAIM (the controller remote, js/remote.js): ONE fn(bytes, {portId,
   // port}) -> true = this channel message is a remote gesture (a learned pedal
   // or button, the reserved double-tap key) and goes NOWHERE else: no
-  // 'midi:raw' (Thru, Woodshed grading, the Deck), no filter, no dispatch.
+  // 'midi:raw' (Thru, Woodshed grading, the MODX), no filter, no dispatch.
   // The release of a note the app already received is never claimed.
   var inputClaim = null, claimAllPorts = null;
   // REMOTE ON EVERY PORT: with ONE keyboard chosen as the input, a pedal or
@@ -427,10 +433,12 @@
   function ingressMessage(state, message) {
     withIngressSource(state, function () {
       if (message[0] === 0xf0 && painterTakes(state.name, message)) return;   // the LUMI answering the light painter
+      if (round.length && isLoop(state.name) && cameRound(message)) return;    // soundLAB's own, back from a loop port
       if (claimedByRemote(state, message)) { App.emit('midi:remote', { bytes: message.slice(), portId: state.id, port: state.name }); return; }
       // Complete logical frames retain the pre-rule pitches/channels. One tap
       // per frame lets Hub learn/Thru and performance grading share raw input.
       noteHeld(state.id, message);
+      if (message[0] < 0xf0 && touchOf(state.name)) App.lumiTouch.feel(state.id, message);   // what the finger does on a LUMI's key, before anybody asks
       App.emit('midi:raw', { bytes: message.slice(), portId: state.id, port: state.name, at: srcAt });
       if (state.disposed || message[0] >= 0xf0) return;
       var filtered = message.slice();
@@ -555,6 +563,19 @@
     return best;
   }
   function knownLumi(name) { return /lumi/i.test(name || '') && !/modx|montage|helix|stadium|seaboard|lightpad|virtual|loopback|loopmidi|thru|through/i.test(name || ''); }
+  // A LOOP PORT (3.6: loopMIDI, Windows' own loopback, the Mac's IAC bus) is a cable inside the computer, to another program:
+  // FL Studio hears there what soundLAB sends it (js/voiceplay.js). What goes in also comes back on its input (or on its
+  // twin's, "(A)" and "(B)"), and that is no keyboard: a message soundLAB has just sent into one is dropped once when one
+  // brings it back. Anything else a loop port brings is another program playing soundLAB, and welcome.
+  // ("FL STUDIO FIRE" is a real controller by Akai.)
+  var LOOP_RE = /loop ?midi|loop ?back|loop ?be|\biac\b|virtual (midi|port|cable)|fl ?studio(?! ?fire)|soundlab/i, round = [];
+  function isLoop(name) { return LOOP_RE.test(name || '') && !/synth/i.test(name || ''); }
+  function wentRound(bytes) { var at = performance.now(); round = round.filter(function (r) { return at - r.at < 300; }); round.push({ k: bytes.join(','), at: at }); }
+  function cameRound(bytes) {
+    var k = bytes.join(','), at = performance.now();
+    for (var i = 0; i < round.length; i++) if (round[i].k === k && at - round[i].at < 300) { round.splice(i, 1); return true; }
+    return false;
+  }
   // The saved LUMI display output (lights.outputId). '' was the LUMI practice
   // page's "None - display output OFF" choice; that page was its only picker and
   // left in 2.5.3, so '' counts as not set: the lights follow the output picked
@@ -594,7 +615,7 @@
   // output was selected: a synth or a MIDI box there got the "lights" as note-ons and
   // PLAYED them. Now: the LUMI (pinned, selected or found by name); another LED keyboard
   // only when its lights were switched on FOR THAT KEYBOARD (lights.other = its port
-  // name, written by the Lights sheet's On) and it is not the Synth pages' output; and
+  // name, written by the Lights sheet's On) and it is not the MIDI page's output; and
   // only in the window that drives the gear (js/rig.js).
   function rigOwner() { var r = rig(); return !r || r.owner === true; }
   function otherLedRoute() {
@@ -922,7 +943,7 @@
   function rawOutput(route, bytes, kind) {
     if (!route || !originalOutput(route)) return false;
     if (route.native) { if (!post({ cmd: 'send', data: bytes })) return false; }
-    else { try { route.port.send(bytes); } catch (e) { return false; } }
+    else { var loop = isLoop(route.name); if (loop) wentRound(bytes); try { route.port.send(bytes); } catch (e) { if (loop) cameRound(bytes); return false; } }
     App.emit('midi:out', { bytes: bytes, portId: route.id, port: route.name || '', kind: kind });
     return true;
   }
@@ -1295,10 +1316,12 @@
     return Math.abs(s) < 0.05 ? 0xffffff : hexInt(bendColor(m, s));
   }
   function painterPressed(b, portId) {
-    if (!painterOwns() || !b || b.length < 3) return;
+    if (!painterOwns() || !b || b.length < 2) return;
     var t = b[0] & 0xf0, n = b[1];
     // Scale Lock on: the color of the scale note the bend glides to (scaleBend)
-    if (t === 0xe0) { painterBend[b[0] & 15] = bendOn() ? scaleBend(heldNote(portId, b[0] & 15), bendSemis(b), null, painterBend[b[0] & 15]) : 0; painterRender(); return; }
+    if (t === 0xe0 || ((t === 0xa0 || t === 0xd0) && App.lumiTouch && App.lumiTouch.pressBends())) {
+      painterBend[b[0] & 15] = bendOn() ? scaleBend(heldNote(portId, b[0] & 15), bendSemis(b, portId, 'LUMI'), null, painterBend[b[0] & 15]) : 0; painterRender(); return;
+    }
     if (t === 0x90 && b[2] > 0) painter.pressed[n] = (b[0] & 15) + 1;
     else if (t === 0x80 || t === 0x90) delete painter.pressed[n];
     else return;
@@ -1535,7 +1558,7 @@
     return names.some(function (n) { return /lumi/i.test(n); });
   }
   App.on('midi:note', function (d) {
-    if (!d || !d.on || d.silent) return;
+    if (!d || !d.on || d.silent || d.voice) return;      // (a voice is no keyboard: js/voiceplay.js)
     if (d.port && lumiInputs() && !/lumi/i.test(d.port)) return;
     learnRange(d.midi);
   });
@@ -1628,6 +1651,7 @@
     // bytes | null that runs before dispatch (null drops the message)
     send: function (bytes) { return sendBytes(bytes); },
     sendTo: sendTo, // (portId, bytes): one chosen output, not the light output
+    isLoop: isLoop, // (name): a cable inside the computer, to another program
     sendClock: sendClock, // (portId, [F8|FA|FB|FC], at): js/clock.js only
     inputFingerprint: inputFingerprint,
     get displayEnabled() { return displayEnabled(); },

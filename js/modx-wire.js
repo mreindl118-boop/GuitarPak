@@ -25,7 +25,7 @@
 
   // ---- the settings: Yamaha MODX Data List p.197-202 (whole sound), p.207-212 (Part, Scene memory), p.217 (waves).
   // A key is the three address bytes in one number. Parts count from 0 in here, from 1 on the face.
-  var SCENE = 0x304C00, NAME = 0x304000, SUPER = 0x304B00, SWITCH = 22, KEYB = 23, MUTE = 24, MAXP = 16;
+  var SCENE = 0x304C00, NAME = 0x304000, SUPER = 0x304B00, SWITCH = 22, KEYB = 23, MUTE = 24, BENDUP = 32, BENDDN = 33, MAXP = 16;
   var OWN = 100000;                          // sound numbers from here on = the User banks (bank * 128 + program)
 
   function one(id, name, off, min, max, bias, am) {
@@ -87,6 +87,7 @@
     if ((key >> 16) !== 0x31) return false;
     var off = key & 0xFF, am = (key >> 8) & 0x70;
     if ((off === MUTE || off === SWITCH) && am === 0) return v < 2;
+    if ((off === BENDUP || off === BENDDN) && am === 0) return v >= 16 && v <= 88;      // (only put back: js/midihub.js HOW FAR)
     for (i = 0; i < ONES.length; i++) { c = ONES[i]; if (c.off === off && c.am === am) return v >= c.min + c.bias && v <= c.max + c.bias; }
     return false;
   }
@@ -112,7 +113,8 @@
   function engine(io) {
     var val = new Map(), want = new Map(), asked = new Map(), wrote = new Map(), check = new Map(), tries = new Map();
     var checking = new Set(), named = new Set(), into = new Map(), writes = [], reads = [];
-    var total = 1, misses = 0, answers = 0, second = false, full = true, wholeRead = false, moved = false, newSound = false;
+    var total = 1, misses = 0, answers = 0, full = true, wholeRead = false, moved = false, newSound = false;
+    var stage = 0, seen = new Set(), keysNow = false, keysOld = false, peeking = false;       // (see "a reading goes in four steps")
     var rereadAt = Infinity, pollAt = 0, lookAt = 0, bulkAt = -1e9, lastSound = null, pollPart = 0, hello = null, door = null;
     var req = null, load = null;               // req: asked for by a tap, load: on its way
     var E = { state: 'off', known: false, settling: false, active: false, port: null, progress: 0, note: null, sent: 0, questions: 0 };
@@ -136,7 +138,12 @@
     function idle() { return !writes.length && !check.size && !checking.size; }
     function settled(bad) { if (bad) { kept = true; say(bad, true); } else if (!kept && idle()) say('Checked on the MODX'); }
 
+    // another sound (whole) or another Scene: what was read is old
     function again(whole, ms) {
+      if (whole) keysNow = false; else keysOld = true;
+      reread(whole, ms); bump('old');
+    }
+    function reread(whole, ms) {
       if (whole || (E.state === 'reading' && wholeRead)) full = true;
       var at = io.now() + (ms || 0);
       if (rereadAt === Infinity || at > rereadAt) rereadAt = at;
@@ -152,6 +159,12 @@
       bump(key === SCENE ? 'head' : 'vals'); wake();
       return true;
     }
+    // a Part's own bend range put back (js/midihub.js HOW FAR): at once, it also has to go out while the page closes
+    function bendBack(p, up, down) {
+      var l = [[partKey(p, BENDUP), up + 64], [partKey(p, BENDDN), down + 64]];
+      if (!E.port || !keysNow || !l.every(function (x) { return allowed(x[0], x[1]); })) return false;
+      return l.every(function (x) { val.set(x[0], x[1]); want.set(x[0], x[1]); wrote.set(x[0], io.now()); check.set(x[0], io.now() + 260); E.sent++; wake(); return io.send(changeBytes(x[0], x[1])); });
+    }
     function forget(test) { val.forEach(function (v, k) { if (test(k) && writes.indexOf(k) < 0) val.delete(k); }); }
     function clearAsks() { reads.length = 0; asked.clear(); tries.clear(); checking.clear(); }
     function state(s) { if (E.state !== s) { E.state = s; bump('head'); } }
@@ -160,24 +173,63 @@
     function drop(s, wait) {
       clearAsks(); check.clear(); writes.length = 0; misses = 0; hello = null; full = true; rereadAt = Infinity; E.settling = false;
       if (load) lastSound = '';
-      req = load = null; E.known = false; E.port = null; lookAt = io.now() + (wait || 0);
+      req = load = null; E.known = false; E.port = null; lookAt = io.now() + (wait || 0); keysNow = keysOld = false;
       state(s);
     }
-    function start() { if (E.active) return; E.active = true; if (E.known) again(false, 0); else lookAt = 0; wake(); }
-    function stop() { E.active = false; wake(); }           // the changes still waiting go out first (step)
+    function start() { if (E.active) return; E.active = true; peeking = false; if (E.port) reread(!E.known, 0); else lookAt = 0; wake(); }
+    // the changes still waiting go out first (step). gone = the sound may become another one from now on without a word
+    function stop(gone) { E.active = peeking = false; if (gone) { keysNow = keysOld = false; full = true; } wake(); }
+    // while the page is away: only what the keys need, once, then quiet again. It is there as soon as E.keys() says so
+    function peek() {
+      if (E.active || peeking || (keysNow && !keysOld)) return;
+      peeking = true; if (E.port && rereadAt === Infinity) reread(false, 0); wake();
+    }
 
-    // whole = false: only another Scene, the names stay the same
-    function queueAll(whole) {
-      var cut = reads.length > 0, p, i;
-      wholeRead = whole; if (whole) full = false;
-      clearAsks();
-      if (whole) for (i = 0; i < 20; i++) put(NAME + i);
-      put(SCENE); WHOLES.forEach(function (c) { put(c.key); });
-      if (whole) for (i = 0; i < 128; i++) put(0x305000 + i);                        // the eight knobs' names
-      for (p = 0; p < MAXP; p++) { put(partKey(p, SWITCH)); put(partKey(p, MUTE)); if (whole) for (i = 0; i < 20; i++) put(partKey(p, i)); }
-      total = reads.length; second = false;
+    // A READING GOES IN FOUR STEPS, AND THE KEYS COME FIRST: 0 = which of the Parts 1-8 the MODX's own keys play, 1 = their
+    // names, where they reach and how far they bend, and the sound's name: now the LUMI can play it (keysNow), 2 = the whole
+    // sound and every Part's name, 3 = every setting of every Part that is there. While the page is away only 0 and 1 are
+    // read (about half a second). whole = false: only another Scene, the names stay the same.
+    var STEPS = [0, 3, 20, 75, 100];           // how far each step gets, in percent
+    function need(key) { if (!seen.has(key)) { seen.add(key); put(key); } }
+    function begin(whole) {
+      var cut = reads.length > 0, p;
+      wholeRead = whole; if (E.active) full = false;
+      clearAsks(); seen.clear(); stage = 0;
+      need(SCENE); for (p = 0; p < 8; p++) { need(partKey(p, SWITCH)); need(partKey(p, KEYB)); }
+      total = reads.length;
       if (whole || cut) { named.clear(); forget(isWave); }
       E.progress = 0; E.state = 'reading'; bump('head');
+    }
+    function nextStep() {
+      var p, i; stage++;
+      if (stage === 1) {
+        for (p = 0; p < 8; p++) if (raw(partKey(p, SWITCH)) > 0 && raw(partKey(p, KEYB)) > 0) {
+          if (wholeRead) for (i = 0; i < 20; i++) need(partKey(p, i));
+          [30, 31, MUTE, 32, 33, 64].forEach(function (o) { need(partKey(p, o)); });
+        }
+        if (wholeRead) for (i = 0; i < 20; i++) need(NAME + i);
+      } else if (stage === 2) {
+        keysNow = true; keysOld = false; bump('vals');
+        if (!E.active) return keysOnly();
+        WHOLES.forEach(function (c) { need(c.key); });
+        if (wholeRead) for (i = 0; i < 128; i++) need(0x305000 + i);                  // the eight knobs' names
+        for (p = 0; p < MAXP; p++) { need(partKey(p, SWITCH)); need(partKey(p, MUTE)); if (wholeRead) for (i = 0; i < 20; i++) need(partKey(p, i)); }
+      } else if (stage === 3) {
+        for (p = 0; p < MAXP; p++) if (exists(p)) { ONES.forEach(function (c) { need(keyOf(c, p)); }); [32, 33, 64].forEach(function (o) { need(partKey(p, o)); }); }
+      } else readOver();
+      total = Math.max(1, reads.length);
+      return 0;
+    }
+    // the page is away: enough. Was it another sound than the page knows, then nothing of that one stays
+    function keysOnly() {
+      peeking = false;
+      if (E.known && (newSound || lastSound !== name())) {
+        E.known = newSound = false; lastSound = name(); into.clear();
+        if (io.soundChanged) io.soundChanged();
+      }
+      if (!E.known) { full = true; forget(function (k) { return !seen.has(k); }); }
+      state(E.known ? 'ready' : 'looking'); bump('head');
+      return -1;
     }
 
     // a sound picked in the list: the bank and program bytes on channel 1, or on one Part's own channel. It replaces the
@@ -262,8 +314,8 @@
 
     // how much of the reading is done, 0-100 -> the questions still open
     function howFar() {
-      var left = reads.length + asked.size, was = E.progress; if (E.state !== 'reading' || rereadAt !== Infinity) return left;
-      E.progress = (second ? 50 : 0) + Math.max(0, Math.min(50, 50 - Math.round(left * 50 / total)));
+      var left = reads.length + asked.size, was = E.progress; if (!E.active || E.state !== 'reading' || rereadAt !== Infinity) return left;
+      E.progress = Math.round(STEPS[stage] + (STEPS[stage + 1] - STEPS[stage]) * Math.max(0, 1 - left / total));
       if (E.progress !== was) bump('progress');
       return left;
     }
@@ -283,17 +335,17 @@
 
     function step() {
       var t = io.now(), key, i, r;
-      if (!E.active && !(E.port && writes.length)) return -1;
+      if (!E.active && !peeking && !(E.port && writes.length)) return -1;
       r = io.route();
       if (!E.port) {
-        if (!r) { state('off'); return 500; }
+        if (!r) { state('off'); return E.active ? 500 : rest(); }
         if (r.id !== door) { door = r.id; hello = null; lookAt = 0; if (E.state === 'silent') state('looking'); }     // another port than the one that kept silent: ask there at once
         if (t < lookAt) return Math.min(500, lookAt - t);
         // is it there? three questions for its name
         if (!hello) { hello = { n: 0, at: -1e9 }; answers = 0; if (E.state !== 'silent') state('looking'); }   // (asked again every five seconds: still silent)
-        if (answers > 0) { E.port = r; hello = null; misses = 0; queueAll(true); return 0; }
+        if (answers > 0) { E.port = r; hello = null; misses = 0; begin(true); return 0; }
         if (t - hello.at < 300) return 300 - (t - hello.at);
-        if (hello.n >= 3) { hello = null; lookAt = t + 5000; state('silent'); return 500; }
+        if (hello.n >= 3) { hello = null; lookAt = t + 5000; state('silent'); return E.active ? 500 : rest(); }
         hello.n++; hello.at = t; if (!io.send(askBytes(NAME))) { hello = null; lookAt = t + 3000; state('silent'); }
         return 300;
       }
@@ -306,9 +358,9 @@
         E.sent++; wrote.set(key, t); check.set(key, t + 260);
         return 4;
       }
-      if (!E.active) return -1;
+      if (!E.active && !peeking) return -1;
       if (req) { sendLoad(); return 4; }
-      // a whole-sound dump another program (or the Synth page) asked for is coming in: ask nothing until 1.5 s after it
+      // a whole-sound dump another program asked for is coming in: ask nothing until 1.5 s after it
       if (t - bulkAt < 1500) { asked.forEach(function (v, k) { asked.set(k, t); }); return 50; }
       // 2. read-backs that are due: before everything else that waits (right after a load that is a few hundred questions)
       check.forEach(function (at, k) { if (t >= at) { check.delete(k); checking.add(k); reads.unshift(k); } });
@@ -321,7 +373,7 @@
         else { tries.delete(k); if (checking.delete(k)) settled('The MODX did not confirm the change'); else if (isWave(k)) bump('vals'); }
       });
       if (misses >= 36) { drop('silent', 3000); return 500; }        // about 4 s without a single answer
-      if (t >= rereadAt) { rereadAt = Infinity; var w = full; full = false; queueAll(w); }
+      if (t >= rereadAt) { rereadAt = Infinity; begin(full); }
       // 4. the next question, at most three on their way
       while (reads.length && asked.size < 3) {
         key = reads.shift(); if (asked.has(key)) continue;
@@ -330,17 +382,8 @@
         E.questions++; howFar();
         return 2;
       }
-      if (E.state === 'reading' && rereadAt === Infinity) {
-        var left = howFar();
-        if (!left && !second) {
-          second = true;
-          for (i = 0; i < MAXP; i++) if (exists(i)) { ONES.forEach(function (c) { put(keyOf(c, i)); }); [32, 33, 64].forEach(function (o) { put(partKey(i, o)); }); }
-          total = Math.max(1, reads.length);
-          return 0;
-        }
-        if (!left) { readOver(); return 0; }
-        return 100;
-      }
+      if (E.state === 'reading' && rereadAt === Infinity) return howFar() ? 100 : nextStep();
+      if (!E.active) return Math.max(20, Math.min(400, rereadAt - t));
       // 5. every few seconds: is it still the same sound and Scene?
       if (E.state === 'ready' && t >= pollAt && !reads.length && !asked.size) {
         pollAt = t + 2500;
@@ -351,6 +394,8 @@
       }
       return asked.size || check.size ? 60 : Math.max(20, Math.min(400, pollAt - t, rereadAt - t));
     }
+
+    function rest() { peeking = false; return -1; }
 
     // a setting of the whole sound that nothing else moves (the Super Knob turns the other knobs)
     function steady(key) { return key !== SUPER && !(key >= 0x304053 && key <= 0x30405A) && WHOLES.some(function (c) { return c.key === key; }); }
@@ -384,7 +429,7 @@
       if (!b || !b.length) return;
       var st = b[0] & 0xF0;
       if (b[0] < 0xF0) {
-        if (st === 0xC0 || (st === 0xB0 && b[1] === 92)) { if (b[0] === 0xC0) newSound = true; if (E.port) again(st === 0xC0, 700); }
+        if (st === 0xC0 || (st === 0xB0 && b[1] === 92)) { if (b[0] === 0xC0) newSound = true; else if (b[0] === 0xB0) sceneSaid(b[2]); if (E.port) again(st === 0xC0, 700); }
         else if (b[0] === 0xB0 && b[1] === 95 && E.known) got(SUPER, b[2]);
         return;
       }
@@ -395,14 +440,21 @@
       if (b.length === 11) got(key, b[9]);
       else if (b.length === 12 && wide(key)) got(key, b[9] << 7 | b[10]);
     }
-    // something soundLAB itself sent to that port from another place (the Synth page, a Live set, the MIDI page)
+    // a Scene number that passed by is the Scene now; the reading after it proves it
+    function sceneSaid(v) { if (E.port && writes.indexOf(SCENE) < 0) val.set(SCENE, Math.min(7, v >> 4)); }
+    // something soundLAB itself sent to that port from another place (a Live set, the MIDI page)
+    var told = {};
     function overheard(b) {
-      if (!E.known && E.state !== 'reading') return;
+      if (!E.port) return;
       var st = b[0] & 0xF0;
       if (b[0] < 0xF0) {
         if (st === 0xC0) { newSound = true; again(true, 900); }
-        else if (st === 0xB0 && b[1] === 92) again(false, 500);
+        else if (st === 0xB0 && b[1] === 92) { if (b[0] === 0xB0) sceneSaid(b[2]); again(false, 500); }
         else if (b[0] === 0xB0 && b[1] === 95) { val.set(SUPER, b[2]); bump('vals'); }
+        else if (st === 0xB0 && (b[1] === 101 || b[1] === 100 || b[1] === 6)) {          // registered parameter 0 = how far its bends go
+          var ch = b[0] & 15, r = told[ch] || (told[ch] = [127, 127]);
+          if (b[1] !== 6) r[b[1] === 101 ? 0 : 1] = b[2]; else if (!r[0] && !r[1]) { val.set(partKey(ch, BENDUP), 64 + b[2]); val.set(partKey(ch, BENDDN), 64 - b[2]); bump('vals'); }
+        }
         return;
       }
       if (b.length === 11 && b[1] === 0x43 && (b[2] & 0xF0) === 0x10 && b[4] === 0x1C && b[5] === 0x07) {
@@ -412,6 +464,9 @@
 
     E.raw = raw; E.text = text; E.name = name; E.partName = partName; E.exists = exists; E.fresh = fresh;
     E.scene = function () { return raw(SCENE); };
+    // which Parts the MODX's keys play is known; keysOld: the Scene changed since, worth another look
+    E.keys = function () { return !!E.port && keysNow; }; E.keysOld = function () { return keysOld; };
+    E.bendBack = bendBack; E.peek = peek; E.awake = function () { return !!E.port || E.active || peeking; };
     E.muted = function (p) { return raw(partKey(p, MUTE)) === 1; };
     E.set = set; E.again = again; E.load = loadSound; E.start = start; E.stop = stop; E.step = step; E.message = message; E.overheard = overheard;
     E.wantScenes = wantScenes; E.scenesMissing = scenesMissing; E.wantKnobNames = wantKnobNames; E.wantWaves = wantWaves; E.wavesOf = wavesOf;

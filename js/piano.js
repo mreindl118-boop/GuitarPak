@@ -512,9 +512,9 @@
     arp.held = [];
   }
 
-  function noteOn(midi, vel, chan) {
+  function noteOn(midi, vel, chan, plain) {
     var key = chan + '-' + midi;
-    var notes = chordFor(midi);
+    var notes = plain ? [midi] : chordFor(midi);      // (plain: it is a note of a chord already)
     if (perf.arp) {
       arp.held.push({ src: key, notes: notes, vel: vel, chan: chan }); // arp = one note at a time, no scaling needed
       perfHeld[key] = { arp: true };
@@ -1990,9 +1990,9 @@
     // is held — same visual language as QWERTY input. ----
     App.on('midi:note', function (d) {
       if (!d) return;
-      var padsOwn = App.rig.taken(d.port); // a page of drum pads plays the keys itself
+      var padsOwn = !d.voice && App.rig.taken(d.port); // a page of drum pads plays the keys itself (a voice has none: js/voiceplay.js)
       if (d.on) {
-        if (!padsOwn && !d.silent && !d.mute) noteOn(d.midi, d.vel, d.chan);
+        if (!padsOwn && !d.silent && !d.mute) noteOn(d.midi, d.vel, d.chan, !!d.part);
         heldChan[d.midi] = d.chan;
         pressKeyHold(d.midi, true);
         guideCheck(d.midi, d.port);

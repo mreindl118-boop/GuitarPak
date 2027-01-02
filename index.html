@@ -34,7 +34,7 @@
     <path d="M356 12 H372 A21 21 0 0 1 372 54 A21 23 0 0 1 372 100 H361.5 A5.5 5.5 0 0 1 356 94.5 Z M367 23 H372 A10 10 0 0 1 372 43 H367 Z M367 65 H372 A10 12 0 0 1 372 89 H367 Z" fill="var(--accent,#ffab47)" fill-rule="evenodd"/>
       </g>
     </svg>
-    <span class="tag" title="soundLAB 3.2">3.2</span>
+    <span class="tag" title="soundLAB 3.6">3.6</span>
   </div>
   <nav class="tabbar tabbar-top" id="tabbar" aria-label="Sections"></nav>
   <div class="tb-tools" id="tabs">
@@ -61,7 +61,7 @@
       <button type="button" class="chip" id="cx-led" aria-pressed="false" title="Show the selected scale and practice targets on the configured LUMI; independent of Scale Lock"></button>
       <button type="button" class="chip" id="cx-lock" aria-pressed="false" title="Block out-of-scale pitched notes across instruments, playback and musical MIDI output; drums and recorded/live audio are separate"></button>
       <button type="button" class="chip" id="cx-bend" aria-pressed="false" title="Key Bend: on = sliding or wiggling a LUMI key bends its pitch (in soundLAB and on your synth); off = every note stays in tune"></button>
-      <label class="cx-bendamt" id="cx-bendamt" hidden title="How far a bend goes when you slide one key on the LUMI: 1 half step up to a whole octave">Bend strength<input type="range" id="cx-bendamt-in" min="1" max="12" step="1" aria-label="Bend strength: half steps per key slid"><output id="cx-bendamt-v">1 half step</output></label>
+      <span class="cx-bendamt" id="cx-bendamt" hidden title="How far a full slide on a LUMI key bends: auto = as far as the sound itself does, or 1 half step up to a whole octave"><label>Bend strength<input type="range" id="cx-bendamt-in" min="0" max="12" step="1" aria-label="Bend strength: how far a full slide on a LUMI key bends"></label><output id="cx-bendamt-v">auto</output><button type="button" id="cx-bendline" hidden title="How a LUMI key feels: the curve of a slide, pressing harder, light or heavy">Curve</button></span>
       <span class="cx-tnote" id="cx-tnote" role="status" hidden></span>
     </div>
   </div>
@@ -115,7 +115,6 @@
   <section class="panel" id="panel-shed"></section>
   <section class="panel" id="panel-settings"></section>
   <section class="panel" id="panel-pads"></section>
-  <section class="panel" id="panel-deck"></section>
   <section class="panel" id="panel-liveset"></section>
   <section class="panel" id="panel-midihub"></section>
   <section class="panel" id="panel-helix"></section>
@@ -132,6 +131,7 @@
 <script src="js/learn-instruments.js"></script>
 <script src="js/lumi-blocks.js"></script>
 <script src="js/midi.js"></script>
+<script src="js/lumitouch.js"></script>
 <script src="js/rig.js"></script>
 <script src="js/clock.js"></script>
 <script src="js/midiguitar.js"></script>
@@ -139,6 +139,7 @@
 <script src="js/pitch-detector.js"></script>
 <script src="js/voice-dsp.js"></script>
 <script src="js/voice-tune.js"></script>
+<script src="js/voice-notes.js"></script>
 <script src="js/vocal-analysis.js"></script>
 <script src="js/tonein.js"></script>
 <script src="js/audioin.js"></script>
@@ -158,6 +159,7 @@
 <script src="js/jam.js"></script>
 <script src="js/tuner.js"></script>
 <script src="js/karaoke.js"></script>
+<script src="js/voiceplay.js"></script>
 <script src="js/vocal.js"></script>
 <script src="js/theorytab.js"></script>
 <script src="js/daw/synth.js"></script>
@@ -169,17 +171,17 @@
 <script src="js/woodshed.js"></script>
 <script src="js/pads.js"></script>
 <script src="js/midihub.js"></script>
-<script src="js/synthtab.js"></script>
+<script src="js/connect.js"></script>
 <script src="js/synthlive.js"></script>
 <script src="js/synthdeck-maps.js"></script>
 <script src="js/synthdeck-scope.js"></script>
 <script src="js/synthdeck.js"></script>
-<script src="js/modx-lib.js"></script>
-<script src="js/synthdeck-modx.js"></script>
 <script src="js/modx-wire.js"></script>
 <script src="js/modx.js"></script>
 <script src="js/modx-look.js"></script>
 <script src="js/modx-paint.js"></script>
+<script src="js/lumi-zones.js"></script>
+<script src="js/lumipanel.js"></script>
 <script src="js/modxwave.js"></script>
 <script src="js/helix.js"></script>
 <script src="js/controllerlink.js"></script>

@@ -89,7 +89,7 @@ const armState = (page) => page.evaluate(() => ({ st: document.getElementById('h
       dest: document.getElementById('hx-dest').textContent, sent: window.__sent.length, writes: window.__net.filter(m => m.op === 'rpc').map(m => m.addr),
       pills: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|') };
   });
-  ok(nav.active === 'helix' && (nav.tab || '').trim() === 'Gear' && nav.pills === 'MODX Wave|Synth|Live sets|Helix|Beat Pad|MIDI', 'Helix is a page of the Gear section (3.0), beside MODX Wave, Synth, Live sets, Beat Pad and MIDI: ' + nav.tab + ' / ' + nav.pills);
+  ok(nav.active === 'helix' && (nav.tab || '').trim() === 'Gear' && nav.pills === 'MODX Wave|Live sets|Helix|Beat Pad|MIDI', 'Helix is a page of the Gear section (3.0), beside MODX Wave, Live sets, Beat Pad and MIDI: ' + nav.tab + ' / ' + nav.pills);
   ok(nav.views === 'deck,rig,blocks,presets,looper,mixer,monitor', 'seven views, Play first: ' + nav.views);
   ok(nav.mode === 'web' && /Helix Stadium MIDI/.test(nav.midi), 'found the Helix MIDI port itself: ' + nav.midi);
   ok(/Helix at 10\.0\.0\.5/.test(nav.bridge), 'bridge says the Helix is reachable: ' + nav.bridge);
@@ -250,7 +250,7 @@ const armState = (page) => page.evaluate(() => ({ st: document.getElementById('h
   a = await armState(page);
   ok(!a.armed && /focus/i.test(a.msg), 'switching windows disarms: ' + a.msg);
   await page.evaluate(() => SLHelix.arm());
-  a = await page.evaluate(async () => { App.switchTo('deck'); await new Promise(r => setTimeout(r, 100)); const off = !SLHelix.armed; App.switchTo('helix'); await new Promise(r => setTimeout(r, 300)); return { off, st: document.getElementById('hx-armst').textContent, msg: document.getElementById('hx-armmsg').textContent }; });
+  a = await page.evaluate(async () => { App.switchTo('midihub'); await new Promise(r => setTimeout(r, 100)); const off = !SLHelix.armed; App.switchTo('helix'); await new Promise(r => setTimeout(r, 300)); return { off, st: document.getElementById('hx-armst').textContent, msg: document.getElementById('hx-armmsg').textContent }; });
   ok(a.off && a.st === 'DISARMED' && /Press Arm/.test(a.msg), 'leaving the page disarms, and coming back starts disarmed: ' + a.msg);
   r = await page.evaluate(async () => { SLHelix.arm(); const n = window.__sent.length; window.__failNext = true; document.getElementById('hx-tap').click(); const after = SLHelix.armed; return { sent: window.__since(n), after, msg: document.getElementById('hx-armmsg').textContent }; });
   ok(r.sent.length === 0 && !r.after && /send failed/i.test(r.msg), 'a failed send disarms: ' + r.msg);

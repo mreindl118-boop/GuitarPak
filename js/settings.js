@@ -164,8 +164,9 @@
               '<button type="button" data-bend="0">Off</button>' +
               '<button type="button" data-bend="2">&plusmn;2</button>' +
               '<button type="button" data-bend="12">&plusmn;12</button>' +
-              '<button type="button" data-bend="48">&plusmn;48 (ROLI)</button>' +
+              '<button type="button" data-bend="48">&plusmn;48</button>' +
             '</div>' +
+            '<div class="muted small set-theme-note">How many half steps a keyboard’s pitch wheel bends soundLAB’s own sound. A LUMI has its own setting: Bend strength in the key menu.</div>' +
             '<div class="row tight" style="margin-top:14px">' +
               '<button type="button" class="btn sm" id="set-open-lights">Lights &amp; help</button>' +
               '<span class="muted small">Key light colors, brightness and the Help level.</span>' +
@@ -176,7 +177,7 @@
       // the controller remote (js/remote.js renders the rows)
       '<div class="card" id="set-remote-card">' +
         '<h2>Hands-free control</h2>' +
-        '<div class="muted small">Move practice on from the instrument: a pedal, a button on your synth or a page-turner pedal does Next, Back and Stop on Exercises, Keys lessons, the Woodshed, Today’s session, Songs, the fretboard runner, chord changes on Chords, Live sets and the Synth page.</div>' +
+        '<div class="muted small">Move practice on from the instrument: a pedal, a button on your synth or a page-turner pedal does Next, Back and Stop on Exercises, Keys lessons, the Woodshed, Today’s session, Songs, the fretboard runner, chord changes on Chords, Live sets and the Scenes of MODX Wave.</div>' +
         '<div id="set-remote"></div>' +
       '</div>' +
       '<div class="card" id="set-audio-card">' +

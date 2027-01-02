@@ -54,13 +54,13 @@
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function uid(p) { return (p || 'u_') + Date.now().toString(36).slice(-5) + Math.floor(Math.random() * 46656).toString(36); }
   function esc(s) { return api ? api.esc(s) : String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  // the Hub's toast lives inside the Hub page: on the Deck / Live pages a
-  // refusal must show where the tap was, so it goes to the app's toast there
+  // the Hub's toast lives inside the Hub page: on Live sets a refusal must
+  // show where the tap was, so it goes to the app's toast there
   function toast(m) { if (App.active !== 'midihub' && App.toast) App.toast(m); else if (api && api.toast) api.toast(m); }
   function hex(b) { return api ? api.hex(b) : b.map(function (x) { return ('0' + x.toString(16).toUpperCase()).slice(-2); }).join(' '); }
   function q(sel, root) { return (root || box2 || document).querySelector(sel); }
   function qa(sel, root) { return Array.prototype.slice.call((root || box2 || document).querySelectorAll(sel)); }
-  function active() { return App.active === 'midihub' || App.active === 'deck' || App.active === 'liveset'; } // the Synth tab's pages host the deck too (js/synthtab.js)
+  function active() { return App.active === 'midihub' || App.active === 'liveset'; } // Live sets loads the saved sounds (js/synthlive.js)
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
   // ---- store: four blobs, validated / migrated on read, debounced writes ----
@@ -116,7 +116,8 @@
       }
       if (any) o.parts[pk] = part;
     }
-    // 1.3 full snapshot (docs/SYNTH-TAB-PLAN.md): what the Synth tab brings back besides the synth
+    // what a saved sound brings back besides the synth: a colour, the app's key, the key split
+    // (fav = four strips of the old Synth page: no reader here any more, kept for the live app)
     if (isObj(p.snap)) {
       var sn = {};
       if (typeof p.snap.colour === 'string' && /^[a-z]{1,12}$/.test(p.snap.colour)) sn.colour = p.snap.colour;
@@ -382,13 +383,13 @@
     if (!why) return true;
     var fresh = refuse(why);
     if (mounted) { paintNow(); paintNative(); } // the Now bar shows the same reason
-    if (fresh) App.emit('synth:conn', { refused: why }); // the Deck / Live connection bar repaints + nudges
+    if (fresh) App.emit('synth:conn', { refused: why }); // Live sets: its connect panel repaints and nudges
     return false;
   }
 
-  // ---- why a send would reach nothing: the refusal toast's words (the Synth
-  // tab's connect panel, js/synthtab.js, shows the fix). The Hub page has its
-  // own In / Synth out row, so the words point there on the Hub.
+  // ---- why a send would reach nothing: the refusal toast's words (the connect
+  // panel of Live sets, js/connect.js, shows the fix). The Hub page has its own
+  // In / Synth out row, so the words point there on the Hub.
   function connState() {
     var m = api && api.midi();
     var onHub = App.active === 'midihub';
@@ -608,9 +609,6 @@
           if (isObj(o) && isObj(o.banks)) {
             factory = o; factoryState = 'ok';
             if (mounted) { paintNow(); renderBankGrid(); renderTiles(); }
-            // the Deck face (js/synthtab.js) shows these names too: without this it kept
-            // "Program 1 · Bank 63/0" whenever the file arrived after its last repaint
-            if (App.emit) App.emit('deck:names', {});
             return;
           }
         } catch (e) { /* fall through */ }
@@ -633,7 +631,7 @@
   }
   function nowText() {
     var p = hubProg(), o = outLabel();
-    return { name: progName(p.msb, p.lsb, p.pc), sub: api.partLabel() + ' ' + (api.ch() + 1) + ' · Bank ' + p.msb + '/' + p.lsb + ' · Program ' + p.pc + ' → ' + o.text, bad: o.bad };
+    return { name: progName(p.msb, p.lsb, p.pc), prog: p, sub: api.partLabel() + ' ' + (api.ch() + 1) + ' · Bank ' + p.msb + '/' + p.lsb + ' · Program ' + p.pc + ' → ' + o.text, bad: o.bad };
   }
   function paintNow() {
     if (!mounted) return;
@@ -670,6 +668,14 @@
     if (!txCheck([0xC0])) return;
     api.sendProgram(api.progNum() + d);
     paintNow();
+  }
+  // the pedal (js/remote.js) while the page's Controls show: Next = the next program, Back = the one before, like the
+  // buttons. A refusal is said on every press: two presses 300 ms apart are two questions
+  function remote(action) {
+    var c = connState(), d = action === 'back' ? -1 : 1;
+    if (action === 'stop') return false;
+    if (learning || c.kind !== 'ok') { App.toast(learning ? 'Learn is listening: move the synth control, or tap Learn to cancel' : c.refuse); return false; }
+    stepProgram(d); return nowText().name || (d > 0 ? 'Next' : 'Back');
   }
   // star / unstar what the synth is on (a program-only entry when it is new)
   function starCurrent() {
@@ -1337,23 +1343,11 @@
     var sx = api.profile().sysex, ml = sx ? sx.model.length : 1, al = sx ? (sx.addrLen || 3) : 3, a0 = 7 + ml;
     if (b.length < a0 + al + 1) return;
     var addr = hex(b.slice(a0, a0 + al));
-    if (addr === hex([0x30, 0x50, 0x00]) && b.length >= a0 + al + 128) { // the eight Assign knob display names (checked on a MODX8+ dump 2026-10-24: "Assigned" when blank)
-      var arr = [];
-      for (var j = 0; j < 8; j++) { var s2 = ''; for (var k2 = 0; k2 < 16; k2++) { var c2 = b[a0 + al + j * 16 + k2]; s2 += (c2 >= 32 && c2 < 127) ? String.fromCharCode(c2) : ' '; } s2 = s2.replace(/\s+$/, '').replace(/^\s+/, ''); arr.push(/^assigned$/i.test(s2) ? '' : s2.slice(0, 16)); }
-      var an = App.store.get('midihub.assignnames', null) || {};
-      an[readJob.msb + '/' + readJob.lsb + '/' + readJob.pc] = arr; App.store.set('midihub.assignnames', an);
-      readJob.assigned = true; App.emit('deck:assignnames', { names: arr });
-      if (readJob.named) readOff();
-      return;
-    }
-    if (addr !== readJob.addr || readJob.named) return;
+    if (addr !== readJob.addr) return;
     var start = typeof readJob.off === 'number' ? readJob.off : a0 + al, s = '';
     for (var i = start; i < Math.min(b.length - 1, start + readJob.len); i++) { var c = b[i]; s += (c >= 32 && c < 127) ? String.fromCharCode(c) : ' '; }
     s = s.replace(/\s+$/, '').replace(/^\s+/, '');
-    var job = readJob;
-    // the Assign names block follows the name block in the dump: keep listening a moment for it
-    job.named = true; clearTimeout(job.t); job.t = setTimeout(function () { if (readJob === job) readJob = null; }, 1500);
-    if (job.assigned) readOff();
+    var job = readJob; readOff();
     if (!s) return toast('The synth answered, but with an empty name');
     var key = job.msb + '/' + job.lsb; names[key] = names[key] || {}; names[key][String(job.pc - 1)] = s.slice(0, 48);
     persist('names'); paintNow(); renderBankGrid(); renderTiles();
@@ -1402,29 +1396,34 @@
     return { msb: p.msb, lsb: p.lsb, pc: p.pc, ch: null, from: 'hub' };
   }
   // save({name, tags, scope, incProg, incKnobs, incBtns, id?}) -> the preset | null. Never sends.
+  // Live sets puts the sound it hears on a slot (js/synthlive.js): prog = that one, not the program the MIDI page is on,
+  // scene 1-8, and once = was the very same saved before, then that one
   function save(o) {
     o = o || {};
     var name = String(o.name || '').trim().slice(0, 48); if (!name) { toast('Give the sound a name'); return null; }
     var it = o.id ? findPreset(o.id) : null;
     if (!it && lib.items.length >= LIB_CAP) { toast('200 sounds already — delete one'); return null; }
     var scope = o.scope === 'all' || o.scope === 'prog' ? o.scope : 'part';
-    var ps = progSource(), prog = o.incProg === false ? null : { msb: ps.msb, lsb: ps.lsb, pc: ps.pc, ch: ps.ch };
+    var ps = o.prog || progSource(), prog = o.incProg === false ? null : { msb: ps.msb, lsb: ps.lsb, pc: ps.pc, ch: ps.ch == null ? null : ps.ch };
     var parts = snapshot(scope, o.incKnobs !== false, o.incBtns !== false);
+    if (o.scene >= 1 && o.scene <= 8) parts[String(prog && prog.ch != null ? prog.ch : api.ch())] = { cc: {}, ctl: { scene: (o.scene - 1) * 16 } };
     var tags = isArr(o.tags) ? o.tags : String(o.tags || '').split(',');
     tags = tags.map(function (t) { return String(t).trim().slice(0, 20); }).filter(function (t) { return t; }).slice(0, 8);
     var now = Date.now();
     var snap = it && it.snap ? it.snap : {};
-    if (typeof o.colour === 'string') snap.colour = o.colour.slice(0, 12);
     if (o.incApp === true) snap.app = appState(); else if (o.incApp === false) delete snap.app;
-    if (isArr(o.fav) && o.fav.length === 4) snap.fav = o.fav.slice();
     if (o.incSplit === true) { var hs = window.SLMidiHub && SLMidiHub.split ? SLMidiHub.split.get() : null; snap.split = hs ? { at: hs.at, at2: hs.at2 || null, parts: hs.parts.slice(), port: hs.port || '', sus: hs.sus !== false, on: hs.on !== false } : { off: true }; }
     else if (o.incSplit === false) delete snap.split;
     if (!Object.keys(snap).length) snap = null;
+    if (o.once) {
+      var print = function (n, p, l, s) { return JSON.stringify([n, p, l, s || null]); }, me = print(name, prog, parts, snap);
+      var twin = lib.items.filter(function (x) { return print(x.name, x.prog, x.parts, x.snap) === me; })[0]; if (twin) return twin;
+    }
     if (it) { it.name = name; it.tags = tags; it.prog = prog; it.parts = parts; it.updated = now; it.dev = profileKey(); if (snap) it.snap = snap; else delete it.snap; }
     else { it = { id: uid('p_'), name: name, star: false, tags: tags, dev: profileKey(), prog: prog, parts: parts, created: now, updated: now, used: 0 }; if (snap) it.snap = snap; lib.items.push(it); }
     persist('decklib');
     if (mounted) { renderTiles(); paintNow(); openRow = it.id; paintBytes(it.id); }
-    if (!savedOnce && mounted) { savedOnce = true; tab('sounds'); revealTile(it.id); }
+    if (!savedOnce && mounted && App.active === 'midihub') { savedOnce = true; tab('sounds'); revealTile(it.id); }
     toast((o.id ? 'Updated ' : 'Saved ') + name);
     return it;
   }
@@ -1742,12 +1741,12 @@
   }
 
   // ============================================================ UNDO ====
-  // Ctrl+Z = undo, Ctrl+Shift+Z or Ctrl+Y = redo (Cmd on a Mac), on the Synth
-  // pages (Deck, Live, Hub). ONE history of what you changed on the synth from
-  // soundLAB: the knobs and strips (Hub card, Deck pages, the Deck's strips),
-  // the switches and Scenes, the Hub's CC sliders and Reset knobs, and the
-  // MODX view's Part edits (js/synthdeck-modx.js). A drag is one step. A step
-  // goes back by SENDING the old value the way the control sends it: a refused
+  // Ctrl+Z = undo, Ctrl+Shift+Z or Ctrl+Y = redo (Cmd on a Mac), on the MIDI
+  // page and on Live sets. ONE history of what the controls of the MIDI page
+  // changed on the synth: the knobs (Hub card, knob pages), the switches and
+  // Scenes, the CC sliders and Reset knobs. (The MODX Wave page has its own:
+  // js/modx-wire.js hands.) A drag is one step. A step goes back by SENDING
+  // the old value the way the control sends it: a refused
   // send (no synth, the LUMI picked) keeps the step and the toast says why. A
   // new sound - a Program Change sent or received, a Load - starts a fresh
   // history: the old values belonged to the old sound. Not steps: what the
@@ -1776,18 +1775,8 @@
     if (undos.length > UNDO_CAP) undos.shift();
     paintUndoBar();
   }
-  // forget(why): a new sound. forget(why, prefix): drop only the changes whose id
-  // starts with prefix (the MODX view's "Undo my changes" put those back itself)
-  function forget(why, prefix) {
-    [undos, redos].forEach(function (st) {
-      for (var i = st.length - 1; i >= 0; i--) {
-        if (prefix) st[i].changes = st[i].changes.filter(function (x) { return x.id.indexOf(prefix) !== 0; });
-        if (!prefix || !st[i].changes.length) st.splice(i, 1);
-      }
-    });
-    if (!prefix && why) undoGone = why;
-    paintUndoBar();
-  }
+  // a new sound: the old values belonged to the old one
+  function forget(why) { undos.length = redos.length = 0; if (why) undoGone = why; paintUndoBar(); }
   function undoStep(redo) {
     var src = redo ? redos : undos, dst = redo ? undos : redos, e = src[src.length - 1];
     if (!e) { toast(redo ? 'Nothing to redo' : 'Nothing to undo' + (undoGone ? ' since ' + undoGone : '')); return false; }
@@ -1801,13 +1790,12 @@
     var one = e.changes.length === 1 && e.changes[0];
     toast((redo ? 'Redo: ' : 'Undo: ') + (one && one.text ? one.text(redo ? one.to : one.from, redo) : e.label));
     if (mounted) { paintPageKnobs(); paintButtons(); }
-    App.emit('synth:undo', { redo: !!redo, label: e.label });
     paintUndoBar();
     return true;
   }
   // 2.7.8 THE UNDO BAR (the owner: "add a back / undo ctrl z button to the soundlab gear
   // controller ... single expression changes undone not individual unit changes"): Undo and
-  // Redo buttons on every Synth page (Deck, Live, Hub), floating at the bottom right. One
+  // Redo buttons on the MIDI page and on Live sets, floating at the bottom right. One
   // tap = one STEP of the same history Ctrl+Z walks: a whole knob turn, drag, slider move or
   // run of wheel / arrow clicks on one control, never one notch of it. The Undo button names
   // what it puts back; both grey out when there is nothing to take back.
@@ -1847,14 +1835,10 @@
       paintUndoBar();
     });
     document.body.appendChild(undoBar);
-    // show it only on the Synth pages: watch their panels' class (App has no page event)
-    if (window.MutationObserver) {
-      var mo = new MutationObserver(paintUndoBar);
-      ['panel-deck', 'panel-liveset', 'panel-midihub'].forEach(function (id) { var p = document.getElementById(id); if (p) mo.observe(p, { attributes: true, attributeFilter: ['class'] }); });
-    }
+    App.on('page', paintUndoBar);
     paintUndoBar();
   }
-  // the keys: only on the Synth pages, never while typing in a text box, a
+  // the keys: only on those two pages, never while typing in a text box, a
   // sheet / help tour / dialog is open, or Map Learn is listening
   var TEXTY = /^(text|search|email|url|tel|password|number|date|time|datetime-local|month|week)$/;
   function undoKey(e) {
@@ -1892,12 +1876,10 @@
   }
   function radioOf(group, v) { return map().controls.filter(function (c) { return c.ui === 'radio' && c.group === group && (typeof c.val === 'number' ? c.val : 0) === v; })[0] || null; }
   // what a switch / Scene was before a tap: its state, or for a Scene never
-  // tapped here, the Scene the MODX view read from the synth (null = unknown)
+  // tapped here, the Scene read from the MODX (js/modx.js; null = unknown)
   function stateBefore(ctl) {
-    var st = getState(ctl);
-    if (st == null && ctl.ui === 'radio' && ctl.group === 'scene' && window.SLDeckModx && SLDeckModx.state) {
-      var sc = SLDeckModx.state().scene; if (sc >= 1 && sc <= 8 && radioOf('scene', (sc - 1) * 16)) st = (sc - 1) * 16;
-    }
+    var st = getState(ctl), sc = App.modx ? App.modx.scene : 0;
+    if (st == null && ctl.ui === 'radio' && ctl.group === 'scene' && sc >= 1 && sc <= 8 && radioOf('scene', (sc - 1) * 16)) st = (sc - 1) * 16;
     return st;
   }
   // a tap that was sent: one step of its own (taps never join)
@@ -1914,61 +1896,24 @@
   };
 
   // ============================================================ PUBLIC ====
-  // ---- PERFORM: what the Synth tab's play face (js/synthtab.js) needs ----
-  // Everything still goes through sendCtl / the Hub's turn(), so the LUMI
-  // guard, Rules-on-app-controls, the ledger and the switch states hold.
-  function tapCtl(id) {
-    var ctl = ctlById(id); if (!ctl) return false;
-    if (unsure(ctl)) { toast('No number yet — set it in Map or tap Learn'); return false; }
-    var was = stateBefore(ctl);
-    if (ctl.ui === 'toggle') { var next = was === 1 ? 0 : 1; if (!sendCtl(ctl, next ? 'on' : 'off')) return false; setState(ctl, next); tapStep(ctl, was); paintButtons(); return true; }
-    if (ctl.ui === 'radio') { if (!sendCtl(ctl, 'val')) return false; setState(ctl, typeof ctl.val === 'number' ? ctl.val : 0); tapStep(ctl, was); paintButtons(); return true; }
-    if (ctl.ui === 'trigger') return sendCtl(ctl, 'val');
-    return false;
-  }
-  function ctlInfo(id) {
-    var ctl = ctlById(id); if (!ctl) return null;
-    var st = getState(ctl), on = ctl.ui === 'radio' ? (st != null && st === (typeof ctl.val === 'number' ? ctl.val : 0)) : st === 1;
-    return { id: ctl.id, name: ctl.name, ui: ctl.ui, on: on, unsure: unsure(ctl), conf: ctl.conf, num: ctl.num };
-  }
+  // ---- PERFORM: what Live sets (js/synthlive.js) needs ----
+  // Everything still goes through the Hub's sendProgram() / tx(), so the LUMI guard, the
+  // Rules on soundLAB's own controls and the switch states hold.
   var PERFORM = {
-    ready: function () { return !!(api && deck && lib); }, // the Hub mounts the deck after the Synth tab's pages init
-    now: function () { var t = nowText(), p = hubProg(); return { name: t.name, sub: t.sub, bad: t.bad, msb: p.msb, lsb: p.lsb, pc: p.pc, part: api.ch(), out: api.hubOutName ? (api.hubOutName() || '') : '', match: matchPreset() }; },
-    step: stepProgram,
+    ready: function () { return !!(api && deck && lib); }, // the Hub mounts the deck after Live sets' init
     presets: function () { return lib ? lib.items.slice() : []; },
-    load: load,
-    openSave: function () { tab('sounds'); openSaveForm(null); },
-    kv: function (cc) { return api ? api.kv(cc) : 0; },
-    turn: function (cc, v) { if (!api || !txCheck([0xB0])) return false; api.turn(cc, v); return true; },
-    knobs: function () { return api ? api.allKnobs() : []; },
-    ccName: function (cc) { return api && api.ccName ? api.ccName(cc) : null; },
-    tap: tapCtl, ctl: ctlInfo, undo: UNDO,
-    save: save, find: findPreset, appState: appState,
-    // Live: all notes off + sustain off on every channel, through the deck's funnel
-    // profiles (js/synthlive.js): the whole library + names as JSON, and a replace that swaps them
+    load: load, save: save, find: findPreset,
+    // profiles: the whole library + names as JSON, and a replace that swaps them
     exportJSON: exportJSON,
     replaceSounds: function (obj) { lib.items.length = 0; for (var k in names) if (k !== 'v') delete names[k]; var r = importJSON(obj || {}); persist('decklib'); persist('names'); if (mounted) { renderTiles(); paintNow(); } return r; },
+    // all notes off + sustain off on every channel
     panic: function () { if (!txCheck([0xB0])) return false; var n = 0; for (var c = 0; c < 16; c++) { if (tx([0xB0 | c, 123, 0], 'raw')) n++; tx([0xB0 | c, 120, 0], 'raw'); tx([0xB0 | c, 64, 0], 'raw'); } return n > 0; },
     // a bank/program (e.g. a MODX Live Set slot: MSB 62, LSB page, PC slot) on the current Part
     program: function (msb, lsb, pc) { if (!txCheck([0xC0])) return false; api.sendProgram(pc, msb, lsb); paintNow(); return true; },
-    persist: function () { persist('decklib'); if (mounted) { renderTiles(); paintNow(); } },
-    // the Performance's own names for Assign knobs 1-8 (Read name from synth fills them), or null
-    assignNames: function () { var p = hubProg(), an = App.store.get('midihub.assignnames', null); var a = an && an[p.msb + '/' + p.lsb + '/' + p.pc]; return Array.isArray(a) ? a : null; },
-    readName: readName,
-    // why a send would reach nothing ({kind, refuse}); the Synth tab's connect panel shows the fix
+    // why a send would reach nothing ({kind, refuse}); the connect panel (js/connect.js) shows the fix
     conn: function () { return api ? connState() : { kind: 'off' }; },
-    // can a channel message go out now? false = refused (toast + the bar says why)
-    check: function () { return !!api && txCheck([0xB0]); },
-    // MODX SysEx from the Deck's MODX view (js/synthdeck-modx.js): ONLY the
-    // MODX Controller library's safe set - dump / parameter requests and the
-    // cited edit-buffer Parameter Changes (never System, never Store) - and
-    // only through this funnel (LUMI guard, SysEx permission, the Hub's send)
-    sysex: function (bytes) {
-      var L = window.MODXLib; if (!api || !L || !isArr(bytes) && !(bytes instanceof Uint8Array)) return false;
-      var b = Array.prototype.slice.call(bytes);
-      if (!L.isAllowedSafeRequest(b) && !L.isAllowedEdit(b)) return false;
-      return tx(b, 'raw');
-    }
+    // can a channel message go out now? false = refused (toast + the panel says why)
+    check: function () { return !!api && txCheck([0xB0]); }
   };
 
   var DECK = {
@@ -1977,14 +1922,14 @@
     init: init, stop: stop, onPart: onPart, onBack: onBack,
     hubKnobs: hubKnobs, map: function (pk) { return deck ? map(pk) : null; }, setControl: setControl, resetMap: resetMap, learn: learn,
     presets: function () { return lib ? lib.items.slice() : []; }, save: save, load: load, recallPlan: recallPlan, cancelLoad: function () { return cancelLoad(); },
-    tab: tab, names: names_, nowText: nowText, tx: tx, undo: UNDO,
+    tab: tab, names: names_, nowText: nowText, tx: tx, undo: UNDO, remote: remote,
     migrate: migrate, exportJSON: exportJSON, importJSON: importJSON,
     scopeFeed: function (bytes, dir, t, portId) { if (window.SLSynthScope && SLSynthScope.feed) return SLSynthScope.feed(bytes, dir, t, portId); },
     scopeFrame: function () { if (window.SLSynthScope && SLSynthScope.frame) return SLSynthScope.frame(); },
     scopeState: function () { return window.SLSynthScope && SLSynthScope.state ? SLSynthScope.state() : null; },
     get scopeRunning() { return !!(window.SLSynthScope && SLSynthScope.running); },
     get held() { return Object.keys(heldSet); },
-    get learning() { return !!learning; } // Map Learn is listening (the remote leaves the Deck alone meanwhile)
+    get learning() { return !!learning; } // Map Learn is listening
   };
   window.SLSynthDeck = DECK;
   if (window.App) App.synthDeck = DECK;

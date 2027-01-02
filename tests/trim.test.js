@@ -60,15 +60,16 @@ const J = JSON.stringify;
 
 // ---- what this app is (A2 and A3b edit these lists) ----
 // the page list of js/app.js (PAGES), in its order; Settings is an overlay page
-// (3.0: the gear pages deck, liveset, midihub, helix and beatpad are pages of this app again: tests/nav + tests/gear;
-// 3.1: the MODX Wave page came before them)
+// (3.0: the gear pages are pages of this app again: tests/nav + tests/gear; 3.1: the MODX Wave page came before them;
+// 3.3: the Synth page 'deck' went, what only it had is on MODX Wave, Live sets and MIDI)
 const PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads',
-  'modxwave', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  'modxwave', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
 // pages that left the app: App.switchTo(id) goes where MOVED in js/app.js says (home when it names no page) and says why
 const STUDIO = { say: /Studio is no longer part of soundLAB\./, to: 'quiz' };
 const MOVED = { arrange: STUDIO, tracks: STUDIO, song: STUDIO, ideas: STUDIO,
   trainer: { say: /Trainer page is gone\. Chord changes are on Guitar › Chords, random ideas on Practice › Today, ear tests in Exercises\./, to: 'chords' },
   synth: { say: /Synth page is gone\..*pick a synth under Keyboard sound/, to: 'piano' },
+  deck: { say: /Synth page is part of MODX Wave now.*Knobs and saved sounds are under Gear › MIDI\./, to: 'modxwave' },
   lumipractice: { say: /LUMI practice page is gone\..*drills are in Practice › Exercises\..*Key lights work on every page/, to: 'piano' } };
 // a tab or pill with one of these names would be a way into a removed page ("Songs" is not "Song")
 const GONE_LABELS = /^(studio|sketch|timeline|editor|song|ideas|trainer|lumi)$/i;
@@ -78,7 +79,7 @@ const GONE_IDS = ['space-btn', 'cx-rec', 'cx-rec-msg', 'wipe', 'set-click', 'set
   'tr-sess-start', 'tr-sess-label', 'tr-sess-list', 'tr-pr-key', 'tr-pr-chal', 'tr-pr-go', 'tr-ear-play', 'tr-ear-grid', 'tr-cc-start', 'tr-cc-count',
   'lp-mode', 'lp-flow', 'lp-kind', 'lp-low', 'lp-channel', 'lp-start', 'lp-stop', 'lp-check', 'lp-next', 'lp-answers', 'lp-input', 'lp-output', 'lp-sound-output', 'lp-arm', 'lp-test'];
 // help tours of removed pages (js/help.js)
-const GONE_TOURS = ['song', 'arrange', 'tracks', 'ideas', 'trainer'];
+const GONE_TOURS = ['song', 'arrange', 'tracks', 'ideas', 'trainer', 'deck'];
 // keys of removed features: no 2.0 code writes or deletes them (same pattern as the Backup skip in js/settings.js)
 const DEAD = '^guitarlab\\.(st\\.|sd\\.|ideas\\.|song\\.|plugins\\.|app\\.space$|app\\.tabStudio$|app\\.click$|pads\\.track$|tr\\.sessions$|tr\\.earBest$|tr\\.earHarm$)';
 

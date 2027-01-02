@@ -6,7 +6,7 @@
 // - a pull goes out as grab, pull (from its start, about 60 a second at most, the last one always) and drop; one Undo step
 // - its list of settings is used, not a copy; what it changes is shown; what it refuses is said in its own words
 // - a load that would lose something is asked about, and only a second tap says "sure"
-// - the Synth page takes the promise back; coming back gives it again and has the sound read once more
+// - the Live sets and MIDI pages take the promise back; coming back gives it again and has the sound read once more
 // - the app closed: soundLAB does it itself after a moment; the app back: it takes over, but not over open changes
 const { run, ok, open, mid, drag, text, g, J, W, OUT, LUMI } = require('./modxwave-kit');
 const app = require('./fake-modxwave');
@@ -115,12 +115,15 @@ async function thePromise(b) {
   await p.evaluate(async l => { __in(l, [0x90, 60, 100]); await __wait(30); __in(l, [0x80, 60, 0]); await __wait(60); }, LUMI);
   n = await notes(p); ok(J(n.filter(q => (q[0] & 0xF0) === 0x90 && q[2]).map(q => q[0] & 15).sort()) === '[0,1]', 'the LUMI plays the two Parts the app says the keys play, straight over MIDI (' + J(n) + ')');
   ok(n.filter(q => (q[0] & 0xF0) === 0x80 || ((q[0] & 0xF0) === 0x90 && !q[2])).length === 2, '   and lets both go');
+  const lit = () => p.evaluate(() => [...document.querySelectorAll('.mw-orb.plays')].map(x => x.dataset.part).join('') + ' ' + [...document.querySelectorAll('.mw-bar.plays')].map(x => x.dataset.part).join('') + ' ' + (document.getElementById('mw-played').hidden ? '' : document.getElementById('mw-played').textContent));
+  await p.evaluate(l => __in(l, [0x90, 60, 100]), LUMI); const on = await lit(); await p.evaluate(l => __in(l, [0x80, 60, 0]), LUMI); const off = await lit();
+  ok(/^2 2 C3\s*100$/.test(on) && /^ {2}/.test(off), 'and the page shows what is played: its note, how hard, and that Part 2 sounds (Part 1 ends at F#2) (“' + on + '”, let go “' + off + '”)');
   await p.evaluate(async l => { for (let i = 0; i < 8; i++) { App.rig.nudge(true); __in(l, [0x90, 62, 90]); __in(l, [0x80, 62, 0]); await __wait(120); } }, LUMI);
   t = await sent(p); ok(t.length === 0, 'linked: not even “who are you?” goes to the MODX' + (t.length ? ': ' + t.slice(0, 3) : ''));
 
-  console.log('# the Synth page takes the promise back'); a.clear();
-  await p.evaluate(() => App.switchTo('deck')); await a.wait(() => a.got('hello').length, 1500);
-  ok(a.got('hello').length === 1 && a.got('hello')[0].m.yield === false && !a.linked(), 'the app is told, before the Synth page asks the MODX anything');
+  console.log('# the Live sets page takes the promise back'); a.clear();
+  await p.evaluate(() => App.switchTo('liveset')); await a.wait(() => a.got('hello').length, 1500);
+  ok(a.got('hello').length === 1 && a.got('hello')[0].m.yield === false && !a.linked(), 'the app is told, before the Live sets page sends the MODX anything');
   a.clear(); await p.evaluate(() => App.switchTo('modxwave')); await a.wait(() => a.got('again').length, 1500);
   ok(J(a.got().map(q => q.m.t + (q.m.yield === undefined ? '' : '=' + q.m.yield))) === '["hello=true","again"]' && a.linked(), 'back on this page: the promise again, and the sound is read once more');
   await p.evaluate(() => App.switchTo('quiz')); await p.waitForTimeout(150); ok(a.linked() && a.clients.length === 1, 'on every other page of soundLAB the app stays awake');
@@ -152,7 +155,7 @@ async function comesAndGoes(b) {
 async function when(b) {
   const a = app.make(); await a.start();
   await Promise.all([(async () => {
-    const p = await page(b, a, { seed: { 'app.tab': 'quiz', 'mw.landed': true } }); await p.waitForFunction(() => window.App && App.active === 'quiz'); await p.waitForTimeout(2300);
+    const p = await page(b, a, { seed: { 'app.tab': 'quiz' } }); await p.waitForFunction(() => window.App && App.active === 'quiz'); await p.waitForTimeout(2300);
     ok(a.opened === 0, 'soundLAB opened on another page, this one never used: nothing is looked for');
     await p.evaluate(() => App.switchTo('modxwave')); await linked(p); ok(await p.evaluate(() => JSON.parse(localStorage.getItem('guitarlab.mw.link'))) === true, 'it answered: that is remembered on this computer');
     const n = a.opened; await p.evaluate(() => App.switchTo('quiz')); await p.reload(); await a.wait(() => a.opened > n, 5000); await a.wait(() => a.linked(), 2000);

@@ -39,7 +39,7 @@ answers them, for every page:
 | Role | How soundLAB knows it | What it gets from soundLAB |
 |---|---|---|
 | **LUMI** (keys and lights) | Its port name says LUMI | Key lights. Never the identity question, never music |
-| **Synth** | The MIDI page's output (`outInfo()`): picked by hand, or found by itself | The LUMI's keys, Thru, the Synth pages' controls, the identity question |
+| **Synth** | The MIDI page's output (`outInfo()`): picked by hand, or found by itself | The LUMI's keys, Thru, what the MODX Wave, Live sets and MIDI pages send, the identity question |
 | **The synth's own keys** | The input its answer came in on (`rig.found[out].in`) | Nothing. soundLAB stays quiet for them and Thru does not send them back |
 | **Another keyboard** | Any other input | Thru passes it on, when Thru is on |
 | **Helix** | Its port name, or Helix Link | Only what the Helix page sends (its own allow-list). Never asked here |
@@ -68,9 +68,9 @@ Web Lock `soundlab-rig`. `App.rig.owner` is `null` (not known yet), `true` or `f
 
 `App.rig.keys()` = `'app'` | `'synth'` | `'both'`, stored in `rig.keys`. The first value comes from
 the old settings (`midihub.lumiPlays` false = `'app'`, `midihub.hear` true = `'both'`, else
-`'synth'`). It is one setting in three places: My gear (**The LUMI plays**: soundLAB | Synth |
-Both), the MIDI page (`#mh-keys`, the same three choices) and the Synth page's keyboard map
-(`#dx-lumibtn`, its short form: On = Synth, Off = soundLAB, and Both reads as On).
+`'synth'`). It is one setting in two places: My gear (**The LUMI plays**: soundLAB | Synth |
+Both) and the MIDI page (`#mh-keys`, the same three choices). What those keys do on the synth
+(channels, bend, Scale Lock, octaves, splits): docs/LUMI-ON-THE-SYNTH.md.
 
 | `keys()` | The LUMI's key sounds | soundLAB's piano for it |
 |---|---|---|
@@ -118,7 +118,7 @@ mutedFrom(port) = "soundLAB plays my keys" is Never
 by soundLAB's piano.
 
 `App.midi.mute(owner, on)`, `muteFrom`, the MIDI page's "App voice" box and the per-page mutes of
-the MIDI page, the Synth page and Live sets are gone. **Never add a mute that a page holds.**
+the MIDI page, the old Synth page and Live sets are gone. **Never add a mute that a page holds.**
 
 ## How the synth is found
 

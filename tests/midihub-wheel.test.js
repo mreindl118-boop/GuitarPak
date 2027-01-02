@@ -10,7 +10,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   const browser = await chromium.launch({ executablePath: env.CHROMIUM });
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 700 } });
   await ctx.addInitScript(() => {
-    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true')); localStorage.setItem('guitarlab.app.lastTab.gear', JSON.stringify('midihub'));
     localStorage.setItem('guitarlab.lights.on', 'false');
     window.__sent = [];
     const inp = { id: 'in1', name: 'MODX-1', state: 'connected', onmidimessage: null };
@@ -21,7 +21,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.GEAR_URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'midihub');
   await page.evaluate(() => App.rig.settled());       // (3.0: soundLAB asks the port who it is once, right after Connect)
   await page.evaluate(() => { App.switchTo('midihub'); });
   await page.waitForSelector('.mh-knob[data-cc="7"]', { state: 'visible' });

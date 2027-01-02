@@ -224,7 +224,7 @@
     return t.tagName === 'SELECT' || t.tagName === 'INPUT' || stepper(t);
   }
   // a slider / knob / number box steps itself with the arrow keys: it keeps
-  // them (the Deck's strips, the Hub's knobs); Page Up / Down still advance
+  // them (the faders of the MODX Wave page, the Hub's knobs); Page Up / Down still advance
   function stepper(t) {
     var role = t.getAttribute && t.getAttribute('role');
     return role === 'slider' || role === 'spinbutton' || (t.tagName === 'INPUT' && /^(range|number)$/i.test(t.type || ''));

@@ -41,18 +41,18 @@ window.App = (function () {
   // Settings is deliberately NOT in the list: it's an overlay page opened by
   // the ever-present gear in the header, from any page.
   // ONE APP AGAIN (3.0; Matt: "we need this to be a seamless app ... all things
-  // should feel seamless and linked not a tangle of wires"): the Synth, Helix and
+  // should feel seamless and linked not a tangle of wires"): the synth, Helix and
   // Beat Pad pages are pages of soundLAB like any other. There is no second
   // document (gear.html only forwards here), no side panel, no pop-out window:
   // ONE page list, ONE MIDI service, ONE top bar.
-  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'modxwave', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'modxwave', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
   var HOME = PAGES[0];
   var SPACE_LABELS = {
     metronome: 'Metronome', fretboard: 'Fretboard', tab: 'Tab', notation: 'Notation',
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
     theory: 'Circle of fifths', settings: 'Settings', shed: 'Woodshed',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
+    quiz: 'Exercises', midihub: 'MIDI', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
   };
   // overlays live outside the page list: the metronome opens as a SHEET over
   // whatever page you're on (corner icon), settings toggles in place (gear)
@@ -70,9 +70,9 @@ window.App = (function () {
     { id: 'gvoice', label: 'Voice', icon: 'mic', pages: ['vocal'] },
     { id: 'gplay', label: 'Songs', icon: 'note', pages: ['songs', 'jam'] },
     // the gear pages are one section of the app (2.7-2.8: soundLAB Gear, a second page and a side panel):
-    // MODX Wave (js/modxwave.js, 3.1: shaping the MODX's sound; Synth is its older page), Synth (js/synthtab.js), Live sets (js/synthlive.js),
-    // Helix (js/helix.js), Beat Pad (js/beatpad.js), MIDI (js/midihub.js)
-    { id: 'ggear', label: 'Gear', icon: 'dial', pages: ['modxwave', 'deck', 'liveset', 'helix', 'beatpad', 'midihub'] }
+    // MODX Wave (js/modxwave.js, 3.1: the MODX's sound; 3.3: the older Synth page is part of it), Live sets
+    // (js/synthlive.js), Helix (js/helix.js), Beat Pad (js/beatpad.js), MIDI (js/midihub.js)
+    { id: 'ggear', label: 'Gear', icon: 'dial', pages: ['modxwave', 'liveset', 'helix', 'beatpad', 'midihub'] }
   ];
   // short member names for the strip (fall back to SPACE_LABELS)
   var SUB_LABELS = {
@@ -80,7 +80,7 @@ window.App = (function () {
     chords: 'Chords', theory: 'Circle', songs: 'Songs', jam: 'Jam',
     shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
+    quiz: 'Exercises', midihub: 'MIDI', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
   };
 
   function groupOf(name) {
@@ -99,7 +99,7 @@ window.App = (function () {
   //            when an APK is actually built. Older APKs read nothing else, so
   //            this must never run ahead of the real file: when it did, the
   //            Android app kept downloading the same old APK in a loop.
-  var APP_VERSION = '3.2.0';
+  var APP_VERSION = '3.6.0';
   if (window.SLDiag) { SLDiag.version(APP_VERSION); SLDiag.page(function () { return window.App && App.active; }); } // js/diag.js: the quiet crash record
   var UPDATE_INFO_URL = 'https://raw.githubusercontent.com/mreindl118-boop/GuitarPak/main/version.json';
 
@@ -838,7 +838,8 @@ window.App = (function () {
     ideas:   { say: 'The Studio is no longer part of soundLAB.' },
     trainer: { to: 'chords', ms: 9000, say: 'The Trainer page is gone. Chord changes are on Guitar › Chords, random ideas on Practice › Today, ear tests in Exercises.' },
     synth:   { to: 'piano', ms: 7000, say: 'The Synth page is gone. It was this keyboard: pick a synth under Keyboard sound, above the keys.' },
-    lumipractice: { to: 'piano', ms: 7000, say: 'The LUMI practice page is gone. Play-the-note and play-the-chord drills are in Practice › Exercises. Key lights work on every page.' }
+    lumipractice: { to: 'piano', ms: 7000, say: 'The LUMI practice page is gone. Play-the-note and play-the-chord drills are in Practice › Exercises. Key lights work on every page.' },
+    deck:    { to: 'modxwave', ms: 7000, say: 'The Synth page is part of MODX Wave now: the sound, its Parts, Scenes and keys. Knobs and saved sounds are under Gear › MIDI.' }
   };
   // an id that is not a page of this app (an old link, a stored tab) goes
   // where MOVED says, and otherwise to the home page — never to a blank screen
@@ -1551,7 +1552,7 @@ window.App = (function () {
     // the dropdown's two toggles: the keyboard's LEDs show the scale, and
     // scale lock (only in-key notes play)
     var ledB = document.getElementById('cx-led'), lockB = document.getElementById('cx-lock'), bendB = document.getElementById('cx-bend'), bendAmt = document.getElementById('cx-bendamt'),
-      bendAmtIn = document.getElementById('cx-bendamt-in'), bendAmtV = document.getElementById('cx-bendamt-v'), tnote = document.getElementById('cx-tnote');
+      bendAmtIn = document.getElementById('cx-bendamt-in'), bendAmtV = document.getElementById('cx-bendamt-v'), bendLine = document.getElementById('cx-bendline'), tnote = document.getElementById('cx-tnote');
     var colorOptions = document.createElement('div');
     colorOptions.className = 'seg cx-colors'; colorOptions.setAttribute('role', 'group');
     colorOptions.setAttribute('aria-label', 'LUMI and screen pitch colors');
@@ -1576,17 +1577,19 @@ window.App = (function () {
       var bd = !!(m && m.bendOn);
       if (bendB) { bendB.classList.toggle('active', bd); bendB.setAttribute('aria-pressed', String(bd)); }
       if (bendAmt) {
-        bendAmt.hidden = !bd;
-        var per = Math.max(1, Math.min(12, Math.round((m ? m.bendRange : 48) / 48)));
-        if (document.activeElement !== bendAmtIn) bendAmtIn.value = String(per);
-        bendAmtV.textContent = per === 12 ? '1 octave' : per + (per === 1 ? ' half step' : ' half steps');
+        // (3.5: one amount, the same as the handle in the LUMI tab of Gear > MODX Wave; js/lumitouch.js)
+        var touch = App.lumiTouch, far = touch ? touch.n || 0 : 0;
+        bendAmt.hidden = !bd; bendLine.hidden = !bd || !touch || !touch.here();
+        if (document.activeElement !== bendAmtIn) bendAmtIn.value = String(far);
+        bendAmtV.textContent = !far ? 'auto' : far === 12 ? '1 octave' : far + (far === 1 ? ' half step' : ' half steps');
+        bendAmtIn.setAttribute('aria-valuetext', bendAmtV.textContent);
       }
       if (!tnote) return;
       var sc = Theory.SCALES[curScale()], name = Theory.pcName(curRoot(), Theory.keyNames(curRoot(), curScale())) + ' ' + (sc ? sc.name.replace(/\s*\(.*\)$/, '') : '');
       var msg = [];
       if (led && m && m.displayState) msg.push(m.displayState.reason);
       if (bd && lk) msg.push('Key Bend with Scale Lock: a bend skips the notes outside the scale and glides to the next scale note.');
-      else if (bd) msg.push('Key Bend on: slide or wiggle a key to bend its pitch. Bend strength = how far one key of sliding goes (up to an octave). A bent key changes color toward the note it reaches.');
+      else if (bd) msg.push('Key Bend on: slide or wiggle a key to bend its pitch. Bend strength = how far a full slide goes (auto = as far as the sound itself does, or up to an octave). A bent key changes color toward the note it reaches.');
       if (lk) msg.push('Only ' + name + ' pitched notes play across tools, playback and MIDI. Drums and recorded/live audio keep their own sound.');
       tnote.textContent = msg.join(' ');
       tnote.hidden = !msg.length;
@@ -1603,10 +1606,9 @@ window.App = (function () {
       bendB.innerHTML = icon('spline', 15) + ' Key Bend';
       bendB.addEventListener('click', function () { if (App.midi && App.midi.setBendOn) App.midi.setBendOn(!App.midi.bendOn); paintToggles(); });
     }
-    if (bendAmtIn) bendAmtIn.addEventListener('input', function () {
-      if (App.midi && App.midi.setBendRange) App.midi.setBendRange(48 * parseInt(bendAmtIn.value, 10));
-    });
-    ['fb:set', 'lights:led', 'lights:display-enabled', 'help:level', 'midi:state', 'scale:lock', 'midi:bendon'].forEach(function (ev) { on(ev, paintToggles); });
+    if (bendAmtIn) bendAmtIn.addEventListener('input', function () { if (App.lumiTouch) App.lumiTouch.set('slide', { n: parseInt(bendAmtIn.value, 10) || null }); });
+    if (bendLine) bendLine.addEventListener('click', function () { setCtx(false); App.switchTo('modxwave'); if (window.SLModxWave) SLModxWave.touch('slide'); });
+    ['fb:set', 'lights:led', 'lights:display-enabled', 'help:level', 'midi:state', 'scale:lock', 'midi:bendon', 'lumi:shape'].forEach(function (ev) { on(ev, paintToggles); });
     if (cbtn) cbtn.addEventListener('click', paintToggles);
     paintToggles();
     refreshAll();

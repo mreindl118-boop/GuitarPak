@@ -5,7 +5,7 @@
 // live app, the 1.x 'guitarlab-*' caches it replaces.
 var BETA = /\/next\/$/.test(self.registration.scope);
 var PREFIX = BETA ? 'sl2-next-' : 'sl2-live-';
-var CACHE = PREFIX + 'v69';
+var CACHE = PREFIX + 'v73';
 var WAITS = PREFIX + 'waits'; // marker: the active worker understands 'skip-waiting'
 var ASSETS = [
   '.',
@@ -27,6 +27,7 @@ var ASSETS = [
   'js/note-palette.js',
   'js/lumi-blocks.js',
   'js/midi.js',
+  'js/lumitouch.js',
   'js/rig.js',
   'js/clock.js',
   'js/midiguitar.js',
@@ -63,6 +64,9 @@ var ASSETS = [
   'js/voice-dsp.js',
   'js/voice-tune.js',
   'js/voice-tune-worklet.js',
+  'js/voice-notes.js',
+  'js/voice-notes-worklet.js',
+  'js/voiceplay.js',
   'js/sidetone-dsp.js',
   'js/sidetone-worklet.js',
   'js/theorytab.js',
@@ -81,14 +85,14 @@ var ASSETS = [
   'js/synthdeck-maps.js',
   'js/synthdeck-scope.js',
   'js/synthdeck.js',
-  'js/modx-lib.js',
-  'js/synthdeck-modx.js',
   'js/modx-wire.js',
   'js/modx.js',
   'js/modx-look.js',
   'js/modx-paint.js',
+  'js/lumi-zones.js',
+  'js/lumipanel.js',
   'js/modxwave.js',
-  'js/synthtab.js',
+  'js/connect.js',
   'js/synthlive.js',
   'data/modx-performances.json',
   'js/xp.js',

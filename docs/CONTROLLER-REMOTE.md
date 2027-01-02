@@ -59,7 +59,9 @@ The active page decides, through its module hook `onRemote(action, info)`:
 | Practice › Today | Start the next open block · when the time is up, open the check-in · with the last open block running, the check-in ("I'm done") | Open the running block's tool again (a paused clock goes on) | Pause the running block |
 | Fretboard / Tab / Notation runner, Songs | Play / pause | Restart | Stop |
 | Chords: one-minute chord changes (while a run goes) | Count a chord change | — | End the run |
-| Live sets, the Deck | Next slot (or next program; never while the Deck's Map Learn listens) | Previous | — |
+| MODX Wave | The next Scene (1 to 8) | The Scene before | — |
+| Live sets | The next slot | The slot before | — |
+| MIDI, view Controls | The next program of the synth (never while its Map's Learn listens) | The program before | — |
 
 The order of checks:
 1. A help tour takes the action first: Next and Back move through it, Stop closes it.

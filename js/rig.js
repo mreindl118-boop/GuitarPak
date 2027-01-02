@@ -65,6 +65,7 @@
   function isLumi(n) { return /lumi/i.test(n || '') && !/modx|montage|helix|stadium|seaboard|lightpad|virtual|loopback|loopmidi|thru|through/i.test(n || ''); }
   // ports that are never asked who they are
   var SKIP_RE = /lumi|roli|seaboard|lightpad|helix|stadium|line\s?6|wavetable|microsoft|virtual|loopback|loopmidi|loopbe|\biac\b|thru|through/i;
+  function skip(n) { var m = M(); return SKIP_RE.test(n) || !!(m && m.isLoop && m.isLoop(n)); }      // (a loop port, whatever its name: FL Studio's cable)
   // a port name that says what the device is (anything else is "a plain port": a MIDI box, a cable)
   var NAMED_RE = /modx|montage|motif|yamaha|roland|korg|nord|kronos|nautilus|fantom|juno|jupiter|moog|sequential|prophet|arturia|novation|launchkey|waldorf|elektron|kawai|casio|kurzweil|synth|piano|lumi|roli|helix|stadium|wavetable|microsoft/i;
 
@@ -308,7 +309,7 @@
       if (opts.loud && !probing.loud) { probing.loud = true; emit(); }
       return probing.promise;
     }
-    var info = outInfo(), list = outputs().filter(function (p) { return !SKIP_RE.test(p.name || ''); });
+    var info = outInfo(), list = outputs().filter(function (p) { return !skip(p.name || ''); });
     var mine = function (p) { return !info.none && !info.shared && String(p.id) === String(info.id); }, rest = [];
     list.sort(function (a, b) { return (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0); });
     var one = opts.only ? function (p) { return p.name === opts.only; } : !opts.all && info.picked && !info.none && !info.shared ? mine : null;
@@ -371,7 +372,7 @@
     if (pair && (!live[pair] || live[pair].miss || now() - live[pair].ok > 1000) && (heard(pair) || outInfo().name !== shownOut)) emit();
     // something speaks on an input nobody knows, and no look is on (the synth was switched on
     // after soundLAB; or it answered too late, it was busy): ask once more who is there
-    if (!run && !pair && inName && !probeT && !woke[inName] && !SKIP_RE.test(inName) && canProbe()) { woke[inName] = true; soon(); }
+    if (!run && !pair && inName && !probeT && !woke[inName] && !skip(inName) && canProbe()) { woke[inName] = true; soon(); }
     if (!b || b[0] !== 0xF0 || !run || !run.cur) return;
     var id = identity(b);
     if (!id || isLumi(inName) || run.seen[inName]) return;   // (a device answers once: the first output asked keeps it)
@@ -422,7 +423,7 @@
     }, 500);
   }
   App.on('midi:state', function () { autoProbe(); emit(); });
-  // it is still being found out which port the synth is on (the Synth page reads the MODX after that)
+  // it is still being found out which port the synth is on (js/modx.js reads the MODX after that)
   function looking() { return !!(probeT || lateT || probing); }
   // resolves once the look that starts by itself is over (suites wait for it before they count bytes)
   function settled() {

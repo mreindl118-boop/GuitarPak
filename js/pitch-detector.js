@@ -33,10 +33,13 @@
     var minLag = Math.max(2, Math.floor(rate / maxHz));
     var maxLag = Math.min(Math.floor(rate / minHz), Math.floor(n / 2));
     if (minLag >= maxLag) return null;
-    var width = n - maxLag, nsdf = new Float32Array(maxLag + 2), lag;
+    // near (seconds; js/voice-notes.js): each lag is compared over the NEWEST part of the window only, `near` long or one
+    // and a quarter of its own period, so a voice is heard within a period or two of its start. Without it: all of it.
+    var width = n - maxLag, near = Math.round(finite(options.near, 0) * rate), from = 0, nsdf = new Float32Array(maxLag + 2), lag;
     for (lag = 2; lag <= maxLag; lag++) {
       var correlation = 0, energy = 0;
-      for (i = 0; i < width; i++) {
+      if (near) { width = Math.min(n - lag, Math.max(near, Math.ceil(lag * 1.25))); from = n - lag - width; }
+      for (i = from; i < from + width; i++) {
         var a = x[i], b = x[i + lag]; correlation += a * b; energy += a * a + b * b;
       }
       nsdf[lag] = energy > 0 ? 2 * correlation / energy : 0;

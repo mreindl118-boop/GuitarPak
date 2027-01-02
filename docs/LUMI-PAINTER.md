@@ -89,7 +89,7 @@ All of this goes through the one keybed API (`guide`, `reveal`, `hideLayout`,
 | Songs, Woodshed, Charts, Voice | their now/next targets (`guide`) |
 | Exercises | layout hidden during a question, answers revealed (`hideLayout`, `reveal`); weak spots "Light them on the LUMI" |
 | Pads | only its 8 pad keys on a dark LUMI (`claim` + `light`) |
-| Synth Deck, Live set, Hub | with a key split (the Hub's split, or a read Performance whose Parts cover different keys): each key in its Part's keyboard-map color (`claim` + `light`, new); no split: the scale |
+| MODX Wave, Live sets, MIDI | with a key split (the MIDI page's split, or a MODX sound whose Parts lie side by side): each key in its Part's color on the MODX Wave page (`claim` + `light`, js/lumi-zones.js); no split: the scale |
 
 ## API
 
@@ -120,5 +120,5 @@ traffic. `lights` and `colors` keep testing the note path (`lights` with
   screen on the Keys, Chords and Jam pages.
 - Lights & help Off / LUMI Display off return the LUMI to its own program,
   and closing soundLAB does too.
-- Split zones on the Synth Deck with the MODX.
+- Split zones with the MODX (MODX Wave, Live sets, MIDI).
 - Windows Bluetooth (WinRT MIDI): SysEx reaches the LUMI.

@@ -30,6 +30,7 @@
  *                                              voicing across the neck (curated + generated)
  *   Theory.chordVoicing(frets, tuningMidi?) -> midi numbers for sounding strings (low first)
  *   Theory.chordName(rootPc, quality, preferFlat)
+ *   Theory.chordOf(midis, names)            the chord these notes make: 'Dm7', 'C/E', '' = no name for it
  *   Theory.fretMidi(stringIdx, fret, tuningId='standard')   stringIdx 0 = low E
  */
 window.Theory = (function () {
@@ -473,6 +474,21 @@ window.Theory = (function () {
     return pcName(rootPc, preferFlat) + (QUALITIES[quality] ? QUALITIES[quality].symbol : '');
   }
 
+  // The chord a handful of notes make, in any octave; one note = its name, '' = no name for it. The lowest note is
+  // tried as the root first: C E G A is C6, the same with A below it Am7. names = what pcName takes (keyNames(...)).
+  var MORE_CHORDS = { '0,7': '5', '0,2,4,7': 'add2', '0,2,3,7': 'm(add2)', '0,4,7,9': '6', '0,3,7,9': 'm6', '0,5,7,10': '7sus4' };
+  function chordOf(midis, names) {
+    var up = function (a, b) { return a - b; }, pcs = [], i, iv, id, sym;
+    midis.slice().sort(up).forEach(function (m) { if (pcs.indexOf(mod12(m)) < 0) pcs.push(mod12(m)); });
+    if (pcs.length < 2) return pcs.length ? pcName(pcs[0], names) : '';
+    for (i = 0; i < pcs.length; i++) {
+      iv = pcs.map(function (p) { return mod12(p - pcs[i]); }).sort(up); id = matchQuality(iv);
+      sym = id ? QUALITIES[id].symbol : MORE_CHORDS[iv.join(',')];
+      if (sym !== undefined) return pcName(pcs[i], names) + sym + (i ? '/' + pcName(pcs[0], names) : '');
+    }
+    return '';
+  }
+
   function fretMidi(stringIdx, fret, tuningId) {
     var t = TUNINGS[tuningId || 'standard'];
     return t.midi[stringIdx] + fret;
@@ -646,6 +662,7 @@ window.Theory = (function () {
     chordVoicings: chordVoicings,
     chordVoicing: chordVoicing,
     chordName: chordName,
+    chordOf: chordOf,
     fretMidi: fretMidi,
     exercisePath: exercisePath,
     exerciseSeq: exerciseSeq,

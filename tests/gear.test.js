@@ -5,8 +5,8 @@
 // MIDI connections, two Connect steps and keys that reached the synth only while
 // the other document showed the right page. Now:
 //   index.html = soundLAB, all of it: Practice | Guitar | Keys | Voice | Songs |
-//     Gear. The Gear tab holds MODX Wave (3.1), Synth, Live sets, Helix, Beat Pad and MIDI as normal
-//     pages. No iframe, no panel, no pop-out, no second document.
+//     Gear. The Gear tab holds MODX Wave (3.1; the Synth page became part of it in 3.3), Live sets,
+//     Helix, Beat Pad and MIDI as normal pages. No iframe, no panel, no pop-out, no second document.
 //   gear.html only forwards an old link or shortcut to index.html, on the Gear tab.
 //   Two WINDOWS of soundLAB (the installed app and a browser tab) still share one
 //     store: the key and tempo set in one follow in the other (storage events).
@@ -32,17 +32,18 @@ const J = JSON.stringify;
   const a = await sl.evaluate(() => ({ active: App.active, tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'),
     old: ['appId', 'docked', 'bind', 'gearDock', 'openApp', 'appUrl', 'setSpace', 'space'].filter(k => k in App),
     cross: !!document.querySelector('.tabbar-space, [data-space], .tabbar-gear, .tabbar-sep, .tag-gear'), frames: document.querySelectorAll('iframe').length,
-    panels: ['modxwave', 'deck', 'liveset', 'midihub', 'helix', 'beatpad'].filter(p => !document.getElementById('panel-' + p)),
-    code: ['SLMidiHub', 'SLSynthDeck', 'SLSynthTab', 'SLSynthLive', 'SLHelix', 'SLDeckModx', 'SLModxWave', 'SLBeatPad', 'SLControllerLink', 'SLQuiz', 'Woodshed'].filter(k => !window[k]),
+    panels: ['modxwave', 'liveset', 'midihub', 'helix', 'beatpad'].filter(p => !document.getElementById('panel-' + p)),
+    code: ['SLMidiHub', 'SLSynthDeck', 'SLConnect', 'SLSynthLive', 'SLHelix', 'SLLumiZones', 'SLModxWave', 'SLBeatPad', 'SLControllerLink', 'SLQuiz', 'Woodshed'].filter(k => !window[k]),
     scripts: [...document.scripts].map(s => s.getAttribute('src') || '').filter(s => /bind\.js|geardock|gear-inbox/.test(s)),
     title: document.title, manifest: document.querySelector('link[rel=manifest]').getAttribute('href') }));
   ok(a.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear', 'six sections, Gear the last of them: ' + a.tabs);
   ok(a.active === 'quiz', 'a first start opens Exercises');
-  ok(a.panels.length === 0 && a.code.length === 0, 'the MODX Wave, Synth, Helix and Beat Pad pages and their code are here, beside the practice pages: ' + J([a.panels, a.code]));
+  ok(a.panels.length === 0 && a.code.length === 0, 'the MODX Wave, Live sets, Helix and Beat Pad pages and their code are here, beside the practice pages: ' + J([a.panels, a.code]));
   ok(a.old.length === 0 && !a.cross && a.frames === 0 && a.scripts.length === 0, 'no second app: no app id, bind, dock, crossing button, GEAR badge or iframe: ' + J([a.old, a.cross, a.frames, a.scripts]));
   ok(/^soundLAB/.test(a.title) && a.manifest === 'manifest.webmanifest', 'one title, one manifest');
-  const gone = ['js/bind.js', 'js/geardock.js', 'js/gear-inbox.js', 'gear.webmanifest', 'icons/gear.svg', 'icons/gear-192.png', 'icons/gear-512.png', 'icons/gear.ico', 'docs/GEAR-PANEL.md'].filter(f => fs.existsSync(path.join(env.ROOT, f)));
-  ok(gone.length === 0, 'the panel, the bind, the inbox and the Gear manifest and icons are off the disk: ' + J(gone));
+  const gone = ['js/bind.js', 'js/geardock.js', 'js/gear-inbox.js', 'gear.webmanifest', 'icons/gear.svg', 'icons/gear-192.png', 'icons/gear-512.png', 'icons/gear.ico', 'docs/GEAR-PANEL.md',
+    'js/synthtab.js', 'js/synthdeck-modx.js', 'js/modx-lib.js'].filter(f => fs.existsSync(path.join(env.ROOT, f)));
+  ok(gone.length === 0, 'the panel, the bind, the inbox, the Gear manifest and icons and the old Synth page are off the disk: ' + J(gone));
 
   console.log('# the Gear tab');
   const g = await sl.evaluate(async () => {
@@ -58,8 +59,8 @@ const J = JSON.stringify;
     App.switchTo('helix'); await w(100);
     return { first, pills, seen, helix: App.active, go: document.getElementById('cx-go').children.length, led: !!document.getElementById('cx-led') && !document.getElementById('cx-led').hidden, tab: App.store.get('app.tab') };
   });
-  ok(g.first === 'modxwave' && g.pills === 'MODX Wave*|Synth|Live sets|Helix|Beat Pad|MIDI', 'Gear opens on the MODX Wave page (3.1); its pages: ' + g.pills);
-  ok(g.seen.length === 6 && g.seen.every(r => r[1] && r[2] && r[3] && r[4] === 'Gear'), 'every Gear page opens in this window, built, under the Gear tab: ' + J(g.seen));
+  ok(g.first === 'modxwave' && g.pills === 'MODX Wave*|Live sets|Helix|Beat Pad|MIDI', 'Gear opens on the MODX Wave page (3.1); its pages: ' + g.pills);
+  ok(g.seen.length === 5 && g.seen.every(r => r[1] && r[2] && r[3] && r[4] === 'Gear'), 'every Gear page opens in this window, built, under the Gear tab: ' + J(g.seen));
   ok(g.helix === 'helix' && g.tab === 'helix', 'App.switchTo("helix") goes to Helix, and it is the page to come back to: ' + J([g.helix, g.tab]));
   ok(g.go > 0 && g.led, 'on a Gear page the key menu is the same one: "Use the key on" row and the LUMI Display switch: ' + J([g.go, g.led]));
   await sl.reload(); await sl.waitForFunction(() => window.App && App.active); await sl.waitForTimeout(200);
@@ -70,7 +71,7 @@ const J = JSON.stringify;
   const gp = await ctx.newPage(); gp.on('pageerror', e => errs.push(e.message));
   await gp.goto(env.GEAR_URL); await gp.waitForFunction(() => window.App && App.active); await gp.waitForTimeout(250);
   const r1 = await gp.evaluate(() => ({ at: location.pathname.split('/').pop(), active: App.active, tabs: document.querySelectorAll('#tabbar .tabbar-btn').length }));
-  ok(r1.at === 'index.html' && r1.active === 'deck' && r1.tabs === 6, 'gear.html forwards to soundLAB, on the Synth page: ' + J(r1));
+  ok(r1.at === 'index.html' && r1.active === 'modxwave' && r1.tabs === 6, 'gear.html forwards to soundLAB, on the MODX Wave page: ' + J(r1));
   await gp.evaluate(() => localStorage.setItem('guitarlab.app.lastTab.gear', JSON.stringify('beatpad'))); // what a 2.8 Gear window left behind
   await gp.goto(env.GEAR_URL); await gp.waitForFunction(() => window.App && App.active); await gp.waitForTimeout(250);
   ok(await gp.evaluate(() => App.active) === 'beatpad', 'an old Gear window that was left on the Beat Pad opens there');
@@ -83,10 +84,10 @@ const J = JSON.stringify;
   await gp.waitForTimeout(300);
   const k = await gp.evaluate(() => ({ root: document.getElementById('cx-root').value, scale: document.getElementById('cx-scale').value, bpm: document.getElementById('cx-bpm').value }));
   ok(k.root === '7' && k.scale === 'dorian' && k.bpm === '96', 'a key and tempo picked in one window show in the other at once: ' + J(k));
-  await gp.evaluate(() => App.emit('fb:set', { source: 'preset', root: 2, scale: 'major', mode: 1 })); // a Synth preset sets the app key
+  await gp.evaluate(() => App.emit('fb:set', { source: 'preset', root: 2, scale: 'major', mode: 1 })); // a saved sound sets the app key
   await sl.waitForTimeout(300);
   const k2 = await sl.evaluate(() => ({ root: document.getElementById('cx-root').value, scale: document.getElementById('cx-scale').value, stored: App.store.get('fb.root') }));
-  ok(k2.root === '2' && k2.scale === 'major' && k2.stored === 2, 'a key a Synth preset sets is kept, and the other window follows: ' + J(k2));
+  ok(k2.root === '2' && k2.scale === 'major' && k2.stored === 2, 'a key a saved sound sets is kept, and the other window follows: ' + J(k2));
 
   console.log('# Follow Spotify and the key menu, on a Gear page');
   const np = await gp.evaluate(() => ({ np: !!(App.nowPlaying && App.nowPlaying.setOn), sec: !!document.querySelector('#cx-np'), ac: !!App.activeChords, chip: !!document.getElementById('ac-chip'),
@@ -114,24 +115,23 @@ const J = JSON.stringify;
   });
   const lerrs = [];
   const lg = await lctx.newPage(); lg.on('pageerror', e => lerrs.push(e.message));
-  await lg.goto(env.GEAR_URL); await lg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.active === 'deck'); await lg.waitForTimeout(600);
+  await lg.goto(env.GEAR_URL); await lg.waitForFunction(() => window.App && App.midi && App.midi.ready && App.active === 'modxwave'); await lg.waitForTimeout(600);
   const lr = await lg.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
     const n0 = __lumi.length;
     App.midi.guide([60, 64, 67], [72]); await w(300);
-    const onDeck = __lumi.length - n0;
-    for (const p of ['modxwave', 'liveset', 'midihub', 'helix', 'beatpad', 'piano']) { App.switchTo(p); await w(200); }
-    return { onDeck, asked: __asked, chip: !!document.getElementById('cx-led') && !document.getElementById('cx-led').hidden, state: App.midi.displayState && App.midi.displayState.connected };
+    const here = __lumi.length - n0;
+    for (const p of ['liveset', 'midihub', 'helix', 'beatpad', 'piano']) { App.switchTo(p); await w(200); }
+    return { here, asked: __asked, chip: !!document.getElementById('cx-led') && !document.getElementById('cx-led').hidden, state: App.midi.displayState && App.midi.displayState.connected };
   });
-  ok(lr.onDeck > 0 && lr.chip, 'on the Synth page soundLAB lights the LUMI and the key menu has the LUMI Display switch: ' + J(lr));
+  ok(lr.here > 0 && lr.chip, 'on the MODX Wave page soundLAB lights the LUMI and the key menu has the LUMI Display switch: ' + J(lr));
   ok(lr.asked === 1, 'ONE MIDI connection for every page (the browser was asked once): ' + lr.asked);
   ok(lerrs.length === 0, 'no page errors with a LUMI' + (lerrs.length ? ': ' + lerrs.join(' | ') : ''));
 
   // HIDDEN MEANS HIDDEN (3.0). A class with a display of its own (.row, .mh-chk, label.field) used to
-  // beat the hidden attribute: the MIDI page's Connect button stayed after connecting, the Synth
-  // page's Add bank form and the Player's Change key row were always open. css/style.css now has
-  // [hidden]{display:none !important}; the one element shown on purpose is the MIDI page's Control
-  // view while the Synth page borrows it (js/synthtab.js).
+  // beat the hidden attribute: the MIDI page's Connect button stayed after connecting, its Add bank
+  // form and the Player's Change key row were always open. css/style.css now has
+  // [hidden]{display:none !important}.
   console.log('# hidden means hidden');
   const shown = await lg.evaluate(async () => {
     const w = ms => new Promise(r => setTimeout(r, ms));
@@ -140,7 +140,6 @@ const J = JSON.stringify;
       document.querySelectorAll('[hidden]').forEach(el => {
         if (getComputedStyle(el).display === 'none') return;
         for (let a = el.parentElement; a; a = a.parentElement) if (getComputedStyle(a).display === 'none') return;
-        if (el.matches('#panel-deck .mh-view[data-view=control]')) return;      // the Synth page's borrowed view
         const name = el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className).trim().split(/\s+/).join('.');
         (found[name] = found[name] || []).push(where);
       });

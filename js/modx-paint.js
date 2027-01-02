@@ -7,6 +7,7 @@
  *   waveAt / noteAt   where things are in the two pictures (the page puts its handles there)
  *   wave, note        the big pictures; dot = a handle's circle, with its arc from the middle to where it is now
  *   knob, scene, keys the Super Knob, the little body of a Scene, the 88 keys
+ *   wheel             a wheel in its slot, as beside the keys of the MODX (3.4)
  *   made, flow, space the three pictures of Inside
  *   mini              the little line over a group of faders (an SVG path, not a canvas)
  *   COLOURS: every control has one (TINT), every Part has one (PARTS), the whole sound is teal (WHOLE).
@@ -158,6 +159,35 @@
     for (n = 24; n <= HI; n += 12) g.fillText(K.noteName(n), (keyL(n) + 0.5 / WHITES) * w, h - 4);
   }
 
+  // A WHEEL in its slot, seen from the front: ribs that turn away at the top and at the bottom, a bright notch that turns with
+  // it, and at its left a strip of light from where it rests to where it is. v = -1..1 with mid (it rests in the middle), else
+  // 0..1; on = something moves it
+  var RIB = 0.17, TURN = 0.98;
+  function slab(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+  function wheel(g, w, h, v, mid, on) {
+    var x = 11, bw = w - x - 3, cy = h / 2, r = h / 2 - 3, a = mid ? v * TURN : (v * 2 - 1) * TURN, i, t, y, c, s, top, to;
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = 'rgb(6,7,10)'; slab(g, 0, 0, w, h, 9); g.fill(); g.strokeStyle = css(WHITE, 0.13); g.lineWidth = 1; slab(g, 0.5, 0.5, w - 1, h - 1, 8.5); g.stroke();
+    // the strip of light
+    g.lineCap = 'round'; g.lineWidth = 3; g.strokeStyle = css(WHITE, 0.10); g.beginPath(); g.moveTo(6, 8); g.lineTo(6, h - 8); g.stroke();
+    top = (h - 16) * (mid ? 0.5 : 1); y = mid ? cy : h - 8; to = y - v * top;
+    if (Math.abs(to - y) > 0.5) { g.strokeStyle = css(WHOLE, on ? 1 : 0.8); if (on) { g.shadowColor = css(WHOLE, 0.9); g.shadowBlur = 7; } g.beginPath(); g.moveTo(6, y); g.lineTo(6, to); g.stroke(); g.shadowBlur = 0; }
+    if (mid) { g.fillStyle = css(WHITE, 0.55); g.fillRect(3, cy - 0.75, 6, 1.5); }
+    // the wheel: round, so it is light in the middle and dark at both ends
+    g.save(); slab(g, x, 3, bw, h - 6, 6); g.clip();
+    s = g.createLinearGradient(0, 3, 0, h - 3); s.addColorStop(0, 'rgb(13,14,19)'); s.addColorStop(0.22, 'rgb(38,40,50)'); s.addColorStop(0.5, on ? 'rgb(92,97,114)' : 'rgb(76,80,95)'); s.addColorStop(0.78, 'rgb(34,36,45)'); s.addColorStop(1, 'rgb(9,10,14)');
+    g.fillStyle = s; g.fillRect(x, 3, bw, h - 6);
+    for (i = -18; i <= 18; i++) {
+      t = i * RIB + a; if (Math.abs(t) > 1.5 || (i > -2 && i < 2)) continue;
+      y = cy - r * Math.sin(t); c = Math.cos(t); g.fillStyle = 'rgba(0,0,0,' + (0.62 * c).toFixed(3) + ')'; g.fillRect(x, y, bw, 1 + 1.5 * c); g.fillStyle = css(WHITE, 0.17 * c); g.fillRect(x, y + 1 + 1.5 * c, bw, 1);
+    }
+    // the notch
+    y = cy - r * Math.sin(a); c = Math.cos(a); t = 2 + 3.4 * c;
+    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, y - t, bw, 2 * t); if (on) { g.shadowColor = css(WHOLE, 0.95); g.shadowBlur = 9; }
+    g.fillStyle = on ? css(mix(WHOLE, WHITE, 0.55)) : css(WHITE, 0.55 + 0.35 * c); slab(g, x + 4, y - 0.8 - 0.9 * c, bw - 8, 1.6 + 1.8 * c, 1.6); g.fill(); g.shadowBlur = 0;
+    g.restore(); g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineWidth = 1; slab(g, x - 0.5, 2.5, bw + 1, h - 5, 6.5); g.stroke();
+  }
+
   // ---- INSIDE
   // what the wave is made of: the ground note and its overtones as bubbles, from deep to bright. before = the overtones before the pull
   function made(g, w, h, L, T, tone, before) {
@@ -217,6 +247,6 @@
   window.SLModxPaint = {
     WHOLE: WHOLE, PARTS: PARTS, TINT: TINT, DIM: DIM, WHITE: WHITE, LO: LO, HI: HI,
     mix: mix, css: css, hex: hex, part: part, warm: warm, waveAt: waveAt, noteAt: noteAt, onWave: onWave, onNote: onNote,
-    wave: wave, note: note, dot: dot, knob: knob, scene: scene, keys: keys, keyL: keyL, keyR: keyR, keyAt: keyAt, black: black, made: made, flow: flow, space: space, mini: mini
+    wave: wave, note: note, dot: dot, knob: knob, scene: scene, wheel: wheel, keys: keys, keyL: keyL, keyR: keyR, keyAt: keyAt, black: black, made: made, flow: flow, space: space, mini: mini
   };
 })();

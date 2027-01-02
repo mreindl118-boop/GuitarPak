@@ -1,22 +1,22 @@
-/* soundLAB LIVE SETS (1.3, Synth tab pill "Live"): named sets of presets in
- * PAGES OF 16 (4 x 4), like the MODX's own Live Sets. A slot holds a Synth
- * Deck preset (js/synthdeck.js, loaded through App.synthDeck.perform.load) or
- * a MODX Live Set slot (Bank MSB 62 / LSB page / Program slot on the Part
- * channel). Stepping: on-screen Next / Prev, a FOOT SWITCH CC (learned once,
+/* soundLAB LIVE SETS (1.3; Gear > Live sets, page 'liveset'; docs/LIVE-SETS.md;
+ * suite livesets): named sets of sounds in PAGES OF 16 (4 x 4), like the MODX's
+ * own Live Sets. A slot holds a saved sound (js/synthdeck.js, loaded through
+ * App.synthDeck.perform.load) or a MODX Live Set slot (Bank MSB 62 / LSB page /
+ * Program slot on the Part channel). THE SOUND THAT IS ON NOW goes on a slot with
+ * one tap (3.3, soundNow: the MODX's own answer, App.modx.soundNow; another synth:
+ * the program soundLAB has it on): saved with its Scene, the app's key and the key
+ * split. Stepping: on-screen Next / Prev, a FOOT SWITCH CC (learned once,
  * synthtab.fsCC) and, as an option, a LUMI's octave buttons ('midi:range'
  * with prev). GO LIVE = the stage page: the top bar and the tab bar fold
  * away, keep-awake is held, Lock turns every slot into press-and-hold,
- * Panic sends all notes off + sustain off on all 16 channels through the
- * deck's funnel. The Deck's own slot grid shows the active set's page.
+ * Panic sends all notes off + sustain off on all 16 channels.
  * Store synthtab.live {sets:[{id, name, pages:[[16 x (null | {preset} |
  * {modx:{lsb, pc}})]]}], active, page, slot}, synthtab.fsCC, synthtab.octStep.
- * Plan: docs/SYNTH-TAB-PLAN.md; requirements: docs/UI-LOGIC-SWEEP-1.3.md §5.
  */
 (function () {
   'use strict';
 
   var root = null, els = {}, editing = false, picking = null, locked = false, live = false, learnFs = false, holdT = 0, holdSlot = null;
-  var NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function q(sel, r) { return (r || root).querySelector(sel); }
   function g(k, d) { return App.store.get('synthtab.' + k, d); }
@@ -39,25 +39,33 @@
   function pageOf(d) { var s = active(d); if (!s) return null; var i = Math.max(0, Math.min(s.pages.length - 1, d.page | 0)); d.page = i; return s.pages[i]; }
   function slotName(sl) {
     if (!sl) return '';
-    if (sl.preset) { var p = P(), it = p ? p.find(sl.preset) : null; return it ? it.name : '(missing preset)'; }
+    if (sl.preset) { var p = P(), it = p ? p.find(sl.preset) : null; return it ? it.name : '(missing sound)'; }
     if (sl.modx) return 'Live Set ' + (sl.modx.lsb + 1) + '-' + sl.modx.pc;
     return '';
   }
   function slotBadges(sl) {
     if (!sl) return '';
     if (sl.modx) return 'MODX Live Set';
-    var p = P(), it = p ? p.find(sl.preset) : null; if (!it) return '';
-    var b = [], sn = it.snap || {};
-    if (it.prog) b.push(it.prog.msb + '/' + it.prog.lsb + '/' + it.prog.pc);
-    if (sn.app && typeof sn.app.root === 'number') b.push(NOTE[sn.app.root % 12] + ' ' + (sn.app.scale || ''));
+    var p = P(), it = p ? p.find(sl.preset) : null; return it ? itemBadges(it) : '';
+  }
+  // what comes with a saved sound, in words. Its bank and program only where they say something: a whole MODX sound
+  // (bank 64) is known by its name
+  function itemBadges(it) {
+    var b = [], sn = it.snap || {}, scene = sceneOf(it);
+    if (it.prog && it.prog.msb !== 64) b.push('Bank ' + it.prog.msb + '/' + it.prog.lsb + ' · Program ' + it.prog.pc);
+    if (scene) b.push('Scene ' + scene);
+    if (sn.app && typeof sn.app.root === 'number') b.push(Theory.keyShort(sn.app.root, sn.app.scale));
     if (sn.split && !sn.split.off) b.push('split');
     return b.join(' · ');
   }
+  function sceneOf(it) { for (var k in it.parts) { var c = it.parts[k].ctl; if (c && typeof c.scene === 'number') return (c.scene >> 4) + 1; } return 0; }
   function slotColour(sl) { var p = P(), it = sl && sl.preset && p ? p.find(sl.preset) : null; return it && it.snap && it.snap.colour ? it.snap.colour : ''; }
 
-  // ---- PROFILES: a named bundle of sounds (the deck library + names), Live sets and Deck settings ----
+  // ---- PROFILES: a named bundle of saved sounds (the deck library + names) and Live sets ----
   // synthtab.profiles [{id, name, updated, data}], synthtab.profile = the active id. Switching
-  // saves the active profile first, then replaces the deck's library and the Live/Deck stores.
+  // saves the active profile first, then replaces the deck's library and the Live sets. (fav,
+  // explain, row: the old Synth page's; nothing here reads them, a profile carries them for the
+  // live app.)
   var PROFILE_KEYS = ['live', 'fav', 'fsCC', 'octStep', 'explain', 'row'];
   function profiles() { var l = g('profiles', null); return Array.isArray(l) ? l.filter(function (x) { return x && typeof x.id === 'string'; }) : []; }
   function profileId() { return g('profile', null); }
@@ -75,7 +83,6 @@
     if (p && p.replaceSounds) p.replaceSounds(d.deck || { lib: { items: [] } });
     set('profile', pr.id);
     editing = false; closePicker(); render();
-    App.emit('synthtab:profile', { id: pr.id });
   }
   function saveActiveProfile() { var list = profiles(), a = activeProfile(); if (!a) return list; snapshotProfile(a); set('profiles', list.map(function (x) { return x.id === a.id ? a : x; })); return profiles(); }
   function switchProfile(id) { var list = saveActiveProfile(), to = list.filter(function (x) { return x.id === id; })[0]; if (!to) return false; applyProfile(to); return true; }
@@ -109,9 +116,9 @@
     // and the connection bar says why — the stage must never show a sound that was not sent
     if (p.check && !p.check()) return false;
     d.slot = idx; save(d);
-    if (sl.preset) p.load(sl.preset).then(function () { paint(); App.emit('synthlive:slot', { idx: idx }); });
-    else if (sl.modx) { p.program(62, sl.modx.lsb, sl.modx.pc); paint(); App.emit('synthlive:slot', { idx: idx }); }
-    paint();
+    if (sl.preset) p.load(sl.preset).then(render);
+    else if (sl.modx) p.program(62, sl.modx.lsb, sl.modx.pc);
+    render();
     return true;
   }
   // next / previous filled slot, across pages
@@ -125,8 +132,8 @@
   }
   var lastStep = 0;
   function debounced(dir) { var now = Date.now(); if (now - lastStep < 150) return false; lastStep = now; return step(dir); }
-  // the CONTROLLER REMOTE (js/remote.js) here and on the Deck: step like the
-  // foot switch (the same debounce) and say where it landed. A bound CC is
+  // the CONTROLLER REMOTE (js/remote.js): step like the foot switch
+  // (the same debounce) and say where it landed. A bound CC is
   // claimed before 'midi:raw', so it never also reaches the foot-switch
   // listener below — one press, one step.
   function remoteStep(dir) {
@@ -171,19 +178,16 @@
   }
 
   // ---- render ----
-  function connPanel() { // the Deck's connection panel (js/synthtab.js), painted after each render
-    var el = root && root.querySelector('#st-lvconn'); if (el && window.SLSynthTab && SLSynthTab.conn) SLSynthTab.conn.paint(el);
-  }
   function render() {
     if (!root) return;
-    renderBody(); connPanel();
+    renderBody(); SLConnect.paint(q('#st-lvconn'));   // (every render makes a new panel: js/connect.js)
   }
   function renderBody() {
     var d = data(), s = active(d), page = pageOf(d);
     root.classList.toggle('st-islive', live);
     if (!s) {
       root.innerHTML = '<div class="card st-conn" id="st-lvconn" role="status" aria-live="polite" hidden></div><div class="st-lvprof muted small"><span>Profile</span><select id="st-lvprofile" aria-label="Profile">' + (profiles().length ? profiles().map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === profileId() ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') : '<option value="">(no profile — your current setup)</option>') + '</select><button type="button" class="btn sm" id="st-lvpnew">+ New</button><button type="button" class="btn sm" id="st-lvpdup">Duplicate</button>' + (profiles().length ? '<button type="button" class="btn sm" id="st-lvprename">Rename</button><button type="button" class="btn sm" id="st-lvpdel">Delete</button>' : '') + '<button type="button" class="btn sm" id="st-lvpexport">Export</button><label class="btn sm">Import<input type="file" id="st-lvpimport" accept=".json,application/json" hidden></label></div>' +
-        '<div class="card st-lvempty"><h2>Live sets</h2><p class="muted">Pages of 16 presets, like the synth’s own Live Sets. Save presets on the Synth page, then put them on slots here; step through them with a foot switch on stage.</p><button type="button" class="btn primary st-big" id="st-lvnew">New set</button></div>';
+        '<div class="card st-lvempty"><h2>Live sets</h2><p class="muted">Pages of 16 sounds for the stage. Tap an empty slot and the sound you hear goes on it, with its Scene and your key. On stage a foot switch steps through them.</p><button type="button" class="btn primary st-big" id="st-lvnew">New set</button></div>';
       return;
     }
     var fs = g('fsCC', null);
@@ -229,21 +233,44 @@
     var nx = order[(cur + 1) % order.length];
     return (nx.i + 1) + ' · ' + slotName(nx.sl);
   }
-  function paint() { render(); }
 
-  // ---- the slot picker (edit mode) ----
+  // ---- the slot picker (edit mode): the sound that is on now, the saved ones, a MODX Live Set slot ----
+  var nowSound = null;      // {name, sub, prog, scene}: what the first row puts on the slot; null = not known (yet)
   function openPicker(idx) {
     var p = P(); if (!p || !els.lvpick) return;
     picking = idx;
     var items = p.presets().slice().sort(function (a, b) { return (b.used || 0) - (a.used || 0); });
     els.lvpick.innerHTML = '<div class="card st-lvpickcard"><div class="st-lvpickhead"><b>Slot ' + (idx + 1) + '</b><button type="button" class="btn sm" data-pick="close">Close</button></div>' +
-      '<div class="st-lvpicklist">' + items.map(function (it) { return '<button type="button" class="st-lvpickitem" data-pick="preset" data-id="' + esc(it.id) + '"><b>' + esc(it.name) + '</b><span class="muted small">' + esc(it.prog ? it.prog.msb + '/' + it.prog.lsb + '/' + it.prog.pc : '') + (it.tags && it.tags.length ? ' · ' + esc(it.tags.join(', ')) : '') + '</span></button>'; }).join('') +
-        (items.length ? '' : '<p class="muted small">No presets yet — save one on the Synth page.</p>') + '</div>' +
+      '<button type="button" class="st-lvpickitem st-lvpicknow" data-pick="now" aria-live="polite" disabled></button>' +
+      (items.length ? '<div class="st-lvpicklist" role="group" aria-label="Saved sounds">' + items.map(function (it) { return '<button type="button" class="st-lvpickitem" data-pick="preset" data-id="' + esc(it.id) + '"><b>' + esc(it.name) + '</b><span class="muted small">' + esc([itemBadges(it)].concat(it.tags || []).filter(Boolean).join(' · ')) + '</span></button>'; }).join('') + '</div>' : '') +
       '<div class="st-lvpickmodx"><b>MODX Live Set slot</b> <label class="field">page<input type="number" id="st-lvmpage" min="1" max="16" value="1"></label><label class="field">slot<input type="number" id="st-lvmslot" min="1" max="16" value="' + (idx + 1) + '"></label><button type="button" class="btn sm" data-pick="modx">Use</button></div>' +
       '<div class="row tight"><button type="button" class="btn sm" data-pick="clear">Clear slot</button></div></div>';
     els.lvpick.hidden = false;
+    nowSound = null; paintNow('The sound you hear now', 'Asking the synth…');
+    lookNow().then(function (s) {
+      if (picking !== idx || !P()) return;
+      nowSound = s.prog ? s : null; paintNow(s.name, s.sub);
+    });
   }
   function closePicker() { picking = null; if (els.lvpick) els.lvpick.hidden = true; }
+  function paintNow(name, sub) {
+    var b = q('[data-pick="now"]', els.lvpick); if (!b) return;
+    b.disabled = !nowSound; b.innerHTML = '<b>' + esc(name) + '</b><span class="muted small">' + esc(sub) + '</span>';
+  }
+  function keyNow() { return Theory.keyShort(App.store.get('fb.root', 9), App.store.get('fb.scale', 'minorPent')); }
+  // the sound that is on: a MODX says it itself (js/modx.js); another synth cannot, it has the program soundLAB put it on
+  function lookNow() {
+    var X = App.modx, p = P(), with_ = function (s) { return 'The sound you hear now' + (s ? ' · Scene ' + s : '') + ' · ' + keyNow(); };
+    if (p.conn().kind !== 'ok') return Promise.resolve({ name: 'The sound you hear now', sub: 'Connect your synth first' });
+    if (!X || X.keyParts() === null) { var n = App.synthDeck.nowText(); return Promise.resolve({ name: n.name, sub: with_(0), prog: n.prog }); }
+    return X.soundNow().then(function (s) {
+      if (!s) return { name: 'The sound you hear now', sub: 'The MODX did not say which one it is' };
+      if (!s.no) return { name: s.name, sub: 'Your own sound. Load it once under Gear › MODX Wave › Sounds › Yours, then it can go on a slot' };
+      var b = SLModxWire.loadBytes(s.no, -1);
+      return { name: s.name, sub: with_(s.scene), prog: { msb: b[0][2], lsb: b[1][2], pc: b[2][1] + 1, ch: 0 }, scene: s.scene };
+    });
+  }
+  function saveNow() { return P().save({ name: nowSound.name, scope: 'prog', incKnobs: false, incBtns: false, incApp: true, incSplit: true, prog: nowSound.prog, scene: nowSound.scene, once: true }); }
 
   function onClick(e) {
     var t = e.target, b, d = data();
@@ -255,7 +282,7 @@
     if (t.closest('#st-lvnew')) { var n = window.prompt('Name the set', d.sets.length ? 'Set ' + (d.sets.length + 1) : 'My set'); if (n == null) return; var s0 = { id: uid(), name: n.trim() || 'Set', pages: [emptyPage()] }; d.sets.push(s0); d.active = s0.id; d.page = 0; d.slot = null; save(d); render(); return; }
     var s = active(d); if (!s) return;
     if (t.closest('#st-lvrename')) { var nn = window.prompt('Rename the set', s.name); if (nn == null) return; s.name = nn.trim().slice(0, 40) || s.name; save(d); render(); return; }
-    if (t.closest('#st-lvdel')) { if (!window.confirm('Delete the set "' + s.name + '"? The presets stay in your Sounds.')) return; d.sets = d.sets.filter(function (x) { return x.id !== s.id; }); d.active = d.sets.length ? d.sets[0].id : null; d.page = 0; d.slot = null; save(d); render(); return; }
+    if (t.closest('#st-lvdel')) { if (!window.confirm('Delete the set "' + s.name + '"? Your saved sounds stay.')) return; d.sets = d.sets.filter(function (x) { return x.id !== s.id; }); d.active = d.sets.length ? d.sets[0].id : null; d.page = 0; d.slot = null; save(d); render(); return; }
     if (t.closest('#st-lvedit')) { editing = !editing; closePicker(); render(); return; }
     if (t.closest('#st-lvgo')) { setLive(true); return; }
     if (t.closest('#st-lvexit')) { setLive(false); return; }
@@ -272,7 +299,8 @@
       var page = pageOf(d), act = b.dataset.pick;
       if (act === 'close') { closePicker(); return; }
       if (picking == null) return;
-      if (act === 'preset') page[picking] = { preset: b.dataset.id };
+      if (act === 'now') { var it = nowSound && saveNow(); if (!it) return; page[picking] = { preset: it.id }; d.slot = picking; toast(it.name + ' is on slot ' + (picking + 1)); }      // (it is the one that is on)
+      else if (act === 'preset') page[picking] = { preset: b.dataset.id };
       else if (act === 'modx') page[picking] = { modx: { lsb: Math.max(0, Math.min(15, (parseInt(q('#st-lvmpage').value, 10) || 1) - 1)), pc: Math.max(1, Math.min(16, parseInt(q('#st-lvmslot').value, 10) || 1)) } };
       else if (act === 'clear') page[picking] = null;
       save(d); closePicker(); render(); return;
@@ -317,7 +345,8 @@
         '.st-lvpick{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}.st-lvpick[hidden]{display:none}' +
         '.st-lvpickcard{width:100%;max-width:560px;max-height:90vh;overflow:auto;display:grid;gap:10px;border-radius:20px 20px 0 0}@media (min-width:700px){.st-lvpick{align-items:center}.st-lvpickcard{border-radius:16px}}' +
         '.st-lvpickhead{display:flex;justify-content:space-between;align-items:center}.st-lvpicklist{display:grid;gap:6px;max-height:40vh;overflow:auto}.st-lvpickitem{min-height:48px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);text-align:left;display:grid;gap:2px;font:inherit}' +
-        '.st-lvpickmodx{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.st-lvpickmodx input{width:70px;min-height:44px}' +
+        '.st-lvpicknow{border-color:var(--accent-line);background:var(--accent-soft)}.st-lvpicknow:disabled{border-style:dashed;background:none}' +
+        '.st-lvpickmodx{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.st-lvpickmodx input{width:70px;min-height:44px}.st-lvpickcard .btn{min-height:44px}' +
         '.st-lvstage{display:grid;gap:8px;margin-bottom:10px}.st-lvstagetop{display:flex;justify-content:space-between;align-items:center;gap:8px}.st-lvstagetop .btn{min-height:44px}' +
         '.st-lvnow{border:2px solid var(--accent);padding:14px 16px;display:grid;gap:2px}.st-lvkick{font-size:12px;letter-spacing:1px;color:var(--accent-ink);font-weight:600}.st-lvname{font:600 36px/1.05 var(--font-condensed);overflow-wrap:anywhere}' +
         '.st-lvnext{padding:8px 12px;border-radius:10px;border:1px solid var(--line)}' +
@@ -339,38 +368,33 @@
         var b = d && d.bytes; if (!b || (b[0] & 0xF0) !== 0xB0 || b.length < 3) return;
         if (learnFs && App.active === 'liveset') { setLearnFs(false); set('fsCC', b[1]); toast('Foot switch: CC ' + b[1]); render(); return; }
         var fs = g('fsCC', null); if (fs == null || b[1] !== fs || b[2] === 0) return;
-        if (App.active === 'liveset' || App.active === 'deck') debounced(1);
+        if (App.active === 'liveset') debounced(1);
       });
       // ports come and go, a refused tap: repaint (the connection bar) and nudge it
       App.on('midi:state', function () { if (App.active === 'liveset' && picking == null) render(); });
-      App.on('synth:conn', function (d) { // a refused send: repaint the connect panel and nudge it (its .st-nudge from synthtab.js)
+      App.on('synth:conn', function (d) { // a refused send: the connect panel says why and shakes once
         if (App.active !== 'liveset' || picking != null) return;
-        render();
-        var el = els.lvconn; if (!d || !d.refused || !el || el.hidden) return;
-        el.classList.remove('st-nudge'); void el.offsetWidth; el.classList.add('st-nudge');
+        render(); if (d && d.refused) SLConnect.nudge(els.lvconn);
       });
       // a LUMI's octave buttons (option): down = previous, up = next
       App.on('midi:range', function (r) {
-        if (!r || !r.lumi || r.prev == null || !g('octStep', false)) return;
-        if (App.active !== 'liveset' && App.active !== 'deck') return;
+        if (!r || !r.lumi || r.prev == null || !g('octStep', false) || App.active !== 'liveset') return;
         debounced(r.lo > r.prev ? 1 : -1);
       });
       render();
     },
     onShow: function () {
-      render();
-      if (window.SLSynthTab && SLSynthTab.conn) SLSynthTab.conn.autoConnect(); // the Synth tab's connect panel (1.3.1)
-      if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones();             // a split keyboard: the LUMI lights each Part's keys
+      render(); SLConnect.autoConnect();
     },
-    onHide: function () { if (live) setLive(false); closePicker(); setLearnFs(false); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(false); },
+    onHide: function () { if (live) setLive(false); closePicker(); setLearnFs(false); },
     onBack: function () { if (picking != null) { closePicker(); return true; } if (live) { setLive(false); return true; } if (editing) { editing = false; render(); return true; } return false; },
     onRemote: function (action, info) { return remote(action, info); },
     remoteKey: false // the lowest key plays the synth here
   });
 
-  window.SLSynthLive = { // for the Deck's grid and the tests
+  window.SLSynthLive = { // suites
     data: data, active: function () { return active(); }, page: function () { var d = data(); return pageOf(d); }, pageIndex: function () { return data().page; }, slot: function () { return data().slot; },
-    go: function (i) { return go(data(), i); }, step: step, remoteStep: remoteStep, refused: refused, setLive: setLive, get learning() { return learnFs; }, get live() { return live; }, get locked() { return locked; }, lock: function (on) { locked = !!on; render(); },
+    go: function (i) { return go(data(), i); }, step: step, setLive: setLive, get learning() { return learnFs; }, get live() { return live; }, get locked() { return locked; },
     slotName: slotName, slotBadges: slotBadges, render: render,
     profiles: profiles, profile: activeProfile, newProfile: newProfile, switchProfile: switchProfile, exportProfile: exportProfile, importProfile: importProfile
   };

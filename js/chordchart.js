@@ -26,14 +26,6 @@
 
   var WHITE_PCS = [0, 2, 4, 5, 7, 9, 11];
   var W = 24, H = 104, BW = 15, BH = 64;
-  var EXTRA = { // chord types the shared Theory table does not carry
-    add2: { intervals: [0, 2, 4, 7], symbol: 'add2' },
-    madd2: { intervals: [0, 2, 3, 7], symbol: 'm(add2)' },
-    six: { intervals: [0, 4, 7, 9], symbol: '6' },
-    m6: { intervals: [0, 3, 7, 9], symbol: 'm6' },
-    five: { intervals: [0, 7], symbol: '5' }
-  };
-
   var root = null, sheetEl = null;
   var tool = 'dot', sel = 0, listen = false, lumiOn = true, visible = false;
   var undo = [], player = null;
@@ -99,28 +91,7 @@
   function change(fn) { snapshot(); fn(); save(); paint(); }
 
   // ---------- chord names ----------
-  function detect(midis) {
-    if (!midis.length) return '';
-    var sorted = midis.slice().sort(function (a, b) { return a - b; });
-    var pcs = []; sorted.forEach(function (m) { if (pcs.indexOf(mod12(m)) === -1) pcs.push(mod12(m)); });
-    var pf = flat(), bass = mod12(sorted[0]);
-    if (pcs.length === 1) return Theory.pcName(pcs[0], pf);
-    var types = [];
-    Object.keys(Theory.QUALITIES || {}).forEach(function (q) { types.push({ iv: Theory.QUALITIES[q].intervals, sym: Theory.QUALITIES[q].symbol }); });
-    Object.keys(EXTRA).forEach(function (q) { types.push({ iv: EXTRA[q].intervals, sym: EXTRA[q].symbol }); });
-    var best = null;
-    // try the bass note as the root first, so "C E G" is C, not Em/C-ish
-    var order = [bass].concat(pcs.filter(function (p) { return p !== bass; }));
-    order.forEach(function (r) {
-      if (best) return;
-      var set = pcs.map(function (p) { return mod12(p - r); }).sort(function (a, b) { return a - b; }).join(',');
-      types.forEach(function (t) {
-        if (!best && t.iv.slice().sort(function (a, b) { return a - b; }).join(',') === set) best = { r: r, sym: t.sym };
-      });
-    });
-    if (!best) return '';
-    return Theory.pcName(best.r, pf) + best.sym + (best.r !== bass ? '/' + Theory.pcName(bass, pf) : '');
-  }
+  function detect(midis) { return Theory.chordOf(midis, flat()); }
 
   // fingers in pitch order (right hand thumb up; the left hand mirrors it,
   // pinky up). Steps between fingers follow the gaps the way piano teachers

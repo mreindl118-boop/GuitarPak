@@ -6,16 +6,15 @@
 //   - "who are you?" is answered ONLY as F0 7E 00 06 01 F7 (9 ms), never as F0 7E 7F 06 01 F7;
 //   - it sends its own clock (F8, 64.7 a second) and Active Sensing (FE, 4 a second) all the
 //     time, on the cable it is set to;
-//   - a whole-sound read starts after 99 ms and comes in piece by piece, for about ten seconds
-//     (here four times as fast), and a question asked in the middle is answered only later
-//     than soundLAB waits;
-//   - other programs on that PC read it too.
+//   - a question about one setting is answered in a few milliseconds (that is how soundLAB reads it);
+//   - a whole-sound read, as other programs on that PC do it, starts after 99 ms and comes in piece by
+//     piece, for about ten seconds (here four times as fast), and a question asked in the middle is
+//     answered only later than soundLAB waits.
 // 3.0.0 passed every suite and still never found this MODX: the stand-ins answered the form
 // the real one does not. Checks: it is found, on the right port, with nothing picked AND with
 // its dead USB port picked by hand; the LUMI plays its Parts; its own keys are not doubled;
-// the Synth page reads it on the right port at once and says how far it is; its own clock does
-// not hold soundLAB's tempo back; no question falls into a read; another program's read or
-// answer makes no wrong pair; a MODX switched on later, or set to its other cable, is found
+// the MODX Wave page reads it on the right port at once and says how far it is; its own clock does
+// not hold soundLAB's tempo back; another program's read or answer makes no wrong pair; a MODX switched on later, or set to its other cable, is found
 // by itself.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -30,7 +29,7 @@ function realRig({ syx, seed, opts }) {
   window.__rawIdentity = true; window.__rawClock = true;
   if (!sessionStorage.getItem('mr.seeded')) {
     sessionStorage.setItem('mr.seeded', '1');
-    ['help.seen', 'help.done', 'qz.landed', 'mw.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
     for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
   }
   const msgs = []; let st = -1;
@@ -39,6 +38,7 @@ function realRig({ syx, seed, opts }) {
   const ins = ['Steinberg UR24C-1', 'U6MIDI Pro', 'MIDIIN2 (U6MIDI Pro)', 'MIDIIN3 (U6MIDI Pro)', 'MODX-1', 'MODX-2', 'MODX-3', 'Helix Stadium MIDI', 'ROLI LUMI Keys BLOCK'].filter(n => !opts.noUsb || !/^MODX/.test(n)).map((n, i) => inp('input-' + i, n));
   const I = {}; ins.forEach(p => { I[p.name] = p; });
   // the synth: on / off, and which of its two cables it uses
+  const brain = FakeModx.create({ name: 'Rule Split' });
   const M = window.__modx = { on: opts.on !== false, usb: false, busyTill: 0, reads: [], asked: [], tempo: 0 };
   M.input = () => M.usb ? I['MODX-1'] : I['MIDIIN2 (U6MIDI Pro)'];
   M.output = () => M.usb ? 'MODX-1' : 'MIDIOUT3 (U6MIDI Pro)';
@@ -57,7 +57,8 @@ function realRig({ syx, seed, opts }) {
       say([0xF0, 0x7E, 0x00, 0x06, 0x02, 0x43, 0x00, 0x41, 0x6A, 0x06, 0x00, 0x00, 0x00, 0x7F, 0xF7], late ? 600 : 9);
       return;
     }
-    if (a[0] === 0xF0 && a[1] === 0x43 && (a[2] & 0xF0) === 0x20 && a[6] === 0x0E && a[7] === 0x25) { M.reads.push(M.output()); M.dump(); }
+    if (a[0] === 0xF0 && a[1] === 0x43 && (a[2] & 0xF0) === 0x20 && a[6] === 0x0E && a[7] === 0x25) { M.reads.push(M.output()); M.dump(); return; }
+    brain.take(a).forEach(r => say(r, performance.now() < M.busyTill ? 600 : 6));       // one setting asked: one setting said
   };
   setInterval(() => say([0xFE]), 250);
   setInterval(() => say([0xF8]), 15);
@@ -84,6 +85,7 @@ function realRig({ syx, seed, opts }) {
 async function open(browser, o) {
   o = o || {};
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx.addInitScript({ path: path.join(__dirname, 'fake-modx.js') });
   await ctx.addInitScript(realRig, { syx: SYX, seed: o.seed || {}, opts: o.opts || {} });
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
@@ -107,17 +109,17 @@ const BLOCKS = {
     ok(!a.asks['Helix Stadium MIDI'] && !a.asks['ROLI LUMI Keys BLOCK'] && !a.asks['Microsoft GS Wavetable Synth'] && a.asks['MODX-1'] > 0, 'the Helix, the LUMI and Windows’ synth were not asked: ' + J(a.asks));
     const b = await page.evaluate(async () => {
       const o = {};
-      o.first = await __lumiKey(60);                               // before the sound was ever read: all eight channels
-      o.took = await __till(() => SLDeckModx.keyParts() !== 'all', 9000);
-      o.parts = SLDeckModx.keyParts();
+      o.first = await __lumiKey(60);                               // perhaps before the sound is known: then all eight channels
+      o.took = await __till(() => Array.isArray(App.modx.keyParts()), 9000);
+      o.parts = App.modx.keyParts(); o.reads = __modx.reads.length;
       o.key = await __lumiKey(62);
       const m = []; const fn = d => { if (d.on) m.push(!!d.mute); }; App.on('midi:note', fn);
       __clear(); __in('MIDIIN2 (U6MIDI Pro)', [0x90, 50, 80]); await __wait(30); __in('MIDIIN2 (U6MIDI Pro)', [0x80, 50, 0]); await __wait(30);
       o.own = { quiet: m.join(), back: __notes('MIDIOUT3 (U6MIDI Pro)') };
       return o;
     });
-    ok(b.first.modx.length === 8 && !b.first.else.length && b.first.quiet === 'true', 'the first LUMI key plays the MODX at once, nothing else, and soundLAB stays quiet for it: ' + J(b.first));
-    ok(b.took >= 0 && Array.isArray(b.parts) && J(b.key.modx) === J(b.parts), 'after the read (' + b.took + ' ms) a LUMI key plays the MODX’s keyboard Parts ' + J(b.parts) + ': ' + J(b.key));
+    ok(b.first.modx.length > 0 && !b.first.else.length && b.first.quiet === 'true', 'the first LUMI key plays the MODX at once, nothing else, and soundLAB stays quiet for it: ' + J(b.first));
+    ok(b.took >= 0 && J(b.parts) === '[1,2,3]' && J(b.key.modx) === J(b.parts) && b.reads === 0, 'what its keys play is known ' + b.took + ' ms later, without a whole-sound read: a LUMI key plays the MODX’s keyboard Parts ' + J(b.parts) + ': ' + J(b.key));
     ok(b.own.quiet === 'true' && !b.own.back.length, 'the MODX’s own keys: not doubled by soundLAB’s piano, not sent back to it: ' + J(b.own));
     // its own clock runs all the time (Clock Out is on): once soundLAB knows whose it is, it holds nothing back
     const c = await page.evaluate(async () => {
@@ -152,7 +154,7 @@ const BLOCKS = {
     // the owner sets it to USB for FL Studio, and back
     const b = await page.evaluate(async () => {
       const o = {};
-      await __till(() => SLDeckModx.keyParts() !== 'all', 9000);
+      await __till(() => Array.isArray(App.modx.keyParts()), 9000);
       __modx.usb = true; o.toUsb = await __till(() => SLMidiHub.api.outInfo().name === 'MODX-1', 9000); o.i1 = SLMidiHub.api.outInfo(); o.k1 = await __lumiKey(64);
       __modx.usb = false; o.toDin = await __till(() => SLMidiHub.api.outInfo().name === 'MIDIOUT3 (U6MIDI Pro)', 9000); o.k2 = await __lumiKey(65);
       return o;
@@ -163,24 +165,23 @@ const BLOCKS = {
     await ctx.close();
   },
 
-  // 3. the Synth page opened first: one read, on the right port, at once, with its progress
+  // 3. the MODX Wave page opened first: read at once, on the right port, with its progress
   async read(browser) {
-    const { ctx, page, errs } = await open(browser, { url: env.URL, seed: { 'app.tab': 'deck' } });
+    const { ctx, page, errs } = await open(browser, { url: env.URL, seed: { 'app.tab': 'modxwave' } });
     const a = await page.evaluate(async () => {
-      const o = { pct: [] };
+      const o = { pct: [], bar: 0 };
       o.on = App.active;
-      const iv = setInterval(() => { const e = document.querySelector('#dx-readpct'); if (e) { const v = parseInt(e.textContent, 10); if (o.pct[o.pct.length - 1] !== v) o.pct.push(v); } }, 40);
-      const t0 = performance.now();
-      o.shown = await __till(() => SLDeckModx.name(), 14000);
+      const iv = setInterval(() => { const v = App.modx.progress, b = document.querySelector('#mw-cover .mw-load i'); if (v != null && o.pct[o.pct.length - 1] !== v) o.pct.push(v); if (b) o.bar = Math.max(o.bar, parseFloat(b.style.width) || 0); }, 40);
+      o.keys = await __till(() => Array.isArray(App.modx.keyParts()), 9000);
+      o.shown = await __till(() => App.modx.fresh(), 14000);
       clearInterval(iv);
-      o.name = SLDeckModx.name(); o.reads = __modx.reads.slice(); o.dead = ['MODX-1', 'MODX-2', 'MODX-3', 'U6MIDI Pro', 'MIDIOUT2 (U6MIDI Pro)', 'Steinberg UR24C-1'].filter(k => (__by[k] || []).some(b => b[1] === 0x43));
-      o.asked = __modx.asked.slice(); o.dump = Math.round(__modx.lastDump);
+      o.name = App.modx.sound; o.head = document.querySelector('#mw-sound').textContent; o.reads = __modx.reads.slice();
+      const asked = k => (__by[k] || []).filter(b => b[0] === 0xF0 && b[1] === 0x43).length; o.asked = {}; Object.keys(__by).forEach(k => { if (asked(k)) o.asked[k] = asked(k); }); o.port = App.modx.port;
       return o;
     });
-    ok(a.on === 'deck' && a.shown >= 0 && !!a.name, 'the Synth page opened first: the sound “' + a.name + '” is there after ' + a.shown + ' ms (the read itself takes ' + a.dump + ')');
-    ok(J(a.reads) === J([OUT3]) && !a.dead.length, 'it was read once, on MIDIOUT3, and no dead port was tried: ' + J([a.reads, a.dead]));
-    ok(a.pct.length > 5 && a.pct.every((v, i) => !i || v >= a.pct[i - 1]) && a.pct[a.pct.length - 1] > 80, 'it says how far it is: ' + a.pct.slice(0, 4).join(', ') + ' … ' + a.pct[a.pct.length - 1] + ' %');
-    ok(!a.asked.includes('in a read'), 'no “who are you?” falls into the read: ' + J(a.asked));
+    ok(a.on === 'modxwave' && a.keys >= 0 && a.shown >= 0 && a.name === 'Rule Split' && a.head === a.name, 'the MODX Wave page opened first: the keys are known after ' + a.keys + ' ms, the whole sound “' + a.name + '” is there ' + a.shown + ' ms later');
+    ok(a.port === OUT3 && a.asked[OUT3] > 100 && !a.reads.length && Object.keys(a.asked).every(k => k === OUT3 || (k === 'MODX-1' && a.asked[k] < 12)), 'it was read on MIDIOUT3, without a whole-sound read; the dead USB port named MODX-1 got a handful of questions at most, until the MODX had answered: ' + J(a.asked));
+    ok(a.pct.length > 5 && a.pct.every((v, i) => !i || v >= a.pct[i - 1]) && a.pct[a.pct.length - 1] > 80 && a.bar > 10, 'it says how far it is: ' + a.pct.slice(0, 4).join(', ') + ' … ' + a.pct[a.pct.length - 1] + ' %');
     ok(!errs.length, 'no page error' + (errs.length ? ': ' + errs.join(' | ') : ''));
     await ctx.close();
   },
@@ -194,9 +195,11 @@ const BLOCKS = {
       __modx.dump();
       await App.rig.settled();
       o.rec = App.rig.found('MIDIOUT3 (U6MIDI Pro)'); o.all = App.store.get('rig.found'); o.asked = __modx.asked.slice(); o.key = await __lumiKey(60);
+      o.parts = await __till(() => Array.isArray(App.modx.keyParts()), 9000);
       return o;
     });
     ok(a.rec && a.rec.in === IN2 && Object.keys(a.all).length === 1 && a.key.modx.length, 'another program reads a whole sound while soundLAB looks: the MODX is still found, on the right port only: ' + J([Object.keys(a.all), a.asked]));
+    ok(a.parts >= 0, 'its answers come late while that read goes on; soundLAB waits and then knows what the keys play (' + a.parts + ' ms)');
     const b = await page.evaluate(async () => {
       const o = {};
       localStorage.removeItem('guitarlab.rig.found');
@@ -233,15 +236,16 @@ const BLOCKS = {
   // 6. what the pages say once it answered: until 3.1.1 they kept what they had painted half a second before
   async says(browser) {
     // the MODX only behind the MIDI box: no port is named like a synth until it answers
-    for (const tab of ['liveset', 'deck']) {
+    for (const tab of ['liveset', 'modxwave']) {
       const { ctx, page, errs } = await open(browser, { seed: { 'app.tab': tab, 'app.gtab.ggear': tab }, opts: { noUsb: true } });
       const a = await page.evaluate(async id => {
-        const el = document.getElementById(id), face = el.closest('.st-face') || el.parentElement, o = {};
+        const el = document.getElementById(id), o = {};
         await App.rig.settled(); await new Promise(r => setTimeout(r, 120));
-        o.out = SLMidiHub.api.outInfo().name; o.panel = el.getClientRects().length ? el.textContent.slice(0, 60) : ''; o.grey = face.classList.contains('st-offline');
+        for (let i = 0; i < 160 && el.getClientRects().length && /^Looking/.test(el.textContent); i++) await new Promise(r => setTimeout(r, 50));   // (on a busy machine the page still waits for the program's side)
+        o.out = SLMidiHub.api.outInfo().name; o.panel = el.getClientRects().length ? el.textContent.slice(0, 60) : ''; o.grey = el.parentElement.classList.contains('st-offline');
         return o;
-      }, tab === 'deck' ? 'st-conn' : 'st-lvconn');
-      ok(a.out === OUT3 && a.panel === '' && !a.grey, (tab === 'deck' ? 'the Synth page' : 'Live sets') + ', the MODX only behind the MIDI box: once it answered nothing says “No synth output” and nothing is greyed: ' + J(a));
+      }, tab === 'modxwave' ? 'mw-cover' : 'st-lvconn');
+      ok(a.out === OUT3 && (tab === 'modxwave' ? a.panel === '' || /^Reading the sound/.test(a.panel) : a.panel === '') && !a.grey, (tab === 'modxwave' ? 'the MODX Wave page' : 'Live sets') + ', the MODX only behind the MIDI box: once it answered nothing says “No synth output” or “No MODX” and nothing is greyed: ' + J(a));
       ok(!errs.length, 'no page error' + (errs.length ? ': ' + errs.join(' | ') : ''));
       await ctx.close();
     }

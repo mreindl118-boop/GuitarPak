@@ -6,6 +6,8 @@
  *   --mw-p               0-1, where a slider's knob or a pitch rung sits
  *   --mw-from --mw-len   0-1, the filled piece of a slider or a fader
  *   --mw-rail            how far a fader's knob travels (longer on a taller screen)
+ *   --mw-tall            the height of the stage and of the side beside it: --mw-min in a usual window, down to --mw-low
+ *                        in a low one, so that the faders under it still show their names, and more in a tall one
  *   --mw-a --mw-b        0-1, where a ribbon starts and ends over the 88 keys
  *   --mw-at              0-1, where a word stands under the wave
  *   --mw-lane --mw-lanes the row of a bar over the keys, and how many rows there are
@@ -18,8 +20,11 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 
 .mw {
   --mw-c: var(--sl-modx);
-  --mw-rail: clamp(112px, 15dvh, 180px);
-  --mw-tall: clamp(450px, calc(100dvh - 462px - var(--mw-rail)), 820px);
+  --mw-rail: clamp(98px, calc(22dvh - 76px), 180px);
+  --mw-min: 450px;
+  --mw-low: 400px;
+  --mw-rest: 316px;      /* what stands over and under the stage in the first screenful, but for the rail */
+  --mw-tall: max(clamp(var(--mw-low), calc(100dvh - var(--mw-rest) - var(--mw-rail)), var(--mw-min)), min(calc(100dvh - 462px - var(--mw-rail)), 820px));
   display: flex;
   flex-direction: column;
   gap: var(--sl-space-3);
@@ -91,6 +96,21 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sl-space-3); min-height: 32px; }
 .mw-top b { color: color-mix(in srgb, var(--mw-c) 82%, var(--sl-ink)); font-size: var(--sl-text-md); font-weight: 600; }
 .mw-top span { margin-left: auto; color: var(--sl-ink-muted); }
+/* what is played: its chord, how hard the last key was struck. As high as the line it stands in, so nothing moves */
+.mw-played { display: flex; align-items: center; gap: 10px; margin-left: auto; transition: opacity var(--sl-dur); }
+.mw-played.gone { opacity: 0.5; }
+.mw-played strong { font-family: var(--sl-font-display); font-weight: 600; font-size: 27px; line-height: 32px; white-space: nowrap; }
+.mw-played i, .mw-level i { position: relative; display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--sl-line-strong); }
+.mw-played i { width: 64px; }
+.mw-played em { display: block; width: calc(var(--mw-p, 0) * 100%); height: 100%; border-radius: inherit; background: var(--mw-c); }
+.mw-played small { min-width: 3ch; color: var(--sl-ink-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* how loud it comes in, left over right, and the sign on top of them */
+.mw-level { position: relative; display: grid; align-content: center; gap: 4px; width: 116px; height: 32px; }
+.mw-level i::before { content: ""; position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--mw-p, 0) * 100%) 0 0); background: linear-gradient(90deg, var(--sl-ok) 72%, var(--sl-warn) 84%, var(--sl-bad) 96%); }
+.mw-level small { position: absolute; inset: 2px 0; display: none; place-items: center; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.mw-level.clip small, .mw-level.deaf small { display: grid; }
+.mw-level.clip small { background: var(--sl-bad); color: var(--sl-bg); }
+.mw-level.deaf small { background: var(--sl-surface-2); color: var(--sl-ink-muted); }
 .mw-lab { color: var(--sl-ink-muted); font-size: 13px; }
 
 .mw-left { grid-row: 2 / span 2; display: flex; flex-direction: column; gap: var(--sl-space-2); min-height: 0; }
@@ -197,7 +217,7 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 
 /* ---------- the side: Room, Build, Sounds, Inside ---------- */
 .mw-side { display: flex; flex-direction: column; gap: var(--sl-space-2); height: var(--mw-tall); }
-.mw-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mw-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .mw-tabs .mw-btn { padding: 0 4px; --mw-c: var(--sl-modx); }
 .mw-hint { min-height: 19px; margin: 2px 2px 0; color: var(--sl-ink-muted); }
 .mw-room, .mw-build, .mw-sounds, .mw-inside { flex: 1; min-height: 0; }
@@ -213,6 +233,8 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-halo { border: 2px solid color-mix(in srgb, var(--mw-c) 55%, transparent); background: color-mix(in srgb, var(--mw-c) 13%, transparent); }
 .mw-orb { display: grid; place-items: center; background: radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--mw-c) 78%, var(--sl-ink)), var(--mw-c) 58%); color: var(--sl-bg); font-size: var(--sl-text-sm); cursor: grab; }
 .mw-orb.sel { box-shadow: 0 0 0 3px var(--sl-ink); }
+.mw-orb.plays { box-shadow: 0 0 0 3px var(--sl-bg), 0 0 0 6px var(--mw-c), 0 0 30px 8px color-mix(in srgb, var(--mw-c) 65%, transparent); }
+.mw-orb.sel.plays { box-shadow: 0 0 0 3px var(--sl-ink), 0 0 0 6px var(--mw-c), 0 0 30px 8px color-mix(in srgb, var(--mw-c) 65%, transparent); }
 .mw:not(.byhand) .mw-orb:focus-visible { box-shadow: var(--sl-focus); }
 .mw-orb.asleep { background: var(--sl-surface-2); color: var(--sl-ink-muted); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mw-c) 60%, transparent); }
 .mw-halo.asleep { opacity: 0.35; }
@@ -262,8 +284,65 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-inside .mw-green { color: var(--sl-ok); }
 .mw-deaf { margin: 0; color: var(--sl-ink-muted); }
 
-/* ---------- the keys ---------- */
-.mw-keys { padding: 10px 14px; user-select: none; -webkit-user-select: none; }
+/* ---------- the side, LUMI (js/lumipanel.js): what a finger does on a LUMI key, as three lines to pull ---------- */
+.lt { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sl-space-2); --lt-c: var(--sl-modx); user-select: none; -webkit-user-select: none; }
+.lt svg { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.lt-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mw .lt-tile { position: relative; display: grid; grid-template: auto auto 26px / auto minmax(0, 1fr); align-items: center; column-gap: 6px; padding: 7px 9px 9px; border: 1px solid var(--sl-line-strong); border-radius: var(--sl-radius-md); background: var(--sl-surface); text-align: left; transition: border-color var(--sl-dur-fast), background var(--sl-dur-fast); }
+.mw .lt-tile.on { border-color: color-mix(in srgb, var(--lt-c) 75%, transparent); background: color-mix(in srgb, var(--lt-c) 14%, var(--sl-bg)); }
+.lt-tile b { font: 600 18px/1.1 var(--sl-font-display); }
+.lt-tile span { grid-column: 1 / -1; margin-top: 2px; overflow: hidden; color: var(--sl-ink-muted); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.lt-finger { width: 30px; height: 24px; margin-left: -3px; color: var(--sl-accent-text); stroke-width: 2.4; }
+.lt-tip { fill: var(--sl-accent); stroke: none; }
+.lt-mini { grid-column: 1 / -1; position: relative; height: 22px; margin-top: 4px; }
+.lt-mini svg { width: 100%; height: 100%; color: var(--lt-c); }
+.lt-mini path { stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+.lt-mini path:first-child, .lt-fill { fill: color-mix(in srgb, var(--lt-c) 20%, transparent); stroke: none; }
+.lt-mini i { position: absolute; left: calc(var(--lt-x, 0) * 100%); bottom: calc(var(--lt-y, 0) * 100%); width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px; border-radius: 50%; background: var(--sl-accent); opacity: 0; transition: opacity var(--sl-dur); }
+.lt-mini i.on { opacity: 1; transition: none; }
+.lt-tile.off .lt-mini { opacity: 0.35; }
+.lt-tile.off .lt-finger { color: var(--sl-ink-muted); }
+.lt-tile.off .lt-tip { fill: var(--sl-ink-muted); }
+.lt-graph { position: relative; flex: 1; min-height: 150px; border: 1px solid var(--sl-line); border-radius: var(--sl-radius-md); background: var(--sl-bg); touch-action: pan-y; }      /* (a finger takes only a handle; beside it the page scrolls) */
+.lt-field { position: absolute; inset: 30px 26px 30px; transition: opacity var(--sl-dur); }
+.lt-field svg { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--lt-c); }
+.lt-field path { vector-effect: non-scaling-stroke; }
+.lt-grid { color: var(--sl-line); stroke-width: 1; }
+.lt-straight { color: color-mix(in srgb, var(--sl-ink-muted) 60%, transparent); stroke-width: 1.5; stroke-dasharray: 3 6; }
+.lt-line { stroke-width: 4; }
+.lt-how { position: absolute; margin-left: -20px; padding: 2px 6px; border-radius: 8px; background: color-mix(in srgb, var(--sl-bg) 76%, transparent); transform: translate(-100%, -50%); font-size: 15px; white-space: nowrap; pointer-events: none; transition: opacity var(--sl-dur); }
+.lt-how.on { opacity: 0; }      /* (while a finger is on the line its own number counts) */
+.lt-how:empty { display: none; }
+.lt-how.left { margin-left: 20px; transform: translate(0, -50%); }
+.lt-grip { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; cursor: grab; touch-action: none; }
+.lt-grip::after { content: ""; position: absolute; inset: 11px; border: 4px solid var(--sl-ink); border-radius: 50%; background: var(--sl-bg); transition: transform var(--sl-dur-fast); }
+.lt-grip.held { cursor: grabbing; }
+.lt-grip.held::after { transform: scale(1.2); }
+@media (hover: hover) { .lt-grip:hover::after { transform: scale(1.12); } }
+.lt-rod { position: absolute; bottom: 0; width: 2px; margin-left: -1px; background: color-mix(in srgb, var(--sl-accent) 45%, transparent); opacity: 0; transition: opacity var(--sl-dur); }
+.lt-dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--sl-accent); box-shadow: 0 0 18px var(--sl-accent-line); opacity: 0; pointer-events: none; transition: opacity var(--sl-dur); }
+.lt-dot b { position: absolute; left: 50%; bottom: 100%; margin-bottom: 3px; transform: translateX(-50%); color: var(--sl-accent-text); font: 600 20px/1 var(--sl-font-display); text-shadow: 0 0 5px var(--sl-bg), 0 0 5px var(--sl-bg); white-space: nowrap; }
+.lt-dot.on, .lt-rod.on { opacity: 1; transition: none; }
+.lt-end { position: absolute; bottom: 6px; color: var(--sl-ink-muted); font-size: 13px; pointer-events: none; }
+.lt-from { left: 26px; }
+.lt-to { right: 26px; }
+.lt.off .lt-field { opacity: 0.35; }
+.lt-picks { display: flex; flex-wrap: wrap; gap: 5px; }
+.lt-picks .mw-chip2 { --mw-c: var(--sl-modx); flex: 1 1 auto; padding: 0 8px; }
+
+/* ---------- the keys, and the wheels at their left as on the MODX ---------- */
+.mw-keys { display: grid; grid-template: auto minmax(50px, 1fr) auto / max-content minmax(0, 1fr); column-gap: 16px; padding: 10px 14px; user-select: none; -webkit-user-select: none; }
+.mw-bars, .mw-kbd, .mw-pill { grid-column: 2; }
+.mw-wheels { grid-row: 1 / span 3; display: flex; gap: 2px; min-height: 112px; margin-left: -4px; }
+.mw-wheel { display: grid; grid-template: minmax(0, 1fr) 20px / auto auto; justify-content: center; align-items: end; column-gap: 4px; width: 62px; border-radius: var(--sl-radius-sm); cursor: ns-resize; touch-action: none; -webkit-touch-callout: none; white-space: nowrap; font-size: 13px; line-height: 16px; }
+.mw-wheel div { grid-column: 1 / -1; justify-self: center; position: relative; width: 46px; height: 100%; }
+.mw-wheel canvas { position: absolute; inset: 0; }
+.mw-wheel span { color: var(--sl-ink-muted); transition: color var(--sl-dur-fast); }
+.mw-wheel.rest span { grid-column: 1 / -1; justify-self: center; }
+.mw-wheel b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mw-wheel b:empty { display: none; }
+.mw-wheel.on span { color: var(--sl-ink); }
+.mw-wheel.on b { color: color-mix(in srgb, var(--sl-modx) 75%, var(--sl-ink)); }
 .mw-bars { --mw-row: 24px; position: relative; height: calc(var(--mw-lanes, 1) * var(--mw-row)); }
 .mw-bars.many { --mw-row: 20px; }
 .mw-bar { position: absolute; bottom: calc(var(--mw-lane) * var(--mw-row) + 3px); height: calc(var(--mw-row) - 4px); border-radius: 9px; background: color-mix(in srgb, var(--mw-c) 78%, var(--sl-bg)); }
@@ -271,6 +350,9 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-bars.many .mw-barname { font-size: 11.5px; }
 .mw-bar.sel { box-shadow: 0 0 0 2px var(--sl-ink); }
 .mw-bar.dim { opacity: 0.55; }
+.mw-bar.plays { opacity: 1; background: var(--mw-c); box-shadow: 0 0 14px color-mix(in srgb, var(--mw-c) 60%, transparent); }
+.mw-bar.sel.plays { box-shadow: 0 0 0 2px var(--sl-ink), 0 0 14px color-mix(in srgb, var(--mw-c) 60%, transparent); }
+.mw .mw-bar.plays .mw-barname { color: var(--sl-bg); }
 .mw-bar.asleep { background: repeating-linear-gradient(115deg, color-mix(in srgb, var(--mw-c) 34%, var(--sl-bg)) 0 7px, var(--sl-surface-2) 7px 14px); }
 /* each end lies inside its own bar: two Parts that meet keep their own handles */
 .mw-bar .mw-end { top: -4px; bottom: -4px; width: 24px; max-width: 60%; }
@@ -278,12 +360,21 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-bar .mw-end[data-end="toNote"] { right: 0; }
 .mw-bar .mw-end::after { left: 3px; height: 12px; margin-top: -6px; width: 4px; }
 .mw-bar .mw-end[data-end="toNote"]::after { left: auto; right: 3px; }
-.mw-kbd { position: relative; height: 50px; cursor: pointer; touch-action: none; border-radius: 6px; }
+.mw-kbd canvas { position: absolute; inset: 0; }
+.mw-kbd { position: relative; cursor: pointer; touch-action: none; border-radius: 6px; }
 .mw-lumi { position: absolute; inset: -2px auto -2px 0; border: 3px solid var(--sl-modx); border-radius: 5px; pointer-events: none; }
 .mw-pill { position: relative; width: max-content; display: flex; align-items: center; height: 30px; margin-top: 2px; transform: translateX(-50%); border-radius: 0 0 14px 14px; background: color-mix(in srgb, var(--sl-modx) 34%, var(--sl-bg)); font-size: 13px; }
 .mw-pill b { padding: 0 2px; font-weight: 500; white-space: pre; cursor: ew-resize; touch-action: none; }
 .mw .mw-pill button { width: 34px; height: 100%; padding: 0; border: 0; border-radius: inherit; background: none; font-size: 12px; }
 .mw .mw-pill button:disabled { opacity: 0.35; cursor: default; }
+.mw .mw-pill .mw-pbend { display: flex; align-items: center; gap: 7px; width: auto; padding: 0 12px; border-left: 1px solid color-mix(in srgb, var(--sl-modx) 30%, transparent); border-radius: 0; color: var(--sl-ink-muted); font-size: 13px; font-weight: 500; }
+.mw .mw-pill .mw-pline { width: 42px; padding: 0 10px 0 8px; border-left: 1px solid color-mix(in srgb, var(--sl-modx) 30%, transparent); border-radius: 0 0 14px 0; }
+.mw-pline svg { display: block; width: 100%; height: 12px; overflow: visible; fill: none; stroke: var(--sl-modx); stroke-width: 2.2; stroke-linecap: round; }
+.mw-pline path { vector-effect: non-scaling-stroke; }
+.mw-pill.still .mw-pline svg { stroke: var(--sl-ink-muted); }
+.mw .mw-pill .mw-pbend.on { color: var(--sl-ink); }
+.mw-pbend i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--sl-ink-muted); }
+.mw-pbend.on i { background: var(--sl-modx); box-shadow: 0 0 8px var(--sl-modx); }
 @media (pointer: coarse) { .mw-pill { height: 40px; } .mw .mw-pill button { width: 46px; } }
 
 /* ---------- Details: every setting ---------- */
@@ -314,9 +405,9 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 @keyframes mw-wait { from { transform: translateX(0); } to { transform: translateX(194%); } }
 
 /* while a sound is read only the stage waits: the next one can be picked in the list */
-.mw.off.reading .mw-grid > .mw-side { opacity: 1; pointer-events: auto; }
-@media (min-width: 900px) { .mw.reading .mw-cover { right: calc(clamp(320px, 28%, 400px) + var(--sl-space-3)); } }
-@media (max-width: 899px) { .mw.reading .mw-cover { bottom: auto; padding-top: 60px; } }
+.mw.off:is(.reading, .feels) .mw-grid > .mw-side { opacity: 1; pointer-events: auto; }      /* (feels: the LUMI's own tab needs no MODX) */
+@media (min-width: 900px) { .mw:is(.reading, .feels) .mw-cover { right: calc(clamp(320px, 28%, 400px) + var(--sl-space-3)); } }
+@media (max-width: 899px) { .mw:is(.reading, .feels) .mw-cover { bottom: auto; padding-top: 60px; } }
 
 /* ---------- the foot ---------- */
 .mw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sl-space-5); min-height: 22px; color: var(--sl-ink-muted); font-size: 13.5px; }
@@ -329,14 +420,14 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 
 /* ---------- not very wide: the plain waves stand under their Parts (as high with and without them: nothing jumps) ---------- */
 @media (max-width: 1279px) {
-  .mw { --mw-tall: clamp(484px, calc(100dvh - 462px - var(--mw-rail)), 820px); }
+  .mw { --mw-min: 484px; --mw-low: 440px; }
   .mw-syn { flex-direction: column; align-items: stretch; gap: 6px; min-height: 81px; }
   .mw-synhead { grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; }
 }
 
 /* beside the side, on a narrow window: two rows of them */
 @media (min-width: 900px) and (max-width: 1119px) {
-  .mw { --mw-tall: clamp(536px, calc(100dvh - 462px - var(--mw-rail)), 820px); }
+  .mw { --mw-min: 536px; --mw-low: 536px; }      /* (the faders take two rows here: no room to win) */
   .mw-syn { min-height: 134px; }
   .mw-raws { flex: none; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
@@ -355,6 +446,20 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
   .mw-faders { grid-template-columns: 5fr 2.5fr 5fr 4fr minmax(108px, 1.4fr); }
   .mw-fgroup { grid-area: auto; }
 }
+/* a low window: everything stands a little closer, so all of it is on the first screenful from about 785 px high (1280 px wide;
+   820 px from 1120 px wide) */
+@media (min-width: 1120px) and (max-height: 879px) {
+  main:has(> #panel-modxwave.active) { padding-top: 8px; }
+  .mw, .mw-grid { gap: 10px; }
+  .mw { --mw-rest: 287px; --mw-rail: clamp(96px, calc(22dvh - 82px), 180px); }
+  .mw-fgroup { padding: 8px 8px 7px; }
+  .mw-fhead { margin-bottom: 2px; }
+  .mw-ftrack { margin: 14px 0 12px; }
+  .mw-scene { height: 54px; }
+  .mw-pics { gap: 8px; grid-template-rows: auto minmax(0, 60fr) minmax(0, 40fr); }
+  .mw-super canvas { width: 84px; height: 80px; }
+  .mw-ptrack { min-height: 76px; }
+}
 @media (max-width: 899px) { .mw-side { height: min(520px, 84dvh); } .mw-stagebox { height: 640px; } }
 
 /* ---------- a phone: one thing under the other ---------- */
@@ -368,6 +473,9 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
   .mw-w2 { left: 58%; }
   .mw-stagebox { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; }
   .mw-top span { width: 100%; margin: 0; order: 3; min-height: 19px; }
+  .mw-played { width: 100%; height: 19px; margin: 0; order: 3; }
+  .mw-played strong { font-size: 24px; line-height: 19px; }
+  .mw-level { margin-left: auto; }
   .mw-pics { grid-template-rows: auto 236px 168px; }
   .mw-left { grid-row: auto; order: 3; flex-direction: row; align-items: center; }
   .mw-pitch { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; }
@@ -391,7 +499,12 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
   .mw-f-env { grid-area: 5 / 1 / auto / -1; }
   .mw-fgroup { padding: 9px 4px 8px; }
   .mw-groups { columns: 1; }
-  .mw-keys { padding: 8px; }
+  .mw-keys { grid-template: auto 50px auto auto / minmax(0, 1fr); padding: 8px; }
+  .mw-bars, .mw-kbd, .mw-pill { grid-column: 1; }
+  /* (beside them room for a thumb that scrolls the page) */
+  .mw-wheels { grid-row: 4; gap: 10px; margin: 10px 0 0; }
+  .mw-wheel { width: 84px; }
+  .mw-wheel div { width: 72px; }
   .mw .mw-barname { font-size: 11.5px; }
   .mw-foot #mw-status { flex-basis: 100%; }
 }
