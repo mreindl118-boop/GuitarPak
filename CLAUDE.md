@@ -2555,7 +2555,8 @@ APK channel 0.75.0; candidate metadata is not evidence of publication. See
 
 When rebuilding a native wrapper, also complete the native release checklist:
 
-1. `APP_VERSION` in js/app.js
+1. `APP_VERSION` in js/app.js, and the tag by the wordmark in index.html (its first two
+   numbers; suite nav compares them)
 2. `version.json`: bump `web` + `notes` (drives the web / PWA / Android-app
    update banner). NEVER bump `version` by hand: it is the APK channel = the
    versionName of releases/soundLAB-alpha.apk, and android\build.ps1 sets it

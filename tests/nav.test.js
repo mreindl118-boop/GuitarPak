@@ -163,11 +163,11 @@ const tabs = sel => [...document.querySelectorAll(sel + ' .tabbar-btn')].map(b =
   ({ ctx, page, errs } = await open(b, { width: 1280, height: 800 }, { 'app.lastTab.gear': 'piano' }, false, env.GEAR_URL));
   const g1 = await page.evaluate(() => ({ active: App.active, at: location.pathname.split('/').pop(), tabs: [...document.querySelectorAll('#tabbar .tabbar-btn')].map(b => b.textContent).join('|'),
     on: (document.querySelector('#tabbar .tabbar-btn.active') || {}).textContent,
-    pills: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'), tag: (document.querySelector('.brand .tag') || {}).textContent,
+    pills: [...document.querySelectorAll('#subnav .subtab')].map(b => b.textContent).join('|'), tag: (document.querySelector('.brand .tag') || {}).textContent, ver: App.version.split('.').slice(0, 2).join('.'),
     title: document.title, manifest: document.querySelector('link[rel=manifest]').getAttribute('href'),
     panels: [...document.querySelectorAll('main > .panel')].map(p => p.id.slice(6)).sort().join('|') }));
   ok(g1.active === 'modxwave' && g1.at === 'index.html' && g1.on === 'Gear' && g1.pills === 'MODX Wave|Live sets|Helix|Beat Pad|MIDI', 'an old Gear link opens soundLAB on Gear > MODX Wave (a stored page that is no Gear page is not used): ' + JSON.stringify(g1));
-  ok(g1.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear' && g1.tag === '3.3' && /^soundLAB/.test(g1.title) && g1.manifest === 'manifest.webmanifest', 'it is soundLAB: its tabs, name and manifest: ' + JSON.stringify(g1));
+  ok(g1.tabs === 'Practice|Guitar|Keys|Voice|Songs|Gear' && g1.tag === g1.ver && /^soundLAB/.test(g1.title) && g1.manifest === 'manifest.webmanifest', 'it is soundLAB: its tabs, name and manifest: ' + JSON.stringify(g1));
   ok(g1.panels === 'beatpad|chart|chords|fretboard|helix|jam|liveset|midihub|modxwave|notation|pads|piano|practiceplan|quiz|settings|shed|songs|tab|theory|tuner|vocal', 'one panel per page of the app, plus Settings (21): ' + g1.panels);
   const sub = async label => { await page.click('#subnav .subtab:has-text("' + label + '")'); await page.waitForTimeout(150); return page.evaluate(() => App.active); };
   ok(await sub('Helix') === 'helix' && await sub('Beat Pad') === 'beatpad' && await sub('MIDI') === 'midihub' && await sub('Live sets') === 'liveset' && await sub('MODX Wave') === 'modxwave', 'Helix, Beat Pad, MIDI, Live sets and back to MODX Wave');
