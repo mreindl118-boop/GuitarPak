@@ -1,58 +1,30 @@
-# GuitarLab — native iPad/iPhone app (WKWebView + CoreMIDI)
+# soundLAB for iPad
 
-The analog of `android/`: a full-screen WKWebView serving the bundled web
-app, with native bridges the web can't get on iOS by itself:
+A full-screen web view on the soundLAB site with CoreMIDI behind it, so the iPad can do what
+Safari cannot: play and light the LUMI and control the MODX at the same time.
 
-- **CoreMIDI bridge** (`MIDIBridge.swift`) — the big one. WebKit has no Web
-  MIDI, so the wrapper feeds CoreMIDI to the web app instead:
-  USB **and Bluetooth** MIDI keyboards (ROLI LUMI!), input with velocity /
-  per-key bend / pressure, LED output, LUMI SysEx, plus the system
-  **Bluetooth MIDI pairing sheet** (a "Pair Bluetooth…" button appears in the
-  app's Settings when running in this wrapper). `js/midi.js` auto-detects the
-  bridge — the exact same web code drives Web MIDI in Chrome and CoreMIDI here.
-- Microphone permission (tuner), keep-screen-on, external links to Safari.
+| File | What it does |
+|---|---|
+| `Resources/webmidi.js` | gives the page a standard `navigator.requestMIDIAccess`; soundLAB runs its normal Web MIDI code |
+| `Sources/MIDIBridge.swift` | CoreMIDI: every port by its own id, SysEx of any length, timed sends, Bluetooth pairing sheet |
+| `Sources/SoundLabApp.swift` | the web view: links, microphone, questions, saved files, offline |
+| `Sources/SelfTest.swift` | pretend LUMI + MODX, only in the build GitHub runs on a simulated iPad |
 
-## Getting it built (three paths)
+**Updates.** The app opens `SLStartURL` (`project.yml`; the beta for now), so a soundLAB release
+needs no new app. A new app is only needed when these files change.
 
-### A. No Mac at all — GitHub Actions + sideload  ← easiest today
-1. Run the **"iOS app (unsigned IPA)"** workflow on GitHub (Actions tab →
-   Run workflow; it also runs automatically when `ios/**` changes on main).
-2. Download the `GuitarLab-unsigned-ipa` artifact.
-3. Install **AltStore** (altstore.io) or **SideStore** — their desktop helper
-   runs on Windows — and sideload the IPA onto the iPad with your free
-   Apple ID. Free-account apps re-sign every 7 days (AltStore automates the
-   refresh when the iPad is on your Wi-Fi).
+**Wiring.** iPad USB-C -> powered USB-C hub -> U6MIDI Pro box (MODX, Helix) + LUMI + charger.
+The box takes only MIDI cables, so the LUMI cannot plug into it.
 
-### B. A Mac with Xcode (borrowed counts)
-```sh
-brew install xcodegen
-cd ios
-./sync-web.sh          # copy the web app into ios/WebAssets/
-xcodegen               # generate GuitarLab.xcodeproj
-open GuitarLab.xcodeproj
-```
-Pick your team under Signing & Capabilities, select the iPad, Run. Free
-Apple ID = 7-day resign; paid Developer account = 1-year certs + TestFlight.
+**Tests.** `tests/run.sh ios-webmidi` (the page side). The "iOS app" workflow builds the app,
+runs the self-test on a simulated iPad and keeps a screenshot and an unsigned `.ipa`.
 
-### C. Apple Developer account ($99/yr) — the "real app" path
-Same build, then archive → TestFlight (easy installs + updates for friends)
-or App Store. This is the only route with friction-free updates.
+**Onto an iPad.** An unsigned `.ipa` cannot be installed as it is:
+- App Store, by link only ("unlisted"): Apple Developer Program, $99 a year, App Review. If the
+  membership ends, installed copies keep working; no downloads or updates.
+- TestFlight: same membership, each build lasts 90 days.
+- Free Apple ID with AltStore / SideStore: must be renewed every 7 days.
 
-## How the pieces map across platforms
-
-| Concern              | android/                          | ios/                                        |
-|----------------------|-----------------------------------|---------------------------------------------|
-| Web bundle           | `assets/` in the APK              | `WebAssets/` folder reference in the bundle |
-| MIDI                 | (WebView: none)                   | CoreMIDI bridge, incl. Bluetooth pairing    |
-| Mic permission       | `onPermissionRequest` + runtime   | `WKUIDelegate` grant + usage description    |
-| Keep screen on       | `FLAG_KEEP_SCREEN_ON` bridge      | `isIdleTimerDisabled` via script message    |
-| External links       | `Intent.ACTION_VIEW`              | `UIApplication.open`, policy = cancel       |
-| JS-side hooks        | `window.GuitarLabHost`            | same + `messageHandlers.midi` / `__glMIDI`  |
-
-## Updates
-
-The in-app checker still fetches `version.json`, but iOS can't install an
-IPA from a link — updates ship by re-running the workflow + re-sideloading
-(AltStore can auto-update from a source URL), via TestFlight, or through
-Xcode. The PWA (Add to Home Screen in Safari) remains the zero-friction
-install when MIDI isn't needed.
+**Not there.** Following the Spotify song's key (its helper is a Windows program). The page's
+"Pair Bluetooth" buttons are hidden here: they should also show when
+`window.SoundLabShell.bluetooth` exists.

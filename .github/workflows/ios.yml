@@ -1,63 +1,86 @@
-# Builds the native iPad/iPhone app on a GitHub-hosted Mac and uploads an
-# UNSIGNED .ipa artifact — no Mac required on your side. Install it by
-# sideloading (AltStore / SideStore re-sign it with your Apple ID) or sign
-# it properly later with an Apple Developer account.
+# Builds the iPad app on a GitHub Mac, runs it on a simulated iPad with a pretend LUMI and MODX
+# (ios/Sources/SelfTest.swift), and keeps an UNSIGNED .ipa (see ios/README.md for installing).
 name: iOS app (unsigned IPA)
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
   push:
     branches: [main]
-    paths:
-      - 'ios/**'
-      - '.github/workflows/ios.yml'
+    paths: ['ios/**', '.github/workflows/ios.yml']
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-
-      # current XcodeGen writes the Xcode 16 project format — make sure the
-      # newest installed Xcode is selected before building
+        with:
+          persist-credentials: false
       - name: Select newest Xcode
         run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
-          echo "Using $XCODE"
-          sudo xcode-select -s "$XCODE"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           xcodebuild -version
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Bundle web app + generate project
+      - name: Make the project
+        run: |
+          brew install xcodegen
+          cd ios && ./sync-web.sh && xcodegen
+      - name: Build for iPad (unsigned)
         run: |
           cd ios
-          ./sync-web.sh
-          xcodegen
-
-      - name: Build (unsigned)
-        run: |
-          cd ios
-          xcodebuild -project GuitarLab.xcodeproj \
-            -scheme GuitarLab \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
-
-      - name: Package IPA
-        run: |
-          cd ios
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/GuitarLab.app Payload/
-          zip -qry GuitarLab-unsigned.ipa Payload
-          ls -la GuitarLab-unsigned.ipa
-
+          xcodebuild -project soundLAB.xcodeproj -scheme soundLAB -configuration Release \
+            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" build
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/soundLAB.app Payload/
+          zip -qry soundLAB-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: GuitarLab-unsigned-ipa
-          path: ios/GuitarLab-unsigned.ipa
+          name: soundLAB-unsigned-ipa
+          path: ios/soundLAB-unsigned.ipa
+          retention-days: 30
+
+  simulated-ipad:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Make the project
+        run: |
+          brew install xcodegen
+          cd ios && ./sync-web.sh && xcodegen
+      - name: Run it on a simulated iPad
+        run: |
+          cd ios
+          # iOS lets only an app with background audio make pretend MIDI gear (this build only)
+          /usr/libexec/PlistBuddy -c 'Add :UIBackgroundModes array' -c 'Add :UIBackgroundModes:0 string audio' Info.plist
+          xcodebuild -project soundLAB.xcodeproj -scheme soundLAB -configuration Debug \
+            -sdk iphonesimulator -derivedDataPath build-sim \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG SELFTEST' CODE_SIGNING_ALLOWED=NO build
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) for x in d[k] if 'iPad' in x['name']][-1])")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build-sim/Build/Products/Debug-iphonesimulator/soundLAB.app
+          xcrun simctl launch "$id" com.mreindl.soundlab
+          home=$(xcrun simctl get_app_container "$id" com.mreindl.soundlab data)
+          for _ in $(seq 60); do [ -f "$home/Documents/selftest.json" ] && break; sleep 3; done
+          xcrun simctl io "$id" screenshot ipad.png
+          # small copy in the log, for whoever can read logs but not download files
+          sips -Z 1100 -s format jpeg -s formatOptions 60 ipad.png --out small.jpg > /dev/null
+          echo "IPAD-JPEG $(base64 -i small.jpg | tr -d '\n')"
+          cp "$home/Documents/selftest.json" . && python3 check-selftest.py selftest.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulated-ipad
+          path: |
+            ios/ipad.png
+            ios/selftest.json
           retention-days: 30

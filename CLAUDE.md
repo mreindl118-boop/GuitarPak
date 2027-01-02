@@ -2055,8 +2055,11 @@ android/          APK project — build.ps1 (no Gradle: javac→d8→aapt→zipa
                   version.json "version". The signing key soundlab.keystore
                   (passwordless PKCS12, SHA-256 5A:10:EC:B5:...:17:1A) is
                   NEVER in this repo; see APK NOTE below for where it lives.
-ios/              WKWebView wrapper (XcodeGen project.yml + Swift; needs a Mac
-                  to build — the PWA is the primary iPad install)
+ios/              THE iPAD APP (ios/README.md): WKWebView on the site + CoreMIDI. It gives the
+                  page a standard navigator.requestMIDIAccess (Resources/webmidi.js), so
+                  App.midi.platform is 'web' there and ALL normal Web MIDI code runs (LUMI
+                  painter, rig, clock): never add iPad-only MIDI branches. Built and run on a
+                  simulated iPad by .github/workflows/ios.yml; suite ios-webmidi.
 releases/         built signed APK (committed; raw URL = download link)
 tools/helix-bridge.js  Helix Stadium bridge for the Helix page, js/helix.js (run
                   `node tools/helix-bridge.js [host]`; finds p35x1.local / mDNS)

@@ -1,167 +1,155 @@
-import Foundation
-import UIKit
-import CoreMIDI
 import CoreAudioKit
+import CoreMIDI
+import UIKit
 import WebKit
 
-/// CoreMIDI <-> WKWebView bridge: gives the bundled web app the same MIDI
-/// surface it gets from Web MIDI in Chrome, on iOS where WebKit has none.
-///
-/// JS -> native (window.webkit.messageHandlers.midi.postMessage):
-///   {cmd:"init"}                     start CoreMIDI, reply with ports
-///   {cmd:"send", data:[bytes]}       send a MIDI message (incl. SysEx)
-///   {cmd:"setOutput", id:Int}        choose destination by unique ID
-///   {cmd:"bluetooth"}                present the Bluetooth MIDI pairing sheet
-///
-/// native -> JS:
-///   window.__glMIDI.onports({inputs:[{id,name}], outputs:[{id,name}]})
-///   window.__glMIDI.onmidi(srcId, [bytes])   raw bytes of one packet
-///
-/// All sources are connected; the web side filters by its chosen input id.
+/// CoreMIDI for the page's Web MIDI (Resources/webmidi.js, which also lists the messages).
+/// Every output is reached by its own id, so the LUMI's lights and the synth work side by
+/// side. Main thread only, except `receive`, which CoreMIDI calls on its own thread.
 final class MIDIBridge: NSObject {
     private var client = MIDIClientRef()
     private var inPort = MIDIPortRef()
     private var outPort = MIDIPortRef()
-    private var currentOut: MIDIEndpointRef = 0
     private var connected = Set<MIDIEndpointRef>()
     weak var webView: WKWebView?
 
-    func start() {
-        guard client == 0 else { pushPorts(); return }
-        MIDIClientCreateWithBlock("GuitarLab" as CFString, &client) { [weak self] _ in
-            // hot-plug / Bluetooth connects land here
-            DispatchQueue.main.async {
-                self?.connectAllSources()
-                self?.pushPorts()
+    private static let timebase: mach_timebase_info_data_t = {
+        var t = mach_timebase_info_data_t()
+        mach_timebase_info(&t)
+        return t
+    }()
+    private static func ticks(ms: Double) -> UInt64 {
+        UInt64(max(0, ms) * 1_000_000 * Double(timebase.denom) / Double(timebase.numer))
+    }
+    private static func ms(ticks: UInt64) -> Double {
+        Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1_000_000
+    }
+
+    func handle(_ body: [String: Any]) {
+        switch body["cmd"] as? String {
+        case "start":
+            start()
+        case "send":
+            guard let id = body["id"] as? String, let data = body["data"] as? [NSNumber] else { return }
+            send(data.map { $0.uint8Value }, to: id, delay: (body["delay"] as? NSNumber)?.doubleValue ?? 0)
+        case "clear":
+            if let id = body["id"] as? String, let out = destination(id) { MIDIFlushOutput(out) }
+        case "bluetooth":
+            presentBluetoothPairing()
+        default:
+            break
+        }
+    }
+
+    /// Also called again after a page reload: the new page then only needs the list.
+    private func start() {
+        if client == 0 {
+            MIDIClientCreateWithBlock("soundLAB" as CFString, &client) { [weak self] _ in
+                DispatchQueue.main.async { self?.refresh() }   // plugged in, unplugged, paired
             }
-        }
-        MIDIInputPortCreateWithBlock(client, "GuitarLab In" as CFString, &inPort) {
-            [weak self] packetList, srcRef in
-            self?.receive(packetList, srcRef: srcRef)
-        }
-        MIDIOutputPortCreate(client, "GuitarLab Out" as CFString, &outPort)
-        connectAllSources()
-        pushPorts()
-    }
-
-    private func connectAllSources() {
-        guard inPort != 0 else { return }
-        // track what's already wired: re-connecting a source on every setup
-        // notification would deliver every packet twice after a hot-plug
-        var alive = Set<MIDIEndpointRef>()
-        for i in 0..<MIDIGetNumberOfSources() {
-            let src = MIDIGetSource(i)
-            alive.insert(src)
-            guard !connected.contains(src) else { continue }
-            // srcRef connRefCon carries the endpoint so receive() can name it
-            MIDIPortConnectSource(inPort, src,
-                UnsafeMutableRawPointer(bitPattern: UInt(src)))
-            connected.insert(src)
-        }
-        connected = connected.intersection(alive) // forget unplugged endpoints
-    }
-
-    private func uid(_ ep: MIDIEndpointRef) -> Int32 {
-        var v: Int32 = 0
-        MIDIObjectGetIntegerProperty(ep, kMIDIPropertyUniqueID, &v)
-        return v
-    }
-
-    private func name(_ ep: MIDIEndpointRef) -> String {
-        var cf: Unmanaged<CFString>?
-        if MIDIObjectGetStringProperty(ep, kMIDIPropertyDisplayName, &cf) == noErr,
-           let s = cf?.takeRetainedValue() {
-            return s as String
-        }
-        return "MIDI device"
-    }
-
-    private func pushPorts() {
-        var ins: [[String: Any]] = []
-        for i in 0..<MIDIGetNumberOfSources() {
-            let ep = MIDIGetSource(i)
-            ins.append(["id": uid(ep), "name": name(ep)])
-        }
-        var outs: [[String: Any]] = []
-        for i in 0..<MIDIGetNumberOfDestinations() {
-            let ep = MIDIGetDestination(i)
-            outs.append(["id": uid(ep), "name": name(ep)])
-        }
-        // default destination: first one, or keep the current pick if alive
-        if currentOut == 0, MIDIGetNumberOfDestinations() > 0 {
-            currentOut = MIDIGetDestination(0)
-        }
-        emit("onports", jsonOf(["inputs": ins, "outputs": outs]))
-    }
-
-    func setOutput(id: Int) {
-        for i in 0..<MIDIGetNumberOfDestinations() {
-            let ep = MIDIGetDestination(i)
-            if uid(ep) == Int32(id) { currentOut = ep; return }
-        }
-    }
-
-    func send(_ bytes: [UInt8]) {
-        // one stack MIDIPacketList holds ~256 data bytes — plenty for note
-        // messages and the short LUMI SysEx frames; larger sends are dropped
-        guard outPort != 0, currentOut != 0, !bytes.isEmpty, bytes.count < 200 else { return }
-        var packetList = MIDIPacketList()
-        let size = MemoryLayout<MIDIPacketList>.size
-        let packet = MIDIPacketListInit(&packetList)
-        MIDIPacketListAdd(&packetList, size, packet, 0, bytes.count, bytes)
-        MIDISend(outPort, currentOut, &packetList)
-    }
-
-    private func receive(_ packetList: UnsafePointer<MIDIPacketList>, srcRef: UnsafeMutableRawPointer?) {
-        let src = MIDIEndpointRef(UInt(bitPattern: srcRef))
-        let id = src != 0 ? uid(src) : 0
-        var packet = packetList.pointee.packet
-        var all: [[UInt8]] = []
-        for _ in 0..<packetList.pointee.numPackets {
-            let count = Int(packet.length)
-            var bytes = [UInt8](repeating: 0, count: count)
-            withUnsafeBytes(of: packet.data) { raw in
-                for i in 0..<min(count, raw.count) { bytes[i] = raw[i] }
+            MIDIInputPortCreateWithBlock(client, "soundLAB In" as CFString, &inPort) { [weak self] list, ref in
+                self?.receive(list, from: MIDIEndpointRef(UInt(bitPattern: ref)))
             }
-            all.append(bytes)
-            packet = MIDIPacketNext(&packet).pointee
+            MIDIOutputPortCreate(client, "soundLAB Out" as CFString, &outPort)
+        }
+        refresh()
+    }
+
+    private func refresh() {
+        let sources = (0..<MIDIGetNumberOfSources()).map(MIDIGetSource).filter(isOnline)
+        let outputs = (0..<MIDIGetNumberOfDestinations()).map(MIDIGetDestination).filter(isOnline)
+        // connect each source once: twice would deliver every note twice
+        for source in sources where !connected.contains(source) {
+            MIDIPortConnectSource(inPort, source, UnsafeMutableRawPointer(bitPattern: UInt(source)))
+        }
+        connected = Set(sources)
+        let ports = ["inputs": sources.map(describe), "outputs": outputs.map(describe)]
+        guard let data = try? JSONSerialization.data(withJSONObject: ports),
+              let json = String(data: data, encoding: .utf8) else { return }
+        emit("ports(\(json))")
+    }
+
+    private func isOnline(_ endpoint: MIDIEndpointRef) -> Bool {
+        var offline: Int32 = 0
+        MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyOffline, &offline)
+        return endpoint != 0 && offline == 0
+    }
+    private func uid(_ endpoint: MIDIEndpointRef) -> String {
+        var id: Int32 = 0
+        MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyUniqueID, &id)
+        return String(id)
+    }
+    private func text(_ endpoint: MIDIEndpointRef, _ key: CFString) -> String {
+        var value: Unmanaged<CFString>?
+        guard MIDIObjectGetStringProperty(endpoint, key, &value) == noErr else { return "" }
+        return value?.takeRetainedValue() as String? ?? ""
+    }
+    private func describe(_ endpoint: MIDIEndpointRef) -> [String: String] {
+        ["id": uid(endpoint), "name": text(endpoint, kMIDIPropertyDisplayName),
+         "maker": text(endpoint, kMIDIPropertyManufacturer)]
+    }
+    private func destination(_ id: String) -> MIDIEndpointRef? {
+        (0..<MIDIGetNumberOfDestinations()).map(MIDIGetDestination).first { uid($0) == id }
+    }
+
+    /// Any length: a long SysEx goes out as several packets in one list.
+    private func send(_ bytes: [UInt8], to id: String, delay: Double) {
+        guard outPort != 0, !bytes.isEmpty, let out = destination(id) else { return }
+        let chunk = 256
+        let room = MemoryLayout<MIDIPacketList>.size + bytes.count + (bytes.count / chunk + 1) * 32
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: room, alignment: MemoryLayout<MIDIPacketList>.alignment)
+        defer { raw.deallocate() }
+        let list = raw.assumingMemoryBound(to: MIDIPacketList.self)
+        var packet: UnsafeMutablePointer<MIDIPacket>? = MIDIPacketListInit(list)
+        // 0 = now; anything else is a time on the host clock (the MIDI clock's ticks use it)
+        let time = delay > 0 ? mach_absolute_time() + Self.ticks(ms: delay) : 0
+        var at = 0
+        while at < bytes.count, let here = packet {
+            let part = Array(bytes[at..<min(at + chunk, bytes.count)])
+            packet = MIDIPacketListAdd(list, room, here, time, part.count, part)
+            at += part.count
+        }
+        if packet != nil { MIDISend(outPort, out, list) }
+    }
+
+    private func receive(_ list: UnsafePointer<MIDIPacketList>, from source: MIDIEndpointRef) {
+        let now = mach_absolute_time()
+        var calls: [(bytes: String, age: Double)] = []
+        for packet in list.unsafeSequence() {
+            let count = Int(packet.pointee.length)
+            let offset = MemoryLayout<MIDIPacket>.offset(of: \MIDIPacket.data)!
+            let bytes = UnsafeRawBufferPointer(start: UnsafeRawPointer(packet).advanced(by: offset), count: count)
+            let stamp = packet.pointee.timeStamp
+            calls.append((bytes.map { String($0) }.joined(separator: ","),
+                          stamp > 0 && stamp < now ? Self.ms(ticks: now - stamp) : 0))
         }
         DispatchQueue.main.async { [weak self] in
-            for bytes in all {
-                let arr = bytes.map(String.init).joined(separator: ",")
-                self?.emit("onmidi", "\(id),[\(arr)]")
-            }
+            guard let self, self.connected.contains(source) else { return }
+            let id = self.uid(source)
+            self.emit(calls.map { "data('\(id)',[\($0.bytes)],\($0.age))" }.joined(separator: ";window.__slMIDI."))
         }
     }
 
-    func presentBluetoothPairing() {
-        let vc = CABTMIDICentralViewController()
-        let nav = UINavigationController(rootViewController: vc)
-        nav.modalPresentationStyle = .formSheet
-        vc.navigationItem.rightBarButtonItem = UIBarButtonItem(
-            barButtonSystemItem: .done, target: self, action: #selector(dismissPairing))
-        topViewController()?.present(nav, animated: true)
+    private func emit(_ call: String) {
+        webView?.evaluateJavaScript("if (window.__slMIDI) { window.__slMIDI.\(call) }", completionHandler: nil)
     }
 
-    @objc private func dismissPairing() {
-        topViewController()?.dismiss(animated: true)
+    // ---- Bluetooth: Apple's own pairing sheet
+    private func presentBluetoothPairing() {
+        let pairing = CABTMIDICentralViewController()
+        pairing.navigationItem.rightBarButtonItem = UIBarButtonItem(
+            systemItem: .done, primaryAction: UIAction { _ in Screen.top?.dismiss(animated: true) })
+        let sheet = UINavigationController(rootViewController: pairing)
+        sheet.modalPresentationStyle = .formSheet
+        Screen.top?.present(sheet, animated: true)
     }
+}
 
-    private func topViewController() -> UIViewController? {
+enum Screen {
+    static var top: UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        var top = scenes.first?.windows.first { $0.isKeyWindow }?.rootViewController
-        while let presented = top?.presentedViewController { top = presented }
+        var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
+        while let next = top?.presentedViewController { top = next }
         return top
-    }
-
-    private func jsonOf(_ obj: Any) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: obj),
-              let s = String(data: data, encoding: .utf8) else { return "{}" }
-        return s
-    }
-
-    private func emit(_ fn: String, _ argsLiteral: String) {
-        let js = "window.__glMIDI && window.__glMIDI.\(fn) && window.__glMIDI.\(fn)(\(argsLiteral));"
-        webView?.evaluateJavaScript(js, completionHandler: nil)
     }
 }
