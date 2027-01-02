@@ -252,7 +252,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
   console.log('# pitch bend: off by default, on in Settings');
   const pb = await page.evaluate(() => {
     const got = []; App.on('midi:bend', d => got.push(d));
-    const bend = () => __in.onmidimessage({ data: new Uint8Array([0xe0, 0x00, 0x60]) }); // +0.5 of the range
+    const bend = () => __in.onmidimessage({ data: new Uint8Array([0xe0, 0x00, 0x60]) }); // a LUMI key slid all the way
     const o = { def: App.midi.bendOn };
     bend(); o.offCount = got.length;
     App.switchTo('settings');
@@ -268,7 +268,7 @@ const keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
     return o;
   });
   ok(pb.def === false && pb.offCount === 0 && pb.offActive === 'Off', 'pitch bend is off by default: a LUMI wiggle bends nothing');
-  ok(pb.on && pb.on.semis === 6 && pb.stored === true, 'turned on in Settings (±12): bends arrive: ' + JSON.stringify(pb.on));
+  ok(pb.on && pb.on.semis === 2 && pb.stored === true, 'turned on in Settings: a LUMI\u2019s bends arrive, with the LUMI\u2019s own amount: ' + JSON.stringify(pb.on));
   ok(pb.reset && pb.offAgain === 0, 'turned off again: held bends released, new ones ignored');
 
   console.log('# reconnecting and re-sending the physical keybed');

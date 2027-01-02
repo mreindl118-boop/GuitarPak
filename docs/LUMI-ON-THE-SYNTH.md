@@ -1,16 +1,17 @@
 # The LUMI plays the synth
 
 What a LUMI's keys do on a Yamaha MODX / MONTAGE or another synth: which notes go where, the bend, Scale Lock, moving the
-LUMI over the keyboard, splits, the key lights of a split. `js/midihub.js` (`lumiMsg`, `lumiForward`, `lumiBend`,
-`lumiShift`, `SLMidiHub.split`), `js/modx.js` (what the MODX's own keys play), `js/lumi-zones.js`. Who plays what at all, and
+LUMI over the keyboard, splits, the key lights of a split. `js/midihub.js` (`lumiMsg`, `lumiForward`, `lumiTurn`, `pressing`,
+`lumiShift`, `SLMidiHub.split`), `js/lumitouch.js` and `js/lumipanel.js` (how a key feels), `js/modx.js` (what the MODX's own
+keys play), `js/lumi-zones.js`. Who plays what at all, and
 on which port the synth is, is docs/RIG.md. (Until 3.3 this was a part of docs/SYNTH-TAB.md, with the Synth page that is gone.)
 
 **One switch, every page (3.0).** *The LUMI plays* = soundLAB | Synth | Both (`App.rig.keys()`, store `rig.keys`), in My gear
 and on the MIDI page (`#mh-keys`). The LUMI reaches the synth only while a synth output is there and answering; if not, it
 plays soundLAB, so it is never silent. soundLAB's own piano keeps quiet for a key that goes on to the synth.
 
-**What goes out.** Note on and off, the hold pedal, and a bend only while Key Bend is on. Its slide (CC 74, a MODX's cutoff)
-and its press (aftertouch) never reach the synth. Its MPE channels are folded together. A LUMI message never takes Thru as
+**What goes out.** Note on and off, the hold pedal, a bend only while Key Bend is on, and what pressing a key does only when
+that was picked ("What a key feels"). CC 74 (a MODX's cutoff) never reaches the synth. Its MPE channels are folded together. A LUMI message never takes Thru as
 well, so nothing sounds twice; the MIDI page's Rules and a key split still apply. A key that is down is let go on the same
 channels, also after the page, the sound or the switch changed (`lumiSent`).
 
@@ -28,14 +29,54 @@ found and after the sound changed there. Until then the notes go to channels 1 t
 only while the MODX Wave page is on screen. Through the MODX Wave program soundLAB asks nothing: the program says the same
 things (docs/MODX-WAVE.md "The link").
 
-## The bend (2.7.5)
+## What a key feels, and the owner's lines (3.5)
 
-A LUMI means its bend as 48 half steps up or down (`App.midi.bendRange`, times the key menu's Bend strength). A MODX Part
-plays the same bytes as its own Pitch Bend Range, 2 in most sounds: one key of slide was 1/24 of a half step there, nothing to
-hear. So `lumiBend()` works out the half steps soundLAB hears and sends each Part its own value (`bendValue`) for its own
-range (`App.modx.bendRange(part)`: up, down, and whether it listens at all; another synth = 2). Beyond a Part's range the
-bend stops at its edge. A synth has one bend per Part, so the LUMI key that moved last speaks for all of them. A key that was
-let go bent never leaves the synth bent: before the next key sounds, its bend goes (`lumiBendsFresh`).
+The owner, 2027-01-02: "i want the lumi key bend to be a variable amount and on a variable bend curve", "all kinds of stuff
+like that?" A LUMI key feels three things: how hard it is **hit**, how hard it is **pressed** after that, and how far the
+finger **slides** sideways on it. (It does not feel a finger going up or down the key, and how fast a key comes up is not
+used.) Each has one line from "nothing" to "all of it" that he pulls: the LUMI tab beside the wave on the MODX Wave page
+(`js/lumipanel.js`). The numbers are in `js/lumitouch.js`: `App.lumiTouch`, and pure (`SLLumiTouch`) for Node.
+
+| | The line | What can be picked |
+|---|---|---|
+| Slide | how far the finger is on its way -> how far the pitch wheel is turned | how many half steps a full turn is: auto (as the sound says) or 1 to 12; Off = the app's one Key Bend |
+| Press | how hard the key is pressed -> how much | off (at first), vibrato = CC 1, louder = CC 11, bend up, auto = aftertouch: what the sound itself does with it |
+| Hit | the LUMI's velocity -> the velocity that plays | light, normal, heavy, or the line itself |
+
+- **A line is four numbers.** `m` = where it is in the middle (0.5 = straight; `bias()` goes through that point whatever it
+  is, so the middle handle is the curve), `x1` = how much of the way is enough for all of it (the end handle, left / right),
+  `y1` = how much at most (up / down; Vibrato and Auto), `y0` = how much is there at the start (Hit, Louder). A slide has a
+  dead start of 8 hundredths of its way: no finger is quite still, and without it every key is a little out of tune.
+- **All the way is the finger's, not the protocol's.** A LUMI sends its bends as 48 half steps for a full one, and nobody
+  slides four octaves: half a key to one key is what a finger does. So the way is half a key at first (`FIRST`), and it grows
+  when three of the last five slides went further (`reacher`), never because of one. A double tap on the end handle measures
+  anew. Until 3.5 one key of slide was one half step (times the key menu's Bend strength, which is the same amount now).
+- **On soundLAB's own sound too.** The amount and both other lines work there as well: `js/midi.js` (`bendSemis`, the
+  velocity of `midi:note`); auto = 2 half steps. Settings > Pitch bend is for other keyboards' wheels.
+- **The finger is seen:** bus `lumi:feel` {g, x, y, note} moves the dot on the line. `lumi:shape` {g} = a line changed.
+  Store `lumi.slide`, `lumi.press`, `lumi.hit`, `lumi.reach`. Nothing of this is ever sent to the LUMI.
+
+## The bend (2.7.5; 3.4; 3.5)
+
+A slid LUMI key turns the synth's pitch wheel (`lumiTurn()`): every Part the keys play gets the same number, as from the
+wheel itself, and bends as far as its own Pitch Bend Range says, 2 half steps in most sounds. Scale Lock on, half steps count
+instead, each Part in its own range (`bendValue`, `App.modx.bendRange(part)`: up, down, and whether it listens at all; another
+synth = 2). A synth has one bend per Part, so the LUMI key that moved last speaks for all of them. A key that was let go bent
+never leaves the synth bent: before the next key sounds, its bend goes (`lumiBendsFresh`).
+
+**With an amount picked (3.5)** the Parts are told it, with MIDI's own message for it (registered parameter 0, "pitch bend
+sensitivity": CC 101 0, 100 0, 6 n, 101 127, 100 127 on the Part's channel; a MODX Part takes 0 to 24), right before the first
+bend and never while the line is pulled: `sizeParts()`. That is a setting of the sound in the synth's edit memory: the synth's
+own wheel goes as far too, and STORE on the synth would keep it. So it goes back (`sizeHome()`), to the number the Part had
+where soundLAB has read it, else to 2: when auto is picked, when Key Bend goes off, when the LUMI is unplugged, when another
+output is picked and when soundLAB closes. Another sound has its own numbers, and is told anew. A Part that does not bend at
+all (drums) is left so. Through the MODX Wave program soundLAB does not know the Parts' own numbers.
+
+**Pressing** (`pressing()`): a MODX hears no pressure of single keys from outside, so the key pressed hardest speaks for all.
+Vibrato and the Mod wheel on the screen: the higher one counts. Louder = a part of what the Expression wheel has. Both wheels
+turn with the finger.
+With Louder a key starts softer, set before it sounds; let go, it rings out as loud as it was, and three seconds later, or as
+soon as another keyboard plays, all of the loudness is there again.
 
 **Its switch (3.4)** is the app's Key Bend: in the key menu, and as *Bend on* beside the LUMI's arrows on the MODX Wave page,
 where the Bend wheel turns with the finger (docs/MODX-WAVE.md "The wheels"). That page switches it on once.
@@ -81,5 +122,5 @@ through the one keybed engine (`App.midi.claim` + `light`) and only to a LUMI: l
 
 ## Suites
 
-`lumiplays` (channels, the bend, Scale Lock, moves, what never goes out), `modxwheels` (the switch, the wheel, the narrow cable), `lumizones`, `rig` (every page, a MODX behind a
+`lumitouch` (the lines, the LUMI tab, amounts, pressing, hitting), `lumiplays` (channels, the bend, Scale Lock, moves, what never goes out), `modxwheels` (the switch, the wheel, the narrow cable), `lumizones`, `rig` (every page, a MODX behind a
 MIDI box, a synth that stops answering, two windows), `keybend`; the splits are in `lumiplays` and `livesets`.

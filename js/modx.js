@@ -383,6 +383,8 @@
     var up = eng.raw(W.partKey(p - 1, 32)), down = eng.raw(W.partKey(p - 1, 33)), rx = eng.raw(W.partKey(p - 1, 64));
     return up < 16 || up > 88 || down < 16 || down > 88 ? null : { up: up - 64, down: down - 64, on: rx < 0 || (rx & 64) !== 0 };
   }
+  // ... put back as the sound had it. false = soundLAB may not, or does not know the sound (now)
+  function bendBack(p, r) { return !yielding() && known() && eng.bendBack(p - 1, r.up, r.down); }
 
   A.modx = {
     watch: watch, get via() { return way; }, state: state, yielding: yielding, waiting: function () { return stay && link.up; },
@@ -413,7 +415,7 @@
     putWave: function (p, no) { return act(function () { return no ? hands.putWave(p - 1, no) : hands.ownWave(p - 1); }, null); },
     keep: function (n) { return act(function () { return hands.keepScene(n - 1); }, null); },
     takeOut: function (p) { return act(function () { return hands.takeOut(p - 1); }, null); },
-    keyParts: keyParts, bendRange: bendRange, spans: spans, partsOf: partsOf,
+    keyParts: keyParts, bendRange: bendRange, bendBack: bendBack, spans: spans, partsOf: partsOf,
     wire: { engine: eng, hands: hands, link: link, review: review }        // (suites)
   };
 })();

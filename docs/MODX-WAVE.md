@@ -1,4 +1,4 @@
-# The MODX Wave page (3.1; faders 3.2; the one page for the MODX's sound since 3.3; wheels 3.4)
+# The MODX Wave page (3.1; faders 3.2; the one page for the MODX's sound since 3.3; wheels 3.4; the LUMI tab 3.5)
 
 Gear > MODX Wave (page id `modxwave`, prefix `mw-`). It shows the sound a Yamaha MODX / MONTAGE has right now as one
 wave and one note, and shapes it by pulling them.
@@ -24,6 +24,7 @@ the Synth page is gone: "In place of the Synth page" says where everything of it
 | Build | Which keys play which Part, asleep / awake, add a sound, swap one, take one out |
 | Sounds | All 2,227 factory sounds by kind and by name, My sounds (the User banks), "Back to" the last one |
 | Inside | Three live pictures: made of, last 4 seconds, space. They need the MODX's audio |
+| LUMI | How a LUMI key feels: Slide, Press and Hit as three lines to pull, and a dot where the finger is. Only there with a LUMI, and the one tab that works without a MODX. See docs/LUMI-ON-THE-SYNTH.md "What a key feels" |
 | Keys | The 88 keys with a bar per Part, the LUMI's two octaves (drag its tag or use the arrows). A press plays the key |
 | Wheels | Bend, Mod and Expression at the left of the keys, as on the MODX. See "The wheels" |
 | Details | Every setting as a slider or switch, for the whole sound or one Part |
@@ -84,7 +85,7 @@ wheel slider". They stand where the MODX has its own: at the left of the keys.
   page or a saved sound (Mod, Expression). Nothing the MODX says goes back to it.
 - **A sliding LUMI key bends the MODX** while *Bend on* beside the LUMI's arrows is lit. That is the app's one Key Bend (the
   key menu has it too, with its strength), switched on once by this page (`mw.bend`), because it was asked for; after that it
-  stays as it was left.
+  stays as it was left. The small line next to it opens the LUMI tab: how far, along which curve, and what pressing does.
 - **Nothing is left behind.** Mod and Expression go back to rest on the MODX when the page is left, when another sound comes
   and when another output is picked: a MODX that stays quiet because of a wheel nobody can see looks broken. What the MODX's
   own wheels said is never touched.
@@ -144,6 +145,7 @@ Who had the Synth page open last, or an older link to it, lands here (`MOVED.dec
 | `js/modx-look.js` | `SLModxLook`, pure: the arithmetic of the pictures (one wave out of the sound, its overtones, what a setting does to it) |
 | `js/modx-paint.js` | `SLModxPaint`: only paint |
 | `js/modxwave.js`, `css/modxwave.css` | The page |
+| `js/lumitouch.js`, `js/lumipanel.js` | How a LUMI key feels: the numbers, and the lines of the LUMI tab |
 | `js/lumi-zones.js` | The LUMI's keys in the Parts' colours while they play different Parts (docs/LUMI-ON-THE-SYNTH.md) |
 | `data/modx-performances.json` | The factory names (2,227) and, in `kinds`, their kinds |
 

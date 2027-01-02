@@ -450,9 +450,11 @@ html:not(.ctx-open) .ctxbar, .ctxbar[hidden] { display: none; }
 @media (max-width: 600px) { #ctxbar select, #ctxbar input[type="number"] { font-size: 16px; } }
 .cx-toggles { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .cx-toggles .chip { gap: 6px; }
-.cx-bendamt { display: inline-flex; align-items: center; gap: 8px; height: var(--h-ctl); padding: 0 12px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }
+.cx-bendamt { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; white-space: nowrap; }
 .cx-bendamt[hidden] { display: none; }
-.cx-bendamt input { width: 120px; accent-color: var(--accent); }
+.cx-bendamt label { display: contents; }
+.cx-bendamt input { flex: 0 1 120px; width: 120px; min-width: 48px; accent-color: var(--accent); }
+#ctxbar .cx-bendamt button { align-self: stretch; min-height: 0; margin: 0 -12px 0 4px; padding: 0 16px 0 13px; border: 0; border-left: 1px solid var(--accent-line); border-radius: 0 999px 999px 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .cx-bendamt output { min-width: 3ch; font-variant-numeric: tabular-nums; font-weight: 600; }
 .cx-tnote { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
 .cx-tnote[hidden] { display: none; }

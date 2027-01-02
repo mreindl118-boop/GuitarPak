@@ -16,6 +16,19 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+3.5.0 (BETA ONLY, 2027-01-02; sw CACHE v72; numbers by merge order): HOW A LUMI KEY FEELS (the owner: "i want the lumi key
+bend to be a variable amount and on a variable bend curve", "all kinds of stuff like that?"). Three lines to pull, Slide |
+Press | Hit, in the LUMI tab beside the wave (js/lumipanel.js, prefix lt-, mounted by js/modxwave.js; only there with a LUMI;
+SLModxWave.touch(g) opens it: the small line beside "Bend on", "Curve" in the key menu's Bend strength). js/lumitouch.js =
+App.lumiTouch, the ONE place that says what a finger on a LUMI key means (pure SLLumiTouch for Node): turnOf(port, channel) =
+where the pitch wheel would stand, -1..1; hit(v) = the velocity that plays; press(v) 0..1 and its job (off | vibrato | louder |
+bend | own). ALL OF A SLIDE = A FULL TURN OF THE WHEEL: how far a finger goes is the finger's (`reach`, half a key at first,
+learned from three of the last five slides), never the protocol's 48 half steps; half steps = the sound's own, or the picked
+amount (lumi.slide.n, 1-12). midi.bendRange is for OTHER keyboards' wheels now. AN AMOUNT IS TOLD TO THE PARTS (registered
+parameter 0, js/midihub.js "HOW FAR": sizeParts / sizeHome): right before the first bend, and every Part gets its own number
+back; it is a setting in the synth's edit memory, so a new way for the LUMI to stop playing a synth calls sizeHome(). Pressing:
+one value per Part, the hardest key speaks (pressing(), it turns the Mod / Expression wheels: ctlOut() = the hand and the finger
+together). Nothing of it is ever sent to a LUMI. Suite lumitouch. docs/LUMI-ON-THE-SYNTH.md "What a key feels", "The bend".
 3.4.0 (BETA ONLY, 2027-01-02; sw CACHE v71; numbers by merge order): WHEELS BESIDE THE KEYS OF THE MODX WAVE PAGE (the
 owner: "can we add lumi key pitch bend to apply to the mod x pitch wheel? add a pitch wheel and expression wheel slider").
 Bend, Mod (CC 1), Expression (CC 11) = #mw-wheels, WHEELS in js/modxwave.js, SLModxPaint.wheel; the wiring = js/midihub.js
@@ -934,9 +947,10 @@ js/midi.js        MIDI service (App.midi: in/out ports, note/bend/pressure
                   #cx-bend in the key menu's toggles (beside LUMI Display /
                   Scale Lock) = setBendOn; 'midi:bendon' {on, range} repaints
                   it + Settings; the Hub's Thru drops 0xE0 while off and
-                  re-centres channels it bent (suite keybend). 2.5.5: midi.bendRange 1-576 (default 48 = a LUMI's
-                  own +/-48; a stored 2 moved to 48 once, marker midi.bend48.v1); key menu
-                  #cx-bendamt slider = half steps per key slid x1..x12 (range = 48 x N),
+                  re-centres channels it bent (suite keybend). 2.5.5: midi.bendRange (1-48; default 48 = a LUMI's
+                  own +/-48; a stored 2 moved to 48 once, marker midi.bend48.v1); since 3.5
+                  for other keyboards only, a LUMI's bend = js/lumitouch.js; key menu #cx-bendamt
+                  slider = how far a full slide goes (0 = auto, 1-12 half steps) + Curve,
                   shown only while on; App.midi.bendColor(midi, semis) = gradient from the
                   pitch's App.colors to the next; held+bent keys take it on the Keys page
                   (.pn-bent) and on the LUMI painter (pressed keys keep their channel,
@@ -1841,6 +1855,9 @@ js/modx-paint.js  SLModxPaint: only paint, and the colours of Parts and settings
                   of faders (3.2).
 js/modxwave.js    THE MODX WAVE PAGE (Gear, prefix mw-; css/modxwave.css; hook SLModxWave). All five: 3.1.0 at the top
                   + docs/MODX-WAVE.md.
+js/lumitouch.js   App.lumiTouch / SLLumiTouch (3.5): what a finger on a LUMI key means: the lines of Slide, Press and Hit as
+                  numbers, nothing is sent here. Loaded right after js/midi.js, which hands it every message of a LUMI (feel).
+js/lumipanel.js   SLLumiPanel (3.5): those lines to pull, in the LUMI tab of MODX Wave. Both: 3.5.0 at the top. Suite lumitouch.
 js/lumi-zones.js  SLLumiZones (3.3): a LUMI's keys light in the Parts' colours while they play different Parts (the
                   MIDI page's key split, or a MODX sound whose Parts lie side by side), on MODX Wave, Live sets and MIDI;
                   through App.midi.claim 'zones' + light. Suite lumizones. docs/LUMI-ON-THE-SYNTH.md.
@@ -2264,7 +2281,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   App.nowPlaying.following().
 - DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
 - Suites: `lumi-practice` and `practice-router` are deleted with their files
-  (82 suites in tests/run.sh then; 125 since 3.4); `trim` (A2c checks, incl. the two Exercises
+  (82 suites in tests/run.sh then; 126 since 3.5); `trim` (A2c checks, incl. the two Exercises
   levels handing their keys to App.midi.guide); `display-master` drives a
   shared-engine lesson target instead of the page and covers the saved empty
   display output and the reason text; `remote-plan` is the

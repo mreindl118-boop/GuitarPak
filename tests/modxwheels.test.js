@@ -69,9 +69,9 @@ K.run(async b => {
     await into(p, IN, CH.map(c => [0xE0 | c, 0, 64])); await p.waitForTimeout(80); ok(await now(p, 'bend') === 0, 'its bend is let go: in the middle again'); a = await sent(p); ok(!a.length, 'nothing of it goes back to the MODX: ' + J(a));
     await p.evaluate(() => { App.switchTo('quiz'); App.switchTo('modxwave'); }); await ready(p); await p.waitForTimeout(150); a = await sent(p); c = await see(p); ok(!a.some(x => / (1|11) /.test(x)) && c === 'Bend | Mod 100 | Expr. 20', 'what its own wheels say stays when the page is left: ' + c);
     await p.evaluate(() => { SLMidiHub.api.send([0xB0, 11, 90]); SLMidiHub.api.send([0xB2, 11, 7]); }); await p.waitForTimeout(60); c = await see(p); a = await sent(p); ok(c === 'Bend | Mod 100 | Expr. 90' && a.length === 2, 'a slider of the MIDI page moves them too, when it goes to a Part the keys play: ' + c); await p.evaluate(() => SLMidiHub.api.send([0xB0, 11, 20])); await p.waitForTimeout(60); await sent(p);
-    // the LUMI (48 half steps to the top, as it is set): one half step up is 8192 + 171
+    // the LUMI: a slide of one key (8192 + 171) is all the way and more (js/lumitouch.js; the lines and amounts: suite lumitouch)
     await into(p, LUMI, [[0x91, 60, 90]]); await p.waitForTimeout(40); await sent(p); await into(p, LUMI, [[0xE1, 43, 65]]); await p.waitForTimeout(60); a = await sent(p); c = await see(p); d = last(a, 0xE0).map(x => x.split(' ')).map(x => +x[1] + 128 * x[2] - 8192);
-    ok(Math.abs(d[0] - 4105) < 6 && Math.abs(d[1] - 684) < 4 && Math.abs(d[2] - 4105) < 6, 'a LUMI key slid by one half step: every Part bends one half step, each in its own range: ' + J(d)); ok(/^Bend \+1 /.test(c), 'and the wheel turns with it: ' + c);
+    ok(J(d) === '[8191,8191,8191]', 'a LUMI key slid all the way turns the MODX’s wheel all the way: every Part bends as far as its own sound says: ' + J(d)); ok(/^Bend \+2 /.test(c), 'and the wheel on the page turns with it: ' + c);
     await p.click('.mw-pbend'); await p.waitForTimeout(80); a = await sent(p); c = await p.evaluate(() => [App.midi.bendOn, document.querySelector('.mw-pbend').textContent, document.getElementById('cx-bend').getAttribute('aria-pressed')]);
     ok(J(last(a, 0xE0)) === J(all(0xE0, 0, 64)) && J(c) === J([false, 'Bend off', 'false']) && await now(p, 'bend') === 0, 'its switch off: the MODX is in tune again, and the key menu’s Key Bend says the same: ' + J(c));
     await into(p, LUMI, [[0xE1, 43, 66]]); await p.waitForTimeout(60); a = await sent(p); ok(!a.length && await now(p, 'bend') === 0, 'now a slide does nothing'); await p.evaluate(() => { App.switchTo('quiz'); App.switchTo('modxwave'); }); await ready(p); await p.waitForTimeout(150); ok(await p.evaluate(() => App.midi.bendOn) === false, 'and it stays off when the page is opened again');
@@ -79,11 +79,11 @@ K.run(async b => {
 
     console.log('# the cable');
     await into(p, LUMI, [[0x91, 62, 90]]); await p.waitForTimeout(60); await sent(p);
-    await p.evaluate(async () => { const t = performance.now(); let n = 0; while (performance.now() - t < 400) { const v = 8192 + Math.round(300 * Math.sin(n++ / 9)); for (let i = 0; i < 3; i++) __in('ROLI LUMI Keys BLOCK', [0xE1, v & 127, v >> 7]); await __wait(2); } __n = n; __in('ROLI LUMI Keys BLOCK', [0xE1, 86, 66]); });
+    await p.evaluate(async () => { const t = performance.now(); let n = 0; while (performance.now() - t < 400) { const v = 8192 + Math.round(80 * Math.sin(n++ / 9)); for (let i = 0; i < 3; i++) __in('ROLI LUMI Keys BLOCK', [0xE1, v & 127, v >> 7]); await __wait(2); } __n = n; __in('ROLI LUMI Keys BLOCK', [0xE1, 86, 66]); });
     await p.waitForTimeout(60); a = await sent(p); d = last(a, 0xE0).map(x => x.split(' ')).map(x => +x[1] + 128 * x[2] - 8192); c = a.length / CH.length;
-    ok(c > 3 && c < 60 && d[0] === 8191 && Math.abs(d[1] - 1365) < 6, 'hundreds of bends in 0.4 s: ' + Math.round(c) + ' go to each Part (of ' + await p.evaluate(() => 3 * __n) + '), and the last one arrives: ' + J(d));
+    ok(c > 3 && c < 60 && J(d) === '[8191,8191,8191]', 'hundreds of bends in 0.4 s: ' + Math.round(c) + ' go to each Part (of ' + await p.evaluate(() => 3 * __n) + '), and the last one arrives: ' + J(d));
     // a bend that waits does not come after the next key
-    await p.evaluate(() => { const L = 'ROLI LUMI Keys BLOCK'; for (let i = 0; i < 6; i++) __in(L, [0xE1, i, 65]); __in(L, [0x92, 64, 80]); }); await p.waitForTimeout(60); a = await sent(p); c = a.findIndex(x => /^144 64 /.test(x));
+    await p.evaluate(() => { const L = 'ROLI LUMI Keys BLOCK'; for (let i = 0; i < 6; i++) __in(L, [0xE1, 20 + 8 * i, 64]); __in(L, [0x92, 64, 80]); }); await p.waitForTimeout(60); a = await sent(p); c = a.findIndex(x => /^144 64 /.test(x));
     ok(c > 0 && a.slice(c).every(x => +x.split(' ')[0] < 0xE0), 'a key struck right after a bend: the bend has gone out before it'); await into(p, LUMI, [[0xE1, 0, 64], [0x81, 62, 0], [0x82, 64, 0]]); await p.waitForTimeout(60);
     // a Part that the keys no longer play is not left bent
     await into(p, LUMI, [[0x91, 62, 90], [0xE1, 43, 65]]); await p.waitForTimeout(40); await p.evaluate(() => { __modx.do(__modx.turn(0x310000 | 1 << 8 | 23, 0)); return __till(() => App.modx.keyParts().join() === '1,4', 3000); }); await sent(p); await into(p, LUMI, [[0xE1, 60, 65]]); await p.waitForTimeout(60); a = await sent(p);

@@ -25,7 +25,7 @@
 
   // ---- the settings: Yamaha MODX Data List p.197-202 (whole sound), p.207-212 (Part, Scene memory), p.217 (waves).
   // A key is the three address bytes in one number. Parts count from 0 in here, from 1 on the face.
-  var SCENE = 0x304C00, NAME = 0x304000, SUPER = 0x304B00, SWITCH = 22, KEYB = 23, MUTE = 24, MAXP = 16;
+  var SCENE = 0x304C00, NAME = 0x304000, SUPER = 0x304B00, SWITCH = 22, KEYB = 23, MUTE = 24, BENDUP = 32, BENDDN = 33, MAXP = 16;
   var OWN = 100000;                          // sound numbers from here on = the User banks (bank * 128 + program)
 
   function one(id, name, off, min, max, bias, am) {
@@ -87,6 +87,7 @@
     if ((key >> 16) !== 0x31) return false;
     var off = key & 0xFF, am = (key >> 8) & 0x70;
     if ((off === MUTE || off === SWITCH) && am === 0) return v < 2;
+    if ((off === BENDUP || off === BENDDN) && am === 0) return v >= 16 && v <= 88;      // (only put back: js/midihub.js HOW FAR)
     for (i = 0; i < ONES.length; i++) { c = ONES[i]; if (c.off === off && c.am === am) return v >= c.min + c.bias && v <= c.max + c.bias; }
     return false;
   }
@@ -157,6 +158,12 @@
       check.delete(key); checking.delete(key);
       bump(key === SCENE ? 'head' : 'vals'); wake();
       return true;
+    }
+    // a Part's own bend range put back (js/midihub.js HOW FAR): at once, it also has to go out while the page closes
+    function bendBack(p, up, down) {
+      var l = [[partKey(p, BENDUP), up + 64], [partKey(p, BENDDN), down + 64]];
+      if (!E.port || !keysNow || !l.every(function (x) { return allowed(x[0], x[1]); })) return false;
+      return l.every(function (x) { val.set(x[0], x[1]); want.set(x[0], x[1]); wrote.set(x[0], io.now()); check.set(x[0], io.now() + 260); E.sent++; wake(); return io.send(changeBytes(x[0], x[1])); });
     }
     function forget(test) { val.forEach(function (v, k) { if (test(k) && writes.indexOf(k) < 0) val.delete(k); }); }
     function clearAsks() { reads.length = 0; asked.clear(); tries.clear(); checking.clear(); }
@@ -436,6 +443,7 @@
     // a Scene number that passed by is the Scene now; the reading after it proves it
     function sceneSaid(v) { if (E.port && writes.indexOf(SCENE) < 0) val.set(SCENE, Math.min(7, v >> 4)); }
     // something soundLAB itself sent to that port from another place (a Live set, the MIDI page)
+    var told = {};
     function overheard(b) {
       if (!E.port) return;
       var st = b[0] & 0xF0;
@@ -443,6 +451,10 @@
         if (st === 0xC0) { newSound = true; again(true, 900); }
         else if (st === 0xB0 && b[1] === 92) { if (b[0] === 0xB0) sceneSaid(b[2]); again(false, 500); }
         else if (b[0] === 0xB0 && b[1] === 95) { val.set(SUPER, b[2]); bump('vals'); }
+        else if (st === 0xB0 && (b[1] === 101 || b[1] === 100 || b[1] === 6)) {          // registered parameter 0 = how far its bends go
+          var ch = b[0] & 15, r = told[ch] || (told[ch] = [127, 127]);
+          if (b[1] !== 6) r[b[1] === 101 ? 0 : 1] = b[2]; else if (!r[0] && !r[1]) { val.set(partKey(ch, BENDUP), 64 + b[2]); val.set(partKey(ch, BENDDN), 64 - b[2]); bump('vals'); }
+        }
         return;
       }
       if (b.length === 11 && b[1] === 0x43 && (b[2] & 0xF0) === 0x10 && b[4] === 0x1C && b[5] === 0x07) {
@@ -454,7 +466,7 @@
     E.scene = function () { return raw(SCENE); };
     // which Parts the MODX's keys play is known; keysOld: the Scene changed since, worth another look
     E.keys = function () { return !!E.port && keysNow; }; E.keysOld = function () { return keysOld; };
-    E.peek = peek; E.awake = function () { return !!E.port || E.active || peeking; };
+    E.bendBack = bendBack; E.peek = peek; E.awake = function () { return !!E.port || E.active || peeking; };
     E.muted = function (p) { return raw(partKey(p, MUTE)) === 1; };
     E.set = set; E.again = again; E.load = loadSound; E.start = start; E.stop = stop; E.step = step; E.message = message; E.overheard = overheard;
     E.wantScenes = wantScenes; E.scenesMissing = scenesMissing; E.wantKnobNames = wantKnobNames; E.wantWaves = wantWaves; E.wavesOf = wavesOf;

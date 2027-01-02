@@ -164,8 +164,9 @@
               '<button type="button" data-bend="0">Off</button>' +
               '<button type="button" data-bend="2">&plusmn;2</button>' +
               '<button type="button" data-bend="12">&plusmn;12</button>' +
-              '<button type="button" data-bend="48">&plusmn;48 (ROLI)</button>' +
+              '<button type="button" data-bend="48">&plusmn;48</button>' +
             '</div>' +
+            '<div class="muted small set-theme-note">How many half steps a keyboard’s pitch wheel bends soundLAB’s own sound. A LUMI has its own setting: Bend strength in the key menu.</div>' +
             '<div class="row tight" style="margin-top:14px">' +
               '<button type="button" class="btn sm" id="set-open-lights">Lights &amp; help</button>' +
               '<span class="muted small">Key light colors, brightness and the Help level.</span>' +

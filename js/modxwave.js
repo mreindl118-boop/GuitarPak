@@ -67,7 +67,7 @@
   function labelOf(id, c) { return LABELS[id] || (/^partKnob/.test(id) ? 'Knob ' + id.slice(-1) : called(c)); }
 
   var root = null, el = {}, shown = false;
-  var sel = 0, side = 'room', detail = false, freeze = false, octaves = S.get('mw.octaves', true) !== false;
+  var sel = 0, side = 'room', feel = null, detail = false, freeze = false, octaves = S.get('mw.octaves', true) !== false;
   var T = K.stage(), L = K.look(), k = PULLS.map(function () { return 0; }), raw = k.slice();   // raw = the settings now, k = where the picture has them
   var drag = null, hot = -1, ghostUntil = 0, before = null, calmQ = null, wideQ = null;
   var dirty = { head: true, vals: true, side: true }, raf = 0, lastT = 0, still = 0, undoKey = '';
@@ -127,7 +127,7 @@
         return '<div class="mw-card mw-fgroup mw-f-' + g[0] + '" role="group" aria-labelledby="mw-f-' + g[0] + '"><div class="mw-fhead"><h2 id="mw-f-' + g[0] + '">' + g[1] + '</h2>' + (g[0] === 'slide' ? '' : '<svg viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><path/><path/></svg>') + '</div>' +
           row(g[2], g[3] && 'part') + (g[3] ? row(g[3], 'all') : '') + '</div>'; }).join('') + '</section>' +
       '<section class="mw-card mw-side" id="mw-side"><div class="mw-tabs" role="tablist" aria-label="More about this sound">' +
-        [['room', 'Room'], ['build', 'Build'], ['sounds', 'Sounds'], ['inside', 'Inside']].map(function (t) { return '<button type="button" class="mw-btn" role="tab" id="mw-tab-' + t[0] + '" data-side="' + t[0] + '" aria-controls="mw-' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        [['room', 'Room'], ['build', 'Build'], ['sounds', 'Sounds'], ['inside', 'Inside'], ['touch', 'LUMI']].map(function (t) { return '<button type="button" class="mw-btn" role="tab" id="mw-tab-' + t[0] + '" data-side="' + t[0] + '" aria-controls="mw-' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
         '<p class="mw-hint" id="mw-hint"></p>' +
         '<div class="mw-room" id="mw-room" role="tabpanel" aria-labelledby="mw-tab-room"><svg class="mw-circles" aria-hidden="true"></svg><div class="mw-you" aria-hidden="true"><i></i>you</div><div id="mw-orbs"></div></div>' +
         '<div class="mw-build" id="mw-build" role="tabpanel" aria-labelledby="mw-tab-build" hidden></div>' +
@@ -136,16 +136,18 @@
           '<figure><figcaption>Made of</figcaption><canvas id="mw-made"></canvas><span>deep</span><span>bright</span></figure>' +
           '<figure><figcaption>Last 4 seconds</figcaption><canvas id="mw-flow"></canvas><span class="mw-green">green line: how bright</span></figure>' +
           '<figure><figcaption>Space</figcaption><canvas id="mw-space"></canvas><span>left</span><span>right</span></figure><p class="mw-deaf" id="mw-deaf" hidden></p></div>' +
+        '<div id="mw-touch" role="tabpanel" aria-labelledby="mw-tab-touch" hidden></div>' +
       '</section>' +
       '<section class="mw-card mw-detail" id="mw-detail" hidden aria-label="Every setting"></section>' +
       '<section class="mw-card mw-keys" id="mw-keys" aria-label="Which keys play what"><div class="mw-wheels" id="mw-wheels" role="group" aria-label="Wheels">' + WHEELS.map(function (w) {
         return '<div class="mw-wheel" data-wheel="' + w[0] + '" role="slider" tabindex="0" aria-orientation="vertical" aria-label="' + w[1] + '"><div><canvas></canvas></div><span>' + w[1] + '</span><b></b></div>'; }).join('') + '</div>' +
         '<div class="mw-bars" id="mw-bars"></div><div class="mw-kbd" id="mw-kbd"><canvas></canvas><div class="mw-lumi" id="mw-lumi" role="slider" tabindex="0" hidden></div></div>' +
-        '<div class="mw-pill" id="mw-pill" hidden><button type="button" data-lumi="-1" aria-label="The LUMI one octave down">◀</button><b></b><button type="button" data-lumi="1" aria-label="The LUMI one octave up">▶</button><button type="button" class="mw-pbend" data-do="bend"><i></i><span></span></button></div></section>' +
+        '<div class="mw-pill" id="mw-pill" hidden><button type="button" data-lumi="-1" aria-label="The LUMI one octave down">◀</button><b></b><button type="button" data-lumi="1" aria-label="The LUMI one octave up">▶</button><button type="button" class="mw-pbend" data-do="bend"><i></i><span></span></button>' +
+          '<button type="button" class="mw-pline" data-do="touch" aria-label="How a LUMI key feels" title="How far it bends, and its line"><svg viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><path/></svg></button></div></section>' +
       '<div class="mw-cover" id="mw-cover" hidden></div>' +
       '</div>' +
       '<footer class="mw-foot"><span id="mw-status" role="status" aria-live="polite"></span><span class="mw-tip mw-mouse">Right-click or double-tap a handle: put it back</span><span class="mw-tip mw-touch">Double-tap a handle: put it back</span><span class="mw-tip">STORE on the MODX keeps it</span></footer></div>';
-    ['mw', 'sound', 'way', 'details', 'undo', 'compare', 'again', 'freeze', 'hand', 'over', 'stage', 'faders', 'fwho', 'who', 'say', 'played', 'listen', 'level', 'ptrack', 'rungs', 'pknob', 'oct', 'super', 'syn', 'wave', 'note', 'notecap', 'scenes', 'side', 'hint', 'room', 'orbs', 'build', 'sounds', 'inside', 'made', 'flow', 'space', 'deaf', 'detail', 'keys', 'wheels', 'bars', 'kbd', 'lumi', 'pill', 'cover', 'status', 'told']
+    ['mw', 'sound', 'way', 'details', 'undo', 'compare', 'again', 'freeze', 'hand', 'over', 'stage', 'faders', 'fwho', 'who', 'say', 'played', 'listen', 'level', 'ptrack', 'rungs', 'pknob', 'oct', 'super', 'syn', 'wave', 'note', 'notecap', 'scenes', 'side', 'hint', 'room', 'orbs', 'build', 'sounds', 'inside', 'touch', 'made', 'flow', 'space', 'deaf', 'detail', 'keys', 'wheels', 'bars', 'kbd', 'lumi', 'pill', 'cover', 'status', 'told']
       .forEach(function (id) { el[id] = document.getElementById(id === 'mw' ? 'mw' : NS + id); });
     el.grips = PULLS.map(function (p, j) { return q('.mw-grip[data-j="' + j + '"]'); });
     el.words = PULLS.map(function (p, j) { return q('.mw-word[data-w="' + j + '"]'); });
@@ -156,6 +158,7 @@
     });
     PULLS.forEach(function (p, j) { el.words[j].style.setProperty('--mw-c', P.css(P.mix(P.DIM, P.TINT[p.id], 0.6))); });
     calmQ = window.matchMedia('(prefers-reduced-motion: reduce)'); wideQ = window.matchMedia('(min-width: 900px)');
+    feel = window.SLLumiPanel ? SLLumiPanel.mount(el.touch, { said: function () { if (side === 'touch') mark('side'); } }) : null;
     wire();
   }
 
@@ -442,12 +445,15 @@
 
   // ------------------------------------------------------------------ the side
   function pick(p) { if (sel === p) return; sel = p; hot = drag ? hot : -1; T.ghost = null; mark('head'); }
+  function showSide(s) { setSide(s); if (!wideQ.matches) el.side.scrollIntoView({ block: 'start', behavior: T.calm ? 'auto' : 'smooth' }); }
+  function openTouch(g) { if (!feel) return; feel.pick(g); showSide('touch'); }
   function setSide(s) { side = s; el.mw.dataset.side = s; into = 0; if (s === 'sounds') X.sounds().then(function () { mark('side'); }); if (detail) setDetail(false); mark('side'); }
   function paintSide() {
+    var here = !!feel && A.lumiTouch.here(); if (!here && side === 'touch') setSide('room'); el.tabs[4].hidden = !here; el.mw.classList.toggle('feels', side === 'touch');      // (the LUMI's own tab: only with a LUMI)
     el.tabs.forEach(function (t) { var on = t.dataset.side === side; attr(t, 'aria-selected', on); t.tabIndex = on ? 0 : -1; t.classList.toggle('on', on); });
-    ['room', 'build', 'sounds', 'inside'].forEach(function (s) { el[s].hidden = s !== side; });
-    text(el.hint, !ready() && side !== 'sounds' ? '' : side === 'room' ? (sel ? 'Tap empty space for the whole sound' : 'Shaping every Part. Touch one for it alone') : side === 'build' ? 'Which keys play which sound. Pull the ends' : side === 'sounds' ? soundsHint() : 'What the MODX plays right now');
-    if (side === 'room') paintOrbs(); else if (side === 'build') paintBuild(); else if (side === 'sounds') paintSounds();
+    ['room', 'build', 'sounds', 'inside', 'touch'].forEach(function (s) { el[s].hidden = s !== side; });
+    text(el.hint, side === 'touch' ? feel.says() : !ready() && side !== 'sounds' ? '' : side === 'room' ? (sel ? 'Tap empty space for the whole sound' : 'Shaping every Part. Touch one for it alone') : side === 'build' ? 'Which keys play which sound. Pull the ends' : side === 'sounds' ? soundsHint() : 'What the MODX plays right now');
+    if (side === 'room') paintOrbs(); else if (side === 'build') paintBuild(); else if (side === 'sounds') paintSounds(); else if (side === 'touch') feel.paint();
     if (pics.made) ['made', 'flow', 'space'].forEach(function (n) { if (pics[n]) pics[n].stale = undefined; });
   }
 
@@ -627,7 +633,7 @@
     for (n in down) d[n] = keyColour(+n); P.keys(p.g, p.w, p.h, { lumi: l ? [l.lo, l.hi] : null, down: d }); if (!l) return;
     // sliding on its keys bends the MODX: on from the first time (it was asked for), then as its switch says: the app's Key Bend
     if (!S.get('mw.bend', false)) { S.set('mw.bend', true); if (!A.midi.bendOn) { A.midi.setBendOn(true); return; } }
-    on = !!A.midi.bendOn; n = el.pill.children[3]; press(n, on); text(n.lastChild, on ? 'Bend on' : 'Bend off'); n.title = on ? 'Sliding on a LUMI key bends the MODX. Tap: it does not' : 'Sliding on a LUMI key does nothing. Tap: it bends the MODX';
+    on = !!A.midi.bendOn; el.pill.classList.toggle('still', !on); if (feel) attr(el.pill.querySelector('path'), 'd', feel.line('slide', 10)); n = el.pill.children[3]; press(n, on); text(n.lastChild, on ? 'Bend on' : 'Bend off'); n.title = on ? 'Sliding on a LUMI key bends the MODX. Tap: it does not' : 'Sliding on a LUMI key does nothing. Tap: it bends the MODX';
     var lo = clamp(l.lo, 21, 108), hi = clamp(l.hi, 21, 108), a = P.keyL(lo), b = P.keyR(hi), s = K.noteName(l.lo) + ' to ' + K.noteName(l.hi), half;
     el.lumi.style.left = (a * 100).toFixed(2) + '%'; el.lumi.style.width = ((b - a) * 100).toFixed(2) + '%'; attr(el.lumi, 'aria-label', 'Where your LUMI plays'); attr(el.lumi, 'aria-valuemin', l.min); attr(el.lumi, 'aria-valuemax', l.max); attr(el.lumi, 'aria-valuenow', l.oct); attr(el.lumi, 'aria-valuetext', s);
     text(el.pill.children[1], 'LUMI  ' + s); el.pill.children[0].disabled = l.oct <= l.min; el.pill.children[2].disabled = l.oct >= l.max; half = el.pill.offsetWidth / 2 / p.w; el.pill.style.left = (clamp((a + b) / 2, half, 1 - half) * 100).toFixed(2) + '%';
@@ -867,16 +873,17 @@
     if (n && by) { X.step(/Left|Right/.test(e.key) ? 'pan' : 'volume', +n.dataset.part, /Up/.test(e.key) ? -Math.abs(by) : /Down/.test(e.key) ? Math.abs(by) : by); mark('side'); e.preventDefault(); return; }
     if (n && (e.key === 'Enter' || e.key === ' ')) { pick(sel === +n.dataset.part ? 0 : +n.dataset.part); e.preventDefault(); return; }
     if (n && /^[mM]$/.test(e.key)) { w = orbs.filter(function (o) { return o.p === +n.dataset.part; })[0]; X.mute(w.p, !w.mute); e.preventDefault(); return; }
-    n = t.closest && t.closest('[role=tab]'); if (n && by) { i = (el.tabs.indexOf(n) + (by > 0 ? 1 : 3)) % 4; el.tabs[i].focus(); setSide(el.tabs[i].dataset.side); e.preventDefault(); return; }
+    n = t.closest && t.closest('[role=tab]'); if (n && by) { w = el.tabs.filter(function (b) { return !b.hidden; }); i = (w.indexOf(n) + (by > 0 ? 1 : w.length - 1)) % w.length; w[i].focus(); setSide(w[i].dataset.side); e.preventDefault(); return; }
     n = t.closest && t.closest('.mw-scene'); if (n && (e.key === 'Enter' || e.key === ' ')) { if (!e.repeat) X.pickScene(+n.dataset.scene); mark('head'); e.preventDefault(); }
   }
   function onClick(e) {
     var t = e.target.closest ? e.target.closest('button') : null, d = t && t.dataset, w; if (!t || !root.contains(t)) return;
     if (t === el.undo) { clearTimeout(undoT); if (!undone) { X.undoOne(); T.ghost = null; } undone = false; mark('head'); } else if (t === el.compare) { X.compare(); mark('head'); } else if (t === el.again) X.again(); else if (t === el.details) setDetail(!detail);
-    else if (t === el.freeze) { freeze = !freeze; press(el.freeze, freeze); go(); } else if (t === el.oct) { octaves = !octaves; S.set('mw.octaves', octaves); mark('vals'); } else if (t === el.sound) { setSide('sounds'); if (!wideQ.matches) el.side.scrollIntoView({ block: 'start', behavior: T.calm ? 'auto' : 'smooth' }); } else if (t === el.way) A.switchTo('rig');
+    else if (t === el.freeze) { freeze = !freeze; press(el.freeze, freeze); go(); } else if (t === el.oct) { octaves = !octaves; S.set('mw.octaves', octaves); mark('vals'); } else if (t === el.sound) showSide('sounds'); else if (t === el.way) A.switchTo('rig');
     else if (t === el.over) X.useLink(); else if (t === el.listen) listen(true); else if (d.side) setSide(d.side); else if (d.pick !== undefined) pick(sel === +d.pick ? 0 : +d.pick); else if (d.part && t.closest('.mw-syn')) pick(+d.part); else if (d.raw && e.detail === 0) useWave(+d.raw);
     else if (d.mute) { w = names().filter(function (p) { return p.p === +d.mute; })[0]; if (w) X.mute(w.p, !w.mute); } else if (d.lumi) { w = hub(); w.lumiShift(w.lumiShift() + +d.lumi); } else if (d.switch) { X.put(d.switch, X.ctl(d.switch).whole ? 0 : sel, t.classList.contains('on') ? 0 : 1); tell(d.switch, X.ctl(d.switch).whole ? 0 : sel); mark('vals'); }
     else if (d.kind) { kind = d.kind; sub = null; mark('side'); } else if (d.sub !== undefined) { sub = d.sub || null; mark('side'); } else if (d.no) loadSound(+d.no); else if (d.addsyn) { into = 0; X.load(SYNTH, +d.addsyn); }
+    else if (d.do === 'touch') openTouch('slide');
     else if (d.do === 'bend') { w = !A.midi.bendOn; A.midi.setBendOn(w); status(w ? 'Slide on a LUMI key: the MODX bends with it' : 'Sliding on a LUMI key no longer bends the MODX'); }
     else if (d.do === 'kinds') { kind = sub = null; find = ''; mark('side'); } else if (d.do === 'dice') dice(); else if (d.do === 'last') loadSound(last); else if (d.do === 'whole') { into = 0; mark('side'); } else if (d.do === 'undoall') { X.undoAll(); mark('head'); }
     else if (d.do === 'add' || d.do === 'swap') { w = d.do === 'add' ? freePart() : sel; if (w) { setSide('sounds'); into = w; mark('side'); } } else if (d.do === 'out') { w = sel; X.takeOut(w); pick(0); status('Part ' + w + ' is taken out. Undo brings it back'); }
@@ -890,7 +897,7 @@
     root.addEventListener('pointerleave', function () { if (!drag && (hot >= 0 || over)) { hot = -1; over = null; go(); } }); root.addEventListener('click', onClick); root.addEventListener('keydown', onKeyDown); root.addEventListener('contextmenu', onMenu); root.addEventListener('wheel', onWheel, { passive: false });
     root.addEventListener('focusin', function (e) { var n = e.target.closest('.mw-grip,.mw-fader'); if (n && !drag && n.matches(':focus-visible')) { hot = pullOf(n.dataset.id); go(); } }); root.addEventListener('focusout', function (e) { if (e.target.closest('.mw-grip,.mw-fader') && !drag) { hot = -1; go(); } });
     el.cover.addEventListener('click', onCover); el.wheels.addEventListener('keyup', keyedUp); el.wheels.addEventListener('focusout', keyedUp);
-    A.on('midihub:wheel', wheelSoon); A.on('midi:bendon', function () { if (shown) paintKbd(); });
+    A.on('midihub:wheel', wheelSoon); ['midi:bendon', 'lumi:shape'].forEach(function (n) { A.on(n, function () { if (shown) paintKbd(); }); });
     root.addEventListener('input', function (e) { if (e.target.id === 'mw-find') { find = e.target.value.trim(); mark('side'); } });
     if (window.ResizeObserver) new ResizeObserver(resized).observe(el.mw); else window.addEventListener('resize', resized);
     if (window.IntersectionObserver) new IntersectionObserver(function (l) { el.mw.classList.toggle('low', !l[l.length - 1].isIntersecting); }).observe(q('.mw-foot'));
@@ -922,7 +929,7 @@
   A.register('modxwave', { init: build, onShow: onShow, onHide: onHide, onRemote: onRemote, onBack: onBack });
 
   window.SLModxWave = {
-    stage: T, look: L, pick: pick, setSide: setSide, get sel() { return sel; }, get side() { return side; }, get drag() { return drag; }, get k() { return raw.slice(); }, get hot() { return hot; }, get last() { return last; },
+    stage: T, look: L, pick: pick, setSide: setSide, touch: openTouch, get sel() { return sel; }, get side() { return side; }, get drag() { return drag; }, get k() { return raw.slice(); }, get hot() { return hot; }, get last() { return last; },
     // suites: one look at a made-up sound (two arrays of 4096 samples), as if the MODX had played it
     hear: function (l, r, rate, fresh) { if (!fed) { fed = true; heard = ''; paintListen(); } L.l.set(l); L.r.set(r || l); look(rate || 44100, fresh || 1470); go(); }, settle: function () { read(); T.settle({ k: raw, ready: ready(), of: X.sound + '|' + sel, held: -1, want: null }, now()); go(); }
   };

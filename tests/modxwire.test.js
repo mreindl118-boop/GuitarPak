@@ -55,7 +55,7 @@ const K = (id, p) => W.keyOf(W.BY[id], p || 0);
     const k = hi << 16 | mid << 8 | lo; if (!W.allowed(k, 1) && !W.allowed(k, 64)) continue;
     n++; if (hi !== 0x30 && hi !== 0x31 && hi !== 0x36 && hi !== 0x41) strays++;
   }
-  check(strays === 0 && n < 2600, 'nothing outside the sound itself may go out (' + n + ' addresses of 2 million)', [strays, n]);
+  check(strays === 0 && n < 2620, 'nothing outside the sound itself may go out (' + n + ' addresses of 2 million)', [strays, n]);
   check(!W.allowed(K('cutoff'), 128) && !W.allowed(K('pitch'), 20) && !W.allowed(K('pan'), 0) && !W.allowed(0x000000, 1) && !W.allowed(W.SCENE, 8) && !W.allowed(K('volume'), 3.5), 'a value outside its own range never goes out');
   check(W.canLoad(1) && !W.canLoad(0) && !W.canLoad(2228, -1) && W.canLoad(W.OWN + 32 * 128, -1) && !W.canLoad(W.OWN + 31 * 128 + 127, -1) && !W.canLoad(W.OWN + 37 * 128, -1) && !W.canLoad(W.OWN + 32 * 128, 2), 'loads: the 2,227 factory sounds, and User 1-5 as a whole sound only');
   check(JSON.stringify(W.loadBytes(130, -1)) === '[[176,0,64],[176,32,1],[192,1]]' && JSON.stringify(W.loadBytes(1896, 3)) === '[[179,0,63],[179,32,14],[195,103]]', 'a load is bank and program: channel 1 for the whole sound, the Part\'s own channel for one Part');
@@ -175,6 +175,16 @@ const K = (id, p) => W.keyOf(W.BY[id], p || 0);
   u.E.peek(); u.E.start(); u.ready(); check(u.E.known && u.E.fresh() && u.E.name() === 'Sound 8', 'and the page reads all of it when it opens');
   u.E.stop(true); u.run(100); check(!u.E.keys() && u.E.known, 'another program takes the MODX over: what was read no longer counts'); u.modx.put(W.NAME, 90); u.E.start(); u.ready(); check(u.E.name() === 'Zound 8' && u.E.fresh(), 'and is read from the start afterwards', u.E.name());
   const n1 = bench({ deaf: true }); n1.E.peek(); n1.run(4000); check(n1.sent.length === 3 && !n1.E.keys() && n1.E.step() === -1, 'a MODX that is off: three questions, then quiet', n1.sent.length); n1.E.peek(); n1.run(1500); check(n1.sent.length === 3, 'and not again right away'); n1.run(6000); check(n1.sent.length === 6, 'after five seconds once more', n1.sent.length);
+
+  // ---- how far a Part's bends go (3.5): told from elsewhere in soundLAB by registered parameter 0, and put back
+  const w = bench({ parts: [{ name: 'Pad', bend: 12 }, { name: 'Lead' }] }), far = (p) => [w.E.raw(P(p, 32)) - 64, w.E.raw(P(p, 33)) - 64].join(), tell = (c, l) => l.forEach((m) => { const b = [0xB0 | c].concat(m); w.modx.take(b); w.E.overheard(b); });
+  w.start(); w.quiet(); check(far(0) === '12,-12' && far(1) === '2,-2', 'each Part has its own', [far(0), far(1)]);
+  tell(1, [[101, 0], [100, 0], [6, 5], [101, 127], [100, 127]]); check(far(1) === '5,-5' && far(0) === '12,-12' && w.modx.val(P(1, 32)) === 69 && w.modx.val(P(1, 33)) === 59, 'Part 2 was told 5: soundLAB knows it without asking', [far(0), far(1)]);
+  tell(1, [[6, 9]]); tell(0, [[101, 0], [100, 1], [6, 9]]); check(far(1) === '5,-5' && far(0) === '12,-12', 'the same number for another parameter, or for none, is not this one');
+  const wn = w.sent.length; check(w.E.bendBack(1, 3, -1) && w.sent.length === wn + 2 && far(1) === '3,-1' && w.modx.val(P(1, 32)) === 67 && w.modx.val(P(1, 33)) === 63, 'put back: two settings, at once, up and down each on its own', w.sent.slice(wn));
+  w.log(); w.quiet(); check(w.E.raw(P(1, 32)) === 67 && w.E.raw(P(1, 33)) === 63 && !w.H.canUndo(), 'and read back; it is nothing for Undo');
+  check(!w.E.bendBack(1, 30, -2) && !w.E.bendBack(1, 2, -49) && [16, 88].every((v) => W.allowed(P(0, 32), v) && W.allowed(P(0, 33), v)) && [15, 89].every((v) => !W.allowed(P(0, 32), v)) && !W.allowed(P(0, 34), 64) && !W.allowed(P(0, 64), 1), 'never outside what a MODX takes, and nothing beside those two');
+  w.E.stop(true); w.run(200); check(!w.E.bendBack(1, 2, -2), 'another program has the MODX: not by soundLAB');
 
   // ---- the MODX Wave app
   const L = linkBench(); L.L.open(); L.s.onopen();

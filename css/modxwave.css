@@ -217,7 +217,7 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 
 /* ---------- the side: Room, Build, Sounds, Inside ---------- */
 .mw-side { display: flex; flex-direction: column; gap: var(--sl-space-2); height: var(--mw-tall); }
-.mw-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mw-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .mw-tabs .mw-btn { padding: 0 4px; --mw-c: var(--sl-modx); }
 .mw-hint { min-height: 19px; margin: 2px 2px 0; color: var(--sl-ink-muted); }
 .mw-room, .mw-build, .mw-sounds, .mw-inside { flex: 1; min-height: 0; }
@@ -284,6 +284,52 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-inside .mw-green { color: var(--sl-ok); }
 .mw-deaf { margin: 0; color: var(--sl-ink-muted); }
 
+/* ---------- the side, LUMI (js/lumipanel.js): what a finger does on a LUMI key, as three lines to pull ---------- */
+.lt { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sl-space-2); --lt-c: var(--sl-modx); user-select: none; -webkit-user-select: none; }
+.lt svg { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.lt-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mw .lt-tile { position: relative; display: grid; grid-template: auto auto 26px / auto minmax(0, 1fr); align-items: center; column-gap: 6px; padding: 7px 9px 9px; border: 1px solid var(--sl-line-strong); border-radius: var(--sl-radius-md); background: var(--sl-surface); text-align: left; transition: border-color var(--sl-dur-fast), background var(--sl-dur-fast); }
+.mw .lt-tile.on { border-color: color-mix(in srgb, var(--lt-c) 75%, transparent); background: color-mix(in srgb, var(--lt-c) 14%, var(--sl-bg)); }
+.lt-tile b { font: 600 18px/1.1 var(--sl-font-display); }
+.lt-tile span { grid-column: 1 / -1; margin-top: 2px; overflow: hidden; color: var(--sl-ink-muted); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.lt-finger { width: 30px; height: 24px; margin-left: -3px; color: var(--sl-accent-text); stroke-width: 2.4; }
+.lt-tip { fill: var(--sl-accent); stroke: none; }
+.lt-mini { grid-column: 1 / -1; position: relative; height: 22px; margin-top: 4px; }
+.lt-mini svg { width: 100%; height: 100%; color: var(--lt-c); }
+.lt-mini path { stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+.lt-mini path:first-child, .lt-fill { fill: color-mix(in srgb, var(--lt-c) 20%, transparent); stroke: none; }
+.lt-mini i { position: absolute; left: calc(var(--lt-x, 0) * 100%); bottom: calc(var(--lt-y, 0) * 100%); width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px; border-radius: 50%; background: var(--sl-accent); opacity: 0; transition: opacity var(--sl-dur); }
+.lt-mini i.on { opacity: 1; transition: none; }
+.lt-tile.off .lt-mini { opacity: 0.35; }
+.lt-tile.off .lt-finger { color: var(--sl-ink-muted); }
+.lt-tile.off .lt-tip { fill: var(--sl-ink-muted); }
+.lt-graph { position: relative; flex: 1; min-height: 150px; border: 1px solid var(--sl-line); border-radius: var(--sl-radius-md); background: var(--sl-bg); touch-action: pan-y; }      /* (a finger takes only a handle; beside it the page scrolls) */
+.lt-field { position: absolute; inset: 30px 26px 30px; transition: opacity var(--sl-dur); }
+.lt-field svg { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--lt-c); }
+.lt-field path { vector-effect: non-scaling-stroke; }
+.lt-grid { color: var(--sl-line); stroke-width: 1; }
+.lt-straight { color: color-mix(in srgb, var(--sl-ink-muted) 60%, transparent); stroke-width: 1.5; stroke-dasharray: 3 6; }
+.lt-line { stroke-width: 4; }
+.lt-how { position: absolute; margin-left: -20px; padding: 2px 6px; border-radius: 8px; background: color-mix(in srgb, var(--sl-bg) 76%, transparent); transform: translate(-100%, -50%); font-size: 15px; white-space: nowrap; pointer-events: none; transition: opacity var(--sl-dur); }
+.lt-how.on { opacity: 0; }      /* (while a finger is on the line its own number counts) */
+.lt-how:empty { display: none; }
+.lt-how.left { margin-left: 20px; transform: translate(0, -50%); }
+.lt-grip { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; cursor: grab; touch-action: none; }
+.lt-grip::after { content: ""; position: absolute; inset: 11px; border: 4px solid var(--sl-ink); border-radius: 50%; background: var(--sl-bg); transition: transform var(--sl-dur-fast); }
+.lt-grip.held { cursor: grabbing; }
+.lt-grip.held::after { transform: scale(1.2); }
+@media (hover: hover) { .lt-grip:hover::after { transform: scale(1.12); } }
+.lt-rod { position: absolute; bottom: 0; width: 2px; margin-left: -1px; background: color-mix(in srgb, var(--sl-accent) 45%, transparent); opacity: 0; transition: opacity var(--sl-dur); }
+.lt-dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--sl-accent); box-shadow: 0 0 18px var(--sl-accent-line); opacity: 0; pointer-events: none; transition: opacity var(--sl-dur); }
+.lt-dot b { position: absolute; left: 50%; bottom: 100%; margin-bottom: 3px; transform: translateX(-50%); color: var(--sl-accent-text); font: 600 20px/1 var(--sl-font-display); text-shadow: 0 0 5px var(--sl-bg), 0 0 5px var(--sl-bg); white-space: nowrap; }
+.lt-dot.on, .lt-rod.on { opacity: 1; transition: none; }
+.lt-end { position: absolute; bottom: 6px; color: var(--sl-ink-muted); font-size: 13px; pointer-events: none; }
+.lt-from { left: 26px; }
+.lt-to { right: 26px; }
+.lt.off .lt-field { opacity: 0.35; }
+.lt-picks { display: flex; flex-wrap: wrap; gap: 5px; }
+.lt-picks .mw-chip2 { --mw-c: var(--sl-modx); flex: 1 1 auto; padding: 0 8px; }
+
 /* ---------- the keys, and the wheels at their left as on the MODX ---------- */
 .mw-keys { display: grid; grid-template: auto minmax(50px, 1fr) auto / max-content minmax(0, 1fr); column-gap: 16px; padding: 10px 14px; user-select: none; -webkit-user-select: none; }
 .mw-bars, .mw-kbd, .mw-pill { grid-column: 2; }
@@ -321,7 +367,11 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-pill b { padding: 0 2px; font-weight: 500; white-space: pre; cursor: ew-resize; touch-action: none; }
 .mw .mw-pill button { width: 34px; height: 100%; padding: 0; border: 0; border-radius: inherit; background: none; font-size: 12px; }
 .mw .mw-pill button:disabled { opacity: 0.35; cursor: default; }
-.mw .mw-pill .mw-pbend { display: flex; align-items: center; gap: 7px; width: auto; padding: 0 14px 0 12px; border-left: 1px solid color-mix(in srgb, var(--sl-modx) 30%, transparent); border-radius: 0 0 14px 0; color: var(--sl-ink-muted); font-size: 13px; font-weight: 500; }
+.mw .mw-pill .mw-pbend { display: flex; align-items: center; gap: 7px; width: auto; padding: 0 12px; border-left: 1px solid color-mix(in srgb, var(--sl-modx) 30%, transparent); border-radius: 0; color: var(--sl-ink-muted); font-size: 13px; font-weight: 500; }
+.mw .mw-pill .mw-pline { width: 42px; padding: 0 10px 0 8px; border-left: 1px solid color-mix(in srgb, var(--sl-modx) 30%, transparent); border-radius: 0 0 14px 0; }
+.mw-pline svg { display: block; width: 100%; height: 12px; overflow: visible; fill: none; stroke: var(--sl-modx); stroke-width: 2.2; stroke-linecap: round; }
+.mw-pline path { vector-effect: non-scaling-stroke; }
+.mw-pill.still .mw-pline svg { stroke: var(--sl-ink-muted); }
 .mw .mw-pill .mw-pbend.on { color: var(--sl-ink); }
 .mw-pbend i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--sl-ink-muted); }
 .mw-pbend.on i { background: var(--sl-modx); box-shadow: 0 0 8px var(--sl-modx); }
@@ -355,9 +405,9 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 @keyframes mw-wait { from { transform: translateX(0); } to { transform: translateX(194%); } }
 
 /* while a sound is read only the stage waits: the next one can be picked in the list */
-.mw.off.reading .mw-grid > .mw-side { opacity: 1; pointer-events: auto; }
-@media (min-width: 900px) { .mw.reading .mw-cover { right: calc(clamp(320px, 28%, 400px) + var(--sl-space-3)); } }
-@media (max-width: 899px) { .mw.reading .mw-cover { bottom: auto; padding-top: 60px; } }
+.mw.off:is(.reading, .feels) .mw-grid > .mw-side { opacity: 1; pointer-events: auto; }      /* (feels: the LUMI's own tab needs no MODX) */
+@media (min-width: 900px) { .mw:is(.reading, .feels) .mw-cover { right: calc(clamp(320px, 28%, 400px) + var(--sl-space-3)); } }
+@media (max-width: 899px) { .mw:is(.reading, .feels) .mw-cover { bottom: auto; padding-top: 60px; } }
 
 /* ---------- the foot ---------- */
 .mw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sl-space-5); min-height: 22px; color: var(--sl-ink-muted); font-size: 13.5px; }

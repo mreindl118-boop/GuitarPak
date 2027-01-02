@@ -79,6 +79,11 @@
       if (b[0] < 0xF0) {
         if (st === 0xB0 && b[1] === 0) (bank[ch] = bank[ch] || {}).msb = b[2];
         else if (st === 0xB0 && b[1] === 32) (bank[ch] = bank[ch] || {}).lsb = b[2];
+        // registered parameter 0, pitch bend sensitivity (Data List: 0 to 24 half steps): the Part of that channel bends that far
+        else if (st === 0xB0 && (b[1] === 101 || b[1] === 100)) (bank[ch] = bank[ch] || {})['r' + b[1]] = b[2];
+        else if (st === 0xB0 && b[1] === 6) {
+          k = bank[ch] || {}; if (k.r101 === 0 && k.r100 === 0 && b[2] <= 24) { mem.set(0x310000 | ch << 8 | 32, 64 + b[2]); mem.set(0x310000 | ch << 8 | 33, 64 - b[2]); log.push('BEND ' + (ch + 1) + '=' + b[2]); }
+        }
         else if (b[0] === 0xB0 && b[1] === 95) { mem.set(0x304B00, b[2]); log.push('SUPER ' + b[2]); }
         else if (b[0] === 0xB0 && b[1] === 92) { mem.set(0x304C00, b[2] >> 4); log.push('SCENE ' + ((b[2] >> 4) + 1)); if (o.onScene) o.onScene(M, b[2] >> 4); }
         else if (st === 0xC0) {

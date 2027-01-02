@@ -9,7 +9,8 @@
  *   link   through the MODX Wave program: what the page shows; a pull, Compare, Undo; three faders (3.2)
  *   both   MIDI connected as well: soundLAB keeps its promise and sends the MODX nothing itself
  *   midi   without the program: the MODX is found, its sound is read, it says the same as the program; the same pulls
- *          Then the wheels beside the keys (3.4): Bend, Mod and Expression are turned while no key is down, and go back to rest
+ *          Then the wheels beside the keys (3.4): Bend, Mod and Expression are turned while no key is down, and go back to rest;
+ *          and how far a LUMI's slide goes (3.5): the Parts are told 5 half steps, the MODX is asked, and each gets its own back
  *   keys   another page is open (3.3): soundLAB asks only what the LUMI needs to know, and the sound that is on goes on a
  *          slot of Live sets (in the empty profile of this Chrome: nothing is stored on the MODX or in his soundLAB)
  * SILENT: it never plays a note. It moves a few settings by a little (Cutoff, then the faders Resonance, the master EQ's Mid
@@ -153,6 +154,26 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
       return { n: l.length, ports: Array.from(new Set(l.map(q => q[1]))), other: l.filter(q => !chs.includes(q[2][0] & 15)).length, rest: chs.map(c => [c + 1, last(c, 0xE0), last(c, 0xB0, 1), last(c, 0xB0, 11)]), lumi: App.rig.status().lumi, bend: App.midi.bendOn, tag: (document.querySelector('.mw-pbend') || { textContent: '' }).textContent }; });
     ok(r.n > 20 && r.ports.length === 1 && !r.other && r.rest.every(q => q[1] === '0 64' && q[2] === '0' && q[3] === '127') && !/^(Bend|Mod|Expression)$/.test(told.join()), 'the wheels said ' + J(told) + ': ' + r.n + ' messages through ' + r.ports + ', and every Part the keys play is at rest again (Part, bend, Mod, Expression): ' + J(r.rest)); say('     LUMI: ' + J(r.lumi).slice(0, 200) + ', its bend: ' + r.bend + ' "' + r.tag + '"');
   }
+  // how far a slide on a LUMI key bends (3.5): the Parts are told the picked amount before the first bend (here the Bend wheel's,
+  // and no key is down: silent). The MODX itself is asked whether it took it, and whether each Part has its own number again
+  async function amount() {
+    if (await run(() => !App.lumiTouch)) { say('     (this version has no amount to pick)'); return; }
+    if (await run(() => !App.lumiTouch.here())) { say('SKIP the amount of a bend: there is no LUMI here'); return; }
+    const far = () => run(async () => {
+      const E = App.modx.wire.engine, W = SLModxWire, r = []; if (!window.__heard) { window.__heard = []; App.on('midi:raw', d => { const b = d.bytes; if (b && b.length === 11 && b[0] === 0xF0 && (b[2] & 0xF0) === 0x10) window.__heard.push(b); }); }
+      for (const p of App.modx.keyParts()) for (const o of [32, 33]) {
+        const k = W.partKey(p - 1, o), t = performance.now(); let v = null; window.__heard.length = 0; App.midi.sendTo(E.port.id, W.askBytes(k), 'ask');
+        while (v === null && performance.now() - t < 800) { await new Promise(f => setTimeout(f, 10)); const b = window.__heard.find(b => (b[6] << 16 | b[7] << 8 | b[8]) === k); if (b) v = b[9] - 64; }
+        r.push(v);
+      }
+      return r;
+    });
+    const own = await far(); await run(async () => { window.__sent.length = 0; App.midi.setBendOn(true); App.lumiTouch.set('slide', { n: 5 }); SLMidiHub.api.wheel('bend', 0.3); await new Promise(f => setTimeout(f, 200)); SLMidiHub.api.wheel('bend', null, true); await new Promise(f => setTimeout(f, 200)); });
+    const told = await far(), want = own.map((v, i) => own[i - i % 2] || own[i - i % 2 + 1] ? (i % 2 ? -5 : 5) : v); await run(async () => { App.lumiTouch.set('slide', { n: null }); await new Promise(f => setTimeout(f, 400)); });
+    const last = await far(), n = await run(() => window.__sent.filter(q => (q[2][0] & 0xE0) === 0x80).length);
+    ok(!own.includes(null) && J(told) === J(want) && !n, 'a bend of 5 half steps: the Parts the keys play had ' + J(own) + ', the MODX says now ' + J(told));
+    if (!ok(J(last) === J(own), 'the sound\'s own bend again: ' + J(last))) await run(l => { App.modx.keyParts().forEach((p, i) => App.modx.bendBack(p, { up: l[2 * i], down: l[2 * i + 1] })); }, own);
+  }
   const one = d => { const k = Object.keys(d.v).find(k => /^cutoff:/.test(k)); return [+k.split(':')[1], d.v[k]]; };
   const tellSound = d => { say('     sound "' + d.sound + '", Scene ' + d.scene + ', ' + d.parts.length + ' Parts: ' + d.parts.map(q => q.p + ' ' + q.name + (q.mute ? ' (muted)' : '')).join(' | ')); say('     the page says: ' + J(d.seen)); };
 
@@ -215,7 +236,7 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
           ok(!d.length && own.sound === through.sound && own.scene === through.scene, 'soundLAB reads what the program read: ' + (both.length - d.length) + ' of ' + both.length + ' values the same' + (d.length ? '; different: ' + d.slice(0, 40).join(' | ') : ''));
           const miss = Object.keys(through.v).filter(k => !(k in own.v)), extra = Object.keys(own.v).filter(k => !(k in through.v)); if (miss.length || extra.length) say('     only in the program: ' + miss.slice(0, 20).join(' ') + (miss.length > 20 ? ' … ' + miss.length : '') + '; only in soundLAB: ' + extra.slice(0, 20).join(' ') + (extra.length > 20 ? ' … ' + extra.length : ''));
         }
-        await run(() => { window.__sent.length = 0; }); await hands(own); const set = await run(() => window.__sent.splice(0)); await wheels(); await run(l => { window.__sent = l.concat(window.__sent); }, set);
+        await run(() => { window.__sent.length = 0; }); await hands(own); const set = await run(() => window.__sent.splice(0)); await wheels(); await amount(); await run(l => { window.__sent = l.concat(window.__sent); }, set);
         const s = await run(() => window.__sent.filter(q => q[2][0] === 0xF0 && (q[2][2] & 0xF0) === 0x10)), notes = await run(() => window.__sent.filter(q => (q[2][0] & 0xE0) === 0x80).length);
         ok(!notes, 'no note was sent; ' + s.length + ' changes went out' + (s.length ? ', the last one ' + s[s.length - 1][2].map(x => x.toString(16).padStart(2, '0')).join(' ') : ''));
         // read once more, all of it: the MODX itself says that everything is as it was

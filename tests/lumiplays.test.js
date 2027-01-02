@@ -3,7 +3,7 @@
 // (soundLAB | Synth | Both), and soundLAB's own piano stays quiet for the keys that went to the synth. Since 2.7 each
 // note goes to the channel of every Part with Keyboard Control on (the MODX's Multi mode gives Part N channel N only;
 // the MODX filters by range, mute and Scene), MPE channels fold into them, the hold pedal, bends only with Key Bend on
-// (2.7.5: as far as soundLAB bends, in each Part's own bend range; Scale Lock glides them to scale notes); slide
+// (3.5: a slide all the way is a full turn of the pitch wheel, or as far as picked; Scale Lock glides them to scale notes); slide
 // (CC 74) and press never reach it.
 // The MODX is tests/fake-modx.js with six Parts like his ERY-BUDDY: Part 3's Keyboard Control off, Part 1 asleep,
 // Part 5 bends 12 half steps, the others 2. Checks: a MODX that has not said anything yet = channels 1-8; then it is
@@ -93,10 +93,11 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
     const o = {};
     App.midi.setBendOn(false); __clear();
     await __play([0x92, 64, 80]); await __play([0xE2, 0, 80]); o.off = __got(); await __play([0x82, 64, 0]);
-    App.midi.setBendOn(true); App.midi.setBendRange(48); __clear();
-    await __play([0x93, 65, 80]); await __play([0xE3, 0x2b, 0x41]); o.on = __got();     // one key of slide (8192 + 171)
-    __clear(); App.midi.setBendRange(96); await __play([0xE3, 0x2b, 0x41]); o.x2 = __got();   // Bend strength x2
-    App.midi.setBendRange(48); await __play([0xE3, 0, 0x40]); await __play([0x83, 65, 0]);
+    App.midi.setBendOn(true); __clear();
+    await __play([0x93, 65, 80]); await __play([0xE3, 0x2b, 0x41]); o.on = __got();     // a slide all the way (8192 + 171: one key)
+    await __play([0xE3, 0, 0x40]); __clear(); App.lumiTouch.set('slide', { n: 5 }); await __play([0xE3, 0x2b, 0x41]); o.n5 = __got();   // Bend strength: 5 half steps
+    o.now5 = [1, 2, 4, 5, 6].map(n => App.modx.bendRange(n).up); __clear(); App.lumiTouch.set('slide', { n: null }); await __wait(60); o.home = __got();
+    await __play([0xE3, 0, 0x40]); await __play([0x83, 65, 0]);
     // a slid key let go without its bend coming back (a LUMI need not send it): the next key
     // starts in tune; a key still held keeps its bend when another key goes down
     await __play([0x93, 65, 80]); await __play([0xE3, 0x2b, 0x41]); await __play([0x83, 65, 0]);
@@ -108,15 +109,15 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
     o.ranges = [1, 2, 4, 5, 6].map(n => App.modx.bendRange(n));
     return o;
   });
-  // 2.7.5: what soundLAB hears (one key of slide = one half step at x1) goes to each Part in ITS
-  // bend range: his Parts +/-2 (half way up), the patched Part 5 +/-12 (a twelfth); x2 = two half
-  // steps = the top of +/-2. Before, the bytes went as they came: 1/24 of a half step on the MODX.
-  const semi = 171 / 8192 * 48, at = (s, up) => Math.max(0, Math.min(16383, Math.round(8192 + s / up * 8191)));
-  const pb = (s) => KEYS.map(c => { const v = at(s, c === 4 ? 12 : 2); return (224 + c) + ' ' + (v & 127) + ' ' + (v >> 7); });
+  // 3.5: like the MODX's own pitch wheel: every Part gets the same number and bends as far as its sound says (his Parts
+  // +/-2, the patched Part 5 +/-12), or all of them as far as picked: told once before the bend, put back with "auto".
+  const at = (s, up) => Math.max(0, Math.min(16383, Math.round(8192 + s / up * 8191)));
+  const full = KEYS.map(c => (224 + c) + ' 127 127'), told = n => KEYS.map(c => [[101, 0], [100, 0], [6, n(c)], [101, 127], [100, 127]].map(x => (176 + c) + ' ' + x.join(' '))).reduce((a, x) => a.concat(x), []);
   ok(J(b.off) === J(fan(144, 64, 80)), 'Key Bend off: the note plays, the bend does not: ' + J(b.off));
   ok(J(b.ranges) === J([1, 2, 4, 5, 6].map(n => ({ up: n === 5 ? 12 : 2, down: n === 5 ? -12 : -2, on: true }))), 'each Part\u2019s own bend range is read from the MODX: ' + J(b.ranges));
-  ok(J(b.on) === J(fan(144, 65, 80).concat(pb(semi))), 'Key Bend on: one key of slide bends every keyboard Part one half step, each in its own range: ' + J(b.on));
-  ok(J(b.x2) === J(pb(2 * semi)), 'Bend strength x2: two half steps (the top of a +/-2 Part): ' + J(b.x2));
+  ok(J(b.on) === J(fan(144, 65, 80).concat(full)), 'Key Bend on: a slide all the way is a full turn of the pitch wheel, on every keyboard Part: ' + J(b.on));
+  ok(J(b.n5) === J(told(() => 5).concat(full)) && J(b.now5) === J([5, 5, 5, 5, 5]), '5 half steps picked: each of them is told so right before the bend: ' + J(b.n5));
+  ok(J(b.home) === J(told(c => c === 4 ? 12 : 2)), 'auto again: each gets its sound\u2019s own number back: ' + J(b.home));
   ok(J(b.fresh) === J(KEYS.map(c => (224 + c) + ' 0 64').concat(fan(144, 67, 80))), 'a bent key let go without its bend coming back: the next key starts in tune (the bend goes first): ' + J(b.fresh));
   ok(J(b.keep) === J(fan(144, 67, 80)), 'a bent key still held keeps its bend when another key goes down (no bend is sent: the Parts have it): ' + J(b.keep));
 
@@ -124,16 +125,18 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
   const sl = await page.evaluate(async () => {
     const o = {}, bends = () => { const m = {}; __got().map(x => x.split(' ').map(Number)).filter(a => (a[0] & 0xF0) === 0xE0).forEach(a => (m[a[0] & 15] = m[a[0] & 15] || []).push((a[2] << 7) | a[1])); return m; };
     const key = (root, scale) => { App.store.set('fb.root', root); App.store.set('fb.scale', scale); App.emit('fb:set', { source: 't', root, scale, mode: 1 }); };
-    App.midi.setBendOn(true); App.midi.setBendRange(48); key(0, 'major'); App.scaleLock.set(true); await __wait(40);
+    App.midi.setBendOn(true); App.lumiTouch.set('slide', { m: 0.5 }); key(0, 'major'); App.scaleLock.set(true); await __wait(40);
+    // a finger that is s half steps on its way, of the 2 a full slide is here (the straight line of js/lumitouch.js, backwards)
+    const slid = s => { const v = 8192 + Math.round((0.08 + 0.92 * s / 2) * App.lumiTouch.reach * 0.97 * 8192); return [0xE2, v & 127, v >> 7]; };
     await __play([0x92, 60, 90]);                                   // C on the LUMI's channel 3
-    __clear(); await __play([0xE2, 0x2b, 0x41], 300); o.up = bends();     // a half step: C# is not in C major
+    __clear(); await __play(slid(1), 300); o.up = bends();     // a half step: C# is not in C major
     __clear(); await __play([0xE2, 0, 0x40], 300); o.back = bends();
     // held near the line between two notes (a 0.15 half-step band each side of it): 0.55 of
     // a half step stays on C, 0.70 goes to D, back to 0.45 stays on D, 0.30 goes home to C
-    __clear(); await __play([0xE2, 94, 64], 200); o.h55 = bends();      // 8192 + 94 = 0.55
-    __clear(); await __play([0xE2, 119, 64], 300); o.h70 = bends();     // 8192 + 119 = 0.70
-    __clear(); await __play([0xE2, 77, 64], 200); o.h45 = bends();      // 8192 + 77 = 0.45
-    __clear(); await __play([0xE2, 51, 64], 300); o.h30 = bends();      // 8192 + 51 = 0.30
+    __clear(); await __play(slid(0.55), 200); o.h55 = bends();
+    __clear(); await __play(slid(0.70), 300); o.h70 = bends();
+    __clear(); await __play(slid(0.45), 200); o.h45 = bends();
+    __clear(); await __play(slid(0.30), 300); o.h30 = bends();
     await __play([0x82, 60, 0]);
     // A minor pentatonic: up from A the next scale note is C, 3 half steps, past his Parts' +2: the
     // bend stays on A (never stops on A# or B); down, G (2 half steps) is in reach
