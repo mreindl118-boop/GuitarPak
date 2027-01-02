@@ -1,5 +1,9 @@
 # Synth tab — plan (agreed with Matt, 2026-10-25)
 
+> History. Of what is planned here the **Deck** page went in 3.3 (docs/MODX-WAVE.md "In place of the Synth page"); **Live**
+> is docs/LIVE-SETS.md, **Hub** is the MIDI page (docs/SYNTH-DECK.md for its Controls), the key splits are in
+> docs/LUMI-ON-THE-SYNTH.md.
+
 The Synth Deck (today the Control view inside Keys › MIDI, `js/synthdeck.js`, docs/SYNTH-DECK.md)
 becomes its own top-level **Synth** tab, touch-first, with presets and Live sets. Decisions, in
 Matt's words and ours:

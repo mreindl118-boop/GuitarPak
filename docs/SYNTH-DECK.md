@@ -1,14 +1,14 @@
 # Synth Deck — control your synth from soundLAB (1.2.0)
 
-> 1.3: the deck is the **Deck** pill of the Synth tab (docs/SYNTH-TAB.md): a strips-based play
-> face, presets with a full snapshot, key splits, Live sets and profiles. Everything below still
-> exists under **Edit** and **Hub**.
+> **Since 3.3** this is the view **Controls** of the MIDI page (Gear › MIDI), as it was in 1.2, and nothing else. From 1.3
+> to 3.2 there was a second face over it, the page Synth (`deck`): it is gone. A MODX's sound is the MODX Wave page
+> (docs/MODX-WAVE.md), sets for a gig are Live sets (docs/LIVE-SETS.md), what the LUMI does on the synth is
+> docs/LUMI-ON-THE-SYNTH.md. This view stays: it is not only for the MODX.
 >
-> 3.0: the deck is the **Synth** pill of the **Gear** section, and the Hub is the **MIDI** pill beside it
-> (Gear › MIDI; it was *Keys › MIDI* in 1.2 and Synth › Hub from 1.3). Which output the deck sends to, and
-> whether a synth is there at all, is `SLMidiHub.api.outInfo()` with `js/rig.js`: read docs/RIG.md.
+> Which output it sends to, and whether a synth is there at all, is `SLMidiHub.api.outInfo()` with `js/rig.js`
+> (docs/RIG.md). The pedal and the page turner step its programs (docs/CONTROLLER-REMOTE.md).
 
-The **Synth Deck** is the Control view of the MIDI Hub (*Keys › MIDI*). It turns the Hub into a
+The **Synth Deck** is the Controls view of the MIDI page (the Hub). It turns the Hub into a
 control surface for whatever synth is on the cable — built around the owner's Yamaha MODX8+ but
 device-agnostic: every number it sends lives in an editable, MIDI-learnable **Map**, and a generic
 synth gets the same deck with standard controllers only.

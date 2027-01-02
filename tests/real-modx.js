@@ -53,7 +53,7 @@ function browser(profile) {
 // what runs in the page, before soundLAB does: a quiet profile, and an ear for everything it sends
 function seed(o) {
   const put = (k, v) => { if (localStorage.getItem('guitarlab.' + k) === null) localStorage.setItem('guitarlab.' + k, JSON.stringify(v)); };
-  if (location.protocol === 'https:') { ['help.seen', 'help.done', 'qz.landed', 'mw.landed'].forEach(k => put(k, true)); put('app.tab', 'modxwave'); put('lights.on', false); put('lights.displayEnabled', false); put('rig.clock', { synth: false, helix: false }); put('mw.link', true); }
+  if (location.protocol === 'https:') { ['help.seen', 'help.done', 'qz.landed'].forEach(k => put(k, true)); put('app.tab', 'modxwave'); put('lights.on', false); put('lights.displayEnabled', false); put('rig.clock', { synth: false, helix: false }); put('mw.link', true); }
   if (o.noLink) window.__modxLinkUrl = null;
   window.__sent = []; window.__states = []; window.__news = [];
   document.addEventListener('DOMContentLoaded', () => {

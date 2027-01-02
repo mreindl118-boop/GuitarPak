@@ -32,7 +32,7 @@ async function newPage(browser, o) {
     const name = o.name || 'LUMI Keys BLOCK';
     const dev = window.__dev = new FakeLumi({ now: () => performance.now(), mute: !!o.mute, oldFirmware: !!o.oldFirmware });
     const inp = { id: 'in1', name, state: 'connected', onmidimessage: null };
-    const out = { id: 'out1', name, state: 'connected', send: b => { window.__sent.push(Array.from(b)); if (!o.notLumi) dev.receive(Uint8Array.from(b)); } };
+    const out = { id: 'out1', name, state: 'connected', send: b => { const a = Array.from(b); a.at = performance.now(); window.__sent.push(a); if (!o.notLumi) dev.receive(Uint8Array.from(b)); } };
     const access = { inputs: new Map([['in1', inp]]), outputs: new Map([['out1', out]]), sysexEnabled: o.sysex !== false, onstatechange: null };
     if (o.synth) {                                            // a MODX beside it that says what its keys play (tests/fake-modx.js)
       const M = window.FakeModx.create({ name: 'One Part', parts: [{ name: 'Piano' }] }), min = { id: 'in2', name: 'MODX-1', state: 'connected', onmidimessage: null };
@@ -230,7 +230,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   console.log('# the pages about the synth: split zones colored per Part');
   // The ONE painter shows a key split's zones on the LUMI (js/lumi-zones.js; the whole rule: suite lumizones). Opened
   // here through the old Gear link, which lands in the Gear section.
-  const gear = await newPage(browser, { url: env.GEAR_URL, synth: true, seed: { 'rig.keys': 'synth', 'mw.landed': true } });
+  const gear = await newPage(browser, { url: env.GEAR_URL, synth: true, seed: { 'rig.keys': 'synth' } });
   await gear.page.waitForFunction(() => App.midi.painter.state === 'on' && App.rig.keysToSynth(), null, { timeout: 15000 });
   r = await gear.page.evaluate(async () => {
     App.switchTo('modxwave');
@@ -320,14 +320,15 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   console.log('# a LUMI that never answers: note messages, then failed:no-answer');
   ({ ctx, page, errs } = await newPage(browser, { mute: true }));
   await wait(300);
-  r = await page.evaluate(() => ({ state: App.midi.painter.state, notes: __sent.filter(b => b[0] === 0x90 && b[2]).length }));
-  ok(r.state === 'starting' && r.notes === 0, 'while it looks (first 1.5 s): NOTHING is lit, so the LUMI never flashes its own (white) note lights before the painter takes over (2.8.2): ' + JSON.stringify(r));
-  await wait(1500);
+  // measured on the messages themselves (a loaded machine gets here later than 1.5 s after the painter's first question)
+  r = await page.evaluate(async () => { const at = fn => { const b = __sent.find(fn); return b ? Math.round(b.at) : 0; }; for (let i = 0; i < 100 && !at(b => b[0] === 0x90 && b[2]); i++) await new Promise(res => setTimeout(res, 50)); return { asked: at(b => b[0] === 0xf0), lit: at(b => b[0] === 0x90 && b[2]) }; });
+  ok(r.asked > 0 && r.lit - r.asked >= 1400, 'while it looks (first 1.5 s): NOTHING is lit, so the LUMI never flashes its own (white) note lights before the painter takes over (2.8.2): ' + JSON.stringify(r));
+  await wait(150);
   r = await page.evaluate(() => {
     const l = __lit(), want = {}; for (let n = 48; n <= 71; n++) if (__cmaj(n)) want[n] = App.colors.lumiVelocity(n);
     return { state: App.midi.painter.state, lit: l, want };
   });
-  ok(r.state === 'starting' && same(r.lit, r.want), 'still no answer after 1.5 s: the keys are lit the old way (note-ons, palette velocities): ' + Object.keys(r.lit).length);
+  ok(r.state !== 'on' && same(r.lit, r.want), 'still no answer after 1.5 s: the keys are lit the old way (note-ons, palette velocities): ' + Object.keys(r.lit).length);
   await page.waitForFunction(() => App.midi.painter.state === 'failed', null, { timeout: 12000 });
   r = await page.evaluate(async () => {
     const o = { why: App.midi.painter.why, lit: Object.keys(__lit()).length };

@@ -6,6 +6,8 @@
  *   --mw-p               0-1, where a slider's knob or a pitch rung sits
  *   --mw-from --mw-len   0-1, the filled piece of a slider or a fader
  *   --mw-rail            how far a fader's knob travels (longer on a taller screen)
+ *   --mw-tall            the height of the stage and of the side beside it: --mw-min in a usual window, down to --mw-low
+ *                        in a low one, so that the faders under it still show their names, and more in a tall one
  *   --mw-a --mw-b        0-1, where a ribbon starts and ends over the 88 keys
  *   --mw-at              0-1, where a word stands under the wave
  *   --mw-lane --mw-lanes the row of a bar over the keys, and how many rows there are
@@ -18,8 +20,11 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 
 .mw {
   --mw-c: var(--sl-modx);
-  --mw-rail: clamp(112px, 15dvh, 180px);
-  --mw-tall: clamp(450px, calc(100dvh - 462px - var(--mw-rail)), 820px);
+  --mw-rail: clamp(98px, calc(22dvh - 76px), 180px);
+  --mw-min: 450px;
+  --mw-low: 400px;
+  --mw-rest: 316px;      /* what stands over and under the stage in the first screenful, but for the rail */
+  --mw-tall: max(clamp(var(--mw-low), calc(100dvh - var(--mw-rest) - var(--mw-rail)), var(--mw-min)), min(calc(100dvh - 462px - var(--mw-rail)), 820px));
   display: flex;
   flex-direction: column;
   gap: var(--sl-space-3);
@@ -91,6 +96,21 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sl-space-3); min-height: 32px; }
 .mw-top b { color: color-mix(in srgb, var(--mw-c) 82%, var(--sl-ink)); font-size: var(--sl-text-md); font-weight: 600; }
 .mw-top span { margin-left: auto; color: var(--sl-ink-muted); }
+/* what is played: its chord, how hard the last key was struck. As high as the line it stands in, so nothing moves */
+.mw-played { display: flex; align-items: center; gap: 10px; margin-left: auto; transition: opacity var(--sl-dur); }
+.mw-played.gone { opacity: 0.5; }
+.mw-played strong { font-family: var(--sl-font-display); font-weight: 600; font-size: 27px; line-height: 32px; white-space: nowrap; }
+.mw-played i, .mw-level i { position: relative; display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--sl-line-strong); }
+.mw-played i { width: 64px; }
+.mw-played em { display: block; width: calc(var(--mw-p, 0) * 100%); height: 100%; border-radius: inherit; background: var(--mw-c); }
+.mw-played small { min-width: 3ch; color: var(--sl-ink-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* how loud it comes in, left over right, and the sign on top of them */
+.mw-level { position: relative; display: grid; align-content: center; gap: 4px; width: 116px; height: 32px; }
+.mw-level i::before { content: ""; position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--mw-p, 0) * 100%) 0 0); background: linear-gradient(90deg, var(--sl-ok) 72%, var(--sl-warn) 84%, var(--sl-bad) 96%); }
+.mw-level small { position: absolute; inset: 2px 0; display: none; place-items: center; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.mw-level.clip small, .mw-level.deaf small { display: grid; }
+.mw-level.clip small { background: var(--sl-bad); color: var(--sl-bg); }
+.mw-level.deaf small { background: var(--sl-surface-2); color: var(--sl-ink-muted); }
 .mw-lab { color: var(--sl-ink-muted); font-size: 13px; }
 
 .mw-left { grid-row: 2 / span 2; display: flex; flex-direction: column; gap: var(--sl-space-2); min-height: 0; }
@@ -213,6 +233,8 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-halo { border: 2px solid color-mix(in srgb, var(--mw-c) 55%, transparent); background: color-mix(in srgb, var(--mw-c) 13%, transparent); }
 .mw-orb { display: grid; place-items: center; background: radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--mw-c) 78%, var(--sl-ink)), var(--mw-c) 58%); color: var(--sl-bg); font-size: var(--sl-text-sm); cursor: grab; }
 .mw-orb.sel { box-shadow: 0 0 0 3px var(--sl-ink); }
+.mw-orb.plays { box-shadow: 0 0 0 3px var(--sl-bg), 0 0 0 6px var(--mw-c), 0 0 30px 8px color-mix(in srgb, var(--mw-c) 65%, transparent); }
+.mw-orb.sel.plays { box-shadow: 0 0 0 3px var(--sl-ink), 0 0 0 6px var(--mw-c), 0 0 30px 8px color-mix(in srgb, var(--mw-c) 65%, transparent); }
 .mw:not(.byhand) .mw-orb:focus-visible { box-shadow: var(--sl-focus); }
 .mw-orb.asleep { background: var(--sl-surface-2); color: var(--sl-ink-muted); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mw-c) 60%, transparent); }
 .mw-halo.asleep { opacity: 0.35; }
@@ -271,6 +293,9 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-bars.many .mw-barname { font-size: 11.5px; }
 .mw-bar.sel { box-shadow: 0 0 0 2px var(--sl-ink); }
 .mw-bar.dim { opacity: 0.55; }
+.mw-bar.plays { opacity: 1; background: var(--mw-c); box-shadow: 0 0 14px color-mix(in srgb, var(--mw-c) 60%, transparent); }
+.mw-bar.sel.plays { box-shadow: 0 0 0 2px var(--sl-ink), 0 0 14px color-mix(in srgb, var(--mw-c) 60%, transparent); }
+.mw .mw-bar.plays .mw-barname { color: var(--sl-bg); }
 .mw-bar.asleep { background: repeating-linear-gradient(115deg, color-mix(in srgb, var(--mw-c) 34%, var(--sl-bg)) 0 7px, var(--sl-surface-2) 7px 14px); }
 /* each end lies inside its own bar: two Parts that meet keep their own handles */
 .mw-bar .mw-end { top: -4px; bottom: -4px; width: 24px; max-width: 60%; }
@@ -329,14 +354,14 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 
 /* ---------- not very wide: the plain waves stand under their Parts (as high with and without them: nothing jumps) ---------- */
 @media (max-width: 1279px) {
-  .mw { --mw-tall: clamp(484px, calc(100dvh - 462px - var(--mw-rail)), 820px); }
+  .mw { --mw-min: 484px; --mw-low: 440px; }
   .mw-syn { flex-direction: column; align-items: stretch; gap: 6px; min-height: 81px; }
   .mw-synhead { grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; }
 }
 
 /* beside the side, on a narrow window: two rows of them */
 @media (min-width: 900px) and (max-width: 1119px) {
-  .mw { --mw-tall: clamp(536px, calc(100dvh - 462px - var(--mw-rail)), 820px); }
+  .mw { --mw-min: 536px; --mw-low: 536px; }      /* (the faders take two rows here: no room to win) */
   .mw-syn { min-height: 134px; }
   .mw-raws { flex: none; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
@@ -355,6 +380,20 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
   .mw-faders { grid-template-columns: 5fr 2.5fr 5fr 4fr minmax(108px, 1.4fr); }
   .mw-fgroup { grid-area: auto; }
 }
+/* a low window: everything stands a little closer, so all of it is on the first screenful from about 785 px high (1280 px wide;
+   820 px from 1120 px wide) */
+@media (min-width: 1120px) and (max-height: 879px) {
+  main:has(> #panel-modxwave.active) { padding-top: 8px; }
+  .mw, .mw-grid { gap: 10px; }
+  .mw { --mw-rest: 287px; --mw-rail: clamp(96px, calc(22dvh - 82px), 180px); }
+  .mw-fgroup { padding: 8px 8px 7px; }
+  .mw-fhead { margin-bottom: 2px; }
+  .mw-ftrack { margin: 14px 0 12px; }
+  .mw-scene { height: 54px; }
+  .mw-pics { gap: 8px; grid-template-rows: auto minmax(0, 60fr) minmax(0, 40fr); }
+  .mw-super canvas { width: 84px; height: 80px; }
+  .mw-ptrack { min-height: 76px; }
+}
 @media (max-width: 899px) { .mw-side { height: min(520px, 84dvh); } .mw-stagebox { height: 640px; } }
 
 /* ---------- a phone: one thing under the other ---------- */
@@ -368,6 +407,9 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
   .mw-w2 { left: 58%; }
   .mw-stagebox { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; }
   .mw-top span { width: 100%; margin: 0; order: 3; min-height: 19px; }
+  .mw-played { width: 100%; height: 19px; margin: 0; order: 3; }
+  .mw-played strong { font-size: 24px; line-height: 19px; }
+  .mw-level { margin-left: auto; }
   .mw-pics { grid-template-rows: auto 236px 168px; }
   .mw-left { grid-row: auto; order: 3; flex-direction: row; align-items: center; }
   .mw-pitch { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; }

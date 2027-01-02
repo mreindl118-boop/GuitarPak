@@ -63,8 +63,7 @@ Two places hold CC numbers. GLOBAL (Utility > Settings > MIDI I/O; saved in the 
 sends the question to each output that could be a synth, with device id 00 (the form a MODX answers) and
 then 7F (every device: other makers), and reads the maker and family of the reply. Maker `43` with family `00 41` is a MODX or MONTAGE, whatever the
 port is called, so one behind a MIDI interface is found too. The member byte only picks the name that is
-shown (`YAMAHA_41`: 4E / 4F / 50, 56 / 57 / 58, and 68 / 69 / 6A for the MODX6+ / 7+ / 8+, the bytes of
-`js/modx-lib.js`). 6A = MODX8+ is measured, 68 and 69 are not: an unknown member byte reads
+shown (`YAMAHA_41` in `js/rig.js`: 4E / 4F / 50, 56 / 57 / 58, and 68 / 69 / 6A for the MODX6+ / 7+ / 8+). 6A = MODX8+ is measured, 68 and 69 are not: an unknown member byte reads
 "MODX / MONTAGE", and nothing else depends on it.
 
 **Reading a whole sound (measured, MODX8+ over 5-pin MIDI, 2026-12-31)**: the answer to

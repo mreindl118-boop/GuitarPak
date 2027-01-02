@@ -17,7 +17,7 @@ const J = JSON.stringify;
   await ctx.addInitScript({ path: path.join(__dirname, 'fake-modx.js') });
   await ctx.addInitScript(() => {
     const put = (k, v) => { if (localStorage.getItem('guitarlab.' + k) === null) localStorage.setItem('guitarlab.' + k, JSON.stringify(v)); };
-    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted', 'mw.landed'].forEach(k => put(k, true));
+    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => put(k, true));
     put('lights.painter', false); put('rig.keys', 'synth'); put('app.lastTab.gear', 'midihub'); put('fb.root', 0); put('fb.scale', 'major'); put('help.level', 4);
     FakeModx.plug(FakeModx.create({}), { ports: ['MODX-1', 'LUMI Keys BLOCK'], out: 'MODX-1', in: 'MODX-1', lag: 1 });
     // what the LUMI's 24 keys show now, as the Part whose colour it is (0 = dark, ? = another colour)

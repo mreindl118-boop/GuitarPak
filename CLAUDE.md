@@ -16,6 +16,25 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+3.3.0 (BETA ONLY, 2027-01-02; sw CACHE v70; numbers by merge order): ONE PAGE FOR THE MODX'S SOUND, THE OLD SYNTH PAGE IS
+OUT (the owner's plan: keep the old sound page until the new one works on the real MODX, "then take it out"; it worked
+there on 2027-01-01, twice). GONE: page 'deck' (an old link lands on 'modxwave', MOVED.deck), js/synthtab.js (SLSynthTab),
+js/synthdeck-modx.js (SLDeckModx), js/modx-lib.js (MODXLib), docs/SYNTH-DECK-MODX.md, suites synthtab + synthdeck-modx.
+WHAT THE ENTRIES BELOW SAY ABOUT THOSE FILES, "the Deck", "the Synth page" and #dx-* IS HISTORY; docs/MODX-WAVE.md "In
+place of the Synth page" says where each thing is now (#sdk-undobar: on MIDI and Live sets only). Gear = MODX Wave | Live sets | Helix | Beat Pad
+| MIDI. js/synthdeck.js STAYS: it is the MIDI page's view "Controls" (knobs, buttons, saved sounds, scope, map) for any
+synth. WHO DOES ITS JOBS: App.modx.keyParts / spans / partsOf / bendRange = which Parts a key plays (the LUMI's channels
+and bend in js/midihub.js, the key colors of a split in js/lumi-zones.js = SLLumiZones): js/modx.js asks the MODX for just
+that, a third of a second, on every page (eng.peek; the 10 s dump is gone: ask for values, never for a dump). js/connect.js
+(SLConnect) = what is missing between soundLAB and the synth, as a box (Live sets) or a state (MODX Wave). LIVE SETS: the
+sound that is on now goes on a slot with one tap (soundNow(), App.modx.soundNow() = the MODX's own answer; docs/LIVE-SETS.md).
+Pedal: Scenes on MODX Wave, programs on MIDI > Controls (App.synthDeck.remote). WHAT IS PLAYED, on MODX Wave, in the place
+of the hint over the wave (key() / paintPlayed() / paintParts() / paintLevel()): the chord (Theory.chordOf(midis, names),
+the ONE chord finder, Chord charts use it too), how hard, the Parts that sound glow in the Room and over the keys, how loud
+the MODX comes in with "Too loud" / "No sound"; the looks at the sound keep the frame loop awake, never the bars. LOW
+WINDOWS: the faders with their names are in sight from 785 px high (1280 px wide; 820 px from 1120 wide), sums --mw-tall /
+--mw-rail / --mw-rest. Suites
+modxplays, livesets, lumizones (new), modxwave*, lumiplays, rig. docs/LUMI-ON-THE-SYNTH.md took over docs/SYNTH-TAB.md.
 3.2.0 (BETA ONLY, 2027-01-01; sw CACHE v69; numbers by merge order): FADERS ON THE MODX WAVE PAGE (the owner: "eq faders
 add them to the app", "envelope portamento and filter faders"). js/modxwave.js FADERS = five groups, always in sight under
 the wave and the Room: EQ (the master's five bands; one Part picked = its own three), Filter, Filter envelope, Envelope,
@@ -28,8 +47,7 @@ SLModxPaint.mini. WHAT THE HAND DID = one sentence in the foot AND beside the so
 before all other questions (js/modx-wire.js settled() / idle()). THE ROOM: spread() puts balls side by side instead of on
 each other (near = loudness always, left / right then only nearly Pan), names take the best of 14 places. The wave's height
 (--mw-tall) leaves room for the faders from 1120 px: a new row on this page comes out of that sum. Suite modxfaders.
-docs/MODX-WAVE.md "The faders". The real MODX was tried on 2027-01-01 (15 of 16, the 16th was another device): the old
-sound page can go next, with the owner's yes.
+docs/MODX-WAVE.md "The faders".
 3.1.1 (BETA ONLY, 2026-12-31; sw CACHE v68; numbers by merge order): ONE KEY, ONE SOUND (the owner: "iron out all
 the double tap overload midi mess mixed wires"). A LUMI key on the Beat Pad hit its pad AND played the synth (or
 soundLAB's piano). `ownsKeys` in App.register (true | fn(port name)) = the page on screen plays that keyboard's keys
@@ -39,7 +57,7 @@ a key still down there is let go). Pads = every keyboard; Beat Pad = the LUMI, w
 ownsKeys; never a second way. WHAT THE SYNTH'S ANSWER CHANGES IS SAID EVERYWHERE: the answer comes half a second after
 MIDI, so a page that names the output, or says there is none, repaints on 'rig' too, not only on 'midi:state' (Live
 sets kept "No synth output", the MIDI page "-> MODX-1"); js/midihub.js init() takes in a MODX that answered before the
-page was built. SLSynthTab.conn.autoConnect() returns a promise (done = the browser has answered): the MODX Wave page says
+page was built. SLConnect.autoConnect() returns a promise (done = the browser has answered): the MODX Wave page says
 "MIDI is blocked" at once. ON-SCREEN TEXTS SAY TODAY'S NAMES: never "the Hub", "the Deck" (the MIDI page's first view
 is "Controls"). Suites rig, modxreal (block says), midihub, modxwave-side.
 3.1.0 (BETA ONLY, 2026-12-31; sw CACHE v67; numbers by merge order): THE MODX WAVE PAGE (the owner, about his own
@@ -49,19 +67,17 @@ the FIRST pill of the Gear section, prefix mw-, on App.modx. TWO WAYS TO THE INS
 program on the same PC (ws://127.0.0.1:4597; it lets in the published site only; it keeps the one Undo list) and 'midi' =
 soundLAB itself (one setting at a time, every change read back). THE PROMISE: while linked (App.modx.yielding())
 soundLAB asks the MODX NOTHING and changes nothing itself: js/rig.js does not even send its question
-(App.rig.told), js/synthdeck-modx.js read() refuses; the Synth, Live sets and MIDI pages take the promise back
+(App.rig.told); the Live sets and MIDI pages take the promise back
 (hello yield false) while they are open. A new module that sends the synth anything but notes and the clock asks
 App.modx.yielding() first. ONLY VALUES: allowed() in js/modx-wire.js is the one list of what may go out; never STORE,
 never a System setting, never raw bytes past it. js/modx-wire.js and js/modx-look.js are ports of that program's own
-rules (tried on the real instrument): keep them the same. The Synth page STAYS until the owner tried this page on the
-real MODX; then its sound part goes (waveform and spectrum pads, Parts strips, Keyboard map, Scenes, Super Knob, Assign
-knobs, sound browser) and Live sets, saved sounds and the tempo move over one at a time. Also: the on-screen keys of the
+rules (tried on the real instrument): keep them the same. Also: the on-screen keys of the
 page play every keyboard Part (SLMidiHub.api.playKey); App.audioIn.listen(tag, name, ask) / ear / unlisten = an input
 only to look at, never to the speakers; data/modx-performances.json has all 2,227 factory names + `kinds`;
-SLDeckModx.zones follow App.modx on this page; .sl-stage = dark in both themes; the top bar takes ONE ROW from 1024 px
+.sl-stage = dark in both themes; the top bar takes ONE ROW from 1024 px
 (tabs without icons, 901-1290 px); up to 640 px the strip of a section's pages (#subnav) stays ONE ROW that slides
-(Gear has six; paintSubnav brings the open one into sight; a second row pushed the Beat Pad's last pads off a phone).
-mw.landed: the Gear section opens on this page ONCE (a suite that starts on 'deck' in index.html seeds it). Suites
+(Gear has five; paintSubnav brings the open one into sight; a second row pushed the Beat Pad's last pads off a phone).
+Suites
 modxwire + modxlook (pure Node), modxwave, modxwave-side, modxlink (helpers tests/modxwave-kit.js; stand-ins
 tests/fake-modx.js = the MODX, tests/fake-modxwave.js = the program).
 3.0.1 (BETA ONLY, 2026-12-31; sw CACHE v66; numbers by merge order): THE MODX IS FOUND + THE LOOK-ALIKE KEY
@@ -103,10 +119,10 @@ three words for practice; gprac, gsynth, ghelix and gbeat are gone (a section st
 app.gtab.<gid>). PAGE IDS DID NOT CHANGE: App.switchTo(id) and every bus link work as before. OLDER TEXT,
 READ IT SO: Learn > Exercises / Plan / Circle and Train > Woodshed = Practice > ...; Learn > Chords and Train >
 Tuner = Guitar > ...; Train > Voice = Voice; Play > Songs / Jam = Songs > ...; Synth > Deck / Live / Hub =
-Gear > Synth / Live sets / MIDI ("the Hub" = the MIDI page, "the Deck" = the Synth page); the Helix tab and
+Gear > MODX Wave / Live sets / MIDI ("the Hub" = the MIDI page, "the Deck" = the Synth page, out in 3.3); the Helix tab and
 the Beat Pad tab = Gear > Helix / Beat Pad. index.html
-loads the Gear modules after js/pads.js (midihub, synthtab, synthlive, synthdeck-maps, synthdeck-scope,
-synthdeck, modx-lib, synthdeck-modx, helix, controllerlink, beatpad-dsp, beatpad-engine, beatpad) and
+loads the Gear modules after js/pads.js (midihub, connect, synthlive, synthdeck-maps, synthdeck-scope,
+synthdeck, helix, controllerlink, beatpad-dsp, beatpad-engine, beatpad) and
 css/beatpad.css. gear.html = a FORWARDER with no app code: it reads guitarlab.app.lastTab.gear (deck | liveset
 | midihub | helix | beatpad, else deck), writes guitarlab.app.tab and location.replace()s to index.html; it
 stays in sw.js ASSETS so an old shortcut or link still lands. DELETED (suite gear checks that they stay off
@@ -143,8 +159,7 @@ painter stopped). No Web Locks, the claude.ai viewer, or no answer in 1.5 s = ow
 know the lock: a 2.8.11 window and a 3.0 window open together both drive.
 (2) WHAT THE LUMI PLAYS: App.rig.keys() 'app' | 'synth' | 'both' (rig.keys; the first value comes from the
 old midihub.lumiPlays / midihub.hear). ONE setting in three places: My gear ("The LUMI plays": soundLAB |
-Synth | Both), the MIDI page's #mh-keys (the same three), the Synth page's #dx-lumibtn (its short form: On =
-Synth, Off = soundLAB, Both reads On; SLMidiHub.api.lumiPlays). Synth / Both
+Synth | Both), the MIDI page's #mh-keys (the same three), and SLMidiHub.api.lumiPlays for code. Synth / Both
 = the LUMI plays the synth ON EVERY PAGE, but only while keysToSynth() (owner, a Hub output that is there,
 trusted and not a LUMI); else it plays soundLAB: NEVER A SILENT LUMI. 2.7.0 / 2.7.5 / 2.8.3 (every keyboard
 Part's channel, the bend in each Part's own range, the band's octave shift) are unchanged; LUMI_PAGES is gone.
@@ -173,7 +188,7 @@ picked by hand is saved with its NAME (midihub.outName) and found again by name 
 but not connected = a synth that answered, else NO output and "<name> (not connected)": NEVER ANOTHER
 DEVICE. Nothing picked ("Find it for me") = rig.synthOut(), else a port NAMED like a synth (port 1 first;
 never a LUMI or the Wavetable), else none. The Device profile goes to Yamaha ONCE and quietly (autoProfile(),
-no toast) for a MODX / MONTAGE by name or by answer; js/synthdeck-modx.js isModx() also takes
+no toast) for a MODX / MONTAGE by name or by answer; a MODX is known by
 rig.found(out).kind 'modx'. THRU: a LUMI message NEVER takes Thru (lumiMsg only); the synth's own keys are
 not sent back to it (ownKeys) unless "Its own keys too" (#mh-loop, midihub.loop; channel messages only).
 LIGHTS (js/midi.js): only the owner lights; key lights go to a LUMI, found by its name (unless midi.lumi is
@@ -205,8 +220,7 @@ STAGE 3, THE LOOK ("console": a cool graphite ground, tube amber the ONE accent,
 (a) HIDDEN MEANS HIDDEN: css/style.css `[hidden] { display: none !important; }`. An element with the hidden
 attribute stayed on screen wherever a class gave it a display of its own (.row, .mh-chk, label.field: the
 MIDI page's Connect button after connecting, "Its own keys too", the Player's Change key row, the Synth
-page's Add bank and "+ lane" forms, a stray dot on Songs). The ONE element shown on purpose says so itself
-(js/synthtab.js: the MIDI page's Control view while the Synth page borrows it). Suite gear sweeps every
+page's Add bank and "+ lane" forms, a stray dot on Songs). Suite gear sweeps every
 page, the three sheets, the MIDI page's views and the key menu for a hidden element still on screen: never
 work around `hidden` with a class, never drop the rule. (b) TOKENS, both layers together: css/style.css
 :root dark --bg #0d1014, --panel #12161b, --card #171b22, --card2 #20262f, --inset #0a0c10, --line #252b35,
@@ -433,8 +447,8 @@ App.midi.range() + the shift stays in 0-127; bus 'midihub:lumishift'; HUB_API.lu
 lumiShiftRoom); lumiNote[key] = the note a key went out as, so its release follows it after a
 move; CC 64 and bends are not moved. The map lights a LUMI key where it sounds (lumiAt). The
 LUMI's own octave buttons still move range(); soundLAB never sets them (2.7.6: Gear sends a
-LUMI nothing). Suite lumiplays (arrows, notes, a held key, keys, drag). docs/SYNTH-TAB.md
-"Moving the band".
+LUMI nothing). Suite lumiplays (arrows, notes, a held key, keys, drag). (3.3: the band lies over the keys of
+the MODX Wave page, #mw-lumi; docs/LUMI-ON-THE-SYNTH.md "Moving the band".)
 2.8.2 (2026-12-21; sw CACHE v55): NO WHITE FLASH WHEN soundLAB OPENS (the owner: "still getting my white
 flashing lights when soundlab opens", "fix the damn lights ASAP"). The note path lit the whole every-octave
 layout with note-ons the moment MIDI connected, ~0.1-1 s before the BLOCKS painter answered and wiped it; the
@@ -589,7 +603,7 @@ bends), the LUMI painter's bend colors, the Hub's LUMI path and Thru under Scale
 The key menu's note: "Key Bend with Scale Lock: a bend skips the notes outside the scale and
 glides to the next scale note." Suites lumiplays (Part ranges, strength, a released bent key,
 glide, pentatonic out of reach, hold band, Key Bend off mid-glide), keybend (Thru + the app's own sound under
-Scale Lock), sound-lock. docs/SYNTH-TAB.md "The bend" + "Scale Lock".
+Scale Lock), sound-lock. docs/LUMI-ON-THE-SYNTH.md "The bend" + "Scale Lock".
 2.7.4 (BETA ONLY, 2026-12-19; sw CACHE v47): FOLLOW SPOTIFY IN soundLAB GEAR (the owner: "make sure
 spotify key detection and such makes it into the new gear app"). gear.html loads the key-menu modules
 index.html loads (keyfinder, keytrack, keyfollow, chordtrack, chordfollow, modefinder, activechords,
@@ -889,7 +903,8 @@ css/style.css     design system (3.0 "console": #0d1014 graphite ground, #ffab47
 css/tokens.css    the --sl-* token layer for 2.0+ components (suite tokens); since 3.0 its
                   grounds, inks and fonts are the same values as style.css's :root
 js/theory.js      pure music-theory engine (scales, tunings, chords, diatonic
-                  harmony, progressions) — no DOM
+                  harmony, progressions) — no DOM. chordOf(midis, names) (3.3) = the
+                  ONE chord finder: 'Dm7', 'C/E', '' = no name for these notes
 js/app.js         shell: module registry, tab switching, shared AudioContext +
                   App.pluck, App.store (localStorage 'guitarlab.*'), App.on/emit
                   event bus, APP_VERSION + auto-update checker
@@ -1069,7 +1084,7 @@ js/lumi-blocks.js EXACT LUMI COLORS (2.3, docs/LUMI-PAINTER.md): Key Lights' BLO
                   change / pagehide -> endAPIMode; LED off = dark. Never sends
                   save/reset/firmware/settings; benob SysEx removed. App.midi.
                   painter + 'lights:painter'; lights.painter false = off. Hooks:
-                  Jam chord (guide), Pads tints, Synth zones (SLDeckModx.zones).
+                  Jam chord (guide), Pads tints, a split on the synth (js/lumi-zones.js).
                   Velocity does NOT pick colors on Matt's LUMI (fw 1.3.9, verified
                   2026-12-10); never go back to velocity colors for a LUMI.
                   Suite lumi-painter.
@@ -1782,7 +1797,7 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   64 'Whole performance' and the MODX factory names from
                   data/modx-performances.json (fetched once, after the page is
                   up; bus 'deck:names' when it arrives: whatever shows a program
-                  name repaints on it, as the Deck face does; suite synthtab
+                  name repaints on it, as Live sets does; suite livesets
                   "the factory names arrive late"); Read name from synth = Yamaha
                   bulk request 0E 25 00, name block 30 40 00), Scope
                   (js/synthdeck-scope.js, window.SLSynthScope: canvas note
@@ -1813,47 +1828,22 @@ js/modx-paint.js  SLModxPaint: only paint, and the colours of Parts and settings
                   of faders (3.2).
 js/modxwave.js    THE MODX WAVE PAGE (Gear, prefix mw-; css/modxwave.css; hook SLModxWave). All five: 3.1.0 at the top
                   + docs/MODX-WAVE.md.
-js/synthdeck-modx.js MODX VIEW on Synth > Deck (2.3 beta, docs/SYNTH-DECK-MODX.md,
-                  hook window.SLDeckModx): real Performance name/tags from the
-                  edit-buffer dump, Scenes card with Part dots, Sound (coach line,
-                  touch pads over waveform = Attack/Release and spectrum =
-                  Cutoff/Resonance, meters, readouts; App.audioIn 'deck'),
-                  Playing tiles, Keyboard map (2.7.2: tap a Part's bar = its
-                  key-range handles + Mute / Keys / Octave / Volume in place),
-                  Parts strips with read-back
-                  checks + Undo. Library js/modx-lib.js (MODX Controller's,
-                  vendored). Sends ONLY via App.synthDeck.perform.sysex
-                  (allow-list). Suite tests/synthdeck-modx.test.js.
+js/lumi-zones.js  SLLumiZones (3.3): a LUMI's keys light in the Parts' colours while they play different Parts (the
+                  MIDI page's key split, or a MODX sound whose Parts lie side by side), on MODX Wave, Live sets and MIDI;
+                  through App.midi.claim 'zones' + light. Suite lumizones. docs/LUMI-ON-THE-SYNTH.md.
+js/connect.js     SLConnect (1.3.1, its own file since 3.3): state() {k: unsupported | off | busy | denied | noout |
+                  lumi | ok, out}, autoConnect() (no question where MIDI was allowed before; a promise), connect(),
+                  paint(el) = the box with its one step. Suites synthconnect, synthconn, ipad-synth.
 data/             app data files: modx-performances.json (2,227 MODX factory
                   Performance names by LSB/PC, parsed from a public Cakewalk
                   .ins list; MSB 63 and 64 share the layout). In sw ASSETS,
                   the artifact build and the APK asset copy.
-js/synthtab.js    SYNTH TAB (1.3, docs/SYNTH-TAB.md): pages 'deck' (the play face
-                  over the Synth Deck: Now bar, STRIPS not knobs with a row
-                  picker that mirrors the MODX knob-function button, Assign
-                  knobs named from the Performance dump, chips + Scenes,
-                  EXPLAIN captions, Perform <-> Edit = the Hub's borrowed
-                  Control view, the preset builder sheet = full snapshot
-                  {colour, app key/scale, fav strips, split}) - everything
-                  through App.synthDeck.perform.* so the deck's funnel holds.
-                  1.3.1 CONNECT PANEL (#st-conn, #st-lvconn on Live; SLSynthTab.
-                  conn): the Synth tab asks for MIDI itself - unsupported (iPad
-                  Safari/Chrome: names the Web MIDI browser apps) / off (Connect
-                  button; never prompts by itself) / busy / denied / noout /
-                  lumi (output picker); on show it reconnects silently when
-                  midi.wanted or permissions.query says granted; controls dim
-                  (.st-offline) and a tap nudges the panel. IN-PLACE PAINT:
-                  chips, Scenes and slots go through morph() (same nodes, only
-                  attributes/text change) and midi:raw repaints only on CC /
-                  Program Change / SysEx - the MODX's MIDI clock (~36/s) used
-                  to rebuild the buttons under a finger and eat taps. Suite
-                  tests/synthconnect.test.js.
-js/synthlive.js   page 'liveset': Live sets in pages of 16 (presets or MODX
-                  Live Set slots MSB 62), stepping (Next/Prev, foot switch CC
-                  synthtab.fsCC, LUMI octave buttons option), GO LIVE (bars
-                  fold away, keep-awake, Lock = press-and-hold, Panic),
-                  PROFILES (whole setups: library + sets + settings; export /
-                  import JSON). SLSynthLive hook; suite tests/synthtab.test.js.
+js/synthlive.js   page 'liveset' (docs/LIVE-SETS.md; SLSynthLive): Live sets in pages of 16. A slot = the sound that is on
+                  now (one tap, soundNow(), 3.3), a saved sound (MIDI > Controls), or a slot of the MODX's own Live Set
+                  (MSB 62). Next / Prev, foot switch CC synthtab.fsCC, a LUMI's octave buttons (option), GO LIVE (bars
+                  fold away, keep-awake, Lock = press and hold, Panic), PROFILES (whole setups; export / import JSON).
+                  Slots go through morph() (same nodes, only attributes and text change): a MODX's MIDI clock, ~36 a
+                  second, once rebuilt them under a finger and ate taps. Suite livesets.
 js/pads.js        drum pads page ('pads', Keys group pill "Pads"; prefix pd-).
                   PLAY-ONLY since 2.0 Phase A, until Phase C rebuilds it as
                   rhythm practice: Record, Play loop, Click, Clear and the
@@ -2135,8 +2125,8 @@ A1 (Studio space, sequencer/arranger, sampler, plug-in API removed):
   lands there with the toast, the kept sounds play, the Backup skip) and
   `assets` (pure Node: index.html scripts + stylesheets <-> disk <-> sw.js
   ASSETS).
-- NEVER DELETE BY PREFIX: `st-` ids and classes are also the Synth tab's
-  (js/synthtab.js, js/synthlive.js); "Studio" in Jam is a drum kit id
+- NEVER DELETE BY PREFIX: `st-` classes are also the "Connect your synth"
+  box's and Live sets' (js/connect.js, js/synthlive.js); "Studio" in Jam is a drum kit id
   (jam2.kit = 'studio'); `addPage` in js/synthdeck.js is the Deck's own.
 
 A2a (2.5.1: the Trainer page removed; the first of A2's three folds, each one
@@ -2261,7 +2251,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   App.nowPlaying.following().
 - DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
 - Suites: `lumi-practice` and `practice-router` are deleted with their files
-  (82 suites in tests/run.sh then; 108 after 3.0's stages 1 to 3); `trim` (A2c checks, incl. the two Exercises
+  (82 suites in tests/run.sh then; 124 since 3.3); `trim` (A2c checks, incl. the two Exercises
   levels handing their keys to App.midi.guide); `display-master` drives a
   shared-engine lesson target instead of the page and covers the saved empty
   display output and the reason text; `remote-plan` is the
@@ -2307,7 +2297,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   tab bar of GROUPS (icon + label), not a drop-down. 3.0: SIX SECTIONS, ONE
   APP, NO SPACES: Practice (quiz=Exercises HOME/practiceplan/shed/theory),
   Guitar (fretboard/chords/tab/notation/tuner), Keys (piano/chart/pads), Voice
-  (vocal), Songs (songs/jam), Gear (deck/liveset/helix/beatpad/midihub). No
+  (vocal), Songs (songs/jam), Gear (modxwave/liveset/helix/beatpad/midihub). No
   Gear button: .tabbar-gear and .tabbar-sep are gone. The open section = bright
   words + an amber line under them; the open page in the pill strip = a filled
   chip in plain ink. What follows is the history up to 2.8. PRACTICE space: Learn

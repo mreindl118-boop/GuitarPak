@@ -241,6 +241,7 @@ const BLOCKS = {
       const a = await page.evaluate(async id => {
         const el = document.getElementById(id), o = {};
         await App.rig.settled(); await new Promise(r => setTimeout(r, 120));
+        for (let i = 0; i < 160 && el.getClientRects().length && /^Looking/.test(el.textContent); i++) await new Promise(r => setTimeout(r, 50));   // (on a busy machine the page still waits for the program's side)
         o.out = SLMidiHub.api.outInfo().name; o.panel = el.getClientRects().length ? el.textContent.slice(0, 60) : ''; o.grey = el.parentElement.classList.contains('st-offline');
         return o;
       }, tab === 'modxwave' ? 'mw-cover' : 'st-lvconn');

@@ -115,6 +115,9 @@ async function thePromise(b) {
   await p.evaluate(async l => { __in(l, [0x90, 60, 100]); await __wait(30); __in(l, [0x80, 60, 0]); await __wait(60); }, LUMI);
   n = await notes(p); ok(J(n.filter(q => (q[0] & 0xF0) === 0x90 && q[2]).map(q => q[0] & 15).sort()) === '[0,1]', 'the LUMI plays the two Parts the app says the keys play, straight over MIDI (' + J(n) + ')');
   ok(n.filter(q => (q[0] & 0xF0) === 0x80 || ((q[0] & 0xF0) === 0x90 && !q[2])).length === 2, '   and lets both go');
+  const lit = () => p.evaluate(() => [...document.querySelectorAll('.mw-orb.plays')].map(x => x.dataset.part).join('') + ' ' + [...document.querySelectorAll('.mw-bar.plays')].map(x => x.dataset.part).join('') + ' ' + (document.getElementById('mw-played').hidden ? '' : document.getElementById('mw-played').textContent));
+  await p.evaluate(l => __in(l, [0x90, 60, 100]), LUMI); const on = await lit(); await p.evaluate(l => __in(l, [0x80, 60, 0]), LUMI); const off = await lit();
+  ok(/^2 2 C3\s*100$/.test(on) && /^ {2}/.test(off), 'and the page shows what is played: its note, how hard, and that Part 2 sounds (Part 1 ends at F#2) (“' + on + '”, let go “' + off + '”)');
   await p.evaluate(async l => { for (let i = 0; i < 8; i++) { App.rig.nudge(true); __in(l, [0x90, 62, 90]); __in(l, [0x80, 62, 0]); await __wait(120); } }, LUMI);
   t = await sent(p); ok(t.length === 0, 'linked: not even “who are you?” goes to the MODX' + (t.length ? ': ' + t.slice(0, 3) : ''));
 

@@ -1,12 +1,12 @@
-# The MODX Wave page (3.1, faders since 3.2)
+# The MODX Wave page (3.1; faders 3.2; the one page for the MODX's sound since 3.3)
 
 Gear > MODX Wave (page id `modxwave`, prefix `mw-`). It shows the sound a Yamaha MODX / MONTAGE has right now as one
 wave and one note, and shapes it by pulling them.
 
 **Why:** the owner built a Windows program, MODX Wave, that does this beside soundLAB. On 2026-12-31 he wrote: "fix
-soundlab so that this is the gold standard". So this page works and looks like that program, and it is meant to take the
-place of the sound part of the Synth page. It was tried on the real MODX on 2027-01-01 (see the end). What the Synth page
-does beyond it moves over step by step, each step with the owner's yes.
+soundlab so that this is the gold standard". So this page works and looks like that program. His plan: keep the older Synth
+page until this one works on the real MODX, then take it out. It was tried there on 2027-01-01 (see the end), and since 3.3
+the Synth page is gone: "In place of the Synth page" says where everything of it is.
 
 ## What is on it
 
@@ -15,6 +15,7 @@ does beyond it moves over step by step, each step with the owner's yes.
 | Head | The sound's name (a press opens Sounds), which way it goes (straight over MIDI, or through the app), Details, Undo (hold = everything), Compare (before / after), Read again, Freeze |
 | One wave | Five dots: weight (Low), movement (Filter depth), brightness (Cutoff), edge (Resonance), shimmer (Variation). Up = more |
 | How a note starts and ends | start (Attack), ring-out (Release), distance (Reverb). With the MODX's audio in this computer: the last 4 seconds as they sounded |
+| What is played | Over the wave: the chord of the keys that are down and how hard the last one was struck; the Parts that sound light up in the Room and over the keys. Beside it how loud the MODX comes in, with "Too loud" and "No sound". See "What is played" |
 | Pitch, Super Knob | Pitch in octaves or half steps; every Part moves by the same amount, so the distance between them stays |
 | Synth waves | Ten plain waves for the Elements of a sampled Part, "Original" brings its own back, "Add" puts a synth sound into a free Part. Only straight over MIDI |
 | Faders | EQ, Filter, Filter envelope, Envelope, Portamento, each group with a little picture of what it does. See "The faders" |
@@ -56,11 +57,49 @@ the front of a synthesizer, so they look and work like that, and they are always
 - **A finger takes a fader only by its knob** (a little bigger than it looks). Beside it the page scrolls: the faders are
   high, and a page that cannot be scrolled there is a trap. A mouse takes it anywhere.
 - **The pictures** (`SLModxPaint.mini`) show more or less, not Hertz or seconds, like the note beside the wave.
-- **Where they stand:** from 1120 px one row under the wave and the Room, and the wave is as high as leaves room for them;
-  below that two rows, on a phone one group under the other. Below 900 px the Room is far away, so the faders have a line
+- **Where they stand:** from 1120 px one row under the wave and the Room, and the wave and the faders are as high as leaves
+  room for both: in a window from about 785 px high (820 px when it is under 1280 px wide) the faders and their names are
+  in sight without scrolling (3.3; the sum is `--mw-tall`, `--mw-rail` and `--mw-rest` in `css/modxwave.css`: a new row on this page comes out of it, suite
+  `modxplays` measures it). Lower than that the page scrolls. Below 1120 px two rows, on a phone one group under the other. Below 900 px the Room is far away, so the faders have a line
   of their own with whose they are and a button for every Part.
 - **Two switches of the MODX can make a fader silent**, and soundLAB neither reads nor changes them: the Performance's
   Portamento switch (30 40 3A) and the Master EQ's (30 45 14). Both are on in a new sound.
+
+## What is played (3.3)
+
+The one thing the older Synth page told and this one did not: what the hands are doing. It has no box of its own. It stands
+where the hint stood, in the line over the wave, and the hint comes back 1.5 seconds after the last key.
+
+- **The chord** of all keys that are down, on the MODX, on the LUMI (where it plays them, moved octaves included) or on the
+  page itself: `Theory.chordOf()`, the lowest note tried as the root first, written as the app's key writes its notes (Bb in
+  F major). One key = its note as the MODX counts octaves (middle C = C3). No chord name = the notes. Fingers never leave a
+  chord together, so a name changes at once when a key comes, and 0.15 s later when one goes.
+- **How hard:** the bar and the number (1 to 127) are the last key's velocity.
+- **The Parts that sound** glow: their ball in the Room and their bar over the keys. That is the key range, asleep or awake,
+  and the moved notes of every Part (`App.modx.spans`, `partsOf`), straight and through the program alike. What the MODX's
+  arpeggio plays is not in it: soundLAB sees only keys.
+- **How loud it comes in**, left and right, only where the MODX's own sound is in this computer (next to "Live"): the peaks
+  of `SLModxLook.look`, 60 dB. **Too loud** stands over it for 2 seconds after a sample at the very top: it distorts,
+  turn the MODX's volume or the input down. **No sound** = a key has been down for 1.5 seconds and nothing came in.
+
+## In place of the Synth page (3.3)
+
+| It was on the Synth page | It is now |
+|---|---|
+| The two touch pads (Attack x Release, Cutoff x Resonance), Show the sound, loudness, loudest note, bass / middle / treble, width | This page: the wave, the note, the faders, Inside |
+| Scenes 1 to 8, the Super Knob, the Assign knobs | This page (the eight knobs: Details > This sound's own knobs) |
+| Chord, velocity, which Part plays, the level and Clip | This page: "What is played" |
+| Parts (volume, pan, mute, tone, reverb, variation), the keyboard map with the LUMI's band | This page: Room, faders, Details, Build, the keys |
+| The volume of the whole Performance, Undo my changes | This page: Details > Main volume, Undo |
+| Tempo | The top bar: soundLAB's tempo, which the MODX follows by MIDI clock (docs/RIG.md) |
+| "LUMI plays" | My gear, and the MIDI page |
+| Save preset, the slots of the active Live set, Go live | Live sets: the sound that is on now goes on a slot with one tap. Saved sounds: MIDI > Controls > Sounds |
+| The strips (Tone, Effects, Assign, Expression), the buttons (Arpeggiator, Motion Sequencer, Assign switches, Sustain), Previous / Next program | MIDI > Controls: knobs, buttons, program steps, for any synth |
+| Split | MIDI > Rules |
+| Mod wheel, pitch bend, last control, MIDI clock | MIDI > Monitor, and Controls > Scope |
+| Explain | Gone: the words under the controls. Every control of this page says what it did in one sentence |
+
+Who had the Synth page open last, or an older link to it, lands here (`MOVED.deck` in `js/app.js`).
 
 ## Files
 
@@ -71,6 +110,7 @@ the front of a synthesizer, so they look and work like that, and they are always
 | `js/modx-look.js` | `SLModxLook`, pure: the arithmetic of the pictures (one wave out of the sound, its overtones, what a setting does to it) |
 | `js/modx-paint.js` | `SLModxPaint`: only paint |
 | `js/modxwave.js`, `css/modxwave.css` | The page |
+| `js/lumi-zones.js` | The LUMI's keys in the Parts' colours while they play different Parts (docs/LUMI-ON-THE-SYNTH.md) |
 | `data/modx-performances.json` | The factory names (2,227) and, in `kinds`, their kinds |
 
 The two pure files are ports of the program's own rules, which were tried on the real instrument. Keep them the same.
@@ -78,7 +118,8 @@ The two pure files are ports of the program's own rules, which were tried on the
 ## Two ways to the instrument
 
 **Straight over MIDI** (`App.modx.via === 'midi'`). Over the port `js/rig.js` knows as a MODX, only while the page is on
-screen and only in the window that drives the gear.
+screen and only in the window that drives the gear. On every other page only the little the LUMI's keys need, a third of a
+second, after the synth was found and after its sound changed (`eng.peek`, docs/LUMI-ON-THE-SYNTH.md "Which channels").
 
 - Reading: about 650 small questions, at most three on their way at once, so a LUMI key never waits longer than about
   10 ms behind them. Every few seconds it asks again whether it is still the same sound and Scene. A dump that another
@@ -105,7 +146,7 @@ to it; this is what soundLAB does with them.
 - **The promise:** `{"t":"hello","v":1,"app":"soundLAB","yield":true}` means that soundLAB asks the MODX nothing and
   changes nothing itself. `js/rig.js` then does not even ask "who are you?": it takes the program's word
   (`App.rig.told`). Notes and the tempo clock stay direct. The LUMI plays the Parts the program says the keys play.
-- **The Synth, Live sets and MIDI pages** still talk to the MODX themselves. Opening one says hello again with
+- **The Live sets and MIDI pages** still talk to the MODX themselves. Opening one says hello again with
   `yield: false`; coming back gives the promise again and has the sound read once more (`again`).
 - **A pull:** `grab` (a number, a Part or 0 = every Part that is awake, one to three settings), `pull` (how far from the
   start, about 60 a second at most, the last one always), `drop`. One pull is one Undo step, in the program's own list.
@@ -131,7 +172,7 @@ the page can still be scrolled.
 
 ## Store
 
-`mw.landed` (the Gear section opened here once), `mw.link` (the program answered on this computer), `mw.octaves`,
+`mw.link` (the program answered on this computer), `mw.octaves` (Pitch in octaves or half steps),
 `mw.own` (names of sounds in the User banks, learned when they were loaded).
 
 ## Suites
@@ -144,8 +185,10 @@ the page can still be scrolled.
 | `modxwave-side` | Build, Sounds, Inside, Details, what is missing, phones and tablets with a real finger |
 | `modxlink` | Through the program, against `tests/fake-modxwave.js` |
 | `modxfaders` | The faders with a mouse, the keys, a finger and through the program; that no ball and no word lies on another, in five sizes of window. `node tests/modxfaders.test.js mouse` (or `finger`, `roomy`, `app`) runs one part |
+| `modxplays` | What is played and how loud it comes in, and that the faders are in sight in nine sizes of window |
+| `lumizones`, `lumiplays` | The LUMI on the MODX: colours, channels, bend |
 
-The last four share `tests/modxwave-kit.js`. `SL_SLOW=4 node tests/modxlink.test.js` runs one on a processor four times
+Those with a page share `tests/modxwave-kit.js`. `SL_SLOW=4 node tests/modxlink.test.js` runs one on a processor four times
 slower: what only works on a fast machine shows there.
 
 `tests/real-modx.js` is no suite: it is the check on the owner's studio PC, with his yes. It opens the published beta in a
@@ -162,5 +205,9 @@ it finds the MODX, reads the sound, and a pull at Cutoff, its check, Compare and
 that failed was not the page: another device on the same MIDI box switched the MODX to its first sound in the middle (a
 Helix sends Program Change 0 when it is switched on, and unsaved edits are lost with it: switch it on first).
 
-Not tried yet: a pull through the program, a pull with a switch in it (Portamento), and the two silent switches named under
-"The faders". Scenes, loading a sound and "Back to" are the owner's to try: they can overwrite what was not stored.
+The same evening with the faders (3.2.0), 42 of 42: pulls on the wave and on the Cutoff, Resonance, EQ Mid and Portamento
+faders arrive through the program (the first value after 3 to 47 ms) and straight over MIDI (read back after 0.4 s); Compare
+and Undo put everything back, 199 of 199 values the same after it; the MODX's own Portamento and Master EQ switches are on.
+
+Not tried yet: what is new in 3.3. Scenes, loading a sound and "Back to" are the owner's to try: they can overwrite what was
+not stored.

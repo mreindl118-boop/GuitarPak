@@ -10,6 +10,8 @@
  *   the faders  (3.2) EQ, Filter, Filter envelope, Envelope, Portamento, as on a synthesizer: the same settings as the dots
  *               on the wave and as Details, so they move together
  *   the keys    the 88 keys with the Parts over them and the LUMI's two octaves; a tap on a key plays it
+ *   what plays  (3.3) while keys are down the line over the wave is their chord and how hard the last one was struck, and
+ *               the Parts that sound light up in the Room and over the keys; with the real sound shown: how loud it comes
  *   Details     every setting as a slider, for the whole sound or one Part
  *
  * WHERE THINGS COME FROM: the sound, Undo, Compare and every change = App.modx (js/modx.js: straight over MIDI, or
@@ -107,7 +109,8 @@
       '<div class="mw-hand" id="mw-hand" hidden><span></span><button type="button" class="mw-btn on" id="mw-over">Let it take over</button></div>' +
       '<div class="mw-grid">' +
       '<section class="mw-card mw-stagebox" id="mw-stage" aria-label="The wave">' +
-        '<div class="mw-top"><b id="mw-who"></b><span id="mw-say"></span><button type="button" class="mw-btn mw-small" id="mw-listen" hidden>Show the real sound</button></div>' +
+        '<div class="mw-top"><b id="mw-who"></b><span id="mw-say"></span><div class="mw-played" id="mw-played" hidden><strong></strong><i title="How hard the last key was struck"><em></em></i><small></small></div>' +
+          '<button type="button" class="mw-btn mw-small" id="mw-listen" hidden>Show the real sound</button><div class="mw-level" id="mw-level" role="img" aria-label="How loud the MODX comes in" title="How loud the MODX comes in, left and right" hidden><i></i><i></i><small></small></div></div>' +
         '<div class="mw-left"><div class="mw-pitch"><span class="mw-lab">Pitch</span><div class="mw-ptrack" id="mw-ptrack"><div id="mw-rungs"></div><div class="mw-pknob" id="mw-pknob" data-id="pitch" role="slider" tabindex="0" aria-label="Pitch"></div></div>' +
           b('oct', 'Octaves only', ' aria-pressed="true"') + '</div>' +
           '<div class="mw-super" id="mw-super" data-id="superKnob" role="slider" tabindex="0" aria-label="Super Knob"><canvas></canvas><span class="mw-lab">Super Knob</span><b></b></div></div>' +
@@ -136,7 +139,7 @@
       '<div class="mw-cover" id="mw-cover" hidden></div>' +
       '</div>' +
       '<footer class="mw-foot"><span id="mw-status" role="status" aria-live="polite"></span><span class="mw-tip mw-mouse">Right-click or double-tap a handle: put it back</span><span class="mw-tip mw-touch">Double-tap a handle: put it back</span><span class="mw-tip">STORE on the MODX keeps it</span></footer></div>';
-    ['mw', 'sound', 'way', 'details', 'undo', 'compare', 'again', 'freeze', 'hand', 'over', 'stage', 'faders', 'fwho', 'who', 'say', 'listen', 'ptrack', 'rungs', 'pknob', 'oct', 'super', 'syn', 'wave', 'note', 'notecap', 'scenes', 'side', 'hint', 'room', 'orbs', 'build', 'sounds', 'inside', 'made', 'flow', 'space', 'deaf', 'detail', 'keys', 'bars', 'kbd', 'lumi', 'pill', 'cover', 'status', 'told']
+    ['mw', 'sound', 'way', 'details', 'undo', 'compare', 'again', 'freeze', 'hand', 'over', 'stage', 'faders', 'fwho', 'who', 'say', 'played', 'listen', 'level', 'ptrack', 'rungs', 'pknob', 'oct', 'super', 'syn', 'wave', 'note', 'notecap', 'scenes', 'side', 'hint', 'room', 'orbs', 'build', 'sounds', 'inside', 'made', 'flow', 'space', 'deaf', 'detail', 'keys', 'bars', 'kbd', 'lumi', 'pill', 'cover', 'status', 'told']
       .forEach(function (id) { el[id] = document.getElementById(id === 'mw' ? 'mw' : NS + id); });
     el.grips = PULLS.map(function (p, j) { return q('.mw-grip[data-j="' + j + '"]'); });
     el.words = PULLS.map(function (p, j) { return q('.mw-word[data-w="' + j + '"]'); });
@@ -197,9 +200,9 @@
       paintWords(ok); paintKnob(ok); paintFaders(ok); if (ok) paintScene(X.scene, true);
       if (side === 'room' && !detail) paintRoom();
       if (side === 'inside' && !detail) paintInside(n, tone);
-      paintSay();
+      paintSay(); paintLevel();
     }
-    moving = T.stir > 0.004 || !!drag || !!T.ghost || (!L.quiet && !freeze) || (side === 'inside' && lively()) || dirty.head || dirty.vals || dirty.side;
+    moving = T.stir > 0.004 || !!drag || !!T.ghost || (!freeze && !L.quiet) || (side === 'inside' && lively()) || dirty.head || dirty.vals || dirty.side;
     still = moving ? 0 : still + 1;
     if (still < 20) raf = requestAnimationFrame(frame);
   }
@@ -414,10 +417,19 @@
     ear.a.getFloatTimeDomainData(L.l); if (ear.stereo) ear.b.getFloatTimeDomainData(L.r); else L.r.set(L.l);
     look(ear.c.sampleRate, fresh);
   }
-  function look(rate, fresh) { var was = T.taking; L.take(rate, now(), fresh); T.hear(L, raw, ready() && !(drag && !drag.j), now()); if (!L.quiet) T.guessed = false; if (!L.quiet || was || T.taking) go(); }
+  function look(rate, fresh) { var was = T.taking; L.take(rate, now(), fresh); if (!L.quiet) { soundAt = now(); deaf = false; } T.hear(L, raw, ready() && !(drag && !drag.j), now()); if (!L.quiet) T.guessed = false; if (!L.quiet || was || T.taking || L.clip || Math.max(L.peakL, L.peakR) > 0.001) go(); }
+  // how loud it comes in, left and right (-60 to 0 dB), and a sign over the bars when it clips, or when keys are down and nothing comes
+  var soundAt = 0, deaf = false, deafT = 0;
+  function loud(x) { return x > 0.001 ? clamp(1 + Math.log10(x) / 3, 0, 1) : 0; }
+  function paintLevel() {
+    if (el.level.hidden) return; var c = el.level.children, s = L.clip ? 'Too loud' : deaf ? 'No sound' : '';
+    [L.peakL, L.peakR].forEach(function (x, i) { var v = loud(x).toFixed(3); if (c[i].at !== v) { c[i].at = v; c[i].style.setProperty('--mw-p', v); } });
+    if (c[2].textContent === s) return; text(c[2], s); el.level.classList.toggle('clip', L.clip); el.level.classList.toggle('deaf', !L.clip && deaf);
+    attr(el.level, 'aria-label', s || 'How loud the MODX comes in'); el.level.title = L.clip ? 'It clips: turn the loudest Part or the whole sound down a little' : deaf ? 'Keys are down, and nothing of the MODX’s sound comes in here' : 'How loud the MODX comes in, left and right';
+  }
   var heard = '';
   function paintListen() {
-    el.listen.hidden = heard !== 'ask' || !ready();
+    el.listen.hidden = heard !== 'ask' || !ready(); el.level.hidden = !(ear || fed) || !ready(); paintLevel();
     el.deaf.hidden = !!ear; if (!ear) text(el.deaf, heard === 'ask' ? 'Press “Show the real sound” above to see what the MODX plays.' : heard === 'denied' ? 'Your browser blocks the sound input for this page.' : heard === 'unsupported' ? 'This browser has no sound input.' : 'These need the MODX’s own sound: its USB cable in this computer.');
   }
 
@@ -599,7 +611,7 @@
       var p = list[i], x0 = P.keyL(clamp(p.lo, 21, 108)), x1 = P.keyR(clamp(p.hi, 21, 108)), s = p.p + '  ' + p.name + (p.mute ? '  (asleep)' : ''), fits = ((x1 - x0) * wide - 42) / 6.6; b.style.left = (x0 * 100).toFixed(2) + '%'; b.style.width = (Math.max(0.012, x1 - x0) * 100).toFixed(2) + '%'; b.style.setProperty('--mw-lane', lane[p.p]);
       b.classList.toggle('asleep', p.mute); b.classList.toggle('sel', sel === p.p); b.classList.toggle('dim', sel > 0 && sel !== p.p); text(b.firstChild, s.length > fits && fits < 7 ? String(p.p) : s); attr(b.firstChild, 'aria-label', 'Part ' + p.p + ', ' + p.name + (p.mute ? ', asleep' : '')); attr(b.firstChild, 'aria-pressed', sel === p.p); ends(b, p.p);
     });
-    paintKbd();
+    paintKbd(); paintParts();
   }
   function paintKbd() {
     var p = fit('kbd', el.kbd.firstChild), l = lumiNow(), n, d = {}; if (!p) return;
@@ -610,7 +622,33 @@
     text(el.pill.children[1], 'LUMI  ' + s); el.pill.children[0].disabled = l.oct <= l.min; el.pill.children[2].disabled = l.oct >= l.max; half = el.pill.offsetWidth / 2 / p.w; el.pill.style.left = (clamp((a + b) / 2, half, 1 - half) * 100).toFixed(2) + '%';
   }
   function keyColour(n) { var c = null; if (ready()) names().forEach(function (p) { var s = c || p.mute ? null : span(p.p); if (s && n >= s[0] && n <= s[1]) c = P.part(p.p); }); return c || P.WHOLE; }
-  function key(n, on) { if (on) down[n] = (down[n] || 0) + 1; else if (down[n] && --down[n] <= 0) delete down[n]; if (shown) paintKbd(); }
+  function key(n, on, vel) {
+    if (on) { down[n] = (down[n] || 0) + 1; struck = vel; clearTimeout(deafT); deafT = setTimeout(function () { deaf = !el.level.hidden && !freeze && Object.keys(down).length > 0 && now() - soundAt > 1400; paintLevel(); }, 1500); }
+    else if (down[n] && --down[n] <= 0) delete down[n];
+    if (shown) { paintKbd(); paintPlayed(!on); }
+  }
+  function keysUp() { down = {}; el.played.hidden = true; if (shown) { paintKbd(); paintPlayed(); } }
+
+  // ---- what is played now: its chord (no name for it: its notes; one key: that note), in the line over the wave.
+  // Fingers never leave together: a chord keeps its name until what is left is really held. It stays for a moment after
+  // the last key, then the line is a hint again. And the Parts that sound light up
+  var struck = 0, playedT = 0;
+  function playedName(l) {
+    var nm = Theory.keyNames(S.get('fb.root', 9), S.get('fb.scale', 'minorPent')), seen = [];
+    if (l.length === 1) return Theory.pcName(l[0], nm) + (Math.floor(l[0] / 12) - 2);
+    l.forEach(function (n) { n = Theory.pcName(n, nm); if (seen.indexOf(n) < 0) seen.push(n); });
+    return Theory.chordOf(l, nm) || seen.slice(0, 7).join(' ') + (seen.length > 7 ? ' …' : '');
+  }
+  function paintPlayed(off) {
+    var l = Object.keys(down).map(Number).sort(function (a, b) { return a - b; }), c = el.played.children; clearTimeout(playedT); paintParts();
+    if (!l.length) { el.played.classList.add('gone'); playedT = setTimeout(function () { el.played.hidden = true; el.say.hidden = false; }, el.played.hidden ? 0 : 1500); return; }
+    if (off) { playedT = setTimeout(paintPlayed, 150); return; }
+    text(c[0], playedName(l)); text(c[2], String(struck)); c[1].style.setProperty('--mw-p', (struck / 127).toFixed(3)); el.played.classList.remove('gone'); el.played.hidden = false; el.say.hidden = true;
+  }
+  function paintParts() {
+    var l = Object.keys(down), s = l.length && ready() ? X.spans() : null, on = {}; if (s) l.forEach(function (n) { X.partsOf(+n, s).forEach(function (p) { on[p] = 1; }); });
+    all('.mw-bar,.mw-orb').forEach(function (n) { n.classList.toggle('plays', !!on[n.dataset.part]); });
+  }
 
   // ------------------------------------------------------------------ Details: every setting as a slider
   var detailKey = '';
@@ -736,7 +774,7 @@
   var played = -1;
   function playAt(e) {
     var b = el.kbd.getBoundingClientRect(), n = P.keyAt((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height), a = hub(); if (e.clientY < b.top - 6 || e.clientY > b.bottom + 6) n = -1; if (n === played) return;
-    letGo(); if (n < 0 || !a || !a.playKey) return; if (!a.playKey(n, 90)) { status('There is no MODX to play it on yet'); return; } played = n; key(n, true);
+    letGo(); if (n < 0 || !a || !a.playKey) return; if (!a.playKey(n, 90)) { status('There is no MODX to play it on yet'); return; } played = n; key(n, true, 90);
   }
   function letGo() { var a = hub(); if (played < 0) return; if (a && a.playKey) a.playKey(played, 0); key(played, false); played = -1; }
   function onKeys(e) { var d = { el: el.kbd, free: true, tap: function () { }, over: letGo, move: function (dx, dy, ev) { playAt(ev); } }; if (e.button > 0) return; start(e, d); if (drag === d) playAt(e); }
@@ -803,14 +841,14 @@
       if (n.head || n.via) mark('head'); if (n.vals) { dirty.side = dirty.side || side === 'room' || side === 'build'; mark('vals'); } if (n.ask) mark('side'); if (n.note) { var t = X.note(); if (t && now() - t.at < 1500) noted(t); }
     });
     A.on('audioin:ear', function (d) { if (d.tag !== 'modxwave') return; heard = d.on ? '' : d.why; hearNow(); });
-    A.on('midi:note', function (d) { if (!shown || d.midi == null) return; var a = hub(), n = d.midi + (/lumi/i.test(d.port || '') && a && a.lumiShift && lumiNow() ? 12 * a.lumiShift() : 0); key(n, d.on); });
-    ['midi:range', 'midihub:lumishift', 'midihub:lumiplays'].forEach(function (n) { A.on(n, function () { down = {}; if (shown) paintKbd(); }); }); ['midi:state', 'rig'].forEach(function (n) { A.on(n, function () { if (shown) mark('head'); }); });
-    window.addEventListener('blur', function () { letGo(); down = {}; if (drag) end(); });
+    A.on('midi:note', function (d) { if (!shown || d.midi == null) return; var a = hub(), n = d.midi + (/lumi/i.test(d.port || '') && a && a.lumiShift && lumiNow() ? 12 * a.lumiShift() : 0); key(n, d.on, d.vel); });
+    ['midi:range', 'midihub:lumishift', 'midihub:lumiplays'].forEach(function (n) { A.on(n, keysUp); }); ['midi:state', 'rig'].forEach(function (n) { A.on(n, function () { if (shown) mark('head'); }); });
+    window.addEventListener('blur', function () { letGo(); keysUp(); if (drag) end(); });
   }
 
   // ------------------------------------------------------------------ the page in the app
   function onShow() {
-    shown = true; X.watch(true); down = {}; if (!X.yielding()) SLConnect.autoConnect().then(function () { if (shown) mark('head'); }); listen(false); hearNow(); resized(); mark('head');
+    shown = true; X.watch(true); keysUp(); if (!X.yielding()) SLConnect.autoConnect().then(function () { if (shown) mark('head'); }); listen(false); hearNow(); resized(); mark('head');
   }
   function onHide() {
     if (drag) end(); letGo(); shown = false; X.watch(false); if (A.audioIn && A.audioIn.unlisten) A.audioIn.unlisten('modxwave'); hearNow(); cancelAnimationFrame(raf); raf = 0;
@@ -824,6 +862,6 @@
   window.SLModxWave = {
     stage: T, look: L, pick: pick, setSide: setSide, get sel() { return sel; }, get side() { return side; }, get drag() { return drag; }, get k() { return raw.slice(); }, get hot() { return hot; }, get last() { return last; },
     // suites: one look at a made-up sound (two arrays of 4096 samples), as if the MODX had played it
-    hear: function (l, r, rate, fresh) { fed = true; L.l.set(l); L.r.set(r || l); look(rate || 44100, fresh || 1470); go(); }, settle: function () { read(); T.settle({ k: raw, ready: ready(), of: X.sound + '|' + sel, held: -1, want: null }, now()); go(); }
+    hear: function (l, r, rate, fresh) { if (!fed) { fed = true; heard = ''; paintListen(); } L.l.set(l); L.r.set(r || l); look(rate || 44100, fresh || 1470); go(); }, settle: function () { read(); T.settle({ k: raw, ready: ready(), of: X.sound + '|' + sel, held: -1, want: null }, now()); go(); }
   };
 })();
