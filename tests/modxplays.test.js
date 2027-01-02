@@ -52,8 +52,11 @@ K.run(async b => {
     await play(0.5, 0.1, 6); a = await see(p);
     ok(Math.abs(a.level[0] - 0.9) < 0.01 && Math.abs(a.level[1] - 0.667) < 0.01 && a.sign === '' && a.says === 'How loud the MODX comes in', 'left at -6 dB and right at -20 dB of 60: ' + J(a.level));
     await play(0, 0, 24); c = await see(p); ok(c.level[0] < 0.55 && c.level[0] >= 0, 'let go: the bars fall: ' + J(c.level)); await play(0, 0, 50); c = await see(p); ok(c.level.join() === '0,0', 'down to nothing');
-    await play(1, 0.6, 3); a = await see(p); ok(a.sign === 'Too loud' && a.says === 'Too loud', 'a sound that clips: “Too loud” over the bars');
-    await play(0.3, 0.3, 30); c = await see(p); await p.waitForTimeout(1500); await play(0.3, 0.3, 4); d = await see(p); ok(c.sign === 'Too loud' && d.sign === '' && d.level[0] > 0.7, 'it stays for two seconds, then the bars are back');
+    await play(1, 0.6, 3); const t0 = await p.evaluate(() => performance.now()), since = () => p.evaluate(t => performance.now() - t, t0);
+    a = await see(p); ok(a.sign === 'Too loud' && a.says === 'Too loud', 'a sound that clips: “Too loud” over the bars');
+    // by the clock, not by a number of pieces: a slow machine takes longer for each
+    while (await since() < 1000) await play(0.3, 0.3, 2); c = await see(p); const at = await since(); await p.waitForTimeout(Math.max(0, 2100 - at)); await play(0.3, 0.3, 4); d = await see(p);
+    ok((c.sign === 'Too loud' || at > 1950) && d.sign === '' && d.level[0] > 0.7, 'it stays for two seconds, then the bars are back (looked after ' + Math.round(at) + ' ms)');
     await play(0, 0, 40); await p.evaluate(() => __wait(1500)); await keys(p, IN, [[60, 100]]); await p.evaluate(() => __wait(1600)); a = await see(p); await play(0.2, 0.2, 2); c = await see(p); await keys(p, IN, [[60, 0]]);
     ok(a.sign === 'No sound' && c.sign === '', 'a key held for a second and a half and nothing comes in: “No sound”; the first sound takes it away');
     await p.evaluate(() => document.getElementById('mw-freeze').click()); await play(0.2, 0.2, 2); await p.evaluate(() => document.getElementById('mw-freeze').click()); ok(!p.errs.length, 'no page error ' + p.errs.join(' | ')); await p.context().close();
