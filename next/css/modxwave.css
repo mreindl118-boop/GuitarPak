@@ -4,7 +4,8 @@
  * colour of what is shaped. Only --sl-* tokens. The page's own properties, set from js/modxwave.js:
  *   --mw-c / --mw-soft   the colour of the Part (or of the whole sound), full and faint
  *   --mw-p               0-1, where a slider's knob or a pitch rung sits
- *   --mw-from --mw-len   0-1, the filled piece of a slider
+ *   --mw-from --mw-len   0-1, the filled piece of a slider or a fader
+ *   --mw-rail            how far a fader's knob travels (longer on a taller screen)
  *   --mw-a --mw-b        0-1, where a ribbon starts and ends over the 88 keys
  *   --mw-at              0-1, where a word stands under the wave
  *   --mw-lane --mw-lanes the row of a bar over the keys, and how many rows there are
@@ -17,7 +18,8 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 
 .mw {
   --mw-c: var(--sl-modx);
-  --mw-tall: clamp(450px, calc(100dvh - 348px), 820px);
+  --mw-rail: clamp(112px, 15dvh, 180px);
+  --mw-tall: clamp(450px, calc(100dvh - 462px - var(--mw-rail)), 820px);
   display: flex;
   flex-direction: column;
   gap: var(--sl-space-3);
@@ -61,7 +63,8 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
   .mw .mw-btn:not(:disabled):hover, .mw .mw-chip2:hover { border-color: color-mix(in srgb, var(--mw-c) 80%, var(--sl-ink)); }
 }
 @media (pointer: coarse) { .mw-btn, .mw-chip2 { min-height: 44px; } .mw-small { min-height: 38px; } }
-.mw button:focus-visible, .mw [tabindex]:focus-visible, .mw input:focus-visible { outline: none; box-shadow: var(--sl-focus); }
+.mw button:focus-visible, .mw [tabindex]:focus-visible, .mw input:focus-visible { outline: none; }
+.mw:not(.byhand) button:focus-visible, .mw:not(.byhand) [tabindex]:focus-visible, .mw input:focus-visible { box-shadow: var(--sl-focus); }      /* who uses the keys sees where they are; a hand knows */
 
 /* ---------- the head: the sound, the way to it, the tools ---------- */
 .mw-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sl-space-2) var(--sl-space-4); }
@@ -120,6 +123,51 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-w3 { right: 14px; }
 .mw-grip { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; cursor: inherit; touch-action: none; }
 
+/* ---------- the faders ---------- */
+.mw-faders { min-width: 0; display: grid; grid-template-columns: 5fr 2.5fr 1.7fr; gap: var(--sl-space-3); }
+.mw-f-eq { grid-area: 2 / 1; }
+.mw-f-filter { grid-area: 2 / 2; }
+.mw-f-slide { grid-area: 2 / 3; }
+.mw-f-feg { grid-area: 3 / 1; }
+.mw-f-env { grid-area: 3 / 2 / auto / -1; }
+.mw-fwho { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px var(--sl-space-3); margin: 2px; }
+.mw-fwho b { color: color-mix(in srgb, var(--mw-c) 82%, var(--sl-ink)); font-size: var(--sl-text-md); font-weight: 600; white-space: pre; }
+.mw-fwho div { display: flex; flex-wrap: wrap; gap: 6px; }
+.mw-fwho .mw-chip { min-width: 38px; height: 38px; font-size: var(--sl-text-sm); }
+.mw-fgroup { padding: 10px 8px 9px; }
+.mw-fhead { display: flex; align-items: center; justify-content: space-between; gap: var(--sl-space-3); height: 28px; margin: 0 6px 8px; }
+.mw .mw-fhead h2 { margin: 0; font-family: var(--sl-font-display); font-weight: 600; font-size: 19px; line-height: 1.2; letter-spacing: 0; white-space: nowrap; }
+.mw-fhead svg { flex: 0 1 128px; min-width: 0; width: 60px; height: 28px; }
+.mw-fhead path { fill: color-mix(in srgb, var(--mw-c) 18%, transparent); stroke: none; }
+.mw-fhead path + path { fill: none; stroke: var(--mw-c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.mw-frow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.mw-fader { min-width: 0; display: grid; justify-items: center; border-radius: var(--sl-radius-sm); cursor: ns-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mw-fader b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mw-fader.rest b { color: var(--sl-ink-muted); font-weight: 500; }
+.mw-fader span { max-width: 100%; color: var(--sl-ink-muted); font-size: 13px; letter-spacing: -0.005em; white-space: nowrap; transition: color var(--sl-dur-fast); }
+.mw-fader.on span, .mw-fader.on b { color: var(--sl-ink); }
+/* the rail with five marks (the middle one is where a setting with a middle rests), what is lit, and the knob */
+.mw-ftrack {
+  position: relative; width: 44px; height: var(--mw-rail); margin: 17px 0 16px;
+  background:
+    linear-gradient(var(--sl-line-strong), var(--sl-line-strong)) 50% 0 / 26px 1px no-repeat, linear-gradient(var(--sl-line-strong), var(--sl-line-strong)) 50% 25% / 18px 1px no-repeat,
+    linear-gradient(var(--sl-line-strong), var(--sl-line-strong)) 50% 50% / 26px 1px no-repeat, linear-gradient(var(--sl-line-strong), var(--sl-line-strong)) 50% 75% / 18px 1px no-repeat,
+    linear-gradient(var(--sl-line-strong), var(--sl-line-strong)) 50% 100% / 26px 1px no-repeat;
+}
+.mw-ftrack::before { content: ""; position: absolute; left: 50%; top: -11px; bottom: -11px; width: 8px; margin-left: -4px; border-radius: 4px; background: var(--sl-bg); box-shadow: inset 0 0 0 1px var(--sl-line-strong); }
+.mw-fader.mid .mw-ftrack::after { content: ""; position: absolute; left: 50%; top: 50%; width: 36px; height: 2px; margin: -1px 0 0 -18px; border-radius: 1px; background: linear-gradient(to right, var(--sl-ink-faint) 0 12px, transparent 12px 24px, var(--sl-ink-faint) 24px); }
+.mw-ftrack i { position: absolute; left: 50%; bottom: calc(var(--mw-from, 0) * 100%); width: 4px; height: calc(var(--mw-len, 0) * 100%); margin-left: -2px; border-radius: 2px; background: var(--mw-c); box-shadow: 0 0 8px color-mix(in srgb, var(--mw-c) 55%, transparent); }
+.mw-ftrack em {
+  position: absolute; z-index: 1; left: 50%; bottom: calc(var(--mw-p, 0) * 100%); width: 38px; height: 21px; margin: 0 0 -10.5px -19px; border-radius: 5px; touch-action: none;
+  background: linear-gradient(to bottom, var(--sl-ink), color-mix(in srgb, var(--sl-ink) 72%, var(--sl-bg)) 48%, color-mix(in srgb, var(--sl-ink) 84%, var(--sl-bg)) 52%, color-mix(in srgb, var(--sl-ink) 58%, var(--sl-bg)));
+  box-shadow: 0 3px 7px var(--sl-overlay), 0 0 0 1px var(--sl-bg);
+  transition: box-shadow var(--sl-dur-fast);
+}
+.mw-ftrack em::before { content: ""; position: absolute; inset: -12px -5px; }      /* a finger is wider than the knob */
+.mw-ftrack em::after { content: ""; position: absolute; left: 5px; right: 5px; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; background: color-mix(in srgb, var(--mw-c) 72%, var(--sl-bg)); }
+.mw-fader.on em { box-shadow: 0 3px 7px var(--sl-overlay), 0 0 0 1px var(--sl-bg), 0 0 0 5px color-mix(in srgb, var(--mw-c) 45%, transparent); }
+.mw.detailed .mw-faders { display: none; }
+
 /* ---------- the plain synth waves ---------- */
 .mw-syn { grid-row: 1; display: flex; align-items: center; gap: var(--sl-space-3); min-height: 50px; touch-action: pan-y; }
 .mw-syn p { margin: 0; color: var(--sl-ink-muted); }
@@ -165,7 +213,7 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-halo { border: 2px solid color-mix(in srgb, var(--mw-c) 55%, transparent); background: color-mix(in srgb, var(--mw-c) 13%, transparent); }
 .mw-orb { display: grid; place-items: center; background: radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--mw-c) 78%, var(--sl-ink)), var(--mw-c) 58%); color: var(--sl-bg); font-size: var(--sl-text-sm); cursor: grab; }
 .mw-orb.sel { box-shadow: 0 0 0 3px var(--sl-ink); }
-.mw .mw-orb:focus-visible { box-shadow: var(--sl-focus); }
+.mw:not(.byhand) .mw-orb:focus-visible { box-shadow: var(--sl-focus); }
 .mw-orb.asleep { background: var(--sl-surface-2); color: var(--sl-ink-muted); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mw-c) 60%, transparent); }
 .mw-halo.asleep { opacity: 0.35; }
 .mw-oname { color: var(--sl-ink-muted); font-size: 13px; white-space: nowrap; pointer-events: none; text-shadow: 0 0 4px var(--sl-bg), 0 0 4px var(--sl-bg); }
@@ -216,10 +264,11 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 
 /* ---------- the keys ---------- */
 .mw-keys { padding: 10px 14px; user-select: none; -webkit-user-select: none; }
-.mw-bars { --mw-row: 22px; position: relative; height: calc(var(--mw-lanes, 1) * var(--mw-row)); }
-.mw-bars.many { --mw-row: 18px; }
+.mw-bars { --mw-row: 24px; position: relative; height: calc(var(--mw-lanes, 1) * var(--mw-row)); }
+.mw-bars.many { --mw-row: 20px; }
 .mw-bar { position: absolute; bottom: calc(var(--mw-lane) * var(--mw-row) + 3px); height: calc(var(--mw-row) - 4px); border-radius: 9px; background: color-mix(in srgb, var(--mw-c) 78%, var(--sl-bg)); }
-.mw .mw-barname { width: 100%; height: 100%; padding: 0 20px; overflow: hidden; border: 0; border-radius: inherit; background: none; color: var(--sl-ink); font-size: 12.5px; line-height: 1; text-overflow: ellipsis; white-space: pre; }
+.mw .mw-barname { width: 100%; height: 100%; padding: 0 20px; overflow: hidden; border: 0; border-radius: inherit; background: none; color: var(--sl-ink); font-size: 12.5px; line-height: calc(var(--mw-row) - 5px); text-overflow: ellipsis; white-space: pre; }
+.mw-bars.many .mw-barname { font-size: 11.5px; }
 .mw-bar.sel { box-shadow: 0 0 0 2px var(--sl-ink); }
 .mw-bar.dim { opacity: 0.55; }
 .mw-bar.asleep { background: repeating-linear-gradient(115deg, color-mix(in srgb, var(--mw-c) 34%, var(--sl-bg)) 0 7px, var(--sl-surface-2) 7px 14px); }
@@ -272,16 +321,41 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 /* ---------- the foot ---------- */
 .mw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sl-space-5); min-height: 22px; color: var(--sl-ink-muted); font-size: 13.5px; }
 .mw-foot #mw-status { flex: 1 1 320px; color: var(--sl-ink); }
-.mw-foot .bad { color: var(--sl-warn); }
+.mw-foot .bad, .mw-told.bad { color: var(--sl-warn); }
+.mw-foot .sure::after, .mw-told.sure::after { content: "  \2713"; color: var(--sl-ok); font-weight: 600; white-space: pre; }
+.mw-told { display: none; }      /* (a wide window that is too low for the foot: see below) */
 .mw-touch { display: none; }
 @media (hover: none) { .mw-mouse { display: none; } .mw-touch { display: inline; } }
+
+/* ---------- not very wide: the plain waves stand under their Parts (as high with and without them: nothing jumps) ---------- */
+@media (max-width: 1279px) {
+  .mw { --mw-tall: clamp(484px, calc(100dvh - 462px - var(--mw-rail)), 820px); }
+  .mw-syn { flex-direction: column; align-items: stretch; gap: 6px; min-height: 81px; }
+  .mw-synhead { grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; }
+}
+
+/* beside the side, on a narrow window: two rows of them */
+@media (min-width: 900px) and (max-width: 1119px) {
+  .mw { --mw-tall: clamp(536px, calc(100dvh - 462px - var(--mw-rail)), 820px); }
+  .mw-syn { min-height: 134px; }
+  .mw-raws { flex: none; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 
 /* ---------- a wide screen: the side stands beside the stage ---------- */
 @media (min-width: 900px) {
   .mw-grid { grid-template-columns: minmax(0, 1fr) clamp(320px, 28%, 400px); }
   .mw-pic, .mw-room { touch-action: none; }
+  .mw-stagebox, .mw-side { grid-row: 1; }
+  .mw-side { grid-column: 2; }
+  .mw-faders { grid-column: 1 / -1; }
+  .mw-fwho { display: none; }
+  .mw.low .mw-told:not(:empty) { display: block; flex: 1 1 0; min-width: 0; max-height: 2.6em; overflow: hidden; font-size: 14px; line-height: 1.3; text-align: center; text-wrap: balance; }
 }
-@media (max-width: 899px) { .mw-side { height: min(520px, 84dvh); } .mw-stagebox { height: 620px; } }
+@media (min-width: 1120px) {
+  .mw-faders { grid-template-columns: 5fr 2.5fr 5fr 4fr minmax(108px, 1.4fr); }
+  .mw-fgroup { grid-area: auto; }
+}
+@media (max-width: 899px) { .mw-side { height: min(520px, 84dvh); } .mw-stagebox { height: 640px; } }
 
 /* ---------- a phone: one thing under the other ---------- */
 @media (max-width: 699px) {
@@ -306,10 +380,16 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
   .mw-pknob { left: calc(var(--mw-p) * 100%); bottom: auto; top: 3px; margin: 0 0 0 -17px; }
   .mw-scenes { order: 4; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mw-scene { height: 58px; }
-  .mw-syn { flex-direction: column; align-items: stretch; }
-  .mw-synhead { grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px; }
-  .mw-raws { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .mw-syn { min-height: 130px; }
+  .mw-raws { flex: none; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .mw-side { height: 480px; }
+  .mw-faders { grid-template-columns: 2.5fr 1.7fr; }
+  .mw-f-eq { grid-area: 2 / 1 / auto / -1; }
+  .mw-f-filter { grid-area: 3 / 1; }
+  .mw-f-slide { grid-area: 3 / 2; }
+  .mw-f-feg { grid-area: 4 / 1 / auto / -1; }
+  .mw-f-env { grid-area: 5 / 1 / auto / -1; }
+  .mw-fgroup { padding: 9px 4px 8px; }
   .mw-groups { columns: 1; }
   .mw-keys { padding: 8px; }
   .mw .mw-barname { font-size: 11.5px; }

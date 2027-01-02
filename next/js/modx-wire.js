@@ -131,6 +131,10 @@
     function fresh() { return E.known && !E.settling; }
     function wake() { if (io.wake) io.wake(); }
     function put(key) { reads.push(key); }
+    // the read-backs of a pull: "Checked" is said once, when all of them came through, and never after a "kept its own value"
+    var kept = false;
+    function idle() { return !writes.length && !check.size && !checking.size; }
+    function settled(bad) { if (bad) { kept = true; say(bad, true); } else if (!kept && idle()) say('Checked on the MODX'); }
 
     function again(whole, ms) {
       if (whole || (E.state === 'reading' && wholeRead)) full = true;
@@ -141,6 +145,7 @@
     function set(key, v) {
       if (!E.known || !allowed(key, v)) return false;
       if (key === SCENE) again(false, 400);
+      if (idle()) kept = false;
       val.set(key, v); want.set(key, v);
       if (writes.indexOf(key) < 0) writes.push(key);
       check.delete(key); checking.delete(key);
@@ -305,15 +310,15 @@
       if (req) { sendLoad(); return 4; }
       // a whole-sound dump another program (or the Synth page) asked for is coming in: ask nothing until 1.5 s after it
       if (t - bulkAt < 1500) { asked.forEach(function (v, k) { asked.set(k, t); }); return 50; }
-      // 2. read-backs that are due
-      check.forEach(function (at, k) { if (t >= at) { check.delete(k); checking.add(k); put(k); } });
+      // 2. read-backs that are due: before everything else that waits (right after a load that is a few hundred questions)
+      check.forEach(function (at, k) { if (t >= at) { check.delete(k); checking.add(k); reads.unshift(k); } });
       // 3. questions without an answer: twice more, then let it go
       asked.forEach(function (at, k) {
         if (t - at <= 300) return;
         asked.delete(k); misses++;
         var n = tries.get(k) || 0;
         if (n < (E.state === 'reading' ? 12 : 2)) { tries.set(k, n + 1); put(k); }
-        else { tries.delete(k); if (checking.delete(k)) say('The MODX did not confirm the change', true); else if (isWave(k)) bump('vals'); }
+        else { tries.delete(k); if (checking.delete(k)) settled('The MODX did not confirm the change'); else if (isWave(k)) bump('vals'); }
       });
       if (misses >= 36) { drop('silent', 3000); return 500; }        // about 4 s without a single answer
       if (t >= rereadAt) { rereadAt = Infinity; var w = full; full = false; queueAll(w); }
@@ -357,10 +362,8 @@
       var asks = asked.delete(key), old = val.get(key), swapped = false, other = false, touched = false;
       tries.delete(key);
       if (writes.indexOf(key) >= 0 || check.has(key)) return;           // a newer change is on its way
-      if (checking.delete(key)) {
-        if (want.get(key) !== v) say('The MODX kept its own value', true);
-        else if (!checking.size) say('Checked on the MODX');
-      } else if (io.now() - (wrote.has(key) ? wrote.get(key) : -1e9) < 200) return;
+      if (checking.delete(key)) settled(want.get(key) !== v ? 'The MODX kept its own value' : '');
+      else if (io.now() - (wrote.has(key) ? wrote.get(key) : -1e9) < 200) return;
       if (old === v) { wake(); return; }
       if ((real || (!(load && load.part >= 0) && steady(key))) && !(load && load.part >= 0 && p !== load.part)) moved = true;
       swapped = partNm && E.state === 'reading' && (!load || (load.part >= 0 && p !== load.part)) && old !== undefined;

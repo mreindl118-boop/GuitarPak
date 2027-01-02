@@ -81,7 +81,7 @@ run(async b => {
   await p.waitForTimeout(600); const o2 = await mid(p, orb(2)); await p.mouse.dblclick(o2.x, o2.y); await p.waitForTimeout(120);
   ok(await p.evaluate(() => __modx.val(0x310118)) === 1 && await text(p, orb(2)) === 'zz', 'a double tap puts a Part to sleep');
   await p.waitForTimeout(400); await p.mouse.dblclick(o2.x, o2.y); await p.waitForTimeout(120); ok(await p.evaluate(() => __modx.val(0x310118)) === 0, 'and wakes it');
-  await p.focus(orb(2)); const kv = await val(p, 'volume', 2); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(60); ok(await val(p, 'volume', 2) === kv + 1, 'the arrow keys move an orb');
+  await p.evaluate(() => App.modx.put('volume', 2, 80)); await p.focus(orb(2)); const kv = await val(p, 'volume', 2); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(60); ok(await val(p, 'volume', 2) === kv + 1, 'the arrow keys move an orb');
   const rm = await mid(p, '#mw-room'); await p.mouse.click(rm.x - rm.w / 2 + 12, rm.y - rm.h / 2 + 12); await p.waitForTimeout(60); ok(await text(p, '#mw-who') === 'The whole sound', 'a tap on empty space: the whole sound again');
 
   console.log('# Pitch and the Super Knob');
@@ -113,6 +113,7 @@ run(async b => {
   await p.click('.mw-chip[data-part="3"]'); ok(await p.evaluate(() => __till(() => /no wave to swap/.test(document.getElementById('mw-syn').textContent), 9000)) > 0, 'an FM Part says that it has none'); await p.evaluate(() => SLModxWave.pick(0));
 
   console.log('# the keys');
+  await p.evaluate(() => document.getElementById('mw-keys').scrollIntoView({ block: 'end' })); await p.waitForTimeout(80);      // below the faders
   const key = n => p.evaluate(n => { const r = document.getElementById('mw-kbd').getBoundingClientRect(), P = SLModxPaint; return { x: r.left + (P.keyL(n) + P.keyR(n)) / 2 * r.width, y: r.top + (P.black(n) ? 0.25 : 0.8) * r.height }; }, n);
   await p.evaluate(o => { __by[o].length = 0; }, OUT); const k60 = await key(60); await p.mouse.move(k60.x, k60.y); await p.mouse.down(); await p.waitForTimeout(40);
   const notes = () => p.evaluate(o => __by[o].filter(b => (b[0] & 0xE0) === 0x80).map(b => (b[2] && (b[0] & 0xF0) === 0x90 ? '+' : '-') + b[1] + '@' + ((b[0] & 15) + 1)), OUT);

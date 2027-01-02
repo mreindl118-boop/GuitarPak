@@ -5,12 +5,13 @@
  *
  * It opens the published beta in a Chrome of its own (an empty profile that is deleted at the end; his own Chrome, its
  * tabs and what it has stored are never touched) and uses the page the way a hand does, with a real mouse through
- * Chrome's own pipe. About a minute and a half:
- *   link   through the MODX Wave program: what the page shows; a pull, Compare, Undo
+ * Chrome's own pipe. About two minutes:
+ *   link   through the MODX Wave program: what the page shows; a pull, Compare, Undo; three faders (3.2)
  *   both   MIDI connected as well: soundLAB keeps its promise and sends the MODX nothing itself
- *   midi   without the program: the MODX is found, its sound is read, it says the same as the program; a pull, Compare, Undo
- * SILENT: it never plays a note. It moves one setting (Cutoff, by a little), puts it back and checks that every value is as
- * it was. It loads no sound, picks no Scene and stores nothing. Its key lights and its tempo clock are off.
+ *   midi   without the program: the MODX is found, its sound is read, it says the same as the program; the same pulls
+ * SILENT: it never plays a note. It moves a few settings by a little (Cutoff, then the faders Resonance, the master EQ's Mid
+ * and Portamento, which is a switch and a time in one pull), puts each back and checks that every value is as it was. It
+ * loads no sound, picks no Scene and stores nothing. Its key lights and its tempo clock are off.
  * It needs nothing installed: only Node and Chrome. Needs a file of its own only (no require of the repo), so it can be
  * copied to the PC alone.
  *
@@ -100,17 +101,17 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
   const mouse = (type, x, y, more) => b.send('Input.dispatchMouseEvent', Object.assign({ type, x, y, button: type === 'mouseMoved' && !(more && more.buttons) ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' }, more), S);
   const mid = s => run(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, s);
   async function click(s) { const p = await mid(s); await mouse('mouseMoved', p.x, p.y); await mouse('mousePressed', p.x, p.y, { buttons: 1 }); await mouse('mouseReleased', p.x, p.y); }
-  // a pull at the Cutoff handle and back by Undo; every value must be as it was
-  async function pull(first) {
-    const from = await run(() => App.modx.value('cutoff', 0)), way = from > 30 ? 1 : -1, a = await mid('.mw-grip[data-id="cutoff"]');
+  // a pull at a handle: the dot of Cutoff, or a fader. o.ids = the only settings that may move
+  async function pull(first, o) {
+    o = o || { at: '.mw-grip[data-id="cutoff"]', ids: ['cutoff'] }; const from = await run(l => l.map(id => App.modx.value(id, 0)).join(), o.ids), way = o.off || parseFloat(from) <= (o.top || 30) ? -1 : 1, a = await mid(o.at);
     await mouse('mouseMoved', a.x, a.y); await mouse('mousePressed', a.x, a.y, { buttons: 1 });
     await run(() => { window.__news.length = 0; window.__t = performance.now(); }); const t = Date.now();
     for (let i = 1; i <= 10; i++) { await mouse('mouseMoved', a.x, a.y + way * 2 * i, { buttons: 1 }); await wait(16); }
-    const moved = await till(f => App.modx.value('cutoff', 0) !== f, 3000, from), news = await run(() => window.__news.length ? Math.round(window.__news[0] - window.__t) : -1);
+    const moved = await till(q => q[0].map(id => App.modx.value(id, 0)).join() !== q[1], 3000, [o.ids, from]), news = await run(() => window.__news.length ? Math.round(window.__news[0] - window.__t) : -1);
     await wait(250); await mouse('mouseReleased', a.x, a.y + way * 20); await wait(400);
     if (await run(() => App.modx.via === 'midi')) { const c = await till(() => { const q = App.modx.wire.engine.queue(); return !q.writes && !q.check; }, 5000); ok(c > 0, 'the MODX was asked and has confirmed it (' + (c ? c + 400 + ' ms after the hand let go' : 'not within 5 s') + ')'); }
-    const at = await run(dump), d = differ(first.v, at.v), only = d.every(k => /^cutoff:/.test(k));
-    ok(moved > 0 && d.length > 0 && only, 'a pull at Cutoff moves it: ' + d.join(', ') + (only ? '' : ' (other settings moved too)') + '; the first new value after ' + news + ' ms, the pull took ' + (Date.now() - t - 650) + ' ms');
+    const at = await run(dump), d = differ(first.v, at.v), only = d.every(k => o.ids.includes(k.split(':')[0]));
+    ok(moved > 0 && d.length > 0 && only, 'a pull at ' + (o.name || 'Cutoff') + ' moves it: ' + d.join(', ') + (only ? '' : ' (other settings moved too)') + '; the first new value after ' + news + ' ms, the pull took ' + (Date.now() - t - 650) + ' ms');
     ok(at.undo, 'and Undo lights up');
     return { from, at };
   }
@@ -126,6 +127,13 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
     await click('#mw-compare'); const c1 = await till(v => App.modx.comparing() && App.modx.get('cutoff', v[0]) === v[1], 4000, one(first)); ok(c1 > 0, 'Compare shows the sound before (' + c1 + ' ms)'); await wait(300);
     await click('#mw-compare'); const c2 = await till(v => !App.modx.comparing() && App.modx.get('cutoff', v[0]) === v[1], 4000, one(p.at)); ok(c2 > 0, 'and after (' + c2 + ' ms)'); await wait(300);
     await click('#mw-undo'); await back(first, 'Undo puts every value back');
+    // the faders: one of every Part, one of the whole sound, and Portamento (glide = its switch, glideTime = how slow)
+    if (await run(() => !document.querySelector('.mw-fader'))) { say('     (this version has no faders)'); return; }
+    for (const o of [{ name: 'the fader Resonance', ids: ['resonance'] }, { name: 'the fader Mid of the master EQ', ids: ['mainMid'], top: 6 }, { name: 'the fader Portamento', ids: ['glideTime', 'glide'], top: 100 }]) {
+      o.at = '.mw-fader[data-id="' + o.ids[0] + '"] em'; await run(s => document.querySelector(s).scrollIntoView({ block: 'center' }), o.at); await wait(400);
+      const told = await run(() => document.querySelector('.mw-slide b').textContent); o.off = !!o.ids[1] && told === 'Off'; await pull(first, o); if (o.ids[1]) { say('     Portamento said "' + told + '", now "' + await run(() => document.querySelector('.mw-slide b').textContent) + '"'); await shot(await run(() => App.modx.via) + '-faders'); }
+      await run(() => scrollTo(0, 0)); await wait(300); await click('#mw-undo'); await back(first, 'Undo puts it back');
+    }
   }
   const one = d => { const k = Object.keys(d.v).find(k => /^cutoff:/.test(k)); return [+k.split(':')[1], d.v[k]]; };
   const tellSound = d => { say('     sound "' + d.sound + '", Scene ' + d.scene + ', ' + d.parts.length + ' Parts: ' + d.parts.map(q => q.p + ' ' + q.name + (q.mute ? ' (muted)' : '')).join(' | ')); say('     the page says: ' + J(d.seen)); };
@@ -180,7 +188,10 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
       if (ok(r > 0, 'its sound is read (' + r + ' ms)' + (r ? '' : ': ' + own.state + ', ' + J(await run(() => App.modx.progress))))) {
         tellSound(own); say('     the way there: ' + (await run(() => window.__states)).map(q => q[0] + ' ' + q[1]).join(', '));
         await wait(600); await shot('3-midi');
-        if (through) {
+        // two switches of the MODX that soundLAB neither shows nor changes: off = those faders make no difference to this sound
+        const sw = await run(async () => { const E = App.modx.wire.engine, r = []; for (const q of [['Portamento', 0x30403A], ['Master EQ', 0x304514]]) { App.midi.sendTo(E.port.id, SLModxWire.askBytes(q[1]), 'ask'); await new Promise(f => setTimeout(f, 500)); r.push(q[0] + ' ' + ({ '0': 'OFF', '1': 'on' }[E.raw(q[1])] || 'no answer')); } return r; }); say('     its own switches for the whole sound: ' + sw.join(', '));
+        if (through && own.sound !== through.sound) say('SKIP the comparison with the program: the MODX went from "' + through.sound + '" to "' + own.sound + '" in between, so something else changed it (a Helix on the same MIDI box does when it is switched on)');
+        else if (through) {
           const both = Object.keys(own.v).filter(k => k in through.v), d = both.filter(k => own.v[k] !== through.v[k]).map(k => k + ' program ' + through.v[k] + ', soundLAB ' + own.v[k]);
           ok(!d.length && own.sound === through.sound && own.scene === through.scene, 'soundLAB reads what the program read: ' + (both.length - d.length) + ' of ' + both.length + ' values the same' + (d.length ? '; different: ' + d.slice(0, 40).join(' | ') : ''));
           const miss = Object.keys(through.v).filter(k => !(k in own.v)), extra = Object.keys(own.v).filter(k => !(k in through.v)); if (miss.length || extra.length) say('     only in the program: ' + miss.slice(0, 20).join(' ') + (miss.length > 20 ? ' … ' + miss.length : '') + '; only in soundLAB: ' + extra.slice(0, 20).join(' ') + (extra.length > 20 ? ' … ' + extra.length : ''));
