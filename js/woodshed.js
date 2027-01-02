@@ -1618,7 +1618,7 @@
 
     // inputs: hardware MIDI + on-screen/QWERTY notes; calibration taps too
     App.on('midi:note', function (d) {
-      if (!d || !d.on || App.active !== 'shed') return;
+      if (!d || !d.on || d.part === 'chord' || App.active !== 'shed') return;
       if (cal) { calTap('midi'); return; }
       inputNote(d.midi, d.vel, 'midi');
     });

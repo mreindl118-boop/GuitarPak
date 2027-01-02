@@ -1005,8 +1005,8 @@
       App.injectCSS('keylessons', CSS);
       box.addEventListener('click', onClick);
       App.on('midi:note', function (d) {
-        if (!d || !d.on) return;
-        var dbl = !d.silent && isDoubleTap(d.midi);
+        if (!d || !d.on || d.part === 'chord') return;
+        var dbl = !d.silent && !d.voice && isDoubleTap(d.midi);
         if (R) {
           if (R.demo) { if (dbl) stopAll(false); return; }
           var wrong0 = R.wrong, hit0 = R.lastHit;

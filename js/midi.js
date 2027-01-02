@@ -433,6 +433,7 @@
   function ingressMessage(state, message) {
     withIngressSource(state, function () {
       if (message[0] === 0xf0 && painterTakes(state.name, message)) return;   // the LUMI answering the light painter
+      if (round.length && isLoop(state.name) && cameRound(message)) return;    // soundLAB's own, back from a loop port
       if (claimedByRemote(state, message)) { App.emit('midi:remote', { bytes: message.slice(), portId: state.id, port: state.name }); return; }
       // Complete logical frames retain the pre-rule pitches/channels. One tap
       // per frame lets Hub learn/Thru and performance grading share raw input.
@@ -562,6 +563,19 @@
     return best;
   }
   function knownLumi(name) { return /lumi/i.test(name || '') && !/modx|montage|helix|stadium|seaboard|lightpad|virtual|loopback|loopmidi|thru|through/i.test(name || ''); }
+  // A LOOP PORT (3.6: loopMIDI, Windows' own loopback, the Mac's IAC bus) is a cable inside the computer, to another program:
+  // FL Studio hears there what soundLAB sends it (js/voiceplay.js). What goes in also comes back on its input (or on its
+  // twin's, "(A)" and "(B)"), and that is no keyboard: a message soundLAB has just sent into one is dropped once when one
+  // brings it back. Anything else a loop port brings is another program playing soundLAB, and welcome.
+  // ("FL STUDIO FIRE" is a real controller by Akai.)
+  var LOOP_RE = /loop ?midi|loop ?back|loop ?be|\biac\b|virtual (midi|port|cable)|fl ?studio(?! ?fire)|soundlab/i, round = [];
+  function isLoop(name) { return LOOP_RE.test(name || '') && !/synth/i.test(name || ''); }
+  function wentRound(bytes) { var at = performance.now(); round = round.filter(function (r) { return at - r.at < 300; }); round.push({ k: bytes.join(','), at: at }); }
+  function cameRound(bytes) {
+    var k = bytes.join(','), at = performance.now();
+    for (var i = 0; i < round.length; i++) if (round[i].k === k && at - round[i].at < 300) { round.splice(i, 1); return true; }
+    return false;
+  }
   // The saved LUMI display output (lights.outputId). '' was the LUMI practice
   // page's "None - display output OFF" choice; that page was its only picker and
   // left in 2.5.3, so '' counts as not set: the lights follow the output picked
@@ -929,7 +943,7 @@
   function rawOutput(route, bytes, kind) {
     if (!route || !originalOutput(route)) return false;
     if (route.native) { if (!post({ cmd: 'send', data: bytes })) return false; }
-    else { try { route.port.send(bytes); } catch (e) { return false; } }
+    else { var loop = isLoop(route.name); if (loop) wentRound(bytes); try { route.port.send(bytes); } catch (e) { if (loop) cameRound(bytes); return false; } }
     App.emit('midi:out', { bytes: bytes, portId: route.id, port: route.name || '', kind: kind });
     return true;
   }
@@ -1544,7 +1558,7 @@
     return names.some(function (n) { return /lumi/i.test(n); });
   }
   App.on('midi:note', function (d) {
-    if (!d || !d.on || d.silent) return;
+    if (!d || !d.on || d.silent || d.voice) return;      // (a voice is no keyboard: js/voiceplay.js)
     if (d.port && lumiInputs() && !/lumi/i.test(d.port)) return;
     learnRange(d.midi);
   });
@@ -1637,6 +1651,7 @@
     // bytes | null that runs before dispatch (null drops the message)
     send: function (bytes) { return sendBytes(bytes); },
     sendTo: sendTo, // (portId, bytes): one chosen output, not the light output
+    isLoop: isLoop, // (name): a cable inside the computer, to another program
     sendClock: sendClock, // (portId, [F8|FA|FB|FC], at): js/clock.js only
     inputFingerprint: inputFingerprint,
     get displayEnabled() { return displayEnabled(); },

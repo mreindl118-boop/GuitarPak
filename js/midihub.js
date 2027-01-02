@@ -791,15 +791,25 @@
   }
   // A key of the keyboard on the MODX Wave page (3.1), pressed with the mouse or a finger: it plays like one of the
   // synth's own keys, on every Part they play. vel 0 = let go. false = there is no synth to play it on.
+  // who = another player that holds notes of its own (3.6: 'voice'): the same note of two players sounds until both let go.
   var tapped = Object.create(null);
-  function playKey(n, vel) {
-    var o = outInfo(), chs; if (vel && (o.none || !o.trusted || /lumi/i.test(o.name))) return false;
-    chs = vel ? lumiChannels({ port: '' }) : tapped[n]; if (!chs) return false;
-    if (vel) tapped[n] = chs; else delete tapped[n];
+  function playKey(n, vel, who) {
+    var o = outInfo(), chs, k = (who || '') + n; if (vel && (o.none || !o.trusted || /lumi/i.test(o.name))) return false;
+    chs = vel ? lumiChannels({ port: '' }) : tapped[k]; if (!chs) return false;
+    if (vel) tapped[k] = chs; else delete tapped[k];
     keyNow(n, vel > 0); if (vel) pressOver();
-    chs.forEach(function (c) { forward([(vel ? 0x90 : 0x80) | c, n, vel || 0], { port: '' }); });
+    chs.forEach(function (c) { forward([(vel ? 0x90 : 0x80) | c, n, vel || 0], { port: '', portId: who }); });
     return true;
   }
+  // MY VOICE ON THE SYNTH (3.6, js/voiceplay.js; its notes are playKey's). Its slides and vibrato are a bend in half steps,
+  // in each Part's own range; 0 = back to where a LUMI key holds it. Its loudness is Expression, on top of the hand and a
+  // pressed key; null = all of it again. false = there is no synth to play
+  function voiceBend(s, now) {
+    var chs = lumiChannels({ port: '' }), d = { port: '' }; if (!synthThere()) return false;
+    if (s) bendParts(chs, s, d, now, 'voice'); else bendTo(chs, lumiBendWant(), d, true, 'voice');
+    return true;
+  }
+  function voiceLoud(v) { v = v == null ? 1 : v; if (!synthThere() || v === sung) return; sung = v; ctlOut('expr', 'voice', v === 1); }
   // ---- MOVE THE LUMI (2.8.3, the owner: "give me key controls here to move it around.
   // snap to Cs"): the bright frame on the MODX Wave page's keys moves the LUMI's two octaves
   // on the synth by whole octaves (C to B, so it always starts on a C). soundLAB never presses
@@ -977,13 +987,13 @@
   // and the Bend wheel all the way up is as far as each Part's own sound bends. Scale Lock on: it goes from scale note to
   // scale note, as a LUMI's bend does. `at` = where a wheel stands: bend -1..1 (0 = in tune), mod and expr 0..1 (at rest
   // mod is down and expr is up). They follow the synth's own wheels and a LUMI's bend, and say so:
-  // 'midihub:wheel' {id, at, semis (bend: half steps), from: 'screen' | 'lumi' | 'synth' | 'hub' | 'flush'}.
+  // 'midihub:wheel' {id, at, semis (bend: half steps), from: 'screen' | 'lumi' | 'voice' | 'synth' | 'hub' | 'flush'}.
   // What was set on the screen goes back to rest when the page is left (wheelsHome): a MODX that stays quiet because of a
   // wheel nobody can see any more looks broken. hand = where a hand left Mod and Expression; a pressed LUMI key adds to it.
   var CTL = { mod: 1, expr: 11 }, REST = { bend: 0, mod: 0, expr: 1 };
   var wheelAt = { bend: { at: 0, semis: 0, from: '' }, mod: { at: 0, from: '' }, expr: { at: 1, from: '' } };
   var turned = { mod: {}, expr: {} };      // channel -> the value soundLAB left there
-  var hand = { mod: 0, expr: 1 }, pressed = { mod: 0, expr: 1 };
+  var hand = { mod: 0, expr: 1 }, pressed = { mod: 0, expr: 1 }, sung = 1;      // (sung: how loud the voice is that plays)
   var wheelAim, wheelOut = '', downKeys = [], lastKey = null;
   function moved(id, at, from, semis) {
     var w = wheelAt && wheelAt[id]; at = clamp(at, -1, 1); semis = semis || 0;
@@ -1020,7 +1030,7 @@
   // Mod and Expression on their way out: what the hand set, and a pressed LUMI key on top of it (more Mod, or how much of
   // the Expression is there)
   function ctlOut(id, from, now) {
-    var set = turned[id], at = id === 'mod' ? Math.max(hand.mod, pressed.mod) : hand.expr * pressed.expr, v = Math.round(at * 127);
+    var set = turned[id], at = id === 'mod' ? Math.max(hand.mod, pressed.mod) : hand.expr * pressed.expr * sung, v = Math.round(at * 127);
     wheelChannels().forEach(function (c) { if (!(c in set)) set[c] = -1; });
     paced(id, Object.keys(set).length, function () { Object.keys(set).forEach(function (c) { if (set[c] !== v) { set[c] = v; byWheel([0xB0 | +c, CTL[id], v], { port: '' }); } }); }, now);
     if (at === REST[id]) turned[id] = {};
@@ -1051,7 +1061,7 @@
   }
   function wheelsHome() {
     if (wheelAt.bend.at && wheelAt.bend.from === 'screen') wheel('bend', null, true);
-    hand = { mod: 0, expr: 1 }; pressed = { mod: 0, expr: 1 };
+    hand = { mod: 0, expr: 1 }; pressed = { mod: 0, expr: 1 }; sung = 1;
     ['mod', 'expr'].forEach(function (id) {
       var set = turned[id], l = Object.keys(set), v = REST[id] * 127; if (!l.length) return;
       unpace(id); turned[id] = {};
@@ -2125,7 +2135,7 @@
       var info = outInfo(), key = info.none ? '' : String(info.id) + '|' + info.name;
       if (key !== outKey) { outKey = key; flushHub('MIDI Hub output changed'); }
       // another synth: its wheels are at rest (the same one back again after its cable was out: as they were left)
-      if (!info.none && info.name !== wheelOut) { if (wheelOut) { turned = { mod: {}, expr: {} }; hand = { mod: 0, expr: 1 }; pressed = { mod: 0, expr: 1 }; afterAt = {}; soundGone(); moved('mod', 0, 'flush'); moved('expr', 1, 'flush'); } wheelOut = info.name; }
+      if (!info.none && info.name !== wheelOut) { if (wheelOut) { turned = { mod: {}, expr: {} }; hand = { mod: 0, expr: 1 }; pressed = { mod: 0, expr: 1 }; sung = 1; afterAt = {}; soundGone(); moved('mod', 0, 'flush'); moved('expr', 1, 'flush'); } wheelOut = info.name; }
       if (App.lumiTouch && !App.lumiTouch.here()) sizeHome();      // (the amount is a LUMI's setting)
       paintPorts();
     });
@@ -2159,6 +2169,7 @@
     lumiShift: function (oct) { return oct === undefined ? lumiShift() : setLumiShift(oct); },
     lumiShiftRoom: lumiShiftRoom,
     playKey: playKey,                 // 3.1: the keyboard on the MODX Wave page
+    voiceBend: voiceBend, voiceLoud: voiceLoud,      // 3.6: my voice plays the synth
     wheel: wheel, wheels: function () { return wheelAt; }, wheelsHome: wheelsHome,      // 3.4: the wheels beside it
     bendFar: bendFar,                 // 3.5: as far as the sound itself bends
     // 3.0, for js/rig.js: the output and whether soundLAB may trust it, Thru, the profile, a

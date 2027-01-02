@@ -3264,8 +3264,9 @@
       });
     });
     App.on('midi:note', function (d) {
-      if (!d || !Number.isInteger(d.midi) || d.midi < 0 || d.midi > 127) return;
-      var src = d.silent ? 'tone' : 'midi', portId = d.portId == null ? null : String(d.portId);
+      if (!d || d.part === 'chord' || !Number.isInteger(d.midi) || d.midi < 0 || d.midi > 127) return;
+      // a sung note (js/voiceplay.js) answers like one heard at the input: it never picks a choice by its key
+      var src = d.silent || d.voice ? 'tone' : 'midi', portId = d.portId == null ? null : String(d.portId);
       var port = portId == null ? ['name', d.port || ''] : ['id', portId];
       var key = JSON.stringify([src, port, d.midi]), channel = d.chan == null ? 0 : d.chan;
       var held = inputHeld[key];

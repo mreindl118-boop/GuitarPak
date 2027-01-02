@@ -387,6 +387,12 @@
     return open();
   }
 
+  // BEHIND OTHER WINDOWS (3.6): a holder that is still at work while the app is hidden (a voice that plays FL Studio, in
+  // front of it: js/voiceplay.js) says so, and its input stays open then. Everybody else's closes, as ever.
+  var behindOk = {};
+  function behind(tag, on) { if (on) behindOk[tag] = true; else delete behindOk[tag]; }
+  function busyBehind() { return Object.keys(behindOk).some(function (tag) { return !!holds[tag]; }); }
+
   // Analysis consumers share this source; they connect/disconnect only their
   // own analyser edge. Ownership and track lifetime remain in this service.
   function tap(tag) {
@@ -543,7 +549,7 @@
   // on return.
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
-      if ((stream || opening) && !st.monitor) {
+      if ((stream || opening) && !st.monitor && !busyBehind()) {
         if (stream && st.held) park(); else close();
         emit();
       }
@@ -659,6 +665,7 @@
     hold: hold,
     tap: tap,
     release: release,
+    behind: behind,
     listen: listen,
     ear: ear,
     unlisten: unlisten,

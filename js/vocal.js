@@ -150,6 +150,7 @@
   var tuneOn = false;    // Auto-tune is on (what Hear myself plays is tuned)
   var tuneHear = false;  // Auto-tune turned Hear myself on, so its Off turns it off again
   var tuneAsk = '';      // the Auto-tune choice waiting for the headphones answer
+  var playAsk = '';      // what the voice shall play, waiting for the same answer (js/voiceplay.js)
   var hpAsk = false, outName = '', tuneInfo = null, tuneFail = '';
   var STATS_SEC = 30, KC_SHOW = 8000, KC_AHEAD = 30;
   var stats = [];        // frames of the last STATS_SEC s (the live score card)
@@ -464,6 +465,7 @@
     tracker = window.SLVoiceDSP ? window.SLVoiceDSP.tracker({ gate: 0.004 }) : null;
     pool = []; poolI = 0; toneLive = []; noteNow = null;
     applySidetone();
+    if (App.voicePlay) App.voicePlay.plug(x);      // my voice plays (js/voiceplay.js): the same side of the same input
   }
   function routeSide(x) {
     x = x || g;
@@ -477,6 +479,7 @@
   function teardown() {
     stClose();
     if (!g) return;
+    if (App.voicePlay) App.voicePlay.unplug();
     try { g.proc.onaudioprocess = null; } catch (e) { /* gone */ }
     ['proc', 'sink', 'chan', 'split', 'up'].forEach(function (k) { try { if (g[k]) g[k].disconnect(); } catch (e) { /* ok */ } });
     try { g.src.disconnect(g.up); } catch (e) { /* ok */ }
@@ -755,7 +758,8 @@
   // ---------- headphones only + squeal guard ----------
   var SPEAKER_RE = /speaker|monitor|display|hdmi|\btv\b|realtek|samsung|built-?in|internal|laptop/i;
   function outKey() { var id = App.store.get('audio.outId', ''); return id ? String(id) : 'default'; }
-  function hpOk() { var h = store('hp', {}); return !!(h && typeof h === 'object' && h[outKey()]); }
+  // where = a sound that comes out somewhere else ('plays': the synth, FL Studio); none = the app's own output
+  function hpOk(where) { var h = store('hp', {}); return !!(h && typeof h === 'object' && h[where || outKey()]); }
   function findOutName() {
     var md = navigator.mediaDevices;
     if (!md || !md.enumerateDevices) return;
@@ -787,14 +791,14 @@
   }
   function askHeadphones() { hpAsk = true; findOutName(); paint(); }
   function answerHeadphones(yes) {
-    var want = tuneAsk;
-    hpAsk = false; tuneAsk = '';
+    var want = tuneAsk, plays = playAsk;
+    hpAsk = false; tuneAsk = ''; playAsk = '';
     if (yes) {
-      var h = store('hp', {});
+      var h = store('hp', {}), at = plays && App.voicePlay.to;
       if (!h || typeof h !== 'object') h = {};
-      h[outKey()] = outName || true;
+      if (plays && at !== 'app') h.plays = true; else h[outKey()] = outName || true;
       put('hp', h);
-      if (want) setTune(want); else setHear(true);
+      if (plays) App.voicePlay.turn(plays); else if (want) setTune(want); else setHear(true);
     }
     paint();
   }
@@ -877,6 +881,8 @@
       rec.chunks.push(mono); rec.n += n;
       if (rec.n / ib.sampleRate > MAX_TAKE) setTimeout(function () { stopRec(); }, 0);
     }
+    // nobody looks (the voice plays behind another page or window, js/voiceplay.js): the picture rests
+    if ((!visible || document.hidden) && !rec && !subs.length) { ringN = 0; return; }
     // hops through the ring
     for (var off = 0; off < n; off += HOP) {
       var len = Math.min(HOP, n - off);
@@ -930,7 +936,7 @@
     var off = function () {
       var i = subs.indexOf(fn); if (i < 0) return;
       subs.splice(i, 1);
-      if (!subs.length && !visible) stop();
+      if (!subs.length && !visible && !(App.voicePlay && App.voicePlay.on)) stop();
     };
     off.ready = p;
     return off;
@@ -1011,9 +1017,19 @@
     listening = false; starting = false;
     try { App.wake.release('vx-listen'); } catch (e) { /* ok */ }
     if (els.stOn) setSeg(els.stSeg, 'off');
-    tuneOn = tuneHear = false; tuneAsk = '';
+    tuneOn = tuneHear = false; tuneAsk = ''; playAsk = '';
     live = []; toneLive = []; noteNow = null; hpAsk = false; tracker = null;
     stats = []; liveCard = null; keyLog = [];
+    if (App.voicePlay) App.voicePlay.stopped();
+    paint();
+  }
+  // the page is left, or the window goes behind another one: the input closes, except while the voice plays (js/voiceplay.js):
+  // then only what this page itself does stops
+  function leave() {
+    if (App.voicePlay) App.voicePlay.dark();
+    if (!(App.voicePlay && App.voicePlay.on)) { stop(); return; }
+    stopRec(true); stopPlay(); stopPattern(); stopHear();
+    if (sidetoneWanted()) setHear(false);
     paint();
   }
 
@@ -1286,13 +1302,13 @@
   }
   // a key on the LUMI / MODX / any keyboard while playing in
   function pinNote(d) {
-    if (!pin || (pin.phase !== 'count' && pin.phase !== 'play') || !d || d.silent || typeof d.midi !== 'number') return;
+    if (!pin || (pin.phase !== 'count' && pin.phase !== 'play') || !d || d.silent || d.part === 'chord' || typeof d.midi !== 'number') return;
     var now = ctx().currentTime - outLag();
     if (d.on) {
       if (d.blocked) return;                                   // Scale Lock kept it silent: not in the exercise either
       if (now < pin.t0 - PIN_GRID * pin.beat / 2) return;      // still counting in
       pin.held[d.midi] = pin.notes.length;
-      pin.notes.push({ on: now, off: null, m: d.midi });
+      pin.notes.push({ on: now, off: null, m: d.sung == null ? d.midi : d.sung });      // (a hummed chord: the note as it was hummed)
       pin.last = now;
     } else {
       var i = pin.held[d.midi];
@@ -1633,6 +1649,21 @@
       x2.fill(); x2.stroke();
     });
     x2.restore();
+    // the notes your voice plays (js/voiceplay.js): blocks in the notes' own colors, as sung
+    if (!review && App.voicePlay && App.voicePlay.on) {
+      var nowC = ctx().currentTime, off = rec && rec.t0 != null ? -rec.t0 : LIVE_SEC - nowC;
+      x2.save();
+      x2.beginPath(); x2.rect(padL, 0, w - padL, h); x2.clip();
+      x2.font = '600 12px ' + css('--sl-font-body', 'sans-serif'); x2.textBaseline = 'middle';
+      App.voicePlay.blocks().forEach(function (b) {
+        var a = b.t + off, z = (b.end === null ? nowC : b.end) + off; if (z < t0 || a > t1 || b.midi < lo - 1 || b.midi > hi + 1) return;
+        var xa = X(a), wb = Math.max(4, X(z) - xa), y = Y(b.midi), bb = Math.max(14, Math.min(24, laneH * 1.1)), nm = b.name ? pretty(b.name) : label(b.midi, segAt(segs, a));
+        x2.fillStyle = App.colors ? App.colors.forPitch(b.midi) : css('--sl-accent', '#ffab47'); x2.globalAlpha = b.end === null ? 0.95 : 0.7;
+        x2.beginPath(); if (x2.roundRect) x2.roundRect(xa, y - bb / 2, wb, bb, 5); else x2.rect(xa, y - bb / 2, wb, bb); x2.fill();
+        if (x2.measureText(nm).width <= wb) { x2.globalAlpha = 1; x2.fillStyle = css('--sl-ink', '#f4efe8'); x2.fillText(nm, xa + 1, y - bb / 2 - 9); }      // (over the block: the sung line runs through it)
+      });
+      x2.restore();
+    }
     // the sung line, colored by how far from the target (or nearest note);
     // dimmed while the tuned line is drawn over it
     var tn = review && review.tuned && review.tuned.key === JSON.stringify(takeTuneOpts(review)) ? review.tuned.plan : null;
@@ -1807,6 +1838,7 @@
           '<label class="field">My voice is on' + seg('vx-ch', [['left', 'Left (in 1)'], ['right', 'Right (in 2)'], ['both', 'Both']]) + '</label>' +
         '</div>' +
         '<div class="muted small" id="vx-status" role="status"></div>' +
+        (App.voicePlay ? '<div class="vp" id="vx-vp"></div>' : '') +
         '<div class="row tight vx-modes">' +
           '<label class="field">Sing to' + seg('vx-mode', [['scale', 'Warm-up'], ['mine', 'My notes'], ['hold', 'Hold a note'], ['free', 'Free']].concat(App.karaoke ? [['song', 'Spotify song']] : [])) + '</label>' +
           '<label class="field" id="vx-wuf">Warm-up<select id="vx-wu">' + WARMUPS.map(function (w) { return '<option value="' + w.id + '">' + esc(w.name) + '</option>'; }).join('') + '</select></label>' +
@@ -2174,7 +2206,10 @@
     els.atNote.textContent = tuneFail || (atLive() ? (sideOn && st && st.tune ? 'Live: what you hear in Hear myself is tuned to ' + (atScale() === 'key' ? keyName() : 'the nearest note') + '.' : 'Starting the live tuner…') : 'Tune a take: record, then press Play take tuned. The dashed line on the graph is the tuned pitch.');
     // headphones question
     els.hp.hidden = !hpAsk;
-    if (hpAsk) {
+    var hpAt = playAsk ? els.vp : els.side;       // under the switch that asked
+    if (hpAt && hpAt.nextElementSibling !== els.hp) hpAt.parentNode.insertBefore(els.hp, hpAt.nextSibling);
+    if (hpAsk && playAsk) els.hpq.innerHTML = '<b>Headphones on?</b> Through speakers your microphone hears the notes too, and plays them again.';
+    else if (hpAsk) {
       var nm = outName || 'your sound output';
       els.hpq.innerHTML = '<b>Headphones on?</b> Hear myself plays your voice out of <b>' + esc(nm) + '</b>. ' +
         (SPEAKER_RE.test(outName) ? 'That looks like <b>speakers</b>: with a mic they will squeal. ' : 'Through speakers a mic will squeal. ') +
@@ -2204,6 +2239,7 @@
     if (ex && els.mine.value !== ex.id) els.mine.value = ex.id;
     els.rec.disabled = !!pin;
     // 2.8.5 karaoke (js/karaoke.js): the song's words + chords while Sing to = Spotify song
+    if (App.voicePlay) App.voicePlay.paint();
     if (els.kar) { els.kar.hidden = md !== 'song'; if (App.karaoke) { App.karaoke.mount(els.kar); App.karaoke.paint(); } }
     els.refF.hidden = md === 'song';
     paintPat(); paintPin();
@@ -2321,7 +2357,7 @@
       target: q('vx-target'), needle: q('vx-needle'), hint: q('vx-hint'), sub: q('vx-sub'), tone: q('vx-tone'), strip: q('vx-strip'), everyN: q('vx-everyn'),
       keyName: q('vx-keyname'), sig: q('vx-sig'), staff: q('vx-staff'),
       tolSeg: q('vx-tol'), namesSeg: q('vx-names'), hintsSeg: q('vx-hints'), againstSeg: q('vx-against'), kc: q('vx-kc'), cardH: q('vx-cardh'),
-      hp: q('vx-hp'), hpq: q('vx-hpq'),
+      hp: q('vx-hp'), hpq: q('vx-hpq'), vp: q('vx-vp'), side: el.querySelector('.vx-side'),
       atScaleSeg: q('vx-atscale'), atVibSeg: q('vx-atvib'), atLiveSeg: q('vx-atlive'), atSpeed: q('vx-atspeed'), atAmt: q('vx-atamt'),
       atSpeedV: q('vx-atspeedv'), atAmtV: q('vx-atamtv'), atSum: q('vx-atsum'), atNote: q('vx-atnote'), playt: q('vx-playt'), savet: q('vx-savet'),
       hear: q('vx-hear'), rec: q('vx-rec'), play: q('vx-play'), playn: q('vx-playn'),
@@ -2357,7 +2393,10 @@
     keyCur = { root: keyRoot(), scale: keyScale(), song: null };
     App.on('fb:scale', keyMoved);
     App.on('fb:set', keyMoved);
-    document.addEventListener('visibilitychange', function () { if (document.hidden && (listening || play)) stop(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && (listening || play)) leave(); });
+    if (App.voicePlay) App.voicePlay.mount(els.vp, { seg: seg, setSeg: setSeg, paint: paint, keyMask: keyMask, keyName: keyName, key: function () { return { root: keyRoot(), scale: keyScale() }; }, hpOk: hpOk,
+      askHp: function (v) { playAsk = v; askHeadphones(); }, start: start, listening: function () { return listening; }, opening: function () { return starting; },
+      guiding: function () { return !!guideTimer; }, left: function () { if (!visible && !subs.length) stop(); } });
     paint();
   }
   function onShow() {
@@ -2365,7 +2404,7 @@
     if (!kcTimer) kcTimer = setInterval(paintKc, 500);   // the key-change count-in
   }
   function onHide() {
-    visible = false; stop();
+    visible = false; leave();
     if (pin && pin.phase !== 'done' && pin.phase !== 'rename') cancelPin();
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (kcTimer) { clearInterval(kcTimer); kcTimer = 0; }

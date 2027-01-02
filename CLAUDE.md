@@ -16,6 +16,22 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+3.6.0 (BETA ONLY, 2027-01-02; sw CACHE v73; numbers by merge order): MY VOICE PLAYS (the owner: "I want to add the features
+from vochlea", "to soundLAB and local connectivity with FL studio?"). Hum or sing on the Voice page and a sound plays the
+tune, or the chord of the key on each note, in the app's key: row "My voice plays" Nothing | Notes | Chords, "On" soundLAB |
+MODX | FL Studio, fold "How it plays"
+(js/voiceplay.js = App.voicePlay, prefix vp-, store vx.vp*; mounted by js/vocal.js, which owns the input). js/voice-notes.js
+(SLVoiceNotes, pure) = the ONE place that decides which note is meant: `ear` (190 looks a second) + `notes`; `care` 0 fast ..
+1 clean; it runs on the audio thread (js/voice-notes-worklet.js). Its constants were set against a made-up singer
+(tests/voice-kit.js, 24 voices): change one = run suite voicenotes AND the numbers in docs/VOICE-PLAYS.md again. A SUNG NOTE
+IS A 'midi:note' with voice: true (mute: true when something else plays it): a page that takes keys off a keyboard by their
+PLACE (pads, an answer by key, the LUMI's octave) leaves voice ones out. OF A HUMMED CHORD
+only the lowest note is the player's (part 'root', sung = as hummed); the others say part 'chord': whoever counts what was
+played skips those. FL STUDIO = A LOOP PORT (loopMIDI, Windows' own
+loopback): App.midi.isLoop(name); what soundLAB sends into one comes back and is dropped once (wentRound / cameRound in
+js/midi.js); js/rig.js never asks one who it is. IT PLAYS ON behind other windows and on other pages (App.audioIn.behind;
+mark #vp-chip in the top bar), off at every start. Another player of the synth's notes names itself: SLMidiHub.api.playKey(n,
+vel, who). No recording of a person goes into this repo. Suites voicenotes (pure Node), voiceplay. docs/VOICE-PLAYS.md.
 3.5.0 (BETA ONLY, 2027-01-02; sw CACHE v72; numbers by merge order): HOW A LUMI KEY FEELS (the owner: "i want the lumi key
 bend to be a variable amount and on a variable bend curve", "all kinds of stuff like that?"). Three lines to pull, Slide |
 Press | Hit, in the LUMI tab beside the wave (js/lumipanel.js, prefix lt-, mounted by js/modxwave.js; only there with a LUMI;
@@ -1335,6 +1351,9 @@ js/vocal.js       VOICE TRAINER (page 'vocal'; 3.0: its own section "Voice", a T
                   paintLat. routeTune puts the live auto-tune between st.node and
                   st.side. Hooks hearMyself() (state of the engine, null when off),
                   stTest {mute, hits, age, quiet, clip, tick, heard}.
+js/voiceplay.js   MY VOICE PLAYS (3.6; App.voicePlay, prefix vp-): the row on the Voice page, the three places a sung note goes
+                  to (OUT), the mark in the top bar. js/voice-notes.js (SLVoiceNotes, pure) hears the notes,
+                  js/voice-notes-worklet.js runs it on the audio thread. All: 3.6.0 at the top + docs/VOICE-PLAYS.md.
 js/sidetone-dsp.js HEAR MYSELF'S CRACKLE GUARD (2.8.6; SLSidetone, UMD: Node, page, worklet;
                   no DOM, no App): smoother({sr, side, hide}) -> {LOOK, push(L, R|null,
                   out), side(v), period(p), stats(), reset()}. A gap = >= ZMIN exact zeros
@@ -2281,7 +2300,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   App.nowPlaying.following().
 - DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
 - Suites: `lumi-practice` and `practice-router` are deleted with their files
-  (82 suites in tests/run.sh then; 126 since 3.5); `trim` (A2c checks, incl. the two Exercises
+  (82 suites in tests/run.sh then; 128 since 3.6); `trim` (A2c checks, incl. the two Exercises
   levels handing their keys to App.midi.guide); `display-master` drives a
   shared-engine lesson target instead of the page and covers the saved empty
   display output and the reason text; `remote-plan` is the
