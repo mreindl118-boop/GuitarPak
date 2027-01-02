@@ -1,3 +1,4 @@
 WebAssets/
-GuitarLab.xcodeproj/
+*.xcodeproj/
+Info.plist
 build/

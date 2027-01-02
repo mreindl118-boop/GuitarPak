@@ -12,7 +12,7 @@ This page describes the newest build, **soundLAB 3.0**: one app with six section
 - **Beta (the newest build):** https://mreindl118-boop.github.io/GuitarPak/next/ — the same app one step ahead. It shares your saved settings and progress with the main address.
 - **Android APK:** [Download soundLAB-alpha.apk](https://github.com/mreindl118-boop/GuitarPak/raw/main/releases/soundLAB-alpha.apk) — installs as **soundLAB** (allow "install unknown apps" when prompted). The app runs the live soundLAB inside it, so it updates itself with every release and keeps working offline; it only asks for a new APK if the Android wrapper itself changes. Since v0.70.2 it is a new app (`com.mreindl.soundlab`, new signing key): if you have the older soundLAB/GuitarLab APK, install this one and then delete the old app.
 - **Windows desktop:** [Download soundLAB-windows.zip](https://github.com/mreindl118-boop/GuitarPak/raw/main/releases/soundLAB-windows.zip), unzip, and double-click `soundLAB-windows.bat` — creates Desktop + Start Menu shortcuts that open soundLAB in its own app window (Edge/Chrome app mode). **MIDI keyboards work out of the box**: Chromium's native Web MIDI is the bridge — plug in (or Bluetooth-pair in Windows Settings) and allow the MIDI prompt. Offline after first visit, auto-updates, a few KB.
-- **iPad / iPhone:** open the web link in Safari → Share → *Add to Home Screen* — full-screen app with icon, offline, mic tuner works. (A native WKWebView wrapper lives in `ios/` for building with Xcode on a Mac — see `ios/README.md`.)
+- **iPad / iPhone:** open the web link in Safari → Share → *Add to Home Screen* — full-screen app with icon, offline, mic tuner works. (An iPad app with MIDI lives in `ios/`, see `ios/README.md`.)
 - **Local:** double-click `index.html` (Chrome/Edge allow mic from local files), or `python -m http.server 8000` in this folder.
 
 Sound starts after your first click anywhere (browser autoplay policy). The Tuner page will ask for microphone permission.
@@ -108,7 +108,7 @@ tests/              headless browser suites (tests/run.sh)
 docs/               one guide per feature
 android/            WebView wrapper APK project (no Gradle: build.ps1 runs
                     javac → d8 → aapt → zipalign → apksigner)
-ios/                WKWebView wrapper project
+ios/                the iPad app (web view + CoreMIDI)
 releases/           built, signed APK and the Windows launcher
 ```
 
