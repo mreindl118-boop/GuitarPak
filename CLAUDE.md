@@ -1796,8 +1796,8 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
                   the tests; bank browser with MSB 63 'Into this Part' /
                   64 'Whole performance' and the MODX factory names from
                   data/modx-performances.json (fetched once, after the page is
-                  up; bus 'deck:names' when it arrives: whatever shows a program
-                  name repaints on it, as Live sets does; suite livesets
+                  up: whatever shows a program name repaints when it arrives, and
+                  Live sets waits for it before it names a sound; suite livesets
                   "the factory names arrive late"); Read name from synth = Yamaha
                   bulk request 0E 25 00, name block 30 40 00), Scope
                   (js/synthdeck-scope.js, window.SLSynthScope: canvas note

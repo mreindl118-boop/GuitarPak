@@ -1,7 +1,7 @@
 /* THE MODX WAVE PAGE ON THE REAL MODX (3.1). Not a suite: tests/run.sh never runs it. For the owner's studio PC, with his
  * yes, while no other program loads a sound into the MODX.
  *
- *   node real-modx.js [--out <folder>] [--pause <path of midi-pause.txt>] [--chrome <chrome.exe>] [--only link,both,midi]
+ *   node real-modx.js [--out <folder>] [--pause <path of midi-pause.txt>] [--chrome <chrome.exe>] [--only link,both,midi,keys]
  *
  * It opens the published beta in a Chrome of its own (an empty profile that is deleted at the end; his own Chrome, its
  * tabs and what it has stored are never touched) and uses the page the way a hand does, with a real mouse through
@@ -9,6 +9,8 @@
  *   link   through the MODX Wave program: what the page shows; a pull, Compare, Undo; three faders (3.2)
  *   both   MIDI connected as well: soundLAB keeps its promise and sends the MODX nothing itself
  *   midi   without the program: the MODX is found, its sound is read, it says the same as the program; the same pulls
+ *   keys   another page is open (3.3): soundLAB asks only what the LUMI needs to know, and the sound that is on goes on a
+ *          slot of Live sets (in the empty profile of this Chrome: nothing is stored on the MODX or in his soundLAB)
  * SILENT: it never plays a note. It moves a few settings by a little (Cutoff, then the faders Resonance, the master EQ's Mid
  * and Portamento, which is a switch and a time in one pull), puts each back and checks that every value is as it was. It
  * loads no sound, picks no Scene and stores nothing. Its key lights and its tempo clock are off.
@@ -21,7 +23,7 @@
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1] && !/^--/.test(process.argv[i + 1]) ? process.argv[i + 1] : true; };
 const FAKE = !!arg('fake', false), ORIGIN = 'https://mreindl118-boop.github.io', URL = ORIGIN + '/GuitarPak/next/index.html';
-const ONLY = String(arg('only', 'link,both,midi')).split(','), PAUSE = arg('pause', ''), REPO = path.join(__dirname, '..');
+const ONLY = String(arg('only', 'link,both,midi,keys')).split(','), PAUSE = arg('pause', ''), REPO = path.join(__dirname, '..');
 const OUT = path.resolve(String(arg('out', path.join(os.tmpdir(), 'soundlab-real'))));
 const CHROME = arg('chrome', '') || (FAKE ? process.env.CHROMIUM || '/opt/pw-browsers/chromium' : ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'].find(f => fs.existsSync(f)));
 const T0 = Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), J = JSON.stringify;
@@ -55,6 +57,7 @@ function seed(o) {
   const put = (k, v) => { if (localStorage.getItem('guitarlab.' + k) === null) localStorage.setItem('guitarlab.' + k, JSON.stringify(v)); };
   if (location.protocol === 'https:') { ['help.seen', 'help.done', 'qz.landed'].forEach(k => put(k, true)); put('app.tab', 'modxwave'); put('lights.on', false); put('lights.displayEnabled', false); put('rig.clock', { synth: false, helix: false }); put('mw.link', true); }
   if (o.noLink) window.__modxLinkUrl = null;
+  if (o.tab && location.protocol === 'https:') localStorage.setItem('guitarlab.app.tab', JSON.stringify(o.tab));
   window.__sent = []; window.__states = []; window.__news = [];
   document.addEventListener('DOMContentLoaded', () => {
     const look = () => {
@@ -79,7 +82,7 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
   let app = null, b = null, S = null, script = null;
   if (FAKE) {
     app = require('./fake-modxwave').make({ late: 300 }); await app.start(4597);
-    const W = require('../js/modx-wire'), M = require('./fake-modx').create({ name: 'App Sound' });
+    const W = require('../js/modx-wire'), M = require('./fake-modx').create({ name: 'CFX + FM EP' });
     W.LIST.forEach(c => (c.whole ? [0] : [1, 2, 3]).forEach(p => app.turn(c.id, p, M.val(W.keyOf(c, p - 1)) - c.bias))); app.base();
   }
   const paused = () => !!PAUSE && fs.existsSync(String(PAUSE));
@@ -90,12 +93,12 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
   }
   // until fn is true in the page; how long it took in ms, or 0 = it never was
   async function till(fn, ms, a) { const t = Date.now(); do { if (await run(fn, a).catch(() => false)) return Date.now() - t || 1; await wait(25); } while (Date.now() - t < ms); return 0; }
-  async function load(noLink) {
+  async function load(noLink, tab) {
     if (script) await b.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script }, S);
-    const more = FAKE ? fs.readFileSync(path.join(__dirname, 'fake-modx.js'), 'utf8') + ';if(location.protocol==="https:")FakeModx.plug(FakeModx.create({name:"App Sound"}),{lag:1});' : '';
-    script = (await b.send('Page.addScriptToEvaluateOnNewDocument', { source: more + '(' + seed + ')(' + J({ noLink }) + ')' }, S)).identifier;
+    const more = FAKE ? fs.readFileSync(path.join(__dirname, 'fake-modx.js'), 'utf8') + ';if(location.protocol==="https:")FakeModx.plug(FakeModx.create({name:"CFX + FM EP"}),{lag:1});' : '';
+    script = (await b.send('Page.addScriptToEvaluateOnNewDocument', { source: more + '(' + seed + ')(' + J({ noLink, tab }) + ')' }, S)).identifier;
     await b.send('Page.navigate', { url: URL }, S);
-    if (!await till(() => !!(window.App && App.modx && App.active === 'modxwave' && document.getElementById('mw-sound')), 30000)) throw new Error('the page did not open: ' + await run(() => location.href + ' | ' + document.title + ' | ' + (window.App ? App.active : 'no App')));
+    if (!await till(t => !!(window.App && App.modx && App.active === t && document.getElementById('mw-sound')), 30000, tab || 'modxwave')) throw new Error('the page did not open: ' + await run(() => location.href + ' | ' + document.title + ' | ' + (window.App ? App.active : 'no App')));
   }
   async function shot(name) { try { const r = await b.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }, S); fs.writeFileSync(path.join(OUT, name + '.jpg'), Buffer.from(r.data, 'base64')); } catch (e) { say('no picture: ' + e.message); } }
   const mouse = (type, x, y, more) => b.send('Input.dispatchMouseEvent', Object.assign({ type, x, y, button: type === 'mouseMoved' && !(more && more.buttons) ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' }, more), S);
@@ -157,7 +160,7 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
     for (const q of [{ name: 'midi', sysex: true }, { name: 'midi', sysex: false }, { name: 'local-network-access' }, { name: 'local-network' }, { name: 'loopback-network' }]) await b.send('Browser.setPermission', { permission: q, setting: 'granted', origin: ORIGIN }).catch(e => say('     (this Chrome has no permission "' + q.name + '": ' + e.message + ')'));
     try { const w = await b.send('Browser.getWindowForTarget', { targetId: page.targetId }); await b.send('Browser.setWindowBounds', { windowId: w.windowId, bounds: { width: 1380, height: 900 } }); } catch (e) { say('     window size left as it is: ' + e.message); }
     if (FAKE) await b.send('Fetch.enable', { patterns: [{ urlPattern: ORIGIN + '/*' }] }, S);
-    let through = null;
+    let through = null, keysOf = null;
 
     if (ONLY.includes('link') || ONLY.includes('both')) {
       say('---- 1 through the MODX Wave program');
@@ -186,6 +189,7 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
       const f = await till(() => App.modx.port, 15000); ok(f > 0, 'the MODX is found: ' + J(await run(() => ({ port: App.modx.port, found: App.rig.found(App.modx.port) }))) + ' (' + f + ' ms)');
       const r = await till(() => App.modx.state() === 'ready' && App.modx.fresh(), 60000); await wait(150); const own = await run(dump);
       if (ok(r > 0, 'its sound is read (' + r + ' ms)' + (r ? '' : ': ' + own.state + ', ' + J(await run(() => App.modx.progress))))) {
+        keysOf = { name: own.sound, scene: own.scene, spans: await run(() => App.modx.spans()), bends: await run(() => [1, 2, 3, 4, 5, 6, 7, 8].map(p => App.modx.bendRange(p))) };
         tellSound(own); say('     the way there: ' + (await run(() => window.__states)).map(q => q[0] + ' ' + q[1]).join(', '));
         await wait(600); await shot('3-midi');
         // two switches of the MODX that soundLAB neither shows nor changes: off = those faders make no difference to this sound
@@ -203,6 +207,26 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
         await run(() => { App.modx.again(); }); await wait(300); const g = await till(() => App.modx.state() === 'ready' && App.modx.fresh(), 60000), last = await run(dump), d = differ(own.v, last.v);
         ok(g > 0 && !d.length, 'read again from the MODX: every value as it was before' + (d.length ? ': ' + d.join(', ') : ' (' + Object.keys(last.v).length + ' values, ' + g + ' ms)'));
       }
+    }
+
+    if (ONLY.includes('keys')) {
+      say('---- 4 another page is open: only what the keys need to know');
+      await load(true, 'quiz');
+      if (!await run(() => App.midi.ready)) await run(() => Promise.race([Promise.resolve(App.midi.enable()).then(() => 1), new Promise(r => setTimeout(r, 8000))]));
+      const f = await till(() => { const o = SLMidiHub.api.outInfo(), r = o.name && App.rig.found(o.name); return !!r && r.kind === 'modx' && App.rig.settled(); }, 15000); ok(f > 0, 'the MODX is found from Practice (' + f + ' ms)'); await wait(1200);
+      const before = await run(() => App.active + ', ' + (App.modx.wire.engine.keys() ? 'the keys are known already' : 'nothing read yet') + ', ' + window.__sent.length + ' messages so far');
+      const k = await run(async () => { window.__sent.length = 0; const t = performance.now(), s = await App.modx.soundNow(), ms = Math.round(performance.now() - t); return { ms, s, n: window.__sent.length, odd: window.__sent.filter(q => !(q[2][0] === 0xF0 && ((q[2][1] === 0x43 && (q[2][2] & 0xF0) === 0x30) || q[2][1] === 0x7E))).length, spans: App.modx.spans(), bends: [1, 2, 3, 4, 5, 6, 7, 8].map(p => App.modx.bendRange(p)), whole: App.modx.known }; });
+      say('     before: ' + before); say('     keys: ' + J(k.spans) + ', bend: ' + J(k.bends));
+      ok(!!k.s && !k.odd && Array.isArray(k.spans), 'the sound that is on, asked from there: ' + J(k.s) + ' after ' + k.ms + ' ms and ' + k.n + ' questions, nothing else was sent');
+      if (keysOf && k.s && k.s.name === keysOf.name) ok(k.s.scene === keysOf.scene && J(k.spans) === J(keysOf.spans) && J(k.bends) === J(keysOf.bends), 'which Parts the keys play, where they reach and how far they bend: the same as on the MODX Wave page' + (J([k.spans, k.bends]) === J([keysOf.spans, keysOf.bends]) ? '' : ': there ' + J([keysOf.spans, keysOf.bends])));
+      // Live sets: a new set, an empty slot, "the sound that is on". It stays in this profile. An own sound soundLAB has
+      // never loaded has no number yet: then the button says so and stays off
+      await run(() => { window.prompt = () => 'Try'; App.switchTo('liveset'); }); await wait(500); await run(() => { window.__sent.length = 0; const n = document.getElementById('st-lvnew'); if (n && !document.querySelector('#panel-liveset [data-slot="0"]')) n.click(); }); await wait(300);
+      await click('#panel-liveset [data-slot="0"]'); const c = await till(() => { const e = document.querySelector('#st-lvpick [data-pick="now"]'); return !!e && !e.disabled && e.offsetParent !== null; }, 5000); await wait(600); await shot('4-liveset-ask');
+      const what = await run(() => { const e = document.querySelector('#st-lvpick [data-pick="now"]'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }); if (c) await click('#st-lvpick [data-pick="now"]'); await wait(500);
+      const slot = await run(() => document.querySelector('#panel-liveset [data-slot="0"]').textContent.replace(/\s+/g, ' ').trim()), sent = await run(() => window.__sent.filter(q => !(q[2][0] === 0xF0 && ((q[2][1] === 0x43 && (q[2][2] & 0xF0) === 0x30) || q[2][1] === 0x7E))).length);
+      const good = !!k.s && what.indexOf(k.s.name) === 0 && (k.s.no ? c > 0 && slot.indexOf(k.s.name) >= 0 : !c && /Your own sound/.test(what));
+      ok(good && !sent, 'Live sets: the button says "' + what + '", the slot now "' + slot + '", and the MODX was only asked'); await shot('4-liveset');
     }
     ok(!errs.length, 'no error in the page' + (errs.length ? ': ' + Array.from(new Set(errs)).slice(0, 8).join(' || ') : ''));
   } catch (e) { ok(false, 'stopped: ' + e.message); }

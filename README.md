@@ -4,7 +4,7 @@
 
 A practice tool for guitar, keys and voice that runs entirely in your browser. No install, no accounts, no internet needed to practise: open `index.html` and play.
 
-This page describes the newest build, **soundLAB 3.0**: one app with six sections, one place for the gear on the cable (**My gear**) and a new look. The newest build is always on the beta address first; the main address gets a release after it has been tried there, and may show the older layout until then.
+This page describes the newest build, **soundLAB 3**: one app with six sections, one place for the gear on the cable (**My gear**) and a new look. The newest build is always on the beta address first; the main address gets a release after it has been tried there, and may show the older layout until then.
 
 ## Get it
 
@@ -23,7 +23,7 @@ Six sections in the tab bar. Each one opens a row of pages.
 
 | Section | Pages |
 |---|---|
-| **Practice** | Exercises (the home page), Plan, Woodshed, Circle |
+| **Practice** | Today, Exercises (the home page), Woodshed, Circle |
 | **Guitar** | Neck, Chords, Tab, Notation, Tuner |
 | **Keys** | Piano, Charts, Pads |
 | **Voice** | the voice trainer |
