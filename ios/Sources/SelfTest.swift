@@ -9,6 +9,7 @@ final class SelfTest {
     private var client = MIDIClientRef()
     private var ends: [String: (out: MIDIEndpointRef, got: [UInt8])] = [:]
     private var lumiKeys = MIDIEndpointRef()
+    private var made: [Int32] = []          // what CoreMIDI said when the pretend gear was made
     private weak var web: WKWebView?
 
     init(web: WKWebView) {
@@ -16,7 +17,7 @@ final class SelfTest {
         MIDIClientCreateWithBlock("pretend gear" as CFString, &client, nil)
         for name in ["LUMI Keys", "MODX"] {
             var end = MIDIEndpointRef()
-            MIDIDestinationCreateWithBlock(client, name as CFString, &end) { [weak self] list, _ in
+            let status = MIDIDestinationCreateWithBlock(client, name as CFString, &end) { [weak self] list, _ in
                 var bytes: [UInt8] = []
                 for packet in list.unsafeSequence() {
                     let offset = MemoryLayout<MIDIPacket>.offset(of: \MIDIPacket.data)!
@@ -25,9 +26,10 @@ final class SelfTest {
                 }
                 DispatchQueue.main.async { self?.ends[name]?.got += bytes }
             }
+            made.append(status)
             ends[name] = (end, [])
         }
-        MIDISourceCreate(client, "LUMI Keys" as CFString, &lumiKeys)
+        made.append(MIDISourceCreate(client, "LUMI Keys" as CFString, &lumiKeys))
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in self?.connect() }
     }
 
@@ -76,7 +78,7 @@ final class SelfTest {
             guard let self else { return }
             let lumi = self.ends["LUMI Keys"]?.got ?? [], modx = self.ends["MODX"]?.got ?? []
             let report: [String: Any] = ["page": page ?? NSNull(), "heard": heard ?? NSNull(),
-                                         "lumi": lumi.map(Int.init), "modx": modx.map(Int.init)]
+                                         "made": self.made.map(Int.init), "lumi": lumi.map(Int.init), "modx": modx.map(Int.init)]
             let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("selftest.json")
             try? JSONSerialization.data(withJSONObject: report).write(to: file)
         }

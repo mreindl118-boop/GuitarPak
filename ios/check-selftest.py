@@ -2,9 +2,10 @@
 import json, sys
 r = json.load(open(sys.argv[1]))
 page, heard, lumi, modx = r["page"], r["heard"], r["lumi"], r["modx"]
-print(json.dumps({"page": page, "heard": heard, "lumi": len(lumi), "modx": len(modx)}, indent=1))
+print(json.dumps({"made": r["made"], "page": page, "heard": heard, "lumi": len(lumi), "modx": len(modx)}, indent=1))
 def has(data, part): return any(data[i:i + len(part)] == part for i in range(len(data)))
 checks = {
+    "the pretend LUMI and MODX were made": r["made"] == [0, 0, 0],
     "the page is the site, secure": isinstance(page, dict) and page["url"].startswith("https://") and page["secure"],
     "service worker, microphone and audio worklets are there": isinstance(page, dict) and page["worker"] and page["mic"] and page["worklet"],
     "soundLAB uses Web MIDI": isinstance(page, dict) and page["platform"] == "web",
