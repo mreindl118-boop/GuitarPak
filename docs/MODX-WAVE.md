@@ -1,4 +1,4 @@
-# The MODX Wave page (3.1; faders 3.2; the one page for the MODX's sound since 3.3)
+# The MODX Wave page (3.1; faders 3.2; the one page for the MODX's sound since 3.3; wheels 3.4)
 
 Gear > MODX Wave (page id `modxwave`, prefix `mw-`). It shows the sound a Yamaha MODX / MONTAGE has right now as one
 wave and one note, and shapes it by pulling them.
@@ -25,6 +25,7 @@ the Synth page is gone: "In place of the Synth page" says where everything of it
 | Sounds | All 2,227 factory sounds by kind and by name, My sounds (the User banks), "Back to" the last one |
 | Inside | Three live pictures: made of, last 4 seconds, space. They need the MODX's audio |
 | Keys | The 88 keys with a bar per Part, the LUMI's two octaves (drag its tag or use the arrows). A press plays the key |
+| Wheels | Bend, Mod and Expression at the left of the keys, as on the MODX. See "The wheels" |
 | Details | Every setting as a slider or switch, for the whole sound or one Part |
 
 One Part alone: touch its ball, its bar or its chip. The page then takes that Part's colour.
@@ -65,6 +66,38 @@ the front of a synthesizer, so they look and work like that, and they are always
 - **Two switches of the MODX can make a fader silent**, and soundLAB neither reads nor changes them: the Performance's
   Portamento switch (30 40 3A) and the Master EQ's (30 45 14). Both are on in a new sound.
 
+## The wheels (3.4)
+
+The owner, 2027-01-02: "can we add lumi key pitch bend to apply to the mod x pitch wheel? add a pitch wheel and expression
+wheel slider". They stand where the MODX has its own: at the left of the keys.
+
+| Wheel | Sends | Let go |
+|---|---|---|
+| Bend | pitch bend, all the way up = the top of the MODX's own wheel: each Part bends as far as its own sound says (2 half steps in most) | springs back to the middle in a twentieth of a second |
+| Mod | CC 1, 0 to 127. What it moves is the sound's business, often vibrato | stays |
+| Expression | CC 11, rests at full | stays |
+
+- **They are played, not set.** Nothing in the sound changes, there is nothing for Undo, and through the MODX Wave program
+  they go straight over MIDI like the notes do (the promise of "The link" is about questions and settings).
+- **To the Parts the keys play**, each on its own channel (docs/LUMI-ON-THE-SYNTH.md "Which channels").
+- **They follow.** The MODX's own wheels and pedal turn them, and so does a LUMI key that is slid (Bend), a slider of the MIDI
+  page or a saved sound (Mod, Expression). Nothing the MODX says goes back to it.
+- **A sliding LUMI key bends the MODX** while *Bend on* beside the LUMI's arrows is lit. That is the app's one Key Bend (the
+  key menu has it too, with its strength), switched on once by this page (`mw.bend`), because it was asked for; after that it
+  stays as it was left.
+- **Nothing is left behind.** Mod and Expression go back to rest on the MODX when the page is left, when another sound comes
+  and when another output is picked: a MODX that stays quiet because of a wheel nobody can see looks broken. What the MODX's
+  own wheels said is never touched.
+- **Each has a finger of its own** (`holds`, beside the page's one `drag`): one hand bends what the other plays. 64 px up =
+  all the way for Bend, 128 px for the other two, Shift = fine. Double tap, right-click or Delete = rest. The arrow keys bend
+  while they are down. The mouse wheel turns Mod and Expression only after they were pressed. Another window in front = Bend
+  lets go.
+- **Scale Lock on:** Bend goes from scale note to scale note, like the LUMI's bend, seen from the key pressed last.
+- On a phone they stand in a row under the keys, with room at their right for a thumb that scrolls the page.
+
+The wiring is in `js/midihub.js` ("THE WHEELS": `SLMidiHub.api.wheel(id, at, now)`, `wheels()`, `wheelsHome()`, bus
+`midihub:wheel`), the picture is `SLModxPaint.wheel`.
+
 ## What is played (3.3)
 
 The one thing the older Synth page told and this one did not: what the hands are doing. It has no box of its own. It stands
@@ -96,7 +129,8 @@ where the hint stood, in the line over the wave, and the hint comes back 1.5 sec
 | Save preset, the slots of the active Live set, Go live | Live sets: the sound that is on now goes on a slot with one tap. Saved sounds: MIDI > Controls > Sounds |
 | The strips (Tone, Effects, Assign, Expression), the buttons (Arpeggiator, Motion Sequencer, Assign switches, Sustain), Previous / Next program | MIDI > Controls: knobs, buttons, program steps, for any synth |
 | Split | MIDI > Rules |
-| Mod wheel, pitch bend, last control, MIDI clock | MIDI > Monitor, and Controls > Scope |
+| Mod wheel, pitch bend | This page: "The wheels" (3.4) |
+| Last control, MIDI clock | MIDI > Monitor, and Controls > Scope |
 | Explain | Gone: the words under the controls. Every control of this page says what it did in one sentence |
 
 Who had the Synth page open last, or an older link to it, lands here (`MOVED.deck` in `js/app.js`).
@@ -173,7 +207,8 @@ the page can still be scrolled.
 ## Store
 
 `mw.link` (the program answered on this computer), `mw.octaves` (Pitch in octaves or half steps),
-`mw.own` (names of sounds in the User banks, learned when they were loaded).
+`mw.own` (names of sounds in the User banks, learned when they were loaded), `mw.bend` (this page has switched Key Bend on
+once; the switch itself is `midi.bendOn`).
 
 ## Suites
 
@@ -186,6 +221,7 @@ the page can still be scrolled.
 | `modxlink` | Through the program, against `tests/fake-modxwave.js` |
 | `modxfaders` | The faders with a mouse, the keys, a finger and through the program; that no ball and no word lies on another, in five sizes of window. `node tests/modxfaders.test.js mouse` (or `finger`, `roomy`, `app`) runs one part |
 | `modxplays` | What is played and how loud it comes in, and that the faders are in sight in nine sizes of window |
+| `modxwheels` | The wheels: with a mouse, two fingers and the arrow keys, the MODX's own wheels, a LUMI key that is slid, Scale Lock, how much goes through the cable, a phone |
 | `lumizones`, `lumiplays` | The LUMI on the MODX: colours, channels, bend |
 
 Those with a page share `tests/modxwave-kit.js`. `SL_SLOW=4 node tests/modxlink.test.js` runs one on a processor four times
@@ -209,5 +245,5 @@ The same evening with the faders (3.2.0), 42 of 42: pulls on the wave and on the
 faders arrive through the program (the first value after 3 to 47 ms) and straight over MIDI (read back after 0.4 s); Compare
 and Undo put everything back, 199 of 199 values the same after it; the MODX's own Portamento and Master EQ switches are on.
 
-Not tried yet: what is new in 3.3. Scenes, loading a sound and "Back to" are the owner's to try: they can overwrite what was
+Not tried yet: what is new in 3.3, and the wheels (3.4). Scenes, loading a sound and "Back to" are the owner's to try: they can overwrite what was
 not stored.

@@ -16,6 +16,19 @@ black keys on amber) rendered to icons/icon-192/512.png.
 
 ## soundLAB 2.0 (branch `v2`) — read first
 
+3.4.0 (BETA ONLY, 2027-01-02; sw CACHE v71; numbers by merge order): WHEELS BESIDE THE KEYS OF THE MODX WAVE PAGE (the
+owner: "can we add lumi key pitch bend to apply to the mod x pitch wheel? add a pitch wheel and expression wheel slider").
+Bend, Mod (CC 1), Expression (CC 11) = #mw-wheels, WHEELS in js/modxwave.js, SLModxPaint.wheel; the wiring = js/midihub.js
+"THE WHEELS": SLMidiHub.api.wheel(id, at, now) / wheels() / wheelsHome(), bus 'midihub:wheel'. PLAYED, NOT SET: no Undo,
+straight over MIDI also while the MODX Wave program is linked, to every Part the keys play; the same number to each Part
+(the MODX's own wheel does that), Scale Lock on = from scale note to scale note. They FOLLOW the MODX's own wheels and
+pedal (ownWheel(), nothing goes back), a LUMI key that is slid, the MIDI page's sliders. Mod and Expression GO BACK TO REST
+when the page, the sound or the output changes: never leave a synth quiet because of a wheel nobody sees. Each has its own
+finger (`holds`, beside the page's one `drag`). "Bend on" in the LUMI's tag (.mw-pbend) = the app's ONE Key Bend, switched
+on once by that page (marker mw.bend), never a second switch. A CABLE IS NARROW: what only moves goes through paced() (at
+most once in 10 to 20 ms, always the newest value, the last one always arrives; a waiting bend goes before the next note),
+bent = what each channel has: nothing twice. Send a stream of anything to the synth that way. Suite modxwheels.
+docs/MODX-WAVE.md "The wheels", docs/LUMI-ON-THE-SYNTH.md "The bend".
 3.3.0 (BETA ONLY, 2027-01-02; sw CACHE v70; numbers by merge order): ONE PAGE FOR THE MODX'S SOUND, THE OLD SYNTH PAGE IS
 OUT (the owner's plan: keep the old sound page until the new one works on the real MODX, "then take it out"; it worked
 there on 2027-01-01, twice). GONE: page 'deck' (an old link lands on 'modxwave', MOVED.deck), js/synthtab.js (SLSynthTab),
@@ -1824,7 +1837,7 @@ js/synthdeck.js   SYNTH DECK (v1.2.0): the MIDI Hub's Control view as a real
 js/modx-wire.js   THE MODX'S SOUND, LIVE (3.1; SLModxWire, pure): settings, allow-list, engine() / hands() / link().
 js/modx.js        App.modx: straight over MIDI or through the MODX Wave program, one face; bus 'modx'.
 js/modx-look.js   SLModxLook (pure): one wave out of a sound, its overtones, the picture that glides.
-js/modx-paint.js  SLModxPaint: only paint, and the colours of Parts and settings; mini() = the little picture over a group
+js/modx-paint.js  SLModxPaint: only paint, and the colours of Parts and settings; wheel() (3.4), mini() = the little picture over a group
                   of faders (3.2).
 js/modxwave.js    THE MODX WAVE PAGE (Gear, prefix mw-; css/modxwave.css; hook SLModxWave). All five: 3.1.0 at the top
                   + docs/MODX-WAVE.md.
@@ -2251,7 +2264,7 @@ A2c (2.5.3: the LUMI practice page under Keys removed; the third of A2's folds):
   App.nowPlaying.following().
 - DOCS: docs/LUMI-PRACTICE.md and docs/PRACTICE-ROUTER.md went with the files.
 - Suites: `lumi-practice` and `practice-router` are deleted with their files
-  (82 suites in tests/run.sh then; 124 since 3.3); `trim` (A2c checks, incl. the two Exercises
+  (82 suites in tests/run.sh then; 125 since 3.4); `trim` (A2c checks, incl. the two Exercises
   levels handing their keys to App.midi.guide); `display-master` drives a
   shared-engine lesson target instead of the page and covers the saved empty
   display output and the reason text; `remote-plan` is the

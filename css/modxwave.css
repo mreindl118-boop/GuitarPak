@@ -284,8 +284,19 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-inside .mw-green { color: var(--sl-ok); }
 .mw-deaf { margin: 0; color: var(--sl-ink-muted); }
 
-/* ---------- the keys ---------- */
-.mw-keys { padding: 10px 14px; user-select: none; -webkit-user-select: none; }
+/* ---------- the keys, and the wheels at their left as on the MODX ---------- */
+.mw-keys { display: grid; grid-template: auto minmax(50px, 1fr) auto / max-content minmax(0, 1fr); column-gap: 16px; padding: 10px 14px; user-select: none; -webkit-user-select: none; }
+.mw-bars, .mw-kbd, .mw-pill { grid-column: 2; }
+.mw-wheels { grid-row: 1 / span 3; display: flex; gap: 2px; min-height: 112px; margin-left: -4px; }
+.mw-wheel { display: grid; grid-template: minmax(0, 1fr) 20px / auto auto; justify-content: center; align-items: end; column-gap: 4px; width: 62px; border-radius: var(--sl-radius-sm); cursor: ns-resize; touch-action: none; -webkit-touch-callout: none; white-space: nowrap; font-size: 13px; line-height: 16px; }
+.mw-wheel div { grid-column: 1 / -1; justify-self: center; position: relative; width: 46px; height: 100%; }
+.mw-wheel canvas { position: absolute; inset: 0; }
+.mw-wheel span { color: var(--sl-ink-muted); transition: color var(--sl-dur-fast); }
+.mw-wheel.rest span { grid-column: 1 / -1; justify-self: center; }
+.mw-wheel b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mw-wheel b:empty { display: none; }
+.mw-wheel.on span { color: var(--sl-ink); }
+.mw-wheel.on b { color: color-mix(in srgb, var(--sl-modx) 75%, var(--sl-ink)); }
 .mw-bars { --mw-row: 24px; position: relative; height: calc(var(--mw-lanes, 1) * var(--mw-row)); }
 .mw-bars.many { --mw-row: 20px; }
 .mw-bar { position: absolute; bottom: calc(var(--mw-lane) * var(--mw-row) + 3px); height: calc(var(--mw-row) - 4px); border-radius: 9px; background: color-mix(in srgb, var(--mw-c) 78%, var(--sl-bg)); }
@@ -303,12 +314,17 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
 .mw-bar .mw-end[data-end="toNote"] { right: 0; }
 .mw-bar .mw-end::after { left: 3px; height: 12px; margin-top: -6px; width: 4px; }
 .mw-bar .mw-end[data-end="toNote"]::after { left: auto; right: 3px; }
-.mw-kbd { position: relative; height: 50px; cursor: pointer; touch-action: none; border-radius: 6px; }
+.mw-kbd canvas { position: absolute; inset: 0; }
+.mw-kbd { position: relative; cursor: pointer; touch-action: none; border-radius: 6px; }
 .mw-lumi { position: absolute; inset: -2px auto -2px 0; border: 3px solid var(--sl-modx); border-radius: 5px; pointer-events: none; }
 .mw-pill { position: relative; width: max-content; display: flex; align-items: center; height: 30px; margin-top: 2px; transform: translateX(-50%); border-radius: 0 0 14px 14px; background: color-mix(in srgb, var(--sl-modx) 34%, var(--sl-bg)); font-size: 13px; }
 .mw-pill b { padding: 0 2px; font-weight: 500; white-space: pre; cursor: ew-resize; touch-action: none; }
 .mw .mw-pill button { width: 34px; height: 100%; padding: 0; border: 0; border-radius: inherit; background: none; font-size: 12px; }
 .mw .mw-pill button:disabled { opacity: 0.35; cursor: default; }
+.mw .mw-pill .mw-pbend { display: flex; align-items: center; gap: 7px; width: auto; padding: 0 14px 0 12px; border-left: 1px solid color-mix(in srgb, var(--sl-modx) 30%, transparent); border-radius: 0 0 14px 0; color: var(--sl-ink-muted); font-size: 13px; font-weight: 500; }
+.mw .mw-pill .mw-pbend.on { color: var(--sl-ink); }
+.mw-pbend i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--sl-ink-muted); }
+.mw-pbend.on i { background: var(--sl-modx); box-shadow: 0 0 8px var(--sl-modx); }
 @media (pointer: coarse) { .mw-pill { height: 40px; } .mw .mw-pill button { width: 46px; } }
 
 /* ---------- Details: every setting ---------- */
@@ -433,7 +449,12 @@ main:has(> #panel-modxwave.active) { max-width: 1500px; padding-top: 16px; }
   .mw-f-env { grid-area: 5 / 1 / auto / -1; }
   .mw-fgroup { padding: 9px 4px 8px; }
   .mw-groups { columns: 1; }
-  .mw-keys { padding: 8px; }
+  .mw-keys { grid-template: auto 50px auto auto / minmax(0, 1fr); padding: 8px; }
+  .mw-bars, .mw-kbd, .mw-pill { grid-column: 1; }
+  /* (beside them room for a thumb that scrolls the page) */
+  .mw-wheels { grid-row: 4; gap: 10px; margin: 10px 0 0; }
+  .mw-wheel { width: 84px; }
+  .mw-wheel div { width: 72px; }
   .mw .mw-barname { font-size: 11.5px; }
   .mw-foot #mw-status { flex-basis: 100%; }
 }

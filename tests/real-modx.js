@@ -9,6 +9,7 @@
  *   link   through the MODX Wave program: what the page shows; a pull, Compare, Undo; three faders (3.2)
  *   both   MIDI connected as well: soundLAB keeps its promise and sends the MODX nothing itself
  *   midi   without the program: the MODX is found, its sound is read, it says the same as the program; the same pulls
+ *          Then the wheels beside the keys (3.4): Bend, Mod and Expression are turned while no key is down, and go back to rest
  *   keys   another page is open (3.3): soundLAB asks only what the LUMI needs to know, and the sound that is on goes on a
  *          slot of Live sets (in the empty profile of this Chrome: nothing is stored on the MODX or in his soundLAB)
  * SILENT: it never plays a note. It moves a few settings by a little (Cutoff, then the faders Resonance, the master EQ's Mid
@@ -138,6 +139,20 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
       await run(() => scrollTo(0, 0)); await wait(300); await click('#mw-undo'); await back(first, 'Undo puts it back');
     }
   }
+  // the wheels at the left of the keys (3.4). They are played, not set: no key is down, so it stays silent
+  async function wheels() {
+    if (await run(() => !document.getElementById('mw-wheels'))) { say('     (this version has no wheels)'); return; }
+    await run(() => { document.getElementById('mw-keys').scrollIntoView({ block: 'center' }); window.__sent.length = 0; }); await wait(400); const told = [];
+    for (const [id, dy] of [['bend', -40], ['mod', -50], ['expr', 50]]) {
+      const a = await mid('[data-wheel="' + id + '"] canvas'); await mouse('mouseMoved', a.x, a.y); await mouse('mousePressed', a.x, a.y, { buttons: 1 });
+      for (let i = 1; i <= 10; i++) { await mouse('mouseMoved', a.x, a.y + dy * i / 10, { buttons: 1 }); await wait(16); }
+      await wait(120); told.push(await run(id => document.querySelector('[data-wheel="' + id + '"]').innerText.replace(/\s+/g, ' ').trim(), id)); if (id === 'expr') await shot('3-wheels'); await mouse('mouseReleased', a.x, a.y + dy); await wait(300);
+    }
+    await run(() => { SLMidiHub.api.wheelsHome(); }); await wait(200);
+    const r = await run(() => { const l = window.__sent.filter(q => q[2].length === 3 && q[2][0] >= 0xA0 && q[2][0] < 0xF0), chs = App.modx.keyParts().map(p => p - 1), last = (c, st, n) => { const m = l.filter(q => q[2][0] === (st | c) && (n === undefined || q[2][1] === n)).pop(); return m ? m[2].slice(n === undefined ? 1 : 2).join(' ') : 'none'; };
+      return { n: l.length, ports: Array.from(new Set(l.map(q => q[1]))), other: l.filter(q => !chs.includes(q[2][0] & 15)).length, rest: chs.map(c => [c + 1, last(c, 0xE0), last(c, 0xB0, 1), last(c, 0xB0, 11)]), lumi: App.rig.status().lumi, bend: App.midi.bendOn, tag: (document.querySelector('.mw-pbend') || { textContent: '' }).textContent }; });
+    ok(r.n > 20 && r.ports.length === 1 && !r.other && r.rest.every(q => q[1] === '0 64' && q[2] === '0' && q[3] === '127') && !/^(Bend|Mod|Expression)$/.test(told.join()), 'the wheels said ' + J(told) + ': ' + r.n + ' messages through ' + r.ports + ', and every Part the keys play is at rest again (Part, bend, Mod, Expression): ' + J(r.rest)); say('     LUMI: ' + J(r.lumi).slice(0, 200) + ', its bend: ' + r.bend + ' "' + r.tag + '"');
+  }
   const one = d => { const k = Object.keys(d.v).find(k => /^cutoff:/.test(k)); return [+k.split(':')[1], d.v[k]]; };
   const tellSound = d => { say('     sound "' + d.sound + '", Scene ' + d.scene + ', ' + d.parts.length + ' Parts: ' + d.parts.map(q => q.p + ' ' + q.name + (q.mute ? ' (muted)' : '')).join(' | ')); say('     the page says: ' + J(d.seen)); };
 
@@ -200,7 +215,7 @@ function differ(a, b) { return Array.from(new Set(Object.keys(a).concat(Object.k
           ok(!d.length && own.sound === through.sound && own.scene === through.scene, 'soundLAB reads what the program read: ' + (both.length - d.length) + ' of ' + both.length + ' values the same' + (d.length ? '; different: ' + d.slice(0, 40).join(' | ') : ''));
           const miss = Object.keys(through.v).filter(k => !(k in own.v)), extra = Object.keys(own.v).filter(k => !(k in through.v)); if (miss.length || extra.length) say('     only in the program: ' + miss.slice(0, 20).join(' ') + (miss.length > 20 ? ' … ' + miss.length : '') + '; only in soundLAB: ' + extra.slice(0, 20).join(' ') + (extra.length > 20 ? ' … ' + extra.length : ''));
         }
-        await run(() => { window.__sent.length = 0; }); await hands(own);
+        await run(() => { window.__sent.length = 0; }); await hands(own); const set = await run(() => window.__sent.splice(0)); await wheels(); await run(l => { window.__sent = l.concat(window.__sent); }, set);
         const s = await run(() => window.__sent.filter(q => q[2][0] === 0xF0 && (q[2][2] & 0xF0) === 0x10)), notes = await run(() => window.__sent.filter(q => (q[2][0] & 0xE0) === 0x80).length);
         ok(!notes, 'no note was sent; ' + s.length + ' changes went out' + (s.length ? ', the last one ' + s[s.length - 1][2].map(x => x.toString(16).padStart(2, '0')).join(' ') : ''));
         // read once more, all of it: the MODX itself says that everything is as it was

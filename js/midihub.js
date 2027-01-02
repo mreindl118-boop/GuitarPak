@@ -119,6 +119,7 @@
   // so the view / bank / program never come back as null after a reset
   function g(k, d) { var v = App.store.get('midihub.' + k, d); return v === null ? d : v; }
   function set(k, v) {
+    if (k === 'outId') wheelsHome();
     if (['rules', 'rulesApp', 'ch', 'outId', 'profile'].indexOf(k) >= 0 || (k === 'thru' && !v)) flushHub('MIDI Hub routing/rules changed');
     // 3.0: the output is remembered by its NAME too (Windows renumbers the ids)
     if (k === 'outId') App.store.set('midihub.outName', v == null || v === 'shared' ? '' : portName(v));
@@ -224,7 +225,7 @@
       m.flushMusicalOutputs(reason, false, true);
       return;
     }
-    stopBends();
+    stopBends(); downKeys = [];
     if (m && typeof m.flushMusicalOutputs === 'function') {
       // Note→CC rules also have a paired zero release. The shared musical
       // ledger knows sustain, while this mapping retains any other CC target.
@@ -282,6 +283,7 @@
         }
       } else if ((b[0] & 0xF0) !== 0x80 && !((b[0] & 0xF0) === 0x90 && b[2] === 0)) {
         var didSend = sendOut(b, sender); ok = didSend || ok;
+        if (didSend && !wheeling) wheelFollow(b);
         if (didSend && type === 0x90 && bytes[2] > 0 && (b[0] & 0xF0) === 0xB0) {
           sentSources[source].push({ off: [b[0], b[1], 0], sender: sender });
         }
@@ -568,6 +570,7 @@
   function panic() {
     if (PL.playing) plPause();
     releaseAll();
+    wheelsHome();
     flushHub('MIDI Hub panic');
     for (var c = 0; c < 16; c++) {
       send([0xB0 | c, 123, 0], 'raw'); send([0xB0 | c, 120, 0], 'raw'); send([0xB0 | c, 64, 0], 'raw'); send([0xE0 | c, 0, 64], 'raw');
@@ -657,6 +660,7 @@
       }
     }
     var t = b[0] & 0xF0, source = sourceKey(b, 'thru', d.portId);
+    if (b.length > 2 && t < 0xF0 && ownKeys(d)) ownWheel(b);
     var ownsRelease = (t === 0x80 || (t === 0x90 && b[2] === 0)) && Object.prototype.hasOwnProperty.call(sentSources, source);
     hubEchoes = hubEchoes.filter(function (x) { return x.until > performance.now(); });
     var echoIndex = hubEchoes.findIndex(function (x) { return x.key === b.join(','); });
@@ -769,7 +773,7 @@
     else {
       chs = lumiChannels(d);
       if (t === 0x90) {
-        lumiBendsFresh(chs, d);
+        lumiBendsFresh(chs, d); unpace('bend', true);
         n = key in lumiNote ? lumiNote[key] : n + 12 * lumiShift();
         lumiNote[key] = n;
       }
@@ -778,6 +782,7 @@
       lumiSent[key] = chs.slice();
     }
     if (n < 0 || n > 127) return;
+    if (t !== 0xB0) keyNow(n, t === 0x90 && lb[2] > 0);
     chs.forEach(function (c) { forward([t | c, n, lb[2]], d); });
   }
   // A key of the keyboard on the MODX Wave page (3.1), pressed with the mouse or a finger: it plays like one of the
@@ -787,6 +792,7 @@
     var o = outInfo(), chs; if (vel && (o.none || !o.trusted || /lumi/i.test(o.name))) return false;
     chs = vel ? lumiChannels({ port: '' }) : tapped[n]; if (!chs) return false;
     if (vel) tapped[n] = chs; else delete tapped[n];
+    keyNow(n, vel > 0);
     chs.forEach(function (c) { forward([(vel ? 0x90 : 0x80) | c, n, vel || 0], { port: '' }); });
     return true;
   }
@@ -838,10 +844,36 @@
     var v = s > 0 ? (r.up > 0 ? 8192 + s / r.up * 8191 : 8192) : s < 0 ? (r.down < 0 ? 8192 - s / r.down * 8192 : 8192) : 8192;
     return Math.max(0, Math.min(16383, Math.round(v)));
   }
-  function bendParts(chs, s, d) {
+  function bendParts(chs, s, d, now, from) {
+    var room = bendRoom(chs);
     lumiBendNow = s;
-    App.midi.onScale(function () { chs.forEach(function (c) { var v = bendValue(s, partBend(c)); forward([0xE0 | c, v & 127, v >> 7], d); }); });
+    paced('bend', chs.length, function () { bendOut(chs, function (c) { return bendValue(s, partBend(c)); }, d); }, now);
+    moved('bend', s > 0 ? s / (room.up || 1) : s < 0 ? -s / (room.down || -1) : 0, from || 'lumi', s);
   }
+  // bent = the bend each channel has from here (none: in tune). Nothing is sent twice, and a Part that is no longer played
+  // (another Scene, another sound) goes back in tune
+  var bent = {};
+  function bendOut(chs, of, d) {
+    var out = function (c, v) { if ((bent[c] === undefined ? 8192 : bent[c]) === v) return; bent[c] = v; byWheel([0xE0 | c, v & 127, v >> 7], d); };
+    App.midi.onScale(function () {
+      chs.forEach(function (c) { out(c, of(c)); });
+      Object.keys(bent).forEach(function (c) { if (bent[c] !== 8192 && chs.indexOf(+c) < 0) out(+c, 8192); });
+    });
+  }
+  // A CABLE IS NARROW (3.4): a 5-pin MIDI cable carries about a thousand messages a second. One finger on a LUMI key sends
+  // up to a hundred bends in that time, each goes to every Part the keys play, and the notes behind them came late. So what
+  // only moves (a bend, a wheel) leaves at most once in 10 ms (20 with eight Parts), always with its newest value, and the
+  // last one always goes out. now = at once, in place of what waits (before a note, or when the page goes away). In a
+  // hidden window timers sleep: nothing waits there.
+  var paces = {};
+  function paced(key, parts, fn, now) {
+    var p = paces[key] || (paces[key] = { at: -1e9, t: 0, fn: null }), wait = p.at + Math.max(10, parts * 2.5) - performance.now();
+    var go = function () { var f = p.fn; p.t = 0; p.fn = null; p.at = performance.now(); if (f) f(); };
+    p.fn = fn;
+    if (now || wait <= 0 || document.hidden) { clearTimeout(p.t); go(); } else if (!p.t) p.t = setTimeout(go, wait);
+  }
+  // what waits: sent now, or never
+  function unpace(key, send) { var p = paces[key], f = p && p.fn; if (!f) return; clearTimeout(p.t); p.t = 0; p.fn = null; if (send) { p.at = performance.now(); f(); } }
   function lumiBend(lb, d) {
     var m = App.midi, ch = d.bytes[0] & 15, src = String(d.portId) + '|' + ch, chs = lumiChannels(d);
     var semis = ((((lb[2] << 7) | lb[1]) - 8192) / 8192) * m.bendRange;
@@ -866,7 +898,7 @@
     });
     var want = lumiBendWant();
     if (want === lumiWant) return;
-    lumiWant = want; m.glide('hub:lumi', 0, null); bendParts(chs, want, d);
+    lumiWant = want; m.glide('hub:lumi', 0, null); bendParts(chs, want, d, true);
   }
   // Thru under Scale Lock: a bend is not thrown away any more; what it plays on the synth
   // (in that channel's range) lands on the scale and glides there. Lock off: as it came.
@@ -885,7 +917,99 @@
     var m = App.midi;
     if (m && m.stopGlides) m.stopGlides('hub:');
     if (lumiBends) lumiBends.clear();
+    unpace('bend'); bent = {}; wheelAim = undefined;
     lumiAims = {}; lumiBendNow = 0; lumiWant = 0; thruNow = {}; thruAims = {};
+    moved('bend', 0, 'flush', 0);
+  }
+
+  // ---- THE WHEELS (3.4, the owner: "add a pitch wheel and expression wheel slider"): Bend, Mod and Expression beside the keys
+  // of the MODX Wave page (js/modxwave.js). They play like the synth's own wheels and its pedal: to every Part its keys play,
+  // and the Bend wheel all the way up is as far as each Part's own sound bends. Scale Lock on: it goes from scale note to
+  // scale note, as a LUMI's bend does. `at` = where a wheel stands: bend -1..1 (0 = in tune), mod and expr 0..1 (at rest
+  // mod is down and expr is up). They follow the synth's own wheels and a LUMI's bend, and say so:
+  // 'midihub:wheel' {id, at, semis (bend: half steps), from: 'screen' | 'lumi' | 'synth' | 'hub' | 'flush'}.
+  // What was set on the screen goes back to rest when the page is left (wheelsHome): a MODX that stays quiet because of a
+  // wheel nobody can see any more looks broken.
+  var CTL = { mod: 1, expr: 11 }, REST = { bend: 0, mod: 0, expr: 1 };
+  var wheelAt = { bend: { at: 0, semis: 0, from: '' }, mod: { at: 0, from: '' }, expr: { at: 1, from: '' } };
+  var turned = { mod: {}, expr: {} };      // channel -> the value the screen's wheel left there
+  var wheelAim, wheelOut = '', downKeys = [], lastKey = null;
+  function moved(id, at, from, semis) {
+    var w = wheelAt && wheelAt[id]; at = clamp(at, -1, 1); semis = semis || 0;
+    if (!w || w.at === at && (w.semis || 0) === semis) return;
+    w.at = at; w.from = from; if (id === 'bend') w.semis = semis;
+    App.emit('midihub:wheel', { id: id, at: at, semis: semis, from: from });
+  }
+  // the key a bend works on (Scale Lock): the one pressed last of those still down, else the last one played
+  function keyNow(n, on) { var i = downKeys.indexOf(n); if (i >= 0) downKeys.splice(i, 1); if (on) { downKeys.push(n); lastKey = n; } }
+  function wheelChannels() {
+    var sp = splitSpec(), l;
+    if (!sp || sp.on === false) return lumiChannels({ port: '' });
+    l = [0]; sp.parts.forEach(function (p) { if (l.indexOf(p - 1) < 0) l.push(p - 1); }); return l;
+  }
+  function halfSteps(x, room) { return x > 0 ? x * room.up : x < 0 ? -x * room.down : 0; }
+  // wheeling = these bytes are the wheels' (or a LUMI's bend): they have said themselves where they stand
+  var wheeling = false;
+  function byWheel(b, d) { wheeling = true; try { forward(b, d); } finally { wheeling = false; } }
+  // what else moves the three on their way to the synth: a slider of the MIDI page, a saved sound, another keyboard (Thru)
+  function wheelFollow(b) {
+    var t = b[0] & 0xF0, c = b[0] & 15, v, id = t === 0xB0 ? (b[1] === CTL.mod ? 'mod' : b[1] === CTL.expr ? 'expr' : '') : '';
+    if ((!id && t !== 0xE0) || wheelChannels().indexOf(c) < 0) return;
+    if (id) { moved(id, b[2] / 127, 'hub'); return; }
+    v = ((b[2] << 7) | b[1]) - 8192; v /= v > 0 ? 8191 : 8192; moved('bend', v, 'hub', halfSteps(v, partBend(c)));
+  }
+  function synthThere() { var o = outInfo(); return !(o.none || !o.trusted || /lumi/i.test(o.name || '')); }
+  // at null = let go: Bend springs back, Mod and Expression stay. now = at once. false = there is no synth to play
+  function wheel(id, at, now) {
+    var set = turned[id], v;
+    if (!synthThere()) { if (id === 'bend') stopBends(); return false; }
+    if (id === 'bend') { if (at == null) bendHome(now); else bendWheel(clamp(at, -1, 1)); return true; }
+    if (at == null) return true;
+    at = clamp(at, 0, 1); v = Math.round(at * 127);
+    wheelChannels().forEach(function (c) { if (!(c in set)) set[c] = -1; });
+    paced(id, Object.keys(set).length, function () { Object.keys(set).forEach(function (c) { if (set[c] !== v) { set[c] = v; byWheel([0xB0 | +c, CTL[id], v], { port: '' }); } }); }, now);
+    if (at === REST[id]) turned[id] = {};
+    moved(id, at, 'screen');
+    return true;
+  }
+  function bendWheel(x) {
+    var m = App.midi, chs = wheelChannels(), room = bendRoom(chs), s = halfSteps(x, room);
+    m.glide('hub:wheel', 0, null);
+    if (App.scaleLock && App.scaleLock.on) {
+      wheelAim = m.scaleBend(downKeys.length ? downKeys[downKeys.length - 1] : lastKey, s, room, wheelAim);
+      m.glide('hub:lumi', lumiBendNow, wheelAim, function (v) { bendParts(chs, v, { port: '' }, false, 'screen'); });
+    } else { m.glide('hub:lumi', 0, null); bendRaw(chs, x, s); }
+  }
+  // the same number to every Part, as from the synth's own wheel: each bends as far as its own range says
+  function bendRaw(chs, x, s, now) {
+    var v = clamp(Math.round(8192 + x * (x > 0 ? 8191 : 8192)), 0, 16383);
+    lumiBendNow = s;
+    paced('bend', chs.length, function () { bendOut(chs, function () { return v; }, { port: '' }); }, now);
+    moved('bend', x, 'screen', s);
+  }
+  // let go: back to the middle in a twentieth of a second, or to the bend a LUMI key still holds
+  function bendHome(now) {
+    var m = App.midi, chs = wheelChannels(), room = bendRoom(chs), x = wheelAt.bend.at, d = { port: '' };
+    wheelAim = undefined; m.glide('hub:wheel', 0, null);
+    if (now || !x) { m.glide('hub:lumi', 0, null); bendParts(chs, lumiBendWant(), d, true, 'screen'); }
+    else if (App.scaleLock && App.scaleLock.on) m.glide('hub:lumi', lumiBendNow, lumiBendWant(), function (v) { bendParts(chs, v, d, false, 'screen'); });
+    else m.glide('hub:wheel', x, 0, function (v) { if (v) bendRaw(chs, v, halfSteps(v, room)); else bendParts(chs, lumiBendWant(), d, true, 'screen'); });
+  }
+  function wheelsHome() {
+    if (wheelAt.bend.at && wheelAt.bend.from === 'screen') wheel('bend', null, true);
+    ['mod', 'expr'].forEach(function (id) {
+      var set = turned[id], l = Object.keys(set), v = REST[id] * 127; if (!l.length) return;
+      unpace(id); turned[id] = {};
+      if (synthThere()) l.forEach(function (c) { if (set[c] !== v) byWheel([0xB0 | +c, CTL[id], v], { port: '' }); });
+      moved(id, REST[id], 'screen');
+    });
+  }
+  // what the synth's own wheels, its pedal and its keys do: the wheels on the screen follow, and nothing is sent back
+  function ownWheel(b) {
+    var t = b[0] & 0xF0, v, id;
+    if (t === 0xE0) { v = ((b[2] << 7) | b[1]) - 8192; v /= v > 0 ? 8191 : 8192; moved('bend', v, 'synth', halfSteps(v, bendRoom(wheelChannels()))); }
+    else if (t === 0xB0 && (id = b[1] === CTL.mod ? 'mod' : b[1] === CTL.expr ? 'expr' : '')) { unpace(id); turned[id] = {}; moved(id, b[2] / 127, 'synth'); }
+    else if (t === 0x90 || t === 0x80) keyNow(b[1], t === 0x90 && b[2] > 0);
   }
   function setLumiPlays(on) {
     on = !!on;
@@ -1915,9 +2039,11 @@
       autoProfile();
       var info = outInfo(), key = info.none ? '' : String(info.id) + '|' + info.name;
       if (key !== outKey) { outKey = key; flushHub('MIDI Hub output changed'); }
+      // another synth: its wheels are at rest (the same one back again after its cable was out: as they were left)
+      if (!info.none && info.name !== wheelOut) { if (wheelOut) { turned = { mod: {}, expr: {} }; moved('mod', 0, 'flush'); moved('expr', 1, 'flush'); } wheelOut = info.name; }
       paintPorts();
     });
-    App.on('midi:beforeoutput', function () { if (outInfo().shared) flushHub('Selected MIDI output changing'); });
+    App.on('midi:beforeoutput', function () { if (outInfo().shared) { wheelsHome(); flushHub('Selected MIDI output changing'); } });
     scaleBoundary();
     ['scale:lock', 'scale:boundary', 'fb:set', 'fb:scale'].forEach(function (name) { App.on(name, scaleBoundary); });
     App.on('tempo', paintClock);
@@ -1929,7 +2055,7 @@
     });
     window.addEventListener('blur', function () { releaseAll(); flushHub('Window lost focus', true); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) { releaseAll(); flushHub('App hidden', true); kvFlush(); } });
-    window.addEventListener('pagehide', function () { plPause(); releaseAll(); flushHub('Page closed'); kvFlush(); });
+    window.addEventListener('pagehide', function () { plPause(); releaseAll(); wheelsHome(); flushHub('Page closed'); kvFlush(); });
     // MIDI can be there, and the synth can have answered, before this page is built (a slow start): take both in now,
     // no event comes again for them (the Device stayed on Generic, and the next port change cut what sounded)
     syncOut(); autoProfile();
@@ -1943,6 +2069,7 @@
     lumiShift: function (oct) { return oct === undefined ? lumiShift() : setLumiShift(oct); },
     lumiShiftRoom: lumiShiftRoom,
     playKey: playKey,                 // 3.1: the keyboard on the MODX Wave page
+    wheel: wheel, wheels: function () { return wheelAt; }, wheelsHome: wheelsHome,      // 3.4: the wheels beside it
     // 3.0, for js/rig.js: the output and whether soundLAB may trust it, Thru, the profile, a
     // full stop of what the Hub passed on, the output picked from another place
     outInfo: outInfo,

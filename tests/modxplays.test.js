@@ -59,6 +59,8 @@ K.run(async b => {
     ok((c.sign === 'Too loud' || at > 1950) && d.sign === '' && d.level[0] > 0.7, 'it stays for two seconds, then the bars are back (looked after ' + Math.round(at) + ' ms)');
     await play(0, 0, 40); await p.evaluate(() => __wait(1500)); await keys(p, IN, [[60, 100]]); await p.evaluate(() => __wait(1600)); a = await see(p); await play(0.2, 0.2, 2); c = await see(p); await keys(p, IN, [[60, 0]]);
     ok(a.sign === 'No sound' && c.sign === '', 'a key held for a second and a half and nothing comes in: “No sound”; the first sound takes it away');
+    await p.evaluate(() => SLMidiHub.api.wheel('expr', 0)); await play(0, 0, 40); await p.evaluate(() => __wait(1500)); await keys(p, IN, [[60, 100]]); await p.evaluate(() => __wait(1600)); a = await see(p); c = await p.evaluate(() => document.getElementById('mw-level').title); await play(0.2, 0.2, 2); await keys(p, IN, [[60, 0]]); await p.evaluate(() => SLMidiHub.api.wheelsHome());
+    ok(a.sign === 'No sound' && /Expression/.test(c), 'silent because the Expression wheel is all the way down: it says that: ' + c);
     await p.evaluate(() => document.getElementById('mw-freeze').click()); await play(0.2, 0.2, 2); await p.evaluate(() => document.getElementById('mw-freeze').click()); ok(!p.errs.length, 'no page error ' + p.errs.join(' | ')); await p.context().close();
   })(), (async () => {
     // a low window: the faders and their names are on the first screenful, and nothing of the stage runs over

@@ -118,7 +118,7 @@ const fan = (st, n, v, chs) => (chs || KEYS).map(c => (st + c) + ' ' + n + ' ' +
   ok(J(b.on) === J(fan(144, 65, 80).concat(pb(semi))), 'Key Bend on: one key of slide bends every keyboard Part one half step, each in its own range: ' + J(b.on));
   ok(J(b.x2) === J(pb(2 * semi)), 'Bend strength x2: two half steps (the top of a +/-2 Part): ' + J(b.x2));
   ok(J(b.fresh) === J(KEYS.map(c => (224 + c) + ' 0 64').concat(fan(144, 67, 80))), 'a bent key let go without its bend coming back: the next key starts in tune (the bend goes first): ' + J(b.fresh));
-  ok(J(b.keep) === J(pb(semi).concat(fan(144, 67, 80))), 'a bent key still held keeps its bend when another key goes down: ' + J(b.keep));
+  ok(J(b.keep) === J(fan(144, 67, 80)), 'a bent key still held keeps its bend when another key goes down (no bend is sent: the Parts have it): ' + J(b.keep));
 
   console.log('# Scale Lock (2.7.5): the LUMI\u2019s bend skips notes outside the scale and glides to the next scale note');
   const sl = await page.evaluate(async () => {

@@ -37,6 +37,15 @@ range (`App.modx.bendRange(part)`: up, down, and whether it listens at all; anot
 bend stops at its edge. A synth has one bend per Part, so the LUMI key that moved last speaks for all of them. A key that was
 let go bent never leaves the synth bent: before the next key sounds, its bend goes (`lumiBendsFresh`).
 
+**Its switch (3.4)** is the app's Key Bend: in the key menu, and as *Bend on* beside the LUMI's arrows on the MODX Wave page,
+where the Bend wheel turns with the finger (docs/MODX-WAVE.md "The wheels"). That page switches it on once.
+
+**A cable is narrow (3.4).** A 5-pin MIDI cable carries about a thousand messages a second, and the owner's MODX hangs on one.
+A finger that slides on a LUMI key sends up to a hundred bends in that time, each goes to every Part the keys play, and the
+notes behind them came late. So what only moves (`paced()`: a bend, a wheel) leaves at most once in 10 ms (20 ms with eight
+Parts), always with its newest value, and the last one always goes out. A bend that waits goes before the next note, never
+after it. A value a Part already has is not sent again (`bent`), and a Part the keys no longer play goes back in tune.
+
 ## Scale Lock (2.7.5)
 
 The owner: "scale lock needs to not interfere with pitch bend, it just needs to make it skip the notes that would be out of
@@ -72,5 +81,5 @@ through the one keybed engine (`App.midi.claim` + `light`) and only to a LUMI: l
 
 ## Suites
 
-`lumiplays` (channels, the bend, Scale Lock, moves, what never goes out), `lumizones`, `rig` (every page, a MODX behind a
+`lumiplays` (channels, the bend, Scale Lock, moves, what never goes out), `modxwheels` (the switch, the wheel, the narrow cable), `lumizones`, `rig` (every page, a MODX behind a
 MIDI box, a synth that stops answering, two windows), `keybend`; the splits are in `lumiplays` and `livesets`.
