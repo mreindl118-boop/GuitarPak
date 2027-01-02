@@ -448,8 +448,8 @@
   function paintKnob(cc) {
     if (!root) return;
     var v = kv(cc);
-    // every knob showing this CC on the selected Part: the Hub card and the
-    // Deck's pages share kv; a Deck knob of another kind (SysEx) is its own
+    // every knob showing this CC on the selected Part: the Hub card and the knob
+    // pages (js/synthdeck.js) share kv; a knob of another kind (SysEx) is its own
     root.querySelectorAll('.mh-knob[data-cc="' + cc + '"]').forEach(function (el) { if (!el.dataset.kind || el.dataset.kind === 'cc') paintKnobEl(el, v); });
   }
   function turn(n, v, quiet) {
@@ -669,14 +669,11 @@
     // Key Bend off (top bar / Settings): a LUMI's key wiggle never reaches the synth
     var bendBlocked = t === 0xE0 && !(App.midi && App.midi.bendOn);
     var free = !hubSending && !reflected && !bendBlocked && hasOut() && !/lumi/i.test(hubOutName() || '');
-    // LUMI PLAYS THE SYNTH (below): on the Synth pages a LUMI's keys go to the synth by
-    // that path only (never twice with Thru); a key still sounding there is released
-    // from any page
-    // 3.0: on EVERY page, by the one switch (js/rig.js: the LUMI plays soundLAB | Synth |
-    // Both). A LUMI's keys never take the raw Thru path (its MPE channels would land on
-    // sixteen Parts). Thru never sends a synth's OWN keys back to it (they played twice:
-    // once by the synth, once by the note that came back) unless midihub.loop says the
-    // synth's Local Control is off.
+    // LUMI PLAYS THE SYNTH (below), on every page, by the one switch (js/rig.js: the LUMI
+    // plays soundLAB | Synth | Both) and by that path only: never the raw Thru path (its MPE
+    // channels would land on sixteen Parts). Thru never sends a synth's OWN keys back to it
+    // (they played twice: once by the synth, once by the note that came back) unless
+    // midihub.loop says the synth's Local Control is off.
     var lb = lumiMsg(d, b);
     if (lb !== null) {
       if (lb && t === 0x90 && b[2] > 0 && rig() && rig().nudge) rig().nudge();
@@ -716,13 +713,12 @@
   }
 
   // ---- LUMI PLAYS THE SYNTH (2.6.6, the owner: "make the synth tab treat the LUMI
-  // keys as a controller for the MODX"). While a Synth page shows (Deck, Live, Hub) a
-  // LUMI's keys play the synth on this Hub's output like the synth's own keys. The
-  // LUMI's MPE channels fold into one. The hold pedal goes too, and a bend only while
-  // Key Bend is on; slide (CC 74 = the MODX's cutoff) and press (aftertouch) never reach
-  // the synth. Rules (a key split) still apply. Its octave buttons move the notes it
-  // sends; the Deck's Keyboard map shows where its two octaves sit
-  // (js/synthdeck-modx.js). Store midihub.lumiPlays (default on).
+  // keys as a controller for the MODX"). A LUMI's keys play the synth on this Hub's output
+  // like the synth's own keys. The LUMI's MPE channels fold into one. The hold pedal goes
+  // too, and a bend only while Key Bend is on; slide (CC 74 = the MODX's cutoff) and press
+  // (aftertouch) never reach the synth. Rules (a key split) still apply. Its octave buttons
+  // move the notes it sends; the bright frame on the MODX Wave page's keys shows where its
+  // two octaves sit (js/modxwave.js).
   // WHICH CHANNELS (2.7, the owner: "it registers ... but no sound from mod"): 2.6.6 sent
   // channel 1 only, believing the MODX's Multi mode plays every Keyboard Control Part
   // from it. It does not: over USB in Multi mode (the MODX's default) Part N hears only
@@ -730,12 +726,12 @@
   // MIDI In on the Channel corresponding to its Part Number"; only the MODX's own keys
   // and its USB TO DEVICE port play them all). So channel 1 reached Part 1 alone, muted
   // in his Performance. Now each LUMI message goes to the channel of EVERY Part the
-  // MODX's own keys play (Keyboard Control on, Parts 1-8, from the Deck's MODX read:
-  // SLDeckModx.keyParts) and the MODX filters by each Part's key range, Note Shift,
-  // Mute and Scene, as for its keys. A MODX not read yet: channels 1-8 while the read
-  // runs. Another synth, or a key split on the Hub (its Rules route the zones): channel
-  // 1 as before. A key's release, a pedal-up and a held note after leaving the page go
-  // to the channels its press went to (lumiSent). ----
+  // MODX's own keys play (App.modx.keyParts, js/modx.js) and the MODX filters by each
+  // Part's key range, Note Shift, Mute and Scene, as for its keys. A MODX whose sound is
+  // not known yet: channels 1-8 for the third of a second the reading takes. Another
+  // synth, or a key split on the Hub (its Rules route the zones): channel 1 as before.
+  // A key's release, a pedal-up and a held note go to the channels its press went to
+  // (lumiSent). ----
   // 3.0: the switch and the "right now" are js/rig.js's (every page; only into an output
   // soundLAB may trust, else the LUMI plays soundLAB: never a silent LUMI)
   function lumiPlaysOn() { var r = rig(); return r && r.keys ? r.keys() !== 'app' : g('lumiPlays', true) !== false; }
@@ -758,9 +754,7 @@
   function lumiChannels(d) {
     var sp = splitSpec(), port = String((d && d.port) || '').toLowerCase();
     if (sp && sp.on !== false && (!sp.port || port.indexOf(sp.port.toLowerCase()) >= 0)) return [0];
-    // the MODX Wave page, or the app it is linked to, knows the sound (js/modx.js); else the Synth page's read
-    var dm = window.SLDeckModx, parts = App.modx ? App.modx.keyParts() : null;
-    if (parts === null) parts = dm && typeof dm.keyParts === 'function' ? dm.keyParts() : null;
+    var parts = App.modx ? App.modx.keyParts() : null;
     if (parts === 'all') return [0, 1, 2, 3, 4, 5, 6, 7];
     return parts && parts.length ? parts.map(function (n) { return n - 1; }) : [0];
   }
@@ -797,10 +791,10 @@
     return true;
   }
   // ---- MOVE THE LUMI (2.8.3, the owner: "give me key controls here to move it around.
-  // snap to Cs"): the orange band on the Deck's Keyboard map moves the LUMI's two octaves on
-  // the synth by whole octaves (C to B, so it always starts on a C). soundLAB never presses
-  // the LUMI's own octave buttons (Gear sends a LUMI nothing, 2.7.6), so the Hub moves the
-  // notes it plays on the synth: every LUMI note goes out lumiShift() octaves away (the hold
+  // snap to Cs"): the bright frame on the MODX Wave page's keys moves the LUMI's two octaves
+  // on the synth by whole octaves (C to B, so it always starts on a C). soundLAB never presses
+  // the LUMI's own octave buttons (it sends a LUMI nothing but its lights), so the Hub moves
+  // the notes it plays on the synth: every LUMI note goes out lumiShift() octaves away (the hold
   // pedal and the bend as they are). midihub.lumiOct = the octaves asked for (kept);
   // lumiShift() = that, held so the LUMI's window now (App.midi.range(), which its own octave
   // buttons still move) stays inside the synth's notes 0-127. Bus 'midihub:lumishift'
@@ -826,16 +820,13 @@
   // bendRange, x the Bend strength slider), but a MODX Part plays a full-scale bend as its
   // own Pitch Bend Range, +/-2 in his sounds: one key of slide bent the MODX 1/24 of a half
   // step, nothing to hear. Now the half steps soundLAB hears go to every Part in that
-  // Part's own range (SLDeckModx.bendRange, from the Deck's MODX read; another synth or no
-  // read yet: +/-2, MIDI's default), and past it the bend stops at the Part's edge. Scale
+  // Part's own range (App.modx.bendRange, js/modx.js; another synth or a sound not known
+  // yet: +/-2, MIDI's default), and past it the bend stops at the Part's edge. Scale
   // Lock on: the bend lands only on scale notes and glides there (App.midi.scaleBend +
   // glide, js/midi.js), never to one the Parts cannot reach. The synth has one bend per
   // Part: the LUMI key that moved last speaks for all of them (its MPE channels fold).
   var lumiBends = new Map(), lumiAims = {}, lumiBendNow = 0, lumiWant = 0, thruNow = {}, thruAims = {};
-  function partBend(c) {
-    var dm = window.SLDeckModx, r = (App.modx && App.modx.bendRange(c + 1)) || (dm && typeof dm.bendRange === 'function' ? dm.bendRange(c + 1) : null);
-    return r || { up: 2, down: -2 };
-  }
+  function partBend(c) { return (App.modx && App.modx.bendRange(c + 1)) || { up: 2, down: -2 }; }
   // how far every Part that hears bends can go (the scale glide stays inside it)
   function bendRoom(chs) {
     var up = 24, down = -48;
@@ -1948,7 +1939,7 @@
   // ---- the API the Synth Deck (js/synthdeck.js) drives; also SLMidiHub.api ----
   var HUB_API = {
     lumiPlays: function (on) { return on === undefined ? lumiPlaysOn() : setLumiPlays(on); },
-    // 2.8.3: the octaves the LUMI's notes move on the synth (the Deck's band), and how far they can
+    // 2.8.3: the octaves the LUMI's notes move on the synth, and how far they can
     lumiShift: function (oct) { return oct === undefined ? lumiShift() : setLumiShift(oct); },
     lumiShiftRoom: lumiShiftRoom,
     playKey: playKey,                 // 3.1: the keyboard on the MODX Wave page
@@ -1967,7 +1958,7 @@
     knobHTML: knobHTML, arcPath: arcPath, wireKnobs: wireKnobs, renderControl: renderControl,
     cc: cc, sendCh: sendCh, send: send, sendProgram: sendProgram, progNum: progNum, paintProg: paintProg,
     hubOutId: hubOutId, hubOutName: hubOutName, hasOut: hasOut, midi: midi, get sysexOk() { var m = midi(); return !!(m && m.sysexOk); },
-    // Synth out from another page (the Deck / Live connection bar): the same store the select writes
+    // Synth out from another page (js/connect.js): the same store the select writes
     setOut: function (id) { pickOut(id == null || id === '' ? 'shared' : id); },
     toast: toast, esc: esc, clamp: clamp, hex: hex, parseHex: parseHex, decode: decode, noteName: noteName, ccName: ccName, view: view,
     cv: function () { return root && root.querySelector('.mh-cv'); }, root: function () { return root; }, els: function () { return els; }
@@ -1975,9 +1966,10 @@
 
   App.register('midihub', {
     init: init,
-    onShow: function () { paintPorts(); paintClock(); if (midi() && midi().supported && !midi().ready && App.store.get('midi.wanted', false)) midi().enable().then(paintPorts).catch(function () { }); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(); },
-    onHide: function () { plPause(); if (App.synthDeck && App.synthDeck.stop) App.synthDeck.stop(); releaseAll(); if (sustain) setSustain(false); flushHub('MIDI Hub left', true); kvFlush(); if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(false); },
+    onShow: function () { paintPorts(); paintClock(); if (midi() && midi().supported && !midi().ready && App.store.get('midi.wanted', false)) midi().enable().then(paintPorts).catch(function () { }); },
+    onHide: function () { plPause(); if (App.synthDeck && App.synthDeck.stop) App.synthDeck.stop(); releaseAll(); if (sustain) setSustain(false); flushHub('MIDI Hub left', true); kvFlush(); },
     onBack: function () { return !!(App.synthDeck && App.synthDeck.onBack && App.synthDeck.onBack()); },
+    onRemote: function (action) { return App.synthDeck && g('view', 'control') === 'control' ? App.synthDeck.remote(action) : false; },
     onKey: function (e) {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+Z is undo (js/synthdeck.js), never octave down
       if (e.code in KB_KEYS) { press(base() + KB_KEYS[e.code]); e.preventDefault(); }
@@ -1993,7 +1985,7 @@
     if (mod) Object.defineProperty(mod, 'transport', { enumerable: true, configurable: true, get: function () { return PL.song ? plTransport : null; } });
   })();
 
-  // test hook (Songs, the Synth Deck and the Synth tab call it too)
+  // test hook (Songs, the Synth Deck, Live sets and the LUMI's zone lights call it too)
   window.SLMidiHub = { decode: decode, applyRules: applyRules, PROFILES: PROFILES, parseHex: parseHex, hex: hex, get rules() { return rules(); },
     split: { get: splitSpec, set: setSplit, enable: enableSplit, text: splitText, rules: splitRules, defaultPort: defaultSplitPort }, get outId() { return hubOutId(); }, knob: function (cc) { return kv(cc); }, turn: turn,
     // the Player: load a file (name, ArrayBuffer) -> summary; play/pause/stop/seek(seconds)

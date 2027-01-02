@@ -66,11 +66,12 @@ run(async b => {
 
   console.log('# where Gear opens');
   const where = q => q.waitForFunction(() => window.App && App.active).then(() => q.evaluate(() => App.active));
-  let w = await open(b, { seed: { 'app.tab': 'deck' } }); const first = await where(w);
-  await w.evaluate(() => App.switchTo('deck')); await w.reload(); const second = await where(w); await w.context().close();
-  ok(first === 'modxwave' && second === 'deck', 'left on the Synth page before the update: soundLAB opens here once, and afterwards where it was left (' + first + ', ' + second + ')');
-  w = await open(b, { seed: { 'app.tab': 'quiz', 'app.gtab.ggear': 'deck' } }); const third = await where(w); await w.click('#tabbar .tabbar-btn[data-group="ggear"]'); const fourth = await where(w); await w.context().close();
-  ok(third === 'quiz' && fourth === 'modxwave', 'left on another page: it stays there, and the Gear button opens here the first time (' + third + ', ' + fourth + ')');
+  const toast = q => q.evaluate(() => { const t = document.getElementById('app-toast'); return t && !t.hidden ? t.textContent : ''; }), said = /Synth page is part of MODX Wave now/;
+  let w = await open(b, { seed: { 'app.tab': 'deck' } }); const first = await where(w), told = await toast(w);
+  await w.evaluate(() => App.switchTo('liveset')); await w.reload(); const second = await where(w); await w.context().close();
+  ok(first === 'modxwave' && said.test(told) && second === 'liveset', 'left on the old Synth page: soundLAB opens here and says where things are, afterwards where it was left (' + first + ', ' + second + ': ' + told + ')');
+  w = await open(b, { seed: { 'app.tab': 'quiz', 'app.gtab.ggear': 'deck' } }); const third = await where(w); await w.click('#tabbar .tabbar-btn[data-group="ggear"]'); const fourth = await where(w), told2 = await toast(w); await w.context().close();
+  ok(third === 'quiz' && fourth === 'modxwave' && said.test(told2), 'the Gear section remembered the old Synth page: it opens here and says so (' + third + ', ' + fourth + ')');
 
   console.log('# what is missing is said');
   const covers = async (o, want, more) => { const q = await open(b, o); await q.waitForFunction(() => window.App && App.active === 'modxwave'); await q.waitForFunction(w => new RegExp(w).test((document.querySelector('#mw-cover:not([hidden]) h2') || {}).textContent || ''), want, { timeout: 9000 }).catch(() => { }); const t = await q.evaluate(() => { const c = document.getElementById('mw-cover'); return { h: c.hidden ? '' : c.querySelector('h2').textContent, b: Array.from(c.querySelectorAll('button')).map(e => e.textContent), pe: getComputedStyle(document.getElementById('mw-stage')).pointerEvents }; }); ok(new RegExp(want).test(t.h) && t.pe === 'none', '“' + t.h + '”' + (t.b.length ? ' with ' + t.b.join(' / ') : '')); if (more) await more(q); ok(q.errs.length === 0, '   without an error' + (q.errs[0] ? ': ' + q.errs[0] : '')); await q.context().close(); };

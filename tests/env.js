@@ -15,9 +15,13 @@ const ch = process.env.CHROMIUM || '/opt/pw-browsers/chromium';
 //   - an output NAMED MODX or MONTAGE answers the question as a MODX8+ on the input of the
 //     same name, like the instrument does (`noIdentity: true` on the output = it stays
 //     silent, a MODX that is switched off);
-//   - the question itself (both forms) is not handed to any stand-in's own recorder.
-// A suite that tests the question (suite rig) sets window.__rawIdentity = true in its own
-// init script: then nothing is answered or hidden here and its own ports do the talking.
+//   - the question itself (both forms) is not handed to any stand-in's own recorder, and
+//     neither are the questions about ONE setting (F0 43 30 7F 1C 07 a a a F7: since 3.3
+//     soundLAB asks what the MODX's keys play as soon as a LUMI is there). They change
+//     nothing on the synth, and the suites count what does.
+// A suite that tests the questions (rig, modxwave, every one on tests/fake-modx.js) sets
+// window.__rawIdentity = true in its own init script: then nothing is answered or hidden
+// here and its own ports do the talking.
 // What the app shows of the question (the Hub's Monitor row, 'midi:out') is the app's own:
 // a suite that reads those waits for `App.rig.settled()` first.
 // soundLAB's CLOCK (3.0, js/clock.js) is the same kind of thing: its tempo goes to the
@@ -41,6 +45,7 @@ function modxAnswers() {
           if (inp) setTimeout(function () { if (inp.onmidimessage) inp.onmidimessage({ data: new Uint8Array(REPLY) }); }, 1);
           return undefined;
         }
+        if (!window.__rawIdentity && b && b.length === 10 && b[0] === 0xF0 && b[1] === 0x43 && (b[2] & 0xF0) === 0x30 && b[4] === 0x1C) return undefined;
         return send.apply(this, arguments);
       };
     }
@@ -85,10 +90,10 @@ try {
 module.exports = {
   ROOT: path.resolve(__dirname, '..'),
   URL: process.env.SL_URL || 'http://127.0.0.1:4573/index.html',
-  // 3.0: the Gear pages (Synth, Helix, Beat Pad) are pages of the one app again. gear.html
-  // (2.7.0-2.8.x: soundLAB Gear, a second page) only forwards to index.html, opened on the
-  // Gear tab (the Synth page, or the Gear page an old window was left on): the suites that
-  // test those pages start there, like an old link or shortcut does
+  // 3.0: the Gear pages (MODX Wave, Live sets, Helix, Beat Pad, MIDI) are pages of the one app
+  // again. gear.html (2.7.0-2.8.x: soundLAB Gear, a second page) only forwards to index.html,
+  // opened on the Gear tab (MODX Wave, or the Gear page an old window was left on, store
+  // app.lastTab.gear): the suites that test those pages start there, like an old link does
   GEAR_URL: (process.env.SL_URL || 'http://127.0.0.1:4573/index.html').replace(/index\.html(\?.*)?$/, 'gear.html$1'),
   CHROMIUM: fs.existsSync(ch) ? ch : undefined,
   AAPT: process.env.AAPT || ''

@@ -422,7 +422,7 @@
     }, 500);
   }
   App.on('midi:state', function () { autoProbe(); emit(); });
-  // it is still being found out which port the synth is on (the Synth page reads the MODX after that)
+  // it is still being found out which port the synth is on (js/modx.js reads the MODX after that)
   function looking() { return !!(probeT || lateT || probing); }
   // resolves once the look that starts by itself is over (suites wait for it before they count bytes)
   function settled() {

@@ -13,7 +13,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   const browser = await chromium.launch({ executablePath: env.CHROMIUM });
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   await ctx.addInitScript(() => {
-    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true')); localStorage.setItem('guitarlab.app.lastTab.gear', JSON.stringify('midihub'));
     localStorage.setItem('guitarlab.lights.on', 'false');
     localStorage.setItem('guitarlab.midi.outputId', JSON.stringify('lumi'));
     localStorage.setItem('guitarlab.midihub.profile', JSON.stringify('yamaha'));
@@ -26,7 +26,7 @@ function ok(c, msg) { if (c) console.log('  PASS', msg); else { fails++; console
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.GEAR_URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'midihub');
 
   // ---- test material (built in the page) ----
   await page.evaluate(() => {

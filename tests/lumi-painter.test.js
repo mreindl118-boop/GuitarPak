@@ -5,7 +5,7 @@
 // LUMI with SysEx; its colors equal App.colors (the screen); guide now/next;
 // the chord on Chords; page switches repaint (Fretboard, Jam's sounding
 // chord); keys pressed on the LUMI flash white; the octave buttons move the
-// window; brightness; Pads' own keys; the Synth pages' split zones per Part;
+// window; brightness; Pads' own keys; the Gear pages' split zones per Part;
 // a lease (LUMI practice) frame; LED scale off = dark; lights off / LUMI
 // Display off / closing the page hand the LUMI back (endAPIMode); a LUMI that
 // never answers or runs old firmware falls back to note messages; nothing but
@@ -24,6 +24,7 @@ async function newPage(browser, o) {
   o = o || {};
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   await ctx.addInitScript({ content: FAKE });
+  if (o.synth) await ctx.addInitScript({ path: require('path').join(__dirname, 'fake-modx.js') });
   await ctx.addInitScript((o) => {
     ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
     for (const k in (o.seed || {})) localStorage.setItem('guitarlab.' + k, JSON.stringify(o.seed[k]));
@@ -33,6 +34,12 @@ async function newPage(browser, o) {
     const inp = { id: 'in1', name, state: 'connected', onmidimessage: null };
     const out = { id: 'out1', name, state: 'connected', send: b => { window.__sent.push(Array.from(b)); if (!o.notLumi) dev.receive(Uint8Array.from(b)); } };
     const access = { inputs: new Map([['in1', inp]]), outputs: new Map([['out1', out]]), sysexEnabled: o.sysex !== false, onstatechange: null };
+    if (o.synth) {                                            // a MODX beside it that says what its keys play (tests/fake-modx.js)
+      const M = window.FakeModx.create({ name: 'One Part', parts: [{ name: 'Piano' }] }), min = { id: 'in2', name: 'MODX-1', state: 'connected', onmidimessage: null };
+      window.__rawIdentity = true; window.__synth = [];
+      access.inputs.set('in2', min);
+      access.outputs.set('out2', { id: 'out2', name: 'MODX-1', state: 'connected', send: b => { window.__synth.push(Array.from(b)); M.take(Array.from(b)).forEach(a => setTimeout(() => min.onmidimessage && min.onmidimessage({ data: new Uint8Array(a) }), 1)); } });
+    }
     navigator.requestMIDIAccess = () => Promise.resolve(access);
     const feed = d => { if (inp.onmidimessage) inp.onmidimessage({ data: d }); };
     window.__key = (n, on) => feed(new Uint8Array(on ? [0x90, n, 100] : [0x80, n, 0]));
@@ -220,14 +227,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ok(r.lit === 8 && r.pad === 8 && r.screen, 'Pads: only its 8 pad keys, each in its pad\'s on-screen tint, on a dark LUMI (no night-mode setting needed)');
   ok(r.back, 'leaving Pads: the scale is back');
 
-  console.log('# Synth pages: split zones colored per Part');
-  // 3.0: the Synth pages are pages of the one app again, so the ONE painter shows a key split's zones
-  // on the LUMI (2.7.0-2.8.11 had them in a second document, which was told to send the LUMI nothing).
-  // Opened here through the old Gear link, which lands on the Synth page.
-  const gear = await newPage(browser, { url: env.GEAR_URL });
-  await gear.page.waitForFunction(() => App.midi.painter.state === 'on', null, { timeout: 15000 });
+  console.log('# the pages about the synth: split zones colored per Part');
+  // The ONE painter shows a key split's zones on the LUMI (js/lumi-zones.js; the whole rule: suite lumizones). Opened
+  // here through the old Gear link, which lands in the Gear section.
+  const gear = await newPage(browser, { url: env.GEAR_URL, synth: true, seed: { 'rig.keys': 'synth', 'mw.landed': true } });
+  await gear.page.waitForFunction(() => App.midi.painter.state === 'on' && App.rig.keysToSynth(), null, { timeout: 15000 });
   r = await gear.page.evaluate(async () => {
-    App.switchTo('deck');
+    App.switchTo('modxwave');
+    for (let i = 0; i < 100 && !(App.modx.keyParts() && App.modx.keyParts().length); i++) await new Promise(res => setTimeout(res, 50));
     await new Promise(res => setTimeout(res, 300));
     const before = same(__keys(), __want(48, __cmaj));
     SLMidiHub.split.set({ at: 60, parts: [2], port: 'LUMI', on: true });
@@ -246,12 +253,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     o.starts = __dev.apiStarts;
     return o;
   });
-  ok(r.before, 'Synth page with no split: the app\'s normal lights');
+  ok(r.before, 'the MODX Wave page, one Part on every key: the app\'s normal lights');
   ok(r.low && r.high, 'a key split (below C4 -> Part 2): the LUMI lights each zone in its Part\'s keyboard-map color');
   ok(r.live, 'the Live sets page shows the same zones');
   ok(r.off && r.away, 'split removed, and on the Neck page: the normal lights again');
   ok(r.starts === 1, 'one light program for the whole visit: the painter started once (' + r.starts + ')');
-  ok(gear.errs.length === 0, 'no page errors on the Synth pages: ' + gear.errs.join(' | '));
+  ok(gear.errs.length === 0, 'no page errors on the Gear pages: ' + gear.errs.join(' | '));
   await gear.ctx.close();
 
   console.log('# LED scale off = dark; lights off / Display off = the LUMI\'s own program');

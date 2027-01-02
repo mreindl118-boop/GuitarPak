@@ -5,8 +5,8 @@ const fs = require('fs'), path = require('path'), env = require('./env');
 let checks = 0;
 function ok(value, message) { if (!value) throw new Error(message); checks++; console.log('  PASS', message); }
 // 3.0: one app, so one matrix. The gear pages (modxwave, deck, liveset, midihub, helix, beatpad) are pages like any other.
-const gearPages = ['modxwave', 'deck', 'liveset', 'midihub', 'helix', 'beatpad'];
-const pages = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'modxwave', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory', 'settings'];
+const gearPages = ['modxwave', 'liveset', 'midihub', 'helix', 'beatpad'];
+const pages = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'modxwave', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory', 'settings'];
 async function switchTo(page, name) {
   await page.evaluate(name => App.switchTo(name), name);
   await page.waitForFunction(name => App.active === name, name);

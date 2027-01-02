@@ -154,10 +154,8 @@ clef is Tabler.
 
 `[hidden] { display: none !important; }` is in `css/style.css`. Before 3.0 any class with a
 display of its own (`.row`, `label.field`, ...) beat the attribute, and parts meant to be folded
-away stayed on the page. To hide a thing, set `hidden`. Do not add a class to fight the rule; the
-one place that shows a hidden element on purpose says so in its own rule (`js/synthtab.js`, the
-Synth page borrowing the MIDI page's Control view). Suite `gear` sweeps every page, sheet and
-menu for a hidden element that is still on screen.
+away stayed on the page. To hide a thing, set `hidden`. Do not add a class to fight the rule. Suite
+`gear` sweeps every page, sheet and menu for a hidden element that is still on screen.
 
 ## Layout
 

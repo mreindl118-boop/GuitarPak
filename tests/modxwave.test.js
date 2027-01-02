@@ -14,7 +14,7 @@ run(async b => {
   await p.waitForFunction(() => window.App && App.active === 'piano');
   await p.click('#tabbar [data-group="ggear"], #tabbar .tabbar-btn:last-child');
   const first = await p.evaluate(async () => ({ page: App.active, pills: Array.from(document.querySelectorAll('#subnav .subtab')).map(e => e.textContent.trim()), h1: document.querySelectorAll('#panel-modxwave h1').length }));
-  ok(first.page === 'modxwave' && first.pills[0] === 'MODX Wave' && first.pills.includes('Synth') && first.h1 === 1, 'Gear opens on MODX Wave the first time, and the older Synth page is still beside it (' + first.pills.join(' | ') + ')');
+  ok(first.page === 'modxwave' && first.pills.join('|') === 'MODX Wave|Live sets|Helix|Beat Pad|MIDI' && first.h1 === 1, 'Gear opens on MODX Wave, the first of its five pages (' + first.pills.join(' | ') + ')');
   const cov = await p.evaluate(async () => { const seen = new Set(), w = []; while (App.modx.state() !== 'ready' && w.length < 900) { const c = document.getElementById('mw-cover'), h = c.querySelector('h2'), i = c.querySelector('.mw-load i'); if (!c.hidden && h) { seen.add(h.textContent); if (/Reading/.test(h.textContent)) w.push(parseFloat(i.style.width) || 0); } await __wait(20); } return { seen: [...seen], w }; });
   ok(cov.seen.includes('Reading the sound') && cov.w.length > 3 && Math.max(...cov.w) <= 100 && cov.w[cov.w.length - 1] > 50, 'while it reads, the page says so with a bar that fills (' + cov.seen.join(', ') + '; last ' + cov.w[cov.w.length - 1] + ' %)');
   ok(await ready(p) > 0, 'the sound is read'); await p.waitForTimeout(80);

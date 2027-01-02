@@ -91,7 +91,7 @@
   // the next scale note the same way (C major, from C: a half step up = D); glide()
   // slides the sound there (GLIDE_MS per half step) instead of jumping. Scale Lock off =
   // the bend as played. Used by soundLAB's own sound (midi:bend), the LUMI's bend colors
-  // and the MIDI Hub's synth (js/midihub.js: the LUMI on the Synth pages, Thru). The note
+  // and the MIDI Hub's synth (js/midihub.js: the LUMI on the synth, Thru). The note
   // a bend works on = the key held on that port + channel (heldNote: a LUMI gives each key
   // its own channel; on one channel, the key pressed last).
   var GLIDE_MS = 50, GLIDE_TICK = 10, glides = {}, rawHeld = {}, chanAim = {};
@@ -248,8 +248,7 @@
   function muted() { return voiceMode() === 'off'; }
   // 3.0: js/rig.js is the ONE rule for "who sounds this key" (a LUMI that plays the synth,
   // a keyboard Thru passes on, a window that is not driving the gear): rig.quiet(port).
-  // The per-page mutes (App.midi.mute / muteFrom: the Hub, the Synth pages, the Gear
-  // panel each held their own) are gone with it.
+  // No page mutes anything by itself (until 2.8 three of them did).
   function rigQuiet(name) { var r = rig(); return !!(r && r.quiet && r.quiet(name || '')); }
   function mutedFrom(name) { return muted() || (voiceMode() === 'auto' && selfSounding(name)) || rigQuiet(name); }
 
@@ -341,7 +340,7 @@
   // INPUT CLAIM (the controller remote, js/remote.js): ONE fn(bytes, {portId,
   // port}) -> true = this channel message is a remote gesture (a learned pedal
   // or button, the reserved double-tap key) and goes NOWHERE else: no
-  // 'midi:raw' (Thru, Woodshed grading, the Deck), no filter, no dispatch.
+  // 'midi:raw' (Thru, Woodshed grading, the MODX), no filter, no dispatch.
   // The release of a note the app already received is never claimed.
   var inputClaim = null, claimAllPorts = null;
   // REMOTE ON EVERY PORT: with ONE keyboard chosen as the input, a pedal or
@@ -594,7 +593,7 @@
   // output was selected: a synth or a MIDI box there got the "lights" as note-ons and
   // PLAYED them. Now: the LUMI (pinned, selected or found by name); another LED keyboard
   // only when its lights were switched on FOR THAT KEYBOARD (lights.other = its port
-  // name, written by the Lights sheet's On) and it is not the Synth pages' output; and
+  // name, written by the Lights sheet's On) and it is not the MIDI page's output; and
   // only in the window that drives the gear (js/rig.js).
   function rigOwner() { var r = rig(); return !r || r.owner === true; }
   function otherLedRoute() {

@@ -16,7 +16,7 @@ const J = JSON.stringify;
   const browser = await chromium.launch({ executablePath: env.CHROMIUM, args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   await ctx.addInitScript(() => {
-    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
+    ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true')); localStorage.setItem('guitarlab.app.lastTab.gear', JSON.stringify('midihub'));
     localStorage.setItem('guitarlab.lights.on', 'false');
     localStorage.setItem('guitarlab.midi.outputId', JSON.stringify('lumi'));
     localStorage.setItem('guitarlab.midihub.profile', JSON.stringify('yamaha'));
@@ -36,7 +36,7 @@ const J = JSON.stringify;
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.GEAR_URL);
-  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'deck');
+  await page.waitForFunction(() => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === 'midihub');
 
   console.log('# mount (deck or standalone) + silence');
   const m = await page.evaluate(() => {

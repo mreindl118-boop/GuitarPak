@@ -1,15 +1,15 @@
 // CONTROLLER REMOTE on the runner pages: the fretboard runner (pages
 // fretboard / tab / notation, js/fretboard.js), the Songs player
 // (js/songs.js), one-minute chord changes on Chords (js/chords.js), Live
-// sets (js/synthlive.js) and the Deck (js/synthtab.js). onRemote next / back /
-// stop does what the on-screen buttons do (Play / Pause, reset, +1 change,
-// Next › / ‹ Prev, program Prev / Next through the deck's funnel), 'nothing here'
+// sets (js/synthlive.js) and the MIDI page's Controls (js/synthdeck.js). onRemote next /
+// back / stop does what the on-screen buttons do (Play / Pause, reset, +1 change,
+// Next › / ‹ Prev, program Prev / Next through the page's one funnel), 'nothing here'
 // returns false, a learned CC works end to end (claimed: it never reaches
 // 'midi:raw' — so a foot switch learned on the same CC steps a Live set once,
 // not twice), the foot-switch Learn says the remote's pedal cannot be learned
 // (and times out), and the reserved double-tap key is claimed only where
 // remoteKey allows it (the runners and Songs only while the lowest key is
-// not a lit target) — on Chords, Live sets and the Deck the key plays.
+// not a lit target) — on Chords, Live sets and the MIDI page the key plays.
 // Where nothing happens, a page that toasted its reason answers false (no
 // success HUD), so the remote adds neither its own note nor the sound hint.
 const { chromium } = require('playwright');
@@ -26,18 +26,20 @@ const TAB_C = ['e|--0--1--3--5--|', 'B|--------------|', 'G|--------------|', 'D
 // a song handed over from MIDI (App.songs.load) with an empty bar 2: a loop of bar 2 alone has nothing to play
 const GAP = { name: 'Gap', srcType: 'midi', bars: 3, steps: [{ notes: [{ s: 5, f: 0, midi: 64 }], bar: 0 }, { notes: [{ s: 5, f: 1, midi: 65 }], bar: 2 }] };
 
-async function newPage(browser, seed, gear) { // gear: soundLAB Gear (gear.html, 2.7.0) for the Live set and Deck blocks
+async function newPage(browser, seed, gear) { // gear: starts in the Gear section, for the Live set and MIDI page blocks
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, serviceWorkers: 'block' });
   await ctx.addInitScript((seed) => {
     ['help.seen', 'help.done', 'qz.landed', 'midi.wanted'].forEach(k => localStorage.setItem('guitarlab.' + k, 'true'));
     localStorage.setItem('guitarlab.lights.on', 'false');
     localStorage.setItem('guitarlab.midi.outputId', JSON.stringify('lumi'));
     localStorage.setItem('guitarlab.midihub.profile', JSON.stringify('yamaha'));
+    localStorage.setItem('guitarlab.app.lastTab.gear', JSON.stringify('liveset'));
     for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
     window.__wait = ms => new Promise(r => setTimeout(r, ms));
     window.__q = s => document.querySelector(s);
-    window.__raw = []; window.__notes = []; window.__ev = []; window.__guide = []; window.__plucks = 0; window.__slots = 0;
+    window.__raw = []; window.__notes = []; window.__ev = []; window.__guide = []; window.__plucks = 0;
     window.__by = { lumi: [], modx1: [] };
+    Object.defineProperty(window, '__slots', { get: () => window.__by.modx1.filter(b => /^192 /.test(b)).length });   // a slot that loads = one Program Change
     const mk = (id, name) => ({ id, name, type: 'output', state: 'connected', send: b => { const a = Array.from(b); if (a[0] < 0xF0) window.__by[id].push(a.join(' ')); } });
     const outs = new Map([['lumi', mk('lumi', 'LUMI Keys BLOCK')], ['modx1', mk('modx1', 'MODX-1')]]);
     const modxIn = { id: 'mi', name: 'MODX-1', type: 'input', state: 'connected', onmidimessage: null };
@@ -56,13 +58,12 @@ async function newPage(browser, seed, gear) { // gear: soundLAB Gear (gear.html,
       App.on('midi:raw', d => __raw.push(d.bytes.join(' ')));
       App.on('midi:note', d => __notes.push((d.on ? 'on ' : 'off ') + d.midi));
       App.on('remote', d => __ev.push(d.action + ':' + d.via + ':' + (d.handled ? 1 : 0)));
-      App.on('synthlive:slot', () => { __slots++; });
     });
   }, seed || {});
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(gear ? env.GEAR_URL : env.URL);
-  await page.waitForFunction(home => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === home && App.remote, gear ? 'deck' : 'quiz');
+  await page.waitForFunction(home => window.App && App.midi && App.midi.ready && App.midi.hasOutput && App.active === home && App.remote, gear ? 'liveset' : 'quiz');
   await page.evaluate(() => App.rig.settled());   // soundLAB's own question to the synth is answered: the answer is raw MIDI too
   // the key-light guide and the plucked voice: what the runners do, seen from outside
   await page.evaluate(() => {
@@ -328,38 +329,30 @@ async function newPage(browser, seed, gear) { // gear: soundLAB Gear (gear.html,
   });
   ok(lk.notes.join('|') === 'on 48|off 48|on 48|off 48' && !lk.ev.length && lk.slot === lk.s0, 'a double-tap on the lowest key just plays it twice here (no remote action): ' + J(lk));
 
-  console.log('# the Deck');
+  console.log('# the MIDI page, Controls: the pedal steps the program');
   const dk = await page.evaluate(async () => {
-    const o = {};
-    App.switchTo('deck'); await __wait(400); __by.lumi.length = 0;
-    o.key = App.remoteKeyPage();
-    o.stop = __ra('stop');
-    const s0 = SLSynthLive.slot(); __by.modx1.length = 0;
-    o.next = __ra('next'); o.slot = [s0, SLSynthLive.slot()]; o.bytes = __by.modx1.slice();
-    await __wait(200); o.back = __ra('back'); o.slotB = SLSynthLive.slot();
-    await __wait(150); o.active = !!__q('#panel-deck .st-slot.active[data-lvslot="' + SLSynthLive.slot() + '"]');
-    // the preset builder sheet is a form in progress
-    __q('#st-save').click(); await __wait(50); o.sheetOpen = !__q('#st-sheet').hidden; o.sheet = __ra('next');
-    __q('#st-sheetclose').click(); await __wait(30);
-    // no Live set: the program steps, through the deck's funnel
-    App.store.set('synthtab.live', null); SLSynthTab.render(); await __wait(50);
-    await __wait(200); const pc0 = App.synthDeck.perform.now().pc; __by.modx1.length = 0;
-    o.pnext = __ra('next'); o.pc1 = App.synthDeck.perform.now().pc; o.pbytes = __by.modx1.slice(); o.now = __txt('#st-nowname');
-    o.pback = __ra('back'); o.pc2 = App.synthDeck.perform.now().pc; o.pc0 = pc0;
-    o.lumi = __by.lumi.length;
-    // end to end on the Deck
-    await __wait(300); __ev.length = 0; __press(86); await __wait(60); o.e2e = [App.synthDeck.perform.now().pc, __hud(), __ev[0]];
+    const o = {}, pc = () => SLMidiHub.api.progNum();
+    App.switchTo('midihub'); SLMidiHub.api.view('control'); await __wait(300); __by.lumi.length = 0;
+    o.key = App.remoteKeyPage(); o.stop = __ra('stop');
+    o.pc0 = pc(); __by.modx1.length = 0;
+    o.next = __ra('next'); o.pc1 = pc(); o.bytes = __by.modx1.slice(); o.now = __txt('#sdk-nowname');
+    o.back = __ra('back'); o.pc2 = pc(); o.lumi = __by.lumi.length;
+    await __wait(300); __ev.length = 0; __press(86); await __wait(60); o.e2e = [pc(), __hud(), __ev[0]];
+    // another view of the page has no Next button: nothing to move on
+    SLMidiHub.api.view('monitor'); await __wait(50); o.other = [__ra('next'), pc()]; SLMidiHub.api.view('control');
+    // the Map's Learn waits for a control of the synth: a pedal press must not change the sound under it
+    o.learnOn = App.synthDeck.learn('sus', true, 'num') !== false && App.synthDeck.learning;
+    __clearToast(); o.learn = [__ra('next'), pc(), __toast()];
+    App.synthDeck.learn('sus', false); o.after = [App.synthDeck.learning, __ra('next'), pc()];
     return o;
   });
-  ok(dk.key === false, 'the Deck does not reserve the lowest key');
-  ok(dk.stop === false, 'STOP: nothing to end on the Deck');
-  ok(dk.slot[0] === 3 && dk.next === 'Live Set 1-1' && dk.slot[1] === 0 && dk.bytes.join('|') === '176 0 62|176 32 0|192 0', 'with a Live set: NEXT steps the set like its foot switch (wraps to slot 1): ' + J([dk.next, dk.slot, dk.bytes]));
-  ok(dk.back === 'Live Set 1-4' && dk.slotB === 3 && dk.active, 'BACK steps the set back; the Deck’s grid marks the slot');
-  ok(dk.sheetOpen && dk.sheet === false, 'the preset builder sheet open: the remote leaves it alone');
-  ok(dk.pnext && dk.pc1 === dk.pc0 + 1 && dk.pbytes.some(b => /^192 /.test(b)) && dk.pnext === dk.now, 'no Live set: NEXT = the program Next (Bank + PC on the Part), the HUD names it: ' + J([dk.pnext, dk.pc0, dk.pc1, dk.pbytes]));
-  ok(dk.pback && dk.pc2 === dk.pc0, 'BACK = the program Prev');
-  ok(dk.lumi === 0, 'nothing reached the LUMI');
-  ok(dk.e2e[0] === dk.pc0 + 1 && dk.e2e[1] && dk.e2e[2] === 'next:cc:1', 'CC 86 on the Deck steps the program: ' + J(dk.e2e));
+  ok(dk.key === false && dk.stop === false, 'the lowest key is not reserved there, and STOP has nothing to end');
+  ok(dk.next && dk.pc1 === dk.pc0 + 1 && dk.bytes.some(b => /^192 /.test(b)) && dk.next === dk.now, 'NEXT = the program Next (Bank + PC on the Part), the HUD names it: ' + J([dk.next, dk.pc0, dk.pc1, dk.bytes]));
+  ok(dk.back && dk.pc2 === dk.pc0 && dk.lumi === 0, 'BACK = the program Prev; nothing reached the LUMI');
+  ok(dk.e2e[0] === dk.pc0 + 1 && dk.e2e[1] && dk.e2e[2] === 'next:cc:1', 'CC 86 there steps the program: ' + J(dk.e2e));
+  ok(dk.other[0] === false && dk.other[1] === dk.pc0 + 1, 'in another view of the page (Monitor) the pedal leaves the program alone');
+  ok(dk.learnOn === true && dk.learn[0] === false && dk.learn[1] === dk.pc0 + 1 && /Learn is listening/.test(dk.learn[2]), 'while Learn listens a pedal press steps nothing and says why: ' + dk.learn[2]);
+  ok(dk.after[0] === false && typeof dk.after[1] === 'string' && dk.after[2] === dk.pc0 + 2, 'after Learn the pedal steps again: ' + J(dk.after));
 
   ok(!errs.length, 'no page errors (soundLAB Gear): ' + errs.join(' | '));
   await ctx.close();
@@ -450,39 +443,23 @@ async function newPage(browser, seed, gear) { // gear: soundLAB Gear (gear.html,
   ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'synthtab.live': LIVE, 'midihub.outId': 'lumi' }, true));
   const rf = await page.evaluate(async () => {
     const o = {};
-    App.switchTo('deck'); await __wait(400);
+    await __wait(300);
     __clearToast(); o.lv = __ra('next'); o.lvToast = __toast(); o.slot = SLSynthLive.slot();
-    // two pedal presses 300 ms apart: the deck skips the repeat toast, the page says it again
+    // two pedal presses 300 ms apart: the funnel skips the repeat toast, the page says it again
     await __wait(500); __ev.length = 0; __clearToast(); __press(86); await __wait(300); __clearToast(); __press(86); await __wait(60);
     o.lvTwice = [__toast(), __hud(), __ev.slice(), SLSynthLive.slot()];
-    App.store.set('synthtab.live', null); SLSynthTab.render(); await __wait(500);
-    __clearToast(); const pc0 = App.synthDeck.perform.now().pc; o.pg = __ra('next'); o.pgToast = __toast(); o.pc = [pc0, App.synthDeck.perform.now().pc];
+    App.switchTo('midihub'); SLMidiHub.api.view('control'); await __wait(500);
+    const pc = () => SLMidiHub.api.progNum(), pc0 = pc(); __clearToast(); o.pg = __ra('next'); o.pgToast = __toast(); o.pc = [pc0, pc()];
     await __wait(500); __ev.length = 0; __clearToast(); __press(86); await __wait(300); __clearToast(); __press(86); await __wait(60);
-    o.pgTwice = [__toast(), __hud(), __ev.slice(), App.synthDeck.perform.now().pc];
+    o.pgTwice = [__toast(), __hud(), __ev.slice(), pc()];
     o.lumi = __by.lumi.length;
     return o;
   });
   ok(rf.lv === false && /Not sent/.test(rf.lvToast) && rf.slot === null, 'a refused Live step answers false (nothing moved), the toast says why, the slot stays: ' + J([rf.lv, rf.lvToast]));
   ok(/Not sent/.test(rf.lvTwice[0]) && !rf.lvTwice[1] && rf.lvTwice[2].join() === 'next:cc:0,next:cc:0' && rf.lvTwice[3] === null, 'two refused pedal presses 300 ms apart: the second still shows why (not "Nothing to move on" or the sound hint), no HUD: ' + J(rf.lvTwice));
-  ok(rf.pg === false && /Not sent/.test(rf.pgToast) && rf.pc[0] === rf.pc[1], 'a refused program step answers false, nothing moves');
+  ok(rf.pg === false && /Not sent: .*under Synth out/.test(rf.pgToast) && rf.pc[0] === rf.pc[1], 'a refused program step on the MIDI page answers false, nothing moves, the toast names the place to fix it: ' + rf.pgToast);
   ok(/Not sent/.test(rf.pgTwice[0]) && !rf.pgTwice[1] && rf.pgTwice[2].join() === 'next:cc:0,next:cc:0' && rf.pgTwice[3] === rf.pc[0], 'the program step, twice from a pedal: the refusal shows both times, no HUD: ' + J(rf.pgTwice));
   ok(rf.lumi === 0, 'nothing reached the LUMI');
-  ok(!errs.length, 'no page errors: ' + errs.join(' | '));
-  await ctx.close();
-
-  console.log('# the Deck while its Map Learn listens');
-  ({ ctx, page, errs } = await newPage(browser, { 'remote.map': MAP, 'synthtab.live': LIVE }, true));
-  const ml = await page.evaluate(async () => {
-    App.switchTo('deck'); await __wait(400);
-    const o = {};
-    o.learnOn = App.synthDeck.learn('sus', true, 'num') !== false && App.synthDeck.learning;
-    __clearToast(); o.r = __ra('next'); o.toast = __toast(); o.slot = SLSynthLive.slot();
-    App.synthDeck.learn('sus', false); o.learnOff = App.synthDeck.learning;
-    await __wait(300); o.r2 = __ra('next'); o.slot2 = SLSynthLive.slot();
-    return o;
-  });
-  ok(ml.learnOn === true && ml.r === false && /Map Learn is listening/.test(ml.toast) && ml.slot === null, 'while the Map Learn listens, a remote press does not step the set and says why: ' + ml.toast);
-  ok(ml.learnOff === false && typeof ml.r2 === 'string' && ml.slot2 === 0, 'after Learn the remote steps again: ' + ml.r2);
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await ctx.close();
 

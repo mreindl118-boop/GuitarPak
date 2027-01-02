@@ -110,17 +110,18 @@
     return M;
   }
   /* In a page (an init script, before the app loads): the owner's ports with this MODX behind the MIDI box, a LUMI, a
-   * Helix, and the MODX's USB ports, listed and dead. o.lag = ms until an answer (default 2). It leaves:
+   * Helix, and the MODX's USB ports, listed and dead. o.lag = ms until an answer (default 2); o.ports = other names
+   * instead (an iPad: ['MODX Port1', ...], the same in both directions; o.out and o.in name the MODX's). It leaves:
    *   window.__modx = M (its log, val, put, ...), M.do(bytes list) = what the MODX itself sends out,
    *   window.__by[port name] = every message a port was sent, window.__in(port name, bytes) = a message from a port.
    */
   function plug(M, o) {
     o = o || {}; window.__rawIdentity = true; window.__modx = M; window.__by = {};
     var out = o.out || 'MIDIOUT3 (U6MIDI Pro)', inn = o.in || 'MIDIIN2 (U6MIDI Pro)', I = {};
-    var ins = ['U6MIDI Pro', 'MIDIIN2 (U6MIDI Pro)', 'MIDIIN3 (U6MIDI Pro)', 'MODX-1', 'Helix Stadium MIDI', 'ROLI LUMI Keys BLOCK'].filter(function (n) { return !(o.without || []).some(function (w) { return n.indexOf(w) >= 0; }); }).map(function (n, i) { return (I[n] = { id: 'input-' + i, name: n, state: 'connected', onmidimessage: null }); });
+    var ins = (o.ports || ['U6MIDI Pro', 'MIDIIN2 (U6MIDI Pro)', 'MIDIIN3 (U6MIDI Pro)', 'MODX-1', 'Helix Stadium MIDI', 'ROLI LUMI Keys BLOCK']).filter(function (n) { return !(o.without || []).some(function (w) { return n.indexOf(w) >= 0; }); }).map(function (n, i) { return (I[n] = { id: 'input-' + i, name: n, state: 'connected', onmidimessage: null }); });
     function say(b, ms) { setTimeout(function () { var p = I[inn]; if (!M.off && p && p.onmidimessage) p.onmidimessage({ data: new Uint8Array(b) }); }, ms || 0); }
     M.do = function (list) { list.forEach(function (b, i) { say(b, i); }); };
-    var outs = ['Microsoft GS Wavetable Synth', 'U6MIDI Pro', 'MIDIOUT2 (U6MIDI Pro)', 'MIDIOUT3 (U6MIDI Pro)', 'MODX-1', 'Helix Stadium MIDI', 'ROLI LUMI Keys BLOCK'].filter(function (n) { return !(o.without || []).some(function (w) { return n.indexOf(w) >= 0; }); }).map(function (n, i) {
+    var outs = (o.ports || ['Microsoft GS Wavetable Synth', 'U6MIDI Pro', 'MIDIOUT2 (U6MIDI Pro)', 'MIDIOUT3 (U6MIDI Pro)', 'MODX-1', 'Helix Stadium MIDI', 'ROLI LUMI Keys BLOCK']).filter(function (n) { return !(o.without || []).some(function (w) { return n.indexOf(w) >= 0; }); }).map(function (n, i) {
       return { id: 'output-' + i, name: n, state: 'connected', send: function (b) { var a = Array.from(b); (window.__by[n] = window.__by[n] || []).push(a); if (n === out && !M.off) M.take(a).forEach(function (r) { say(r, o.lag === undefined ? 2 : o.lag); }); } };
     });
     var access = window.__access = { inputs: new Map(ins.map(function (p) { return [p.id, p]; })), outputs: new Map(outs.map(function (p) { return [p.id, p]; })), sysexEnabled: true, onstatechange: null };

@@ -16,16 +16,15 @@
 // ports new ids (never another device), one window drives the gear and the window that is
 // used takes it, the lowest-key double-tap starts switched off once, the My gear sheet.
 const { chromium } = require('playwright');
-const fs = require('fs'), path = require('path');
+const path = require('path');
 const env = require('./env');
 let fails = 0, checks = 0;
 function ok(c, msg) { checks++; if (c) console.log('  PASS', msg); else { fails++; console.log('  FAIL', msg); } }
 const J = JSON.stringify;
-const SYX = Array.from(fs.readFileSync(path.join(__dirname, 'fixtures', 'modx-rule-readback.syx')));
 const OUT3 = 'MIDIOUT3 (U6MIDI Pro)', IN2 = 'MIDIIN2 (U6MIDI Pro)';
 
 // the stand-in rig, in every page of a context (each page = its own computer side of the cables)
-function rigScript({ syx, seed, wanted }) {
+function rigScript({ seed, wanted }) {
   window.__rawIdentity = true;                       // tests/env.js: this suite's own ports do the talking
   if (!sessionStorage.getItem('rig.seeded')) {       // once per tab (a reload keeps what the app saved)
     sessionStorage.setItem('rig.seeded', '1');
@@ -35,20 +34,15 @@ function rigScript({ syx, seed, wanted }) {
       for (const k in seed) localStorage.setItem('guitarlab.' + k, JSON.stringify(seed[k]));
     }
   }
-  const msgs = []; let st = -1;
-  for (let i = 0; i < syx.length; i++) { if (syx[i] === 0xF0) st = i; else if (syx[i] === 0xF7 && st >= 0) { msgs.push(syx.slice(st, i + 1)); st = -1; } }
   window.__by = {}; window.__modxOn = true; window.__asks = 0;
   const inp = (id, name) => ({ id, name, state: 'connected', onmidimessage: null });
   const I = { i1: inp('i1', 'U6MIDI Pro'), i2: inp('i2', 'MIDIIN2 (U6MIDI Pro)'), i3: inp('i3', 'MIDIIN3 (U6MIDI Pro)'), im: inp('im', 'MODX-1'), il: inp('il', 'ROLI LUMI Keys BLOCK') };
   const feed = (port, b, ms) => setTimeout(() => { if (port.onmidimessage) port.onmidimessage({ data: new Uint8Array(b) }); }, ms || 1);
-  // the MODX8+ behind OUT 3: its answers come back on IN 2 (only while it is switched on). It
-  // answers "who are you?" only as F0 7E 00 06 01 F7, like the real one (suite modxreal has
-  // the rest of what was measured: its speed, its clock, its answers in the middle of a read)
-  const modx = (a) => {
-    if (!window.__modxOn) return;
-    if (a.length === 6 && a[0] === 0xF0 && a[1] === 0x7E && a[2] === 0x00 && a[3] === 0x06 && a[4] === 0x01) { feed(I.i2, [0xF0, 0x7E, 0x00, 0x06, 0x02, 0x43, 0x00, 0x41, 0x6A, 0x06, 0x00, 0x00, 0x00, 0x7F, 0xF7], 3); return; }
-    if (a[0] === 0xF0 && a[1] === 0x43 && (a[2] & 0xF0) === 0x20 && a[6] === 0x0E && a[7] === 0x25) msgs.forEach((m, i) => feed(I.i2, m, 3 + i * 0.2));
-  };
+  // the MODX8+ behind OUT 3 (tests/fake-modx.js: what it is asked, it answers; "who are you?" only as F0 7E 00 06 01 F7,
+  // like the real one): its answers come back on IN 2, only while it is switched on. Suite modxreal has the rest of what
+  // was measured: its speed, its clock, its answers in the middle of a read
+  const M = window.__modx = FakeModx.create({ name: 'Made Up One' });
+  const modx = (a) => { if (window.__modxOn) M.take(a).forEach(r => feed(I.i2, r, 3)); };
   const out = (id, name, dev) => ({ id, name, state: 'connected', send: b => { const a = Array.from(b); (window.__by[id] = window.__by[id] || []).push(a); if (dev) dev(a); } });
   const O = [out('o1', 'U6MIDI Pro'), out('o2', 'MIDIOUT2 (U6MIDI Pro)'), out('o3', 'MIDIOUT3 (U6MIDI Pro)', modx), out('om', 'MODX-1'),
     out('ol', 'ROLI LUMI Keys BLOCK'), out('gs', 'Microsoft GS Wavetable Synth'), out('hx', 'Helix Stadium XL')];
@@ -79,7 +73,8 @@ const fanOf = (parts, n) => parts.map(p => (0x90 + p - 1) + ' ' + n + ' 90').con
 async function open(browser, opts) {
   opts = opts || {};
   const ctx = opts.ctx || await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  if (!opts.ctx) await ctx.addInitScript(rigScript, { syx: SYX, seed: opts.seed || {}, wanted: opts.wanted });
+  if (!opts.ctx) await ctx.addInitScript({ path: path.join(__dirname, 'fake-modx.js') });
+  if (!opts.ctx) await ctx.addInitScript(rigScript, { seed: opts.seed || {}, wanted: opts.wanted });
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
   await page.goto(env.URL);
@@ -107,7 +102,7 @@ async function open(browser, opts) {
       label: st.synth.label, modx: st.synth.modx, toSynth: st.toSynth, keys: st.keys,
       chip: __q('#rig-btn').className, title: __q('#rig-btn').title,
       lights: { lumi: __notes('ol'), o1: __notes('o1'), o2: __notes('o2'), o3: __notes('o3'), om: __notes('om'), gs: __notes('gs'), hx: (__by.hx || []).length },
-      display: App.midi.displayState, sysexToLumiOnly: ['o1', 'o2', 'o3', 'om', 'gs', 'hx'].every(k => !(__by[k] || []).some(b => b[0] === 0xF0 && b[1] !== 0x7E))
+      display: App.midi.displayState, sysexToLumiOnly: ['o1', 'o2', 'o3', 'om', 'gs', 'hx'].every(k => !(__by[k] || []).some(b => b[0] === 0xF0 && b[1] !== 0x7E && !(/^o[3m]$/.test(k) && b[1] === 0x43 && (b[2] & 0xF0) === 0x30)))      // (F0 43 3n: a question to the MODX, no light)
     };
   });
   ok(J(a.asked) === J(['o1', 'o2', 'o3', 'om']), 'the plain outputs are asked who they are; the LUMI, Windows\u2019 Wavetable synth and the Helix never: ' + J(a.asked));
@@ -121,21 +116,18 @@ async function open(browser, opts) {
 
   console.log('# the LUMI plays the MODX from every page; soundLAB stays quiet for those keys');
   const b = await page.evaluate(async () => {
-    const o = { page0: App.active, before: SLDeckModx.keyParts() };
+    const o = { page0: App.active, parts: App.modx.keyParts(), dumps: __modx.dumps || 0 };
     o.first = await __key(60);
-    for (let i = 0; i < 80 && !(SLDeckModx.state().perf && !SLDeckModx.state().reading); i++) await __wait(100);
-    o.read = !!SLDeckModx.state().perf; o.parts = SLDeckModx.keyParts(); o.name = SLDeckModx.state().perf && SLDeckModx.state().perf.name;
     o.pages = {};
-    for (const p of ['quiz', 'piano', 'fretboard', 'songs', 'vocal', 'helix', 'modxwave', 'deck', 'liveset', 'midihub']) { App.switchTo(p); await __wait(120); o.pages[p] = await __key(62); o.pages[p].at = App.active; }
+    for (const p of ['quiz', 'piano', 'fretboard', 'songs', 'vocal', 'helix', 'modxwave', 'liveset', 'midihub']) { App.switchTo(p); await __wait(120); o.pages[p] = await __key(62); o.pages[p].at = App.active; }
     App.switchTo('quiz'); await __wait(100);
     return o;
   });
-  ok(b.page0 === 'quiz' && b.before === 'all' && J(b.first.o3) === J(fanOf([1, 2, 3, 4, 5, 6, 7, 8], 60)) && b.first.quiet === 'true',
-    'on Exercises, before the MODX is read: a LUMI key goes to channels 1-8 of MIDIOUT3 and soundLAB keeps quiet: ' + J([b.before, b.first.o3.length, b.first.quiet]));
-  ok(b.read && Array.isArray(b.parts) && b.parts.length > 0, 'that key started the MODX read from a practice page (through the box): “' + b.name + '”, keyboard Parts ' + J(b.parts));
-  const want = b.read ? J(fanOf(b.parts, 62)) : '';
+  ok(b.page0 === 'quiz' && J(b.parts) === '[1,2,3]' && !b.dumps, 'on Exercises, before any key: soundLAB asked the MODX (through the box) what its keys play, a few single questions: keyboard Parts ' + J(b.parts));
+  ok(J(b.first.o3) === J(fanOf(b.parts || [], 60)) && b.first.quiet === 'true', 'so the very first LUMI key goes to those Parts on MIDIOUT3, and soundLAB keeps quiet: ' + J([b.first.o3, b.first.quiet]));
+  const want = J(fanOf(b.parts || [], 62));
   const bad = Object.keys(b.pages).filter(p => b.pages[p].at !== p || J(b.pages[p].o3) !== want || b.pages[p].quiet !== 'true' || b.pages[p].om.length || b.pages[p].o1.length || b.pages[p].o2.length);
-  ok(bad.length === 0, 'the same on every page (Exercises, Piano, Neck, Songs, Voice, Helix, MODX Wave, Synth, Live sets, MIDI): once per keyboard Part, to MIDIOUT3 only, soundLAB quiet' + (bad.length ? ' — NOT on ' + J(bad.map(p => [p, b.pages[p]])) : ''));
+  ok(bad.length === 0, 'the same on every page (Exercises, Piano, Neck, Songs, Voice, Helix, MODX Wave, Live sets, MIDI): once per keyboard Part, to MIDIOUT3 only, soundLAB quiet' + (bad.length ? ' — NOT on ' + J(bad.map(p => [p, b.pages[p]])) : ''));
 
   console.log('# one key, one sound: on the two drum pages the keys are pads');
   const drums = await page.evaluate(async () => {
@@ -185,7 +177,7 @@ async function open(browser, opts) {
     o.both = await __key(64);
     __q('#panel-rig [data-rigkeys="synth"]').click(); await __wait(60);
     o.synth = await __key(64);
-    o.hubSel = __q('#mh-keys').value; o.deckBtn = (__q('#dx-lumibtn') || {}).textContent;
+    o.hubSel = __q('#mh-keys').value;
     // the same choice from the MIDI page
     const sel = __q('#mh-keys'); sel.value = 'app'; sel.dispatchEvent(new Event('change')); await __wait(60);
     o.fromHub = [App.rig.keys(), (__q('#panel-rig [data-rigkeys].active') || {}).dataset.rigkeys];
@@ -198,7 +190,7 @@ async function open(browser, opts) {
   ok(c.active === 'synth' && /plays the synth on every page/.test(c.hint), 'it shows what the LUMI plays, in plain words: ' + c.hint);
   ok(c.app.o3.length === 0 && c.app.quiet === 'false' && J(c.appStore) === J(['app', false]) && /Nothing goes to the synth/.test(c.appHint), 'soundLAB: nothing goes to the synth, soundLAB sounds the key: ' + J([c.app.o3, c.app.quiet, c.appStore]));
   ok(c.both.o3.length === 2 * b.parts.length && c.both.quiet === 'false', 'Both: the synth gets the key and soundLAB sounds it too: ' + J([c.both.o3.length, c.both.quiet]));
-  ok(c.synth.o3.length === 2 * b.parts.length && c.synth.quiet === 'true' && c.hubSel === 'synth' && /On/.test(c.deckBtn || ''), 'Synth again; the MIDI page\u2019s picker and the Synth page\u2019s button say the same: ' + J([c.hubSel, c.deckBtn]));
+  ok(c.synth.o3.length === 2 * b.parts.length && c.synth.quiet === 'true' && c.hubSel === 'synth', 'Synth again; the MIDI page\u2019s picker says the same: ' + c.hubSel);
   ok(J(c.fromHub) === J(['app', 'app']) && !c.closed, 'changed on the MIDI page, My gear follows (one setting); Esc closes the sheet');
 
   console.log('# My gear stays still: a look in the background rebuilds nothing under the finger');
@@ -285,7 +277,8 @@ async function open(browser, opts) {
   ok(wApp.shown && wApp.t === 'LUMI plays soundLAB' && wBoth.shown && wBoth.t === 'LUMI plays both', 'the switch changes the words: ' + J([wApp.t, wBoth.t]));
   ok(wOff.off && wOff.shown && wOff.t === 'MODX8+ not answering' && wOff.fits && wOff.back === 'LUMI plays MODX8+', 'the synth switched off: “MODX8+ not answering”, and back when it answers: ' + J(wOff));
   const wctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await wctx.addInitScript(rigScript, { syx: SYX, seed: {}, wanted: false });
+  await wctx.addInitScript({ path: path.join(__dirname, 'fake-modx.js') });
+  await wctx.addInitScript(rigScript, { seed: {}, wanted: false });
   const wFresh = await open(browser, { ctx: wctx, wanted: false });
   const wNone = await wFresh.page.evaluate(async () => { await __wait(300); const w = __q('#rig-btn .rig-words'); return { t: w ? w.textContent : null, shown: !!w && getComputedStyle(w).display !== 'none' && w.offsetWidth > 0, asks: __asks }; });
   ok(wNone.shown && wNone.t === 'Connect gear' && wNone.asks === 0, 'before Connect it says “Connect gear” (and still asks for nothing): ' + J(wNone));
@@ -396,7 +389,9 @@ async function open(browser, opts) {
     __modxOn = true; await __wait(320);
     o.k4 = await __key(60); await __wait(200);            // the question goes out with this key; the answer brings it back
     o.back = App.rig.alive('MIDIOUT3 (U6MIDI Pro)');
-    o.k5 = await __key(60);
+    o.k5 = await __key(60);                               // (it may have come back with another sound: all its channels, until that is read)
+    for (let i = 0; i < 60 && !Array.isArray(App.modx.keyParts()); i++) await __wait(50);
+    o.k6 = await __key(60);
     // its own keys say it is on, too
     __modxOn = false; await __wait(200); await __key(60); await __wait(180); await __key(60); await __wait(180);
     o.offAgain = App.rig.off('MIDIOUT3 (U6MIDI Pro)');
@@ -410,7 +405,7 @@ async function open(browser, opts) {
   ok(f.off && !f.st.toSynth && f.st.synth.off && /rig-warn/.test(f.chip) && /not answering/.test(f.title), 'two in a row: the MODX counts as off, the top-bar button turns amber: ' + J([f.chip, f.title]));
   ok(f.k3.o3.length === 0 && f.k3.quiet === 'false', 'the LUMI then plays soundLAB by itself: never a silent LUMI: ' + J([f.k3.o3, f.k3.quiet]));
   ok(/not answering/.test(f.row) && /plays soundLAB until it is back/.test(f.hint) && f.rec && f.out.name === OUT3, 'My gear says so in plain words and keeps the MODX on MIDIOUT3: ' + J([f.row, f.hint]));
-  ok(f.back && f.k5.o3.length === 2 * b.parts.length && f.k5.quiet === 'true', 'switched on again: the next key finds it, and the LUMI plays the MODX again: ' + J([f.back, f.k5.o3.length, f.k5.quiet]));
+  ok(f.back && f.k5.o3.length > 0 && f.k5.quiet === 'true' && f.k6.o3.length === 2 * b.parts.length && f.k6.quiet === 'true', 'switched on again: the next key finds it, the LUMI plays the MODX again, and its sound is read again: ' + J([f.back, f.k5.o3.length, f.k6.o3.length, f.k5.quiet]));
   ok(f.offAgain && f.heard, 'a key played on the MODX itself also says it is on');
 
   console.log('# Windows gives the ports new ids: the Synth out follows the NAME, never another device');
@@ -516,7 +511,8 @@ async function open(browser, opts) {
 
   console.log('# My gear: the Tempo block, soundLAB\u2019s tempo to the synth and the Helix (3.0, js/clock.js; the engine itself: suite clock)');
   const c4 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await c4.addInitScript(rigScript, { syx: SYX, seed: {}, wanted: true });
+  await c4.addInitScript({ path: path.join(__dirname, 'fake-modx.js') });
+  await c4.addInitScript(rigScript, { seed: {}, wanted: true });
   await c4.addInitScript(() => { window.__rawClock = true; });      // tests/env.js: this block wants to see the ticks
   const w4 = await open(browser, { ctx: c4 });
   await w4.page.waitForFunction(() => App.clock && App.clock.on && App.rig.owner === true, null, { timeout: 8000 });

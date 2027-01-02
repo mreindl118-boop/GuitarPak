@@ -258,7 +258,7 @@
   var coverKey = '', lookT = 0;
   function cover(st, ok) {
     if (st === 'looking') { clearTimeout(lookT); lookT = setTimeout(function () { if (shown) mark('head'); }, 1000); }
-    var c = null, cn = window.SLSynthTab && SLSynthTab.conn, how = cn ? cn.state().k : '', p = X.progress, rig = A.rig;
+    var c = null, how = SLConnect.state().k, p = X.progress, rig = A.rig;
     if (!ok) c = st === 'reading' ? ['Reading the sound', '', '', p === null ? -1 : Math.round(p)] :
       st === 'looking' || st === 'off' && X.via !== 'link' ? ['Looking for your MODX', '', '', -1] :
       st === 'connect' && how === 'busy' ? ['Allow MIDI in your browser', 'The question is by the address bar.', ''] :
@@ -281,9 +281,9 @@
     if (rig && rig.owner === false) el.mw.classList.add('off');
   }
   function onCover(e) {
-    var b = e.target.closest('[data-do]'), cn = window.SLSynthTab && SLSynthTab.conn; if (!b) return;
+    var b = e.target.closest('[data-do]'); if (!b) return;
     var what = b.dataset.do;
-    if (what === 'connect') { if (A.midi && A.midi.ready && !A.midi.sysexOk) location.reload(); else if (cn) cn.connect().then(again, again); again(); }
+    if (what === 'connect') { if (A.midi && A.midi.ready && !A.midi.sysexOk) location.reload(); else SLConnect.connect().then(again, again); again(); }
     else if (what === 'take' && A.rig) A.rig.take(); else if (what === 'gear') A.switchTo('rig'); else if (what === 'find' || what === 'again') { if (X.via !== 'link' && A.rig) A.rig.probe({ all: true }).then(again, again); X.again(); again(); }
     function again() { mark('head'); }
   }
@@ -564,8 +564,7 @@
     if (typing) { var f = document.getElementById('mw-find'); f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (x) { /* a search field may refuse */ } }
   }
   function loadSound(no) {
-    var was = X.numberOf(X.sound), own = X.own(), r; if (was <= 0) { was = 0; Object.keys(own).forEach(function (n) { if (own[n] === X.sound) was = +n; }); }
-    r = X.load(no, into); if (r === true) { if (!into && was && was !== no) { if (X.via === 'link') leaving = { no: was, name: X.sound }; else last = was; } T.ghost = null; } mark('side');
+    var was = X.noOf(X.sound), r = X.load(no, into); if (r === true) { if (!into && was && was !== no) { if (X.via === 'link') leaving = { no: was, name: X.sound }; else last = was; } T.ghost = null; } mark('side');
   }
   var leaving = null;      // (through the app a load can still be asked about: "Back to ..." comes once the sound has changed)
   function dice() {
@@ -764,7 +763,7 @@
   }
   function onKeyDown(e) {
     var t = e.target, n = t.closest && t.closest('[role=slider]'), by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 12, PageDown: -12 }[e.key], w, a, i;
-    if (n === el.lumi && by) { a = hub(); a.lumiShift(a.lumiShift() + (by > 0 ? 1 : -1)); e.preventDefault(); return; }
+    if (n === el.lumi && (by || /^(Home|End)$/.test(e.key))) { a = hub(); w = a.lumiShiftRoom(); a.lumiShift(by ? a.lumiShift() + (by > 0 ? 1 : -1) : e.key === 'Home' ? w.min : w.max); e.preventDefault(); return; }
     if (n && by) { step(n, by * (e.shiftKey ? 8 : 1)); e.preventDefault(); e.stopPropagation(); return; }
     if (n && (e.key === 'Delete' || e.key === 'Backspace') && (w = whose(n))) { back(idsOf(n, w), w.p); e.preventDefault(); return; }
     n = t.closest && t.closest('.mw-orb');
@@ -811,23 +810,16 @@
 
   // ------------------------------------------------------------------ the page in the app
   function onShow() {
-    shown = true; X.watch(true); down = {}; if (window.SLSynthTab && SLSynthTab.conn && !X.yielding()) SLSynthTab.conn.autoConnect().then(function () { if (shown) mark('head'); }); listen(false); hearNow(); resized(); mark('head');
-    if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones();
+    shown = true; X.watch(true); down = {}; if (!X.yielding()) SLConnect.autoConnect().then(function () { if (shown) mark('head'); }); listen(false); hearNow(); resized(); mark('head');
   }
   function onHide() {
-    if (drag) end(); letGo(); shown = false; X.watch(false); if (A.audioIn && A.audioIn.unlisten) A.audioIn.unlisten('modxwave'); hearNow(); cancelAnimationFrame(raf); raf = 0; if (window.SLDeckModx && SLDeckModx.zones) SLDeckModx.zones(false);
+    if (drag) end(); letGo(); shown = false; X.watch(false); if (A.audioIn && A.audioIn.unlisten) A.audioIn.unlisten('modxwave'); hearNow(); cancelAnimationFrame(raf); raf = 0;
   }
   // a pedal: the next or the previous Scene
   function onRemote(what) { if (what === 'stop' || !ready()) return false; var n = X.scene + (what === 'back' ? -1 : 1); if (n < 1 || n > 8) return false; X.pickScene(n); mark('head'); return 'Scene ' + n; }
   function onBack() { if (detail) { setDetail(false); return true; } if (side === 'sounds' && (kind || find)) { kind = sub = null; find = ''; mark('side'); return true; } return false; }
 
   A.register('modxwave', { init: build, onShow: onShow, onHide: onHide, onRemote: onRemote, onBack: onBack });
-  // The first time the Gear section opens here, also for who left the app on the Synth page (not when gear.html, the old
-  // Gear address, asked for that page); afterwards it opens where it was left.
-  if (!S.get('mw.landed', false)) {
-    S.set('mw.landed', true); S.set('app.gtab.ggear', 'modxwave');
-    if (S.get('app.tab', '') === 'deck' && !/gear\.html/.test(document.referrer)) S.set('app.tab', 'modxwave');
-  }
 
   window.SLModxWave = {
     stage: T, look: L, pick: pick, setSide: setSide, get sel() { return sel; }, get side() { return side; }, get drag() { return drag; }, get k() { return raw.slice(); }, get hot() { return hot; }, get last() { return last; },

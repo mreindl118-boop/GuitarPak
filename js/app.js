@@ -41,18 +41,18 @@ window.App = (function () {
   // Settings is deliberately NOT in the list: it's an overlay page opened by
   // the ever-present gear in the header, from any page.
   // ONE APP AGAIN (3.0; Matt: "we need this to be a seamless app ... all things
-  // should feel seamless and linked not a tangle of wires"): the Synth, Helix and
+  // should feel seamless and linked not a tangle of wires"): the synth, Helix and
   // Beat Pad pages are pages of soundLAB like any other. There is no second
   // document (gear.html only forwards here), no side panel, no pop-out window:
   // ONE page list, ONE MIDI service, ONE top bar.
-  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'modxwave', 'deck', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
+  var PAGES = ['quiz', 'practiceplan', 'fretboard', 'tab', 'notation', 'helix', 'chords', 'piano', 'chart', 'pads', 'modxwave', 'liveset', 'midihub', 'beatpad', 'songs', 'jam', 'shed', 'vocal', 'tuner', 'theory'];
   var HOME = PAGES[0];
   var SPACE_LABELS = {
     metronome: 'Metronome', fretboard: 'Fretboard', tab: 'Tab', notation: 'Notation',
     chords: 'Chords', piano: 'Piano', songs: 'Songs', jam: 'Jam', tuner: 'Tuner',
     theory: 'Circle of fifths', settings: 'Settings', shed: 'Woodshed',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
+    quiz: 'Exercises', midihub: 'MIDI', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Chord charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
   };
   // overlays live outside the page list: the metronome opens as a SHEET over
   // whatever page you're on (corner icon), settings toggles in place (gear)
@@ -70,9 +70,9 @@ window.App = (function () {
     { id: 'gvoice', label: 'Voice', icon: 'mic', pages: ['vocal'] },
     { id: 'gplay', label: 'Songs', icon: 'note', pages: ['songs', 'jam'] },
     // the gear pages are one section of the app (2.7-2.8: soundLAB Gear, a second page and a side panel):
-    // MODX Wave (js/modxwave.js, 3.1: shaping the MODX's sound; Synth is its older page), Synth (js/synthtab.js), Live sets (js/synthlive.js),
-    // Helix (js/helix.js), Beat Pad (js/beatpad.js), MIDI (js/midihub.js)
-    { id: 'ggear', label: 'Gear', icon: 'dial', pages: ['modxwave', 'deck', 'liveset', 'helix', 'beatpad', 'midihub'] }
+    // MODX Wave (js/modxwave.js, 3.1: the MODX's sound; 3.3: the older Synth page is part of it), Live sets
+    // (js/synthlive.js), Helix (js/helix.js), Beat Pad (js/beatpad.js), MIDI (js/midihub.js)
+    { id: 'ggear', label: 'Gear', icon: 'dial', pages: ['modxwave', 'liveset', 'helix', 'beatpad', 'midihub'] }
   ];
   // short member names for the strip (fall back to SPACE_LABELS)
   var SUB_LABELS = {
@@ -80,7 +80,7 @@ window.App = (function () {
     chords: 'Chords', theory: 'Circle', songs: 'Songs', jam: 'Jam',
     shed: 'Woodshed', metronome: 'Metronome', tuner: 'Tuner',
     pads: 'Pads',
-    quiz: 'Exercises', midihub: 'MIDI', deck: 'Synth', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
+    quiz: 'Exercises', midihub: 'MIDI', liveset: 'Live sets', practiceplan: 'Today', helix: 'Helix', chart: 'Charts', vocal: 'Voice', beatpad: 'Beat Pad', modxwave: 'MODX Wave'
   };
 
   function groupOf(name) {
@@ -838,7 +838,8 @@ window.App = (function () {
     ideas:   { say: 'The Studio is no longer part of soundLAB.' },
     trainer: { to: 'chords', ms: 9000, say: 'The Trainer page is gone. Chord changes are on Guitar › Chords, random ideas on Practice › Today, ear tests in Exercises.' },
     synth:   { to: 'piano', ms: 7000, say: 'The Synth page is gone. It was this keyboard: pick a synth under Keyboard sound, above the keys.' },
-    lumipractice: { to: 'piano', ms: 7000, say: 'The LUMI practice page is gone. Play-the-note and play-the-chord drills are in Practice › Exercises. Key lights work on every page.' }
+    lumipractice: { to: 'piano', ms: 7000, say: 'The LUMI practice page is gone. Play-the-note and play-the-chord drills are in Practice › Exercises. Key lights work on every page.' },
+    deck:    { to: 'modxwave', ms: 7000, say: 'The Synth page is part of MODX Wave now: the sound, its Parts, Scenes and keys. Knobs and saved sounds are under Gear › MIDI.' }
   };
   // an id that is not a page of this app (an old link, a stored tab) goes
   // where MOVED says, and otherwise to the home page — never to a blank screen

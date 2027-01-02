@@ -9,10 +9,10 @@
 // soundLAB Gear is part of soundLAB since 3.0 (one window, one MIDI connection).
 // This address only forwards: an old link or shortcut opens soundLAB on its Gear tab.
 (function () {
-  var page = 'deck';
+  var page = 'modxwave';
   try {
     var last = JSON.parse(localStorage.getItem('guitarlab.app.lastTab.gear'));
-    if (['deck', 'liveset', 'midihub', 'helix', 'beatpad'].indexOf(last) !== -1) page = last;
+    if (['liveset', 'midihub', 'helix', 'beatpad'].indexOf(last) !== -1) page = last;
     localStorage.setItem('guitarlab.app.tab', JSON.stringify(page));
   } catch (e) { /* no storage: soundLAB opens on its last page */ }
   location.replace('index.html' + location.search);

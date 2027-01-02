@@ -155,6 +155,27 @@ const K = (id, p) => W.keyOf(W.BY[id], p || 0);
   const j = bench(); j.start(); j.quiet(); j.H.turn(W.BY.volume, 0, 7); j.E.stop(); j.run(200); const s1 = j.sent.length; check(j.modx.val(K('volume', 0)) === 97, 'leaving the page: the last change still goes out'); j.run(8000); check(j.sent.length === s1, 'then it is quiet', j.sent.length - s1);
   j.E.overheard([0xF0, 0x43, 0x10, 0x7F, 0x1C, 7, 0x31, 0, 36, 20, 0xF7]); j.E.start(); check(j.E.raw(K('volume', 0)) === 20, 'a change made on another page is known here'); j.modx.put(K('volume', 0), 20); j.ready(); check(j.E.fresh(), 'and the page reads the rest again when it opens');
 
+  // ---- the keys first, and on the other pages only the keys: which Parts they play, where those reach, how far they bend
+  const k1 = bench({ parts: [{ name: 'Pad', lo: 0, hi: 54, bend: 12 }, { name: 'Lead', lo: 55, hi: 127 }, { name: 'Arp', keys: 0 }] }), P = W.partKey; let at1 = 0, at2 = 0;
+  k1.E.start(); const k0 = k1.t; k1.run(20000, () => { if (!at1 && k1.E.keys()) at1 = k1.t - k0; if (k1.E.state === 'ready' && k1.E.fresh()) at2 = k1.t - k0; return at2 > 0; });
+  check(at1 > 0 && at1 < 700 && at2 > 2 * at1, 'what the keys play is known after ' + at1 + ' ms, the whole sound after ' + at2, [at1, at2]);
+  let steps = []; const k2 = bench(); k2.E.start(); k2.run(20000, () => { if (steps[steps.length - 1] !== k2.E.progress) steps.push(k2.E.progress); return k2.E.state === 'ready' && k2.E.fresh(); });
+  check(steps.length > 20 && steps.every((v, i) => !i || v >= steps[i - 1]) && steps[steps.length - 1] >= 97, 'the bar of a reading only ever grows', steps.slice(-5));
+  const u = bench({ parts: [{ name: 'Pad', lo: 0, hi: 54, bend: 12 }, { name: 'Lead', lo: 55, hi: 127 }, { name: 'Arp', keys: 0 }] });
+  u.E.peek(); const u0 = u.t; check(u.run(3000, () => u.E.keys()), 'no page shows the MODX: a look at the keys takes ' + (u.t - u0) + ' ms'); u.run(400); const few = u.sent.length;
+  check(few < 130 && u.sent.every((m) => (m[2] & 0xF0) === 0x30) && u.E.raw(P(0, 31)) === 54 && u.E.raw(P(1, 30)) === 55 && u.E.raw(P(0, 32)) === 76 && u.E.raw(P(1, 32)) === 66 && u.E.raw(P(2, W.KEYB)) === 0 && u.E.partName(1) === 'Lead' && u.E.name() === 'Made Up One', 'with ' + few + ' questions: where the Parts reach, their bend, their names', few);
+  u.run(20000); u.E.peek(); u.run(500); check(u.sent.length === few && !u.E.known && u.E.step() === -1, 'then it is quiet: no second look, nothing every few seconds', u.sent.length - few);
+  u.calls.length = 0; u.fromModx(u.modx.scene(3)); u.run(50); check(u.E.scene() === 2 && u.E.keys() && u.E.keysOld() && u.calls.indexOf('old') >= 0, 'another Scene is known at once, and what the keys played goes on until it is read', [u.E.scene(), u.E.keys(), u.E.keysOld(), u.calls]);
+  u.run(3000); check(u.sent.length === few, 'it is not read before it is needed'); u.modx.put(P(1, W.KEYB), 0); u.modx.put(P(2, W.KEYB), 1);
+  u.E.peek(); u.run(3000, () => !u.E.keysOld()); u.run(300); check(u.E.keys() && u.E.raw(P(1, W.KEYB)) === 0 && u.E.raw(P(2, W.KEYB)) === 1, 'a look after that has the new Scene\'s Parts');
+  const u2 = u.sent.length; u.fromModx(u.modx.pick(7)); u.run(50); check(!u.E.keys(), 'another sound: nothing is known about the keys'); u.E.peek(); u.run(500); check(u.sent.length === u2, 'the look waits until the MODX has loaded it'); u.run(3000, () => u.E.keys());
+  check(u.E.keys() && u.E.name() === 'Sound 7' && u.E.raw(P(0, 31)) === 127, 'then the new sound\'s keys', [u.E.name(), u.E.raw(P(0, 31))]);
+  u.E.start(); u.ready(); check(u.E.known && u.E.fresh() && u.E.raw(K('cutoff', 0)) >= 0 && u.E.partName(1).indexOf('7') > 0, 'the page opens: the whole sound is read');
+  u.E.stop(); u.run(200); const u3 = u.sent.length; u.fromModx(u.modx.pick(8)); u.run(50); u.calls.length = 0; u.E.peek(); u.run(3000, () => u.E.keys()); u.run(300); check(u.calls.indexOf('soundChanged') >= 0 && !u.E.known && u.E.raw(K('cutoff', 0)) < 0 && u.sent.length - u3 < 130, 'the page is away and another sound comes: of the old one nothing stays', [u.calls, u.E.known]);
+  u.E.peek(); u.E.start(); u.ready(); check(u.E.known && u.E.fresh() && u.E.name() === 'Sound 8', 'and the page reads all of it when it opens');
+  u.E.stop(true); u.run(100); check(!u.E.keys() && u.E.known, 'another program takes the MODX over: what was read no longer counts'); u.modx.put(W.NAME, 90); u.E.start(); u.ready(); check(u.E.name() === 'Zound 8' && u.E.fresh(), 'and is read from the start afterwards', u.E.name());
+  const n1 = bench({ deaf: true }); n1.E.peek(); n1.run(4000); check(n1.sent.length === 3 && !n1.E.keys() && n1.E.step() === -1, 'a MODX that is off: three questions, then quiet', n1.sent.length); n1.E.peek(); n1.run(1500); check(n1.sent.length === 3, 'and not again right away'); n1.run(6000); check(n1.sent.length === 6, 'after five seconds once more', n1.sent.length);
+
   // ---- the MODX Wave app
   const L = linkBench(); L.L.open(); L.s.onopen();
   check(L.out[0] === '{"t":"hello","v":1,"app":"soundLAB","yield":true}', 'hello, as LINK.md has it', L.out[0]);
